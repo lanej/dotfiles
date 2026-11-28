@@ -81,7 +81,7 @@ def main():
         (home / binary_path).symlink_to(installed)
         result = home / "result"
         env = {**os.environ, "HOME": str(home), "TERM": "xterm-256color", "COLORTERM": "truecolor", "FZF_DEFAULT_OPTS": "", "FZF_DEFAULT_OPTS_FILE": "", "DOTFILES_THEME_DIR": str(ROOT / "design-system/generated"), "PATH": str(tools) + os.pathsep + os.environ["PATH"]}
-        for key in ("NO_COLOR", "TMUX", "TMUX_PANE", "ZELLIJ", "ZELLIJ_SESSION_NAME"):
+        for key in ("DOTFILES_ZSH_PROMPT", "NO_COLOR", "TMUX", "TMUX_PANE", "ZELLIJ", "ZELLIJ_SESSION_NAME"):
             env.pop(key, None)
         if shutil.which('bat'):
             themes = home / '.config/bat/themes'
@@ -112,7 +112,7 @@ def main():
             'source "$HOME/.files/zsh/zshrc"\nsource "$HOME/.files/sh/alias"\n'
             '_z() { cat "$HOME/history"; }\n'
             'record_directory() { print -r -- "$PWD" > "$HOME/result"; }\n'
-            'chpwd_functions+=(record_directory)\nPS1="%1~ $ "\n')
+            'chpwd_functions+=(record_directory)\n')
         pid, fd = pty.fork()
         if pid == 0:
             os.chdir(repo)
@@ -136,6 +136,8 @@ def main():
             raise AssertionError("Picker condition failed:\n" + "\n".join(screen.display))
         def text():
             return "\n".join(screen.display)
+        def prompt_ready():
+            return screen.display[screen.cursor.y].rstrip() == "$"
         def panel(title):
             for i, row in enumerate(screen.display):
                 if row.lstrip().startswith(title + " >"):
@@ -180,7 +182,7 @@ def main():
             fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", lines, columns, 0, 0))
             os.killpg(pid, signal.SIGWINCH)
         try:
-            until(lambda: any(row.rstrip().endswith(" $") for row in screen.display))
+            until(prompt_ready)
             os.write(fd, b"git status --short --branch\r")
             until(lambda: "## main" in text())
             os.write(fd, b"\x1bw")
@@ -238,7 +240,7 @@ def main():
             until(lambda: "Working tree  3 files" in text())
             os.write(fd, b"\r")
             until(lambda: result.exists() and result.read_text().strip() == str(topic))
-            until(lambda: any(row.rstrip().endswith(" $") for row in screen.display) and not header("Worktrees"))
+            until(lambda: prompt_ready() and not header("Worktrees"))
             result.unlink()
             resize(204, 54)
             os.write(fd, b"clear; git log -2 --oneline --stat --color=never; git status --short --branch\r")
@@ -279,7 +281,7 @@ def main():
             os.write(fd, b"\r")
             target = str(paths[labels.index(destination_label)])
             until(lambda: result.exists() and result.read_text().strip() == target)
-            until(lambda: any(row.rstrip().endswith(" $") for row in screen.display) and not header("Directories"))
+            until(lambda: prompt_ready() and not header("Directories"))
             os.write(fd, b'print -r -- "$PWD" > "$HOME/preserved"')
             os.write(fd, b"\x02")
             until(lambda: "81/81" in header("Directories") and "› " + labels[0] in text())

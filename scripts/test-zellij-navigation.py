@@ -75,7 +75,8 @@ def main():
         zdot = work / "zdot"
         zdot.mkdir()
         (zdot / ".zshenv").write_text("unsetopt globalrcs\n")
-        (zdot / ".zshrc").write_text('source "$HOME/.zshrc"\nPS1=' + shlex.quote(PROMPT.decode()) + "\n")
+        (zdot / ".zshrc").write_text('DOTFILES_ZSH_PROMPT=""\nsource "$HOME/.zshrc"\nPS1='
+                                    + shlex.quote(PROMPT.decode()) + "\n")
         env["ZDOTDIR"] = str(zdot)
         plugin = work / "Navigator.nvim"
         revision = json.loads((ROOT / "nvim/lazy-lock.json").read_text())["Navigator.nvim"]["commit"]
