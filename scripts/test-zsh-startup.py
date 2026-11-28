@@ -110,6 +110,11 @@ def test_transient_prompt(temporary, env, executables):
         assert b'$ print -r -- "$ZLE_LINE_ABORTED"' in plain, after_abort
         assert b"print aborted-fixture" in plain, after_abort
         assert plain.count(b"~/projects/field-notes") == 1, after_abort
+        os.write(terminal, b"cd ~\r")
+        outside_git = read_until()
+        plain = escape.sub(b"", outside_git)
+        assert b"\r~\r\n$ " in plain, outside_git
+        assert all(glyph.encode() not in plain for glyph in ("", "", "")), outside_git
     finally:
         os.close(terminal)
         try:

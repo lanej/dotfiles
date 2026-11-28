@@ -25,7 +25,7 @@ _dotfiles_prompt_read_git() {
 	local snapshot entry branch oid ahead behind branch_label REPLY
 	local -a tracking
 	local -i staged=0 changed=0 untracked=0 conflicted=0
-	snapshot=$(command git --no-optional-locks status --porcelain=v2 --branch --ahead-behind --untracked-files=all 2>/dev/null) || return 1
+	snapshot=$(command git --no-optional-locks status --porcelain=v2 --branch --ahead-behind --untracked-files=all 2>/dev/null) || return 0
 	for entry in ${(f)snapshot}; do
 		case $entry in
 			'# branch.head '*) branch=${entry#'# branch.head '} ;;
@@ -48,7 +48,7 @@ _dotfiles_prompt_read_git() {
 		local branch_symbol=${DOTFILES_BRANCH_SYMBOL:-@}
 		branch_label="%F{12}${branch_symbol//\%/%%} ${branch//\%/%%}%f"
 	else
-		return 1
+		return 0
 	fi
 	_dotfiles_prompt_git_group "$ahead" "${DOTFILES_AHEAD_SYMBOL:->}" 10 "$behind" "${DOTFILES_BEHIND_SYMBOL:-<}" 11
 	branch_label+=$REPLY
@@ -62,10 +62,10 @@ _dotfiles_prompt_chevrons() {
 	local chevron=${DOTFILES_PROMPT_CHEVRON:-›}
 	chevron=${chevron//\%/%%}
 	if [[ -z $background || -z $files_background ]]; then
-		_dotfiles_prompt_context+="$outline $branch${files:+ $chevron $files}"
+		_dotfiles_prompt_context+=" $outline $branch${files:+ $chevron $files}"
 		return 0
 	fi
-	_dotfiles_prompt_context+="%F{$background}%S$chevron%s%f%K{$background} $branch "
+	_dotfiles_prompt_context+=" %F{$background}%S$chevron%s%f%K{$background} $branch "
 	if [[ -n $files ]]; then
 		_dotfiles_prompt_context+="%K{$files_background}%F{$background}$chevron%f $files "
 		background=$files_background
@@ -102,10 +102,10 @@ _dotfiles_prompt_precmd() {
 	_dotfiles_prompt_initialized=1
 	_dotfiles_prompt_character='$'
 	_dotfiles_prompt_cwd
-	_dotfiles_prompt_context="%F{14}${REPLY}%f "
+	_dotfiles_prompt_context="%F{14}${REPLY}%f"
 	outline="%F{${DOTFILES_PROMPT_BORDER:-8}}${outline//\%/%%}%f"
 	PROMPT=$_dotfiles_prompt_full
-	_dotfiles_prompt_read_git "$outline" || _dotfiles_prompt_context+=$outline
+	_dotfiles_prompt_read_git "$outline"
 }
 
 _dotfiles_prompt_keymap() {
