@@ -106,7 +106,7 @@ sources = ["sh/profile", "design-system/adapters/starship.toml.in", "bin/dotfile
 id = "zsh-prompt"
 owner = "Transient Zsh prompt context groups"
 mechanism = "generated surface roles and shared Powerline chevrons"
-reload = "Start a new interactive shell with DOTFILES_ZSH_PROMPT=transient."
+reload = "Start a new interactive Zsh session."
 coverage = "A Powerline notch joins the unfilled workspace to the Git block. Ahead and behind counts stay with the branch, and file counts have a separate group. The Zsh startup fixture exercises the grouped prompt and its compact scrollback."
 sources = ["design-system/adapters/zsh-prompt.toml", "zsh/zsh-native-prompt.zsh"]
 

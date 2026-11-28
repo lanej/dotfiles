@@ -409,10 +409,10 @@ bindkey -M vicmd 'y' vi-yank-xclip
 local load_zsh_autosuggestions=true
 
 # prompt
-if [[ ${DOTFILES_ZSH_PROMPT-} == transient && -o interactive && -t 1 && ${TERM:-dumb} != dumb ]] &&
+if [[ ${DOTFILES_ZSH_PROMPT-transient} == transient && -o interactive && -t 1 && ${TERM:-dumb} != dumb ]] &&
    source "${${(%):-%x}:A:h}/zsh-native-prompt.zsh"; then
 	:
-elif command -v purs >/dev/null; then
+elif [[ ${DOTFILES_ZSH_PROMPT-} != starship ]] && command -v purs >/dev/null; then
 	function zle-line-init zle-keymap-select {
 	  PROMPT=`purs prompt -k "$KEYMAP" -r "$?" --venv "${${VIRTUAL_ENV:t}%-*}"`
 	  zle reset-prompt
@@ -426,7 +426,8 @@ elif command -v purs >/dev/null; then
 	  purs precmd -s "$SSH_TTY" -h "$HOST" 
 	}
 	add-zsh-hook precmd _prompt_purs_precmd
-elif command -v git >/dev/null 2>&1 && [[ -r "${HOME}/.oh-my-zsh/oh-my-zsh.sh" ]]; then
+elif [[ ${DOTFILES_ZSH_PROMPT-} != starship && -r "${HOME}/.oh-my-zsh/oh-my-zsh.sh" ]] &&
+     command -v git >/dev/null 2>&1; then
 	# A partial framework install may not include these optional plugins/theme.
 	plugins=()
 	for plugin in zsh-autosuggestions vi-mode; do

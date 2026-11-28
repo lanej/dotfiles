@@ -56,7 +56,7 @@ def test_transient_prompt(temporary, env, executables):
         os.chdir(project)
         os.execve(shell, [shell, "-d", "-i"], {
             **env, "HOME": str(home), "ZDOTDIR": str(home), "TERM": "xterm-256color",
-            "DOTFILES_ZSH_PROMPT": "transient", "DOTFILES_THEME_DIR": str(ROOT / "design-system/generated"),
+            "DOTFILES_THEME_DIR": str(ROOT / "design-system/generated"),
         })
 
     def read_until(marker=b"\x1b[?2004h"):
