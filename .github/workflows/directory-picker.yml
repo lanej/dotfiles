@@ -11,6 +11,7 @@ on:
       - 'design-system/generated/colors.json'
       - 'bootstrap/tools.toml'
       - 'sh/alias'
+      - 'zsh/zsh-native-prompt.zsh'
       - 'zsh/zshrc'
       - '.github/workflows/directory-picker.yml'
   push:
