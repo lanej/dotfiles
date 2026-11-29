@@ -21,8 +21,12 @@ impl PickerSession {
         &self.0.identity
     }
 
+    pub(crate) fn validate(&self) -> Result<()> {
+        self.0.validate(&self.0.session)
+    }
+
     fn client(&self, deadline: Instant) -> Result<ipc::Client<'_>> {
-        self.0.validate(&self.0.session)?;
+        self.validate()?;
         let terminal_id = if env::var("ZELLIJ_SESSION_NAME").as_deref() == Ok(&self.0.session) {
             pane_id().ok().map(u32::try_from).transpose()?
         } else {

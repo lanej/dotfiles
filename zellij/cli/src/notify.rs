@@ -1,4 +1,4 @@
-use crate::{context::Session, picker, util::*};
+use crate::{picker, util::*};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -56,14 +56,16 @@ struct InboxEntry {
 
 fn pending_entry(session: &str, identity: &Value, pane: &Value) -> Option<InboxEntry> {
     let attention = &pane["attention"];
-    if flag(pane, "is_plugin")
-        || flag(pane, "is_suppressed")
-        || flag(attention, "seen")
-        || !attention["muted"].is_null()
-    {
+    if flag(pane, "is_plugin") || flag(pane, "is_suppressed") || !attention["muted"].is_null() {
         return None;
     }
-    let (status, level) = match attention["status"].as_str()? {
+    let status = attention["status"].as_str()?;
+    // Native "seen" records visibility. A live question still needs an answer
+    // when another split has focus.
+    if status != "NeedsYou" && flag(attention, "seen") {
+        return None;
+    }
+    let (status, level) = match status {
         "NeedsYou" => ("needs_you", Level::Warn),
         "Failed" => ("failed", Level::Error),
         "Done" => ("done", Level::Success),
@@ -248,6 +250,17 @@ fn record(payload: &str) -> Result<()> {
     encoded.push(b'\n');
     atomic_write(&dir.join("notifications.json"), &encoded)
 }
+#[derive(Debug)]
+struct UnavailableSource(&'static str);
+
+impl std::fmt::Display for UnavailableSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for UnavailableSource {}
+
 fn validate_source(row: &Notice) -> Result<()> {
     if row.pane_pid.is_none()
         || !row
@@ -255,29 +268,47 @@ fn validate_source(row: &Notice) -> Result<()> {
             .strip_prefix("terminal_")
             .is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
     {
-        bail!("This notification has no live source pane");
+        bail!(UnavailableSource(
+            "This notification has no live source pane"
+        ));
     }
     let reply = status_pipe(
         &row.session,
         "lane-notification-validate",
         &serde_json::to_value(row)?,
     )?;
-    if !reply.lines().any(|l| l == "valid") {
-        bail!("The source pane closed or changed; the notification remains in history");
+    if reply.lines().any(|line| line == "valid") {
+        return Ok(());
     }
-    Ok(())
+    if reply.lines().any(|line| line == "stale") {
+        bail!(UnavailableSource("The source pane closed or changed"));
+    }
+    bail!("Could not verify the source pane")
 }
 impl InboxEntry {
     fn validate_source(&self) -> Result<()> {
         let Some(identity) = &self.live_identity else {
             return validate_source(&self.notice);
         };
-        let session = Session::resolve(&self.notice.session)?;
+        let row = &self.notice;
+        let pane_id = row
+            .pane_id
+            .strip_prefix("terminal_")
+            .context("Missing source pane")?
+            .parse::<u64>()?;
+        let target = picker::PickerSession::resolve(&row.session)?;
         anyhow::ensure!(
-            session.identity == *identity,
-            "The source session changed; reopen the inbox"
+            target.identity() == identity,
+            UnavailableSource("The source session changed")
         );
-        Ok(())
+        let panes = target.panes_until(false, Instant::now() + ATTENTION_TIMEOUT)?;
+        anyhow::ensure!(
+            panes.iter().any(|pane| pane["id"].as_u64() == Some(pane_id)
+                && !flag(pane, "is_plugin")
+                && !flag(pane, "is_suppressed")),
+            UnavailableSource("The source pane is unavailable")
+        );
+        target.validate()
     }
 
     fn preview(&self) -> Result<String> {
@@ -317,12 +348,22 @@ fn show(id: &str) -> Result<()> {
 fn preview(path: &str, index: &str) -> Result<()> {
     let entries: Vec<InboxEntry> = serde_json::from_reader(fs::File::open(path)?)?;
     let index = index.parse::<usize>()?;
-    print_preview(
-        entries
-            .get(index)
-            .context("Missing inbox item")
-            .and_then(InboxEntry::preview),
-    );
+    let result = entries
+        .get(index)
+        .context("Missing inbox item")
+        .and_then(|entry| {
+            let mut content = entry.preview()?;
+            if entry.notice.pane_id.is_empty() {
+                content.push_str("\n\nEnter closes the inbox");
+            } else if entry.live_identity.is_some()
+                && session().as_deref().ok() != Some(entry.notice.session.as_str())
+            {
+                let name = clean(&entry.notice.session, 256);
+                content.insert_str(0, &format!("Session: {name}\n"));
+            }
+            Ok(content)
+        });
+    print_preview(result);
     Ok(())
 }
 
@@ -411,7 +452,7 @@ fn browse(combined: bool) -> Result<()> {
         ""
     };
     let generated = regex::Regex::new(r"^(?:Pane #[0-9]+|(?:terminal|plugin)_[0-9]+)$")?;
-    let mut input = String::new();
+    let mut input = Vec::with_capacity(entries.len());
     for (index, entry) in entries.iter().enumerate() {
         let row = &entry.notice;
         let time = stamp(row.time_ms, format);
@@ -421,13 +462,9 @@ fn browse(combined: bool) -> Result<()> {
             format!("{time}  ")
         };
         let (glyph, color) = row.level.glyph();
-        let message = if matches!(
-            (row.level, row.message.as_str()),
-            (Level::Success, "done") | (Level::Warn, "has a question")
-        ) {
-            ""
-        } else {
-            &row.message
+        let message = match (row.level, row.message.as_str()) {
+            (Level::Warn, "has a question") => "question",
+            (_, message) => message,
         };
         let title = if generated.is_match(&row.title) {
             ""
@@ -452,14 +489,14 @@ fn browse(combined: bool) -> Result<()> {
             } else {
                 String::new()
             };
-        input += &format!(
+        input.push(format!(
             "{index}\t{pending}{prefix}\x1b[38;2;{color}m{glyph}\x1b[0m{}{source}\n",
             if summary.is_empty() {
                 String::new()
             } else {
                 format!("  {summary}")
             }
-        );
+        ));
     }
     let snapshot = tempfile::NamedTempFile::new()?;
     serde_json::to_writer(snapshot.as_file(), &entries)?;
@@ -495,21 +532,39 @@ fn browse(combined: bool) -> Result<()> {
         (true, false, _) => Some("Notification history could not be loaded"),
         (true, true, true) if combined => Some("No attention or notifications"),
         (true, true, true) => Some("No notifications"),
+        _ if combined => Some("Enter visit pane · Ctrl-/ preview · Esc"),
         _ => None,
     };
-    if let Some(header) = header {
-        args.push(format!("--header={header}"));
-    }
-    if let Some(index) = fzf(&args, input)?.and_then(|index| index.parse::<usize>().ok()) {
-        if let Some(entry) = entries
-            .get(index)
-            .filter(|entry| !entry.notice.pane_id.is_empty())
-        {
-            jump(entry)?;
+    let mut header = header.map(str::to_owned);
+    let header_position = args.len();
+    loop {
+        args.truncate(header_position);
+        if let Some(header) = &header {
+            args.push(format!("--header={header}"));
+        }
+
+        let selected = fzf(&args, input.concat())?.and_then(|index| index.parse::<usize>().ok());
+        let entry = selected.and_then(|index| entries.get(index).map(|entry| (index, entry)));
+        let Some((index, entry)) = entry.filter(|(_, entry)| !entry.notice.pane_id.is_empty())
+        else {
+            return Ok(());
+        };
+
+        match jump(entry) {
+            Err(error) if combined => {
+                if error.is::<UnavailableSource>() {
+                    input[index].clear();
+                }
+                header = Some(format!(
+                    "Could not open pane · {}",
+                    clean(&error.to_string(), 100)
+                ));
+            }
+            result => return result,
         }
     }
-    Ok(())
 }
+
 fn send(args: &[String]) -> Result<()> {
     let mut target = None;
     let mut title = "Notification".to_owned();

@@ -59,7 +59,8 @@ Path(sys.argv[1]).write_text(str(os.getpid()))
 def report(value):
     print("\x1b]7501;state=" + value + ":app=fixture\x07", end="", flush=True)
 report("working")
-print("\x1b]2;Release checks\x07\x1b[2J\x1b[HRelease checks\n\nRunning integration tests…", flush=True)
+title = sys.argv[2] if len(sys.argv) > 2 else "Release checks"
+print(f"\x1b]2;{title}\x07\x1b[2J\x1b[H{title}\n\nRunning integration tests…", flush=True)
 for line in sys.stdin:
     value = line.strip()
     report(value)
@@ -209,18 +210,47 @@ for line in sys.stdin:
                          focused_pane() == agent)
             assert not any(p["is_floating"] for p in client.terminals())
 
+            split = client.action("new-pane", "--direction", "right").strip()
+            client.until("the second split has keyboard focus", lambda:
+                         f"terminal_{focused_pane()}" == split)
+            client.action("paste", "--pane-id", f"terminal_{agent}", "blocked:kind=question\n")
+            client.until("the visible, nonfocused split has an unresolved blocker", lambda:
+                         any(pane["id"] == agent and pane["attention"]["status"] == "NeedsYou"
+                             and pane["attention"]["seen"] for pane in client.terminals()))
+            client.prefix(b"B")
+            client.until("the visible blocker still appears as Pending", lambda:
+                         "Pending" in view() and "Keep staging" in view())
+            capture("inbox-visible-blocker")
+            client.send(b"\x1b")
+            client.until("dismissal returns to the second split", lambda:
+                         "Attention & notifications" not in view() and f"terminal_{focused_pane()}" == split)
+            client.action("paste", "--pane-id", f"terminal_{agent}", "working\n")
+            client.action("close-pane", "--pane-id", split)
+
             client.prefix(b"b")
             client.until("native inbox is exposed", lambda:
                          "Inbox" in view() or "inbox" in view())
             capture("inbox")
             client.send(b"\x1b")
+            client.prefix(b"c")
+            client.until("open a separate tab for the stale peer fixture", lambda: len(client.tabs()) == 3)
+            stale = focused_pane()
+            stale_pane = f"terminal_{stale}"
+            stale_pid = work / "stale-pid"
+            client.send((shlex.join(["python3", str(program), str(stale_pid), "Abandoned build"]) + "\r").encode())
+            client.until("the stale peer fixture is running", lambda: stale_pid.exists())
             client.action("focus-pane-id", f"terminal_{focused}")
+            client.action("paste", "--pane-id", stale_pane, "blocked:kind=question\n")
+            client.until("the second peer has raised its blocker", lambda:
+                         any(pane["id"] == stale and pane["attention"]["status"] == "NeedsYou"
+                             for pane in client.terminals()))
             client.action("paste", "--pane-id", f"terminal_{agent}", "blocked:kind=question\n")
             client.until("peer question is pending", lambda:
                                 any(pane["id"] == agent
                                     and pane["attention"]["status"] == "NeedsYou"
                                     and not pane["attention"]["seen"]
                                     for pane in client.terminals()))
+            source_client = client
             client = Terminal(shutil.which("zellij"), env, name + "-narrow", columns=80)
             clients.append(client)
             screen = native.ZellijScreen(80, 32)
@@ -233,11 +263,22 @@ for line in sys.stdin:
             client.prefix(b"B")
             client.until("narrow inbox shows the pending item from the other session", lambda:
                          "Attention & notifications" in view()
-                         and "Pending" in view() and "Keep staging" in view())
+                         and "Pending" in view() and "Keep staging" in view()
+                         and f"Session: {name}" in view())
             capture("combined-inbox-peer")
+            source_client.action("close-pane", "--pane-id", stale_pane)
+            client.send(b"Abandoned")
+            client.until("a peer pane that closed during browsing reports unavailable", lambda:
+                         "Pane unavailable" in view())
+            client.send(b"\r")
+            client.until("selecting the closed pane returns to the inbox in the original session", lambda:
+                         "Could not open pane" in view() and "0:Tab #0" in screen.display[0]
+                         and "Attention & notifications" in view())
+            capture("inbox-unavailable")
             client.send(b"Release")
-            client.until("narrow search can still preview the recorded source", lambda:
-                         "Build passed. Ready to deploy." in view())
+            client.until("narrow search keeps the chosen source preview", lambda:
+                         "Version ready" not in view()
+                         and "Keep staging" in view() and f"Session: {name}" in view())
             capture("history-narrow")
             client.send(b"\r")
             client.until("enter visits the pending pane in the other session", lambda:
