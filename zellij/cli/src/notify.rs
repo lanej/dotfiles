@@ -175,6 +175,9 @@ fn show(id: &str) -> Result<()> {
     let rows = read_history()?;
     let result = (|| -> Result<String> {
         let row = rows.iter().find(|r| r.id == id).context("Missing notice")?;
+        if row.pane_id.is_empty() {
+            return Ok(format!("{}\n\n{}", row.title, row.message));
+        }
         validate_source(row)?;
         let content = native(
             &row.session,
@@ -311,33 +314,91 @@ fn history() -> Result<()> {
         args.push("--header=No notifications".into());
     }
     if let Some(id) = fzf(&args, input)? {
-        if let Some(row) = rows.iter().find(|r| r.id == id) {
+        if let Some(row) = rows.iter().find(|r| r.id == id && !r.pane_id.is_empty()) {
             jump(row)?;
         }
     }
     Ok(())
 }
+fn send(args: &[String]) -> Result<()> {
+    let mut target = None;
+    let mut title = "Notification".to_owned();
+    let mut level = "info".to_owned();
+    let mut message = None;
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        if arg == "--" {
+            let value = args.next().context("Expected a message")?;
+            if message.replace(value).is_some() || args.next().is_some() {
+                bail!("Expected one message");
+            }
+            break;
+        }
+        let (option, inline) = arg
+            .split_once('=')
+            .map_or((arg.as_str(), None), |(key, value)| (key, Some(value)));
+        match option {
+            "--session" | "--title" | "--level" => {
+                let value = inline
+                    .or_else(|| args.next().map(String::as_str))
+                    .context("Missing option value")?
+                    .to_owned();
+                match option {
+                    "--session" => target = Some(value),
+                    "--title" => title = value,
+                    _ => level = value,
+                }
+            }
+            _ if arg.starts_with('-') || message.replace(arg).is_some() => {
+                bail!("Expected one message");
+            }
+            _ => {}
+        }
+    }
+
+    let message = message.context("Expected a message")?;
+    let level: Level = serde_json::from_value(json!(level))?;
+    let origin = env::var_os("ZELLIJ").and_then(|_| session().ok());
+    let session = match target {
+        Some(target) if target.is_empty() => bail!("Expected a session name"),
+        Some(target) => target,
+        None => origin
+            .clone()
+            .context("Run inside Zellij or pass --session")?,
+    };
+    let pane = if origin.as_deref() == Some(session.as_str()) {
+        let pane = env::var("ZELLIJ_PANE_ID").unwrap_or_default();
+        pane.strip_prefix("terminal_")
+            .unwrap_or(&pane)
+            .parse::<u64>()
+            .ok()
+            .map(|id| format!("terminal_{id}"))
+            .unwrap_or_default()
+    } else {
+        String::new()
+    };
+
+    status_pipe(
+        &session,
+        "lane-notification",
+        &json!({"id": nonce()?, "time_ms": now_ms(), "session": session,
+                "pane_id": pane, "level": level, "title": title, "message": message}),
+    )?;
+    Ok(())
+}
+
 pub fn main(args: &[String]) -> Result<()> {
     match args {
-        [cmd,payload] if cmd=="record"=>record(payload),
-        [cmd,id] if cmd=="show"=>show(id),
-        [cmd] if cmd=="list"=>{println!("{}",serde_json::to_string(&read_history()?)?);Ok(())},
-        [cmd] if cmd=="history"=>history(),
-        [cmd,rest @ ..] if cmd=="send"=>{
-            let session=session()?;if env::var("ZELLIJ").is_err(){bail!("Run zellij-notify send inside Zellij");}
-            let mut title="Notification".to_owned();let mut level="info".to_owned();let mut message=None;let mut i=0;
-            while i<rest.len(){match rest[i].as_str(){
-                "--title"|"--level"=>{let value=rest.get(i+1).context("Missing option value")?.clone();if rest[i]=="--title"{title=value;}else{level=value;}i+=2;},
-                "--"=>{if rest.len()!=i+2||message.is_some(){bail!("Expected one message");}message=Some(rest[i+1].clone());break;},
-                option if option.starts_with("--title=")=>{title=option[8..].to_owned();i+=1;},
-                option if option.starts_with("--level=")=>{level=option[8..].to_owned();i+=1;},
-                value=>{if value.starts_with('-')||message.is_some(){bail!("Expected one message");}message=Some(value.to_owned());i+=1;},
-            }}
-            let level:Level=serde_json::from_value(json!(level))?;
-            let pane=env::var("ZELLIJ_PANE_ID").unwrap_or_default();let pane=if pane.parse::<u64>().is_ok(){format!("terminal_{pane}")}else{pane};
-            let id=nonce()?;
-            status_pipe(&session,"lane-notification",&json!({"id":id,"time_ms":now_ms(),"session":session,"pane_id":pane,"level":level,"title":title,"message":message.context("Expected a message")?}))?;Ok(())
-        },
-        _=>bail!("Usage: zellij-notify send [--level LEVEL] [--title TITLE] MESSAGE | history | list | record JSON | show ID"),
+        [cmd, payload] if cmd == "record" => record(payload),
+        [cmd, id] if cmd == "show" => show(id),
+        [cmd] if cmd == "list" => {
+            println!("{}", serde_json::to_string(&read_history()?)?);
+            Ok(())
+        }
+        [cmd] if cmd == "history" => history(),
+        [cmd, rest @ ..] if cmd == "send" => send(rest),
+        _ => {
+            bail!("Usage: zellij-notify send [--session SESSION] [--level LEVEL] [--title TITLE] MESSAGE | history | list | record JSON | show ID")
+        }
     }
 }

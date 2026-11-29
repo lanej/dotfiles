@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pyte==0.8.2"]
+# ///
 """Verify notices, inbox and history through the installed Zellij keybindings."""
 import codecs
 import importlib
@@ -172,6 +176,24 @@ for line in sys.stdin:
             client.until("history selection visits the original pane", lambda:
                          focused_pane() == agent)
             assert pid.read_text() == original_pid, "History jump restarted the source process"
+            external = [str(ROOT / "bin/zellij-notify"), "send", "--session", name,
+                        "--level", "error", "--title", "External build", "Report ready"]
+            subprocess.run(external, env=env, check=True, capture_output=True, text=True, timeout=5)
+            client.until("external notification reaches the bar", lambda:
+                         "External build: Report ready" in view().splitlines()[0])
+            client.until("external notification reaches history without a pane", lambda:
+                         any(row["title"] == "External build" and row["pane_id"] == ""
+                             for row in history()))
+            client.prefix(b"B")
+            client.until("external notification previews its message", lambda:
+                         "Notification history" in view()
+                         and any("Report ready" in line[50:] for line in screen.display[2:-1]))
+            capture("external-notification")
+            client.send(b"\r")
+            client.until("opening a source-free notice returns to the same pane", lambda:
+                         focused_pane() == agent)
+            assert not any(p["is_floating"] for p in client.terminals())
+
             client.prefix(b"b")
             client.until("native inbox is exposed", lambda:
                          "Inbox" in view() or "inbox" in view())
@@ -186,11 +208,13 @@ for line in sys.stdin:
             client.grant_status_permissions()
             client.until("narrow bar is ready", lambda: "0:Tab #0" in view() and pending_counts not in screen.display[0])
             client.prefix(b"B")
+            client.until("narrow history opens", lambda: "Notification history" in view())
+            client.send(b"Release")
             client.until("narrow history opens with a full source preview", lambda:
                          "Notification history" in view() and "Build passed. Ready to deploy." in view())
             capture("history-narrow")
             client.send(b"\x1b")
-            print("PASS: installed notices preserve keyboard focus, urgency excludes completions, repeated state is deduplicated, history jumps without restarting the source, and the native inbox opens.")
+            print("PASS: installed notices preserve keyboard focus, urgency excludes completions, repeated state is deduplicated, history jumps without restarting the source, external notices reach the bar and history, and the native inbox opens.")
         finally:
             for session in (name, name + "-narrow"):
                 subprocess.run([client.binary, "kill-session", session], env=env,

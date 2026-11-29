@@ -239,7 +239,7 @@ test-zellij-file-hints: zellij-helpers
 test-zellij-notifications: zellij-helpers
 	@python3 "$(DOTFILES)/scripts/test-zellij-notifications.py"
 test-zellij-notifications-ui: zellij-helpers
-	@python3 "$(DOTFILES)/scripts/test-zellij-notifications-ui.py"
+	@$(UV) run --script "$(DOTFILES)/scripts/test-zellij-notifications-ui.py"
 zellij-status: zellij-helpers
 	@bash "$(MAKE_SCRIPTS)/config.sh" "$@" "$(DOTFILES)" "$(HOME)" "$(UV)" "$(UNAME_S)" "$(ZELLIJ_STATUS_WASM)"
 zellij-config:
