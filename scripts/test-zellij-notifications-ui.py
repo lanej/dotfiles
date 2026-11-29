@@ -240,10 +240,10 @@ for line in sys.stdin:
             client.action("close-pane", "--pane-id", split)
 
             client.prefix(b"b")
-            client.until("native inbox is exposed", lambda:
-                         "Inbox" in view() or "inbox" in view())
+            client.until("native inbox is exposed", lambda: "Inbox (" in view())
             capture("inbox")
             client.send(b"\x1b")
+            client.until("native inbox has closed", lambda: "Inbox (" not in view())
             client.prefix(b"c")
             client.until("open a separate tab for the stale peer fixture", lambda: len(client.tabs()) == 3)
             stale = focused_pane()
