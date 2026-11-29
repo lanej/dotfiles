@@ -507,6 +507,7 @@ fn browse(combined: bool) -> Result<()> {
         "--with-nth=2..".into(),
         "--no-sort".into(),
         "--ansi".into(),
+        fzf_theme()?,
         format!("--prompt={}", glyphs::PROMPT),
         "--bind=ctrl-/:toggle-preview".into(),
         "--preview".into(),

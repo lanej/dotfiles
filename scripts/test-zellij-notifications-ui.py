@@ -34,7 +34,10 @@ def main():
         for path in (home, runtime, temporary):
             path.mkdir(mode=0o700)
         env = {**os.environ, "HOME": str(home), "SHELL": "/bin/sh", "PS1": PROMPT.decode(),
-               "TERM": "xterm-256color", "XDG_CONFIG_HOME": str(home / ".config"),
+               "TERM": "xterm-256color",
+               "DOTFILES_THEME_DIR": str(ROOT / "design-system/generated"),
+               "FZF_DEFAULT_OPTS": "--color=dark,fg:#d8dee9,bg:#2e3440,bg+:#434c5e",
+               "XDG_CONFIG_HOME": str(home / ".config"),
                "XDG_CACHE_HOME": str(work / "cache"), "XDG_DATA_HOME": str(work / "data"),
                "XDG_STATE_HOME": str(work / "state"), "XDG_RUNTIME_DIR": str(runtime),
                "ZELLIJ_SOCKET_DIR": str(runtime),
@@ -42,7 +45,8 @@ def main():
                "PATH": str(home / ".local/bin") + os.pathsep + os.environ["PATH"]}
         workflow.preserve_rust_homes(env)
         for key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID", "ZELLIJ_CONFIG_DIR",
-                    "ZELLIJ_CONFIG_FILE", "TMUX", "TMUX_PANE", "ENV", "BASH_ENV", "NO_COLOR"):
+                    "ZELLIJ_CONFIG_FILE", "TMUX", "TMUX_PANE", "ENV", "BASH_ENV", "NO_COLOR",
+                    "FZF_DEFAULT_OPTS_FILE"):
             env.pop(key, None)
         subprocess.run(["make", "--no-print-directory", "zellij-status", "zellij"],
                        cwd=ROOT, env=env, check=True, capture_output=True, text=True)
@@ -151,6 +155,11 @@ for line in sys.stdin:
             release_rows = [line.split("│", 1)[0] for line in combined.splitlines()
                             if "Release checks" in line.split("│", 1)[0]]
             assert len(release_rows) == 1 and "Pending" in release_rows[0], combined
+            for text, expected in (("Version ready", "surface"), ("Pending", "selection.bg"),
+                                   ("Keep staging", "surface")):
+                y, line = next((y, line) for y, line in enumerate(screen.display) if text in line)
+                cell = screen.buffer[y][line.index(text)]
+                assert cell.bg == roles[expected], (text, cell.bg, roles[expected])
             capture("combined-inbox")
             client.drain(0.6)
             client.send(b"\x1b")

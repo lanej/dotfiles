@@ -7,8 +7,8 @@ use ipc::contract::{
 };
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
+use std::env;
 use std::time::{Duration, Instant};
-use std::{env, fs, path::PathBuf};
 
 pub(crate) struct PickerSession(Session);
 
@@ -225,11 +225,6 @@ pub(crate) fn session_names() -> Result<Vec<String>> {
     Ok(names)
 }
 fn choose(rows: Vec<String>, heading: &str, preview: Option<&str>) -> Result<Option<String>> {
-    let theme = env::var_os("DOTFILES_THEME_DIR")
-        .map(PathBuf::from)
-        .unwrap_or(root()?.join("design-system/generated"));
-    let colors = fs::read_to_string(theme.join("fzf.txt"))
-        .context("Cannot read picker theme; run make theme-generate")?;
     let mut args = vec![
         "--height=100%".into(),
         "--reverse".into(),
@@ -237,7 +232,7 @@ fn choose(rows: Vec<String>, heading: &str, preview: Option<&str>) -> Result<Opt
         "--delimiter=\t".into(),
         "--with-nth=2..".into(),
         format!("--header={heading}"),
-        colors.trim().into(),
+        fzf_theme()?,
     ];
     if let Some(preview) = preview {
         args.push(format!(
