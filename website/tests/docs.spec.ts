@@ -74,7 +74,7 @@ test('browse Zellij features and use the mobile keybinding map', async ({ page }
   const main = page.locator('main');
   await main.getByRole('link', { name: 'Notifications and history', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Notifications and history', exact: true })).toBeVisible();
-  const image = page.getByRole('img', { name: 'Notification history beside the source pane’s current contents' });
+  const image = page.getByRole('img', { name: /^The combined inbox shows a pending question/ });
   await image.scrollIntoViewIfNeeded();
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await page.setViewportSize({ width: 390, height: 844 });
