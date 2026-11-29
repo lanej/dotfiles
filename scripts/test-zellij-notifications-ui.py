@@ -146,6 +146,9 @@ for line in sys.stdin:
             client.until("script notifications enter the same journal", lambda:
                          any(row["title"] == "Deploy" and row["message"] == "Version ready"
                              for row in history()))
+            client.action("paste", "--pane-id", f"terminal_{agent}", "blocked:kind=question\n")
+            client.until("the source repeats the same pending question", lambda:
+                         client.action("dump-screen", "--pane-id", f"terminal_{agent}").count("Keep staging") >= 2)
             client.prefix(b"B")
             client.until("pending question and script notice share the inbox", lambda:
                          "Pending" in view() and "Version ready" in view()
