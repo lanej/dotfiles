@@ -353,9 +353,7 @@ fn preview(path: &str, index: &str) -> Result<()> {
         .context("Missing inbox item")
         .and_then(|entry| {
             let mut content = entry.preview()?;
-            if entry.notice.pane_id.is_empty() {
-                content.push_str("\n\nEnter closes the inbox");
-            } else if entry.live_identity.is_some()
+            if entry.live_identity.is_some()
                 && session().as_deref().ok() != Some(entry.notice.session.as_str())
             {
                 let name = clean(&entry.notice.session, 256);
@@ -533,7 +531,6 @@ fn browse(combined: bool) -> Result<()> {
         (true, false, _) => Some("Notification history could not be loaded"),
         (true, true, true) if combined => Some("No attention or notifications"),
         (true, true, true) => Some("No notifications"),
-        _ if combined => Some("Enter visit pane · Ctrl-/ preview · Esc"),
         _ => None,
     };
     let mut header = header.map(str::to_owned);
