@@ -47,7 +47,7 @@ Notification and title files retain their existing formats. Automatic title owne
 
 The [status plugin](../zellij/status/src/main.rs) renders the top bar, observes native attention, and coordinates client-specific helpers. Its background receiver routes paste and attention bindings to the invoking client. The [navigation plugin](../zellij/navigation/README.md) owns bare pane-navigation keys. The [command-prompt plugin](../zellij/command-prompt/README.md) owns private prompt, command-history, and new-session routing.
 
-Native Zellij owns current attention, including detached sessions. The [notification helper](../bin/zellij-notify) owns bounded history and reads source viewports only after validating their server and pane-process identities; it checks again before displaying a captured viewport. Its history is not an event-time screen recording and cannot reconstruct all intermediate transitions while every source client is detached.
+Native Zellij owns current attention, including detached sessions. The [notification helper](../bin/zellij-notify) combines a snapshot of pending attention with bounded history. Previews validate the live server before and after viewport capture. Recorded notices also validate the originating pane process. History stores event text and can miss intermediate transitions while every source client is detached.
 
 The [clipboard helper](../bin/zellij-clipboard) keeps the Neovim session buffer separate from terminal clipboard writes. OSC 52 copying has no terminal acceptance acknowledgement. Local buffer checks do not establish acceptance by a particular terminal or SSH transport.
 

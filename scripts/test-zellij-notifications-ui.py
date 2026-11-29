@@ -107,10 +107,10 @@ for line in sys.stdin:
             client.until("notification bar ready", lambda: "0:Tab #0" in view() and pending_counts not in screen.display[0])
             client.prefix(b"B")
             client.until("empty history remains readable", lambda:
-                         "No notifications" in view() and selection in view())
+                         "No attention or notifications" in view() and selection in view())
             capture("empty-history")
             client.send(b"\x1b")
-            client.until("empty history closes", lambda: "Notification history" not in view())
+            client.until("empty history closes", lambda: "Attention & notifications" not in view())
             agent = client.terminals()[0]["id"]
             pid = work / "agent-pid"
             client.send((shlex.join(["python3", str(program), str(pid)]) + "\r").encode())
@@ -141,6 +141,21 @@ for line in sys.stdin:
             client.until("script notifications enter the same journal", lambda:
                          any(row["title"] == "Deploy" and row["message"] == "Version ready"
                              for row in history()))
+            client.prefix(b"B")
+            client.until("pending question and script notice share the inbox", lambda:
+                         "Pending" in view() and "Version ready" in view()
+                         and "Keep staging" in view())
+            pane = next(p for p in client.terminals() if p["is_floating"])
+            combined = client.action("dump-screen", "--pane-id", f"terminal_{pane['id']}")
+            release_rows = [line.split("│", 1)[0] for line in combined.splitlines()
+                            if "Release checks" in line.split("│", 1)[0]]
+            assert len(release_rows) == 1 and "Pending" in release_rows[0], combined
+            capture("combined-inbox")
+            client.drain(0.6)
+            client.send(b"\x1b")
+            client.until("closing the preview preserves the pending count and original focus", lambda:
+                         "Attention & notifications" not in view()
+                         and attention in screen.display[0] and focused_pane() == focused)
             client.action("paste", "--pane-id", f"terminal_{agent}", "done\n")
             client.until("completion is separate from urgency", lambda: completed in view().splitlines()[0] and attention not in screen.display[0])
             client.until("completion retained in history", lambda:
@@ -151,7 +166,7 @@ for line in sys.stdin:
             assert len(history()) == before, "Same state produced duplicate history"
             client.prefix(b"B")
             client.until("history opens through its real key", lambda:
-                         "Notification history" in view() and "Build passed. Ready to deploy." in view())
+                         "Attention & notifications" in view() and "Build passed. Ready to deploy." in view())
             picker = next(p for p in client.terminals() if p["is_floating"])
             picker_screen = client.action("dump-screen", "--pane-id", f"terminal_{picker['id']}")
             for row in history():
@@ -186,7 +201,7 @@ for line in sys.stdin:
                              for row in history()))
             client.prefix(b"B")
             client.until("external notification previews its message", lambda:
-                         "Notification history" in view()
+                         "Attention & notifications" in view()
                          and any("Report ready" in line[50:] for line in screen.display[2:-1]))
             capture("external-notification")
             client.send(b"\r")
@@ -199,6 +214,13 @@ for line in sys.stdin:
                          "Inbox" in view() or "inbox" in view())
             capture("inbox")
             client.send(b"\x1b")
+            client.action("focus-pane-id", f"terminal_{focused}")
+            client.action("paste", "--pane-id", f"terminal_{agent}", "blocked:kind=question\n")
+            client.until("peer question is pending", lambda:
+                                any(pane["id"] == agent
+                                    and pane["attention"]["status"] == "NeedsYou"
+                                    and not pane["attention"]["seen"]
+                                    for pane in client.terminals()))
             client = Terminal(shutil.which("zellij"), env, name + "-narrow", columns=80)
             clients.append(client)
             screen = native.ZellijScreen(80, 32)
@@ -207,14 +229,23 @@ for line in sys.stdin:
             offset = 0
             client.grant_status_permissions()
             client.until("narrow bar is ready", lambda: "0:Tab #0" in view() and pending_counts not in screen.display[0])
+            client.settle_ordinary_navigation()
             client.prefix(b"B")
-            client.until("narrow history opens", lambda: "Notification history" in view())
+            client.until("narrow inbox shows the pending item from the other session", lambda:
+                         "Attention & notifications" in view()
+                         and "Pending" in view() and "Keep staging" in view())
+            capture("combined-inbox-peer")
             client.send(b"Release")
-            client.until("narrow history opens with a full source preview", lambda:
-                         "Notification history" in view() and "Build passed. Ready to deploy." in view())
+            client.until("narrow search can still preview the recorded source", lambda:
+                         "Build passed. Ready to deploy." in view())
             capture("history-narrow")
-            client.send(b"\x1b")
-            print("PASS: installed notices preserve keyboard focus, urgency excludes completions, repeated state is deduplicated, history jumps without restarting the source, external notices reach the bar and history, and the native inbox opens.")
+            client.send(b"\r")
+            client.until("enter visits the pending pane in the other session", lambda:
+                         "Attention & notifications" not in view()
+                         and "0:Release checks" in screen.display[0]
+                         and "Keep staging" in view())
+            assert pid.read_text() == original_pid, "Peer inbox jump restarted the source process"
+            print("PASS: installed notices preserve keyboard focus, urgency excludes completions, repeated state is deduplicated, history jumps without restarting the source, the inbox combines pending items with script notices, and peer attention previews work.")
         finally:
             for session in (name, name + "-narrow"):
                 subprocess.run([client.binary, "kill-session", session], env=env,

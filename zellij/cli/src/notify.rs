@@ -1,4 +1,4 @@
-use crate::util::*;
+use crate::{context::Session, picker, util::*};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 const LIMIT: usize = 500;
 const MAX_BYTES: u64 = 2 * 1024 * 1024;
+const ATTENTION_TIMEOUT: Duration = Duration::from_secs(2);
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum Level {
@@ -47,6 +48,101 @@ struct Notice {
     #[serde(default)]
     pane_pid: Option<u64>,
 }
+#[derive(Deserialize, Serialize)]
+struct InboxEntry {
+    notice: Notice,
+    live_identity: Option<Value>,
+}
+
+fn pending_entry(session: &str, identity: &Value, pane: &Value) -> Option<InboxEntry> {
+    let attention = &pane["attention"];
+    if flag(pane, "is_plugin")
+        || flag(pane, "is_suppressed")
+        || flag(attention, "seen")
+        || !attention["muted"].is_null()
+    {
+        return None;
+    }
+    let (status, level) = match attention["status"].as_str()? {
+        "NeedsYou" => ("needs_you", Level::Warn),
+        "Failed" => ("failed", Level::Error),
+        "Done" => ("done", Level::Success),
+        "Quiet" => ("quiet", Level::Info),
+        "NewOutput" => ("new_output", Level::Info),
+        _ => return None,
+    };
+    let pane_id = format!("terminal_{}", u32::try_from(pane["id"].as_u64()?).ok()?);
+    let time_ms = attention["since_ms"].as_u64()?;
+    let detail = &attention["detail"];
+    let title = detail["title"]
+        .as_str()
+        .or_else(|| pane["title"].as_str())
+        .and_then(lane_zellij_protocol::titles::pane_label)
+        .unwrap_or_else(|| {
+            pane["tab_name"]
+                .as_str()
+                .unwrap_or("Pane activity")
+                .to_owned()
+        });
+    Some(InboxEntry {
+        notice: Notice {
+            // The journal's automatic IDs prefix this key with the server PID.
+            id: format!("{session}:{pane_id}:{status}:{time_ms}"),
+            session: session.to_owned(),
+            pane_id,
+            title: clean(&title, 120),
+            message: clean(
+                detail["body"]
+                    .as_str()
+                    .or_else(|| attention["text"].as_str())
+                    .unwrap_or_default(),
+                512,
+            ),
+            level,
+            time_ms,
+            server_pid: None,
+            pane_pid: None,
+        },
+        live_identity: Some(identity.clone()),
+    })
+}
+
+fn pending_entries(origin: &str) -> (Vec<InboxEntry>, bool) {
+    let mut sessions = vec![origin.to_owned()];
+    let mut complete = true;
+    match picker::session_names() {
+        Ok(names) => sessions.extend(names.into_iter().filter(|name| name != origin)),
+        Err(_) => complete = false,
+    }
+    let deadline = Instant::now() + ATTENTION_TIMEOUT;
+    let mut entries = Vec::new();
+    for name in sessions {
+        if Instant::now() >= deadline {
+            complete = false;
+            break;
+        }
+        let rows = picker::PickerSession::resolve(&name).and_then(|target| {
+            let panes = target.panes_until(
+                false,
+                deadline.min(Instant::now() + Duration::from_millis(500)),
+            )?;
+            Ok(panes
+                .iter()
+                .filter_map(|pane| pending_entry(&name, target.identity(), pane))
+                .collect::<Vec<_>>())
+        });
+        match rows {
+            Ok(rows) => entries.extend(rows),
+            Err(_) => complete = false,
+        }
+    }
+    entries.sort_by_key(|entry| {
+        let urgent = matches!(entry.notice.level, Level::Warn | Level::Error);
+        std::cmp::Reverse((urgent, entry.notice.time_ms))
+    });
+    (entries, complete)
+}
+
 fn state_dir() -> Result<PathBuf> {
     Ok(env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
@@ -171,30 +267,69 @@ fn validate_source(row: &Notice) -> Result<()> {
     }
     Ok(())
 }
-fn show(id: &str) -> Result<()> {
-    let rows = read_history()?;
-    let result = (|| -> Result<String> {
-        let row = rows.iter().find(|r| r.id == id).context("Missing notice")?;
+impl InboxEntry {
+    fn validate_source(&self) -> Result<()> {
+        let Some(identity) = &self.live_identity else {
+            return validate_source(&self.notice);
+        };
+        let session = Session::resolve(&self.notice.session)?;
+        anyhow::ensure!(
+            session.identity == *identity,
+            "The source session changed; reopen the inbox"
+        );
+        Ok(())
+    }
+
+    fn preview(&self) -> Result<String> {
+        let row = &self.notice;
         if row.pane_id.is_empty() {
             return Ok(format!("{}\n\n{}", row.title, row.message));
         }
-        validate_source(row)?;
+        self.validate_source()?;
         let content = native(
             &row.session,
             &["action", "dump-screen", "--ansi", "--pane-id", &row.pane_id],
         )?;
-        validate_source(row)?;
+        self.validate_source()?;
         Ok(content)
-    })();
+    }
+}
+
+fn print_preview(result: Result<String>) {
     println!(
         "{}",
         result.as_deref().unwrap_or("Pane unavailable").trim_end()
     );
+}
+
+fn show(id: &str) -> Result<()> {
+    let row = read_history()?.into_iter().find(|row| row.id == id);
+    print_preview(row.context("Missing notice").and_then(|notice| {
+        InboxEntry {
+            notice,
+            live_identity: None,
+        }
+        .preview()
+    }));
     Ok(())
 }
-fn jump(row: &Notice) -> Result<()> {
+
+fn preview(path: &str, index: &str) -> Result<()> {
+    let entries: Vec<InboxEntry> = serde_json::from_reader(fs::File::open(path)?)?;
+    let index = index.parse::<usize>()?;
+    print_preview(
+        entries
+            .get(index)
+            .context("Missing inbox item")
+            .and_then(InboxEntry::preview),
+    );
+    Ok(())
+}
+
+fn jump(entry: &InboxEntry) -> Result<()> {
     let origin = session()?;
-    validate_source(row)?;
+    entry.validate_source()?;
+    let row = &entry.notice;
     if row.session == origin {
         native(&origin, &["action", "focus-pane-id", &row.pane_id])?;
     } else {
@@ -233,9 +368,34 @@ fn stamp(ms: u64, format: &str) -> String {
         String::from_utf8_lossy(&out[..n]).into_owned()
     }
 }
-fn history() -> Result<()> {
-    let mut rows = read_history()?;
-    rows.reverse();
+fn browse(combined: bool) -> Result<()> {
+    let origin = combined.then(session).transpose()?;
+    let (mut history, history_ready) = match read_history() {
+        Ok(rows) => (rows, true),
+        Err(_) if combined => (Vec::new(), false),
+        Err(error) => return Err(error),
+    };
+    history.reverse();
+    let (mut entries, attention_ready) = origin
+        .as_deref()
+        .map(pending_entries)
+        .unwrap_or((Vec::new(), true));
+    let pending_ids: HashSet<_> = entries
+        .iter()
+        .map(|entry| entry.notice.id.as_str())
+        .collect();
+    history.retain(|row| {
+        !row.id.split_once(':').is_some_and(|(server, key)| {
+            row.server_pid
+                .is_some_and(|pid| server.parse::<u64>() == Ok(pid))
+                && pending_ids.contains(key)
+        })
+    });
+    entries.extend(history.into_iter().map(|notice| InboxEntry {
+        notice,
+        live_identity: None,
+    }));
+    let rows: Vec<_> = entries.iter().map(|entry| &entry.notice).collect();
     let dates: HashSet<_> = rows.iter().map(|r| stamp(r.time_ms, "%Y-%m-%d")).collect();
     let times: HashSet<_> = rows.iter().map(|r| stamp(r.time_ms, "%H:%M")).collect();
     let years: HashSet<_> = rows.iter().map(|r| stamp(r.time_ms, "%Y")).collect();
@@ -252,7 +412,8 @@ fn history() -> Result<()> {
     };
     let generated = regex::Regex::new(r"^(?:Pane #[0-9]+|(?:terminal|plugin)_[0-9]+)$")?;
     let mut input = String::new();
-    for row in &rows {
+    for (index, entry) in entries.iter().enumerate() {
+        let row = &entry.notice;
         let time = stamp(row.time_ms, format);
         let prefix = if time.is_empty() {
             String::new()
@@ -280,9 +441,19 @@ fn history() -> Result<()> {
         } else {
             format!("{title} — {message}")
         };
+        let pending = if entry.live_identity.is_some() {
+            "Pending  "
+        } else {
+            ""
+        };
+        let source =
+            if entry.live_identity.is_some() && origin.as_deref() != Some(row.session.as_str()) {
+                format!("  ·  {}", clean(&row.session, 80))
+            } else {
+                String::new()
+            };
         input += &format!(
-            "{}\t{prefix}\x1b[38;2;{color}m{glyph}\x1b[0m{}\n",
-            row.id,
+            "{index}\t{pending}{prefix}\x1b[38;2;{color}m{glyph}\x1b[0m{}{source}\n",
             if summary.is_empty() {
                 String::new()
             } else {
@@ -290,6 +461,8 @@ fn history() -> Result<()> {
             }
         );
     }
+    let snapshot = tempfile::NamedTempFile::new()?;
+    serde_json::to_writer(snapshot.as_file(), &entries)?;
     let mut args = vec![
         "--height=100%".into(),
         "--layout=reverse".into(),
@@ -300,7 +473,11 @@ fn history() -> Result<()> {
         format!("--prompt={}", glyphs::PROMPT),
         "--bind=ctrl-/:toggle-preview".into(),
         "--preview".into(),
-        format!("{} show {{1}}", helper_command("notify")?),
+        format!(
+            "{} preview {} {{1}}",
+            helper_command("notify")?,
+            quote(&snapshot.path().to_string_lossy())
+        ),
         format!(
             "--preview-window={}",
             if rows.is_empty() {
@@ -310,12 +487,25 @@ fn history() -> Result<()> {
             }
         ),
     ];
-    if rows.is_empty() {
-        args.push("--header=No notifications".into());
+    let header = match (attention_ready, history_ready, rows.is_empty()) {
+        (false, false, _) => {
+            Some("Some live attention and notification history could not be loaded")
+        }
+        (false, true, _) => Some("Some live attention could not be loaded"),
+        (true, false, _) => Some("Notification history could not be loaded"),
+        (true, true, true) if combined => Some("No attention or notifications"),
+        (true, true, true) => Some("No notifications"),
+        _ => None,
+    };
+    if let Some(header) = header {
+        args.push(format!("--header={header}"));
     }
-    if let Some(id) = fzf(&args, input)? {
-        if let Some(row) = rows.iter().find(|r| r.id == id && !r.pane_id.is_empty()) {
-            jump(row)?;
+    if let Some(index) = fzf(&args, input)?.and_then(|index| index.parse::<usize>().ok()) {
+        if let Some(entry) = entries
+            .get(index)
+            .filter(|entry| !entry.notice.pane_id.is_empty())
+        {
+            jump(entry)?;
         }
     }
     Ok(())
@@ -395,10 +585,12 @@ pub fn main(args: &[String]) -> Result<()> {
             println!("{}", serde_json::to_string(&read_history()?)?);
             Ok(())
         }
-        [cmd] if cmd == "history" => history(),
+        [cmd, path, index] if cmd == "preview" => preview(path, index),
+        [cmd] if cmd == "history" => browse(false),
+        [cmd] if cmd == "inbox" => browse(true),
         [cmd, rest @ ..] if cmd == "send" => send(rest),
         _ => {
-            bail!("Usage: zellij-notify send [--session SESSION] [--level LEVEL] [--title TITLE] MESSAGE | history | list | record JSON | show ID")
+            bail!("Usage: zellij-notify send [--session SESSION] [--level LEVEL] [--title TITLE] MESSAGE | inbox | history | list | record JSON | show ID")
         }
     }
 }

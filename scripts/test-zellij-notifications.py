@@ -71,6 +71,7 @@ else:
         path = self.directory / "dotfiles/zellij/notifications.json"
         path.unlink(missing_ok=True)
         self.record(rows)
+        (self.directory / "selected").unlink(missing_ok=True)
         self.run_tool("history")
         return (self.directory / "choices").read_text()
 
@@ -154,7 +155,7 @@ else:
     def test_jump_refuses_stale_pane_and_preserves_literal_session_names(self):
         row = event(1, session="--a session's name")
         self.record([row])
-        (self.directory / "selected").write_text("1")
+        (self.directory / "selected").write_text("0")
         self.replies(["stale\n"])
         result = self.run_tool("history", check=False)
         self.assertNotEqual(result.returncode, 0)
@@ -165,7 +166,7 @@ else:
         self.assertEqual(self.calls()[-1], ["--session=origin", "action", "switch-session",
                                           "--pane-id", "terminal_3", "--", row["session"]])
         self.picker_text([event(2, session="origin")])
-        (self.directory / "selected").write_text("2")
+        (self.directory / "selected").write_text("0")
         self.replies(["valid\n", ""])
         self.run_tool("history")
         self.assertEqual(self.calls()[-1], ["--session=origin", "action", "focus-pane-id", "terminal_3"])

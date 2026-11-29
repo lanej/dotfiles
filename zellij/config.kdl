@@ -109,10 +109,10 @@ keybinds clear-defaults=true {
         }
         bind "b" { SwitchToMode "Locked"; ToggleSessionCard; }
         bind "B" {
-            Run "zellij-notify" "history" {
+            Run "zellij-notify" "inbox" {
                 floating true
                 close_on_exit true
-                name "Notification history"
+                name "Attention & notifications"
                 width "90%"
                 height "90%"
             }

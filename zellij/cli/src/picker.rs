@@ -17,6 +17,10 @@ impl PickerSession {
         Ok(Self(Session::resolve(session)?))
     }
 
+    pub(crate) fn identity(&self) -> &Value {
+        &self.0.identity
+    }
+
     fn client(&self, deadline: Instant) -> Result<ipc::Client<'_>> {
         self.0.validate(&self.0.session)?;
         let terminal_id = if env::var("ZELLIJ_SESSION_NAME").as_deref() == Ok(&self.0.session) {
@@ -58,7 +62,7 @@ impl PickerSession {
         self.panes_until(all, Instant::now() + Duration::from_secs(5))
     }
 
-    fn panes_until(&self, all: bool, deadline: Instant) -> Result<Vec<Value>> {
+    pub(crate) fn panes_until(&self, all: bool, deadline: Instant) -> Result<Vec<Value>> {
         Ok(serde_json::from_str(&self.action_until(
             ActionType::ListPanes(ListPanesAction {
                 output_json: true,
@@ -194,7 +198,7 @@ pub fn display_tab(tab: &Value, panes: &[Value]) -> Result<String> {
         })
         .collect())
 }
-fn session_names() -> Result<Vec<String>> {
+pub(crate) fn session_names() -> Result<Vec<String>> {
     let output = run(
         "zellij",
         &["list-sessions", "--no-formatting"],
