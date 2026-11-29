@@ -5,19 +5,15 @@ description: "Review recorded events and preview the pane that produced them."
 
 Background questions, failures, and completions appear briefly in the top bar as colored notices. They leave keyboard focus in your application. Progress stays quiet, and a success does not replace a question or failure that is still being shown.
 
-## Open history
+## Open attention and notifications
 
-Press **Ctrl-f B**. Type to search titles or messages, and move through the recorded events. The selected entry previews its source pane's **current contents**, including terminal colors. It is not a saved screenshot of the event.
+Press **Ctrl-f B** for one searchable view. Pending pane activity from running local sessions appears first, followed by script notifications and recorded events. A pending event with a matching history entry appears once. The recorded entry remains after its attention clears. Reopen the view to refresh pending activity. History keeps up to 500 events.
 
-**Enter** visits a source that is still available. **Esc** closes history. **Ctrl-/** hides or restores the preview, which moves below the list in narrow windows. A closed or replaced source shows **Pane unavailable**.
+Select an item to preview its source pane’s current contents. Previewing or closing the view leaves pane attention pending. **Enter** visits the source, **Esc** closes the view, and **Ctrl-/** toggles the preview. A notice sent without a source pane shows its full message, and **Enter** closes the inbox. Closed or replaced panes show **Pane unavailable**. If you select a pane that just closed, the inbox reopens with an explanation and the remaining choices.
 
-![Notification history beside the source pane's current contents](../images/zellij-notification-history.png)
+![The combined inbox shows a pending question and a script notification beside the selected pane preview](../images/zellij-notification-history.png)
 
-Colored glyphs distinguish information, completed tasks, requests, and failures. Identifiers and generated labels stay hidden. Dates appear only across different days; identical times are omitted.
-
-## Current attention or past events?
-
-**Ctrl-f b** opens the current [inbox](attention.mdx). **Ctrl-f B** opens recorded history, including events whose attention has already cleared. History keeps up to 500 events. Events while every view of their source session is detached may be missing, even though the inbox still tracks current attention.
+**Ctrl-f b** opens the [native session card](attention.mdx) for dismissing, muting, and watching panes.
 
 ## Send a notification
 
@@ -28,4 +24,10 @@ zellij-notify send --level warn --title Tests 'Integration tests need attention'
 zellij-notify send --level success --title Build 'Release build passed'
 ```
 
-Available levels are `info`, `success`, `warn`, and `error`. Script messages appear in the bar and history; they do not create an unresolved inbox item. This feature needs the modern configuration.
+From outside Zellij, name the running session that should receive the notice:
+
+```sh
+zellij-notify send --session main --level error --title Backup 'Backup failed'
+```
+
+Available levels are `info`, `success`, `warn`, and `error`. Script messages appear in the bar and the combined view. This feature needs the modern configuration.

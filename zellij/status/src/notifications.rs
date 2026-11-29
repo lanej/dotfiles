@@ -65,20 +65,27 @@ impl Notifications {
             let state = &item.item.attention;
             let status = state.effective_status();
             let key = (item.session.clone(), item.item.pane_id);
-            let title = clean(
-                state
-                    .detail
-                    .title
-                    .as_deref()
-                    .unwrap_or(&item.item.pane_title),
-                120,
-            );
-            let body = clean(state.detail.body.as_deref().unwrap_or(&state.text), 512);
-            // OSC 7501 refreshes updated_ms even when the report is identical.
-            // A timestamp change or progress update is not a new notification.
+            let title = state
+                .detail
+                .title
+                .as_deref()
+                .unwrap_or(&item.item.pane_title);
+            let body = state.detail.body.as_deref().unwrap_or(&state.text);
+            // The journal truncates display text only after comparing event content.
+            // Repeated reports and progress can refresh timestamps without a new event.
             let version = (
                 status,
-                format!("{:?}", (state.source, state.detail.kind, &title, &body)),
+                format!(
+                    "{:?}",
+                    (
+                        state.source,
+                        state.detail.kind,
+                        &state.detail.title,
+                        &state.detail.body,
+                        title,
+                        body
+                    )
+                ),
             );
             next.insert(key.clone(), version.clone());
             if self.previous.get(&key) == Some(&version) {
@@ -87,6 +94,8 @@ impl Notifications {
             let Some((severity, glyph)) = level(status) else {
                 continue;
             };
+            let title = clean(title, 120);
+            let body = clean(body, 512);
             // Cached snapshots can arrive before permissions are ready. A
             // first observed snapshot may still contain a genuinely new
             // event; its timestamp, not arrival order, decides freshness.
@@ -325,6 +334,36 @@ mod tests {
         global.items[0].item.attention.since_ms += 100;
         notices.observe(&global, 1, None, true, false);
         assert_eq!(notices.notice.as_ref().unwrap().2, deadline);
+    }
+
+    #[test]
+    fn content_changes_beyond_the_display_limit_are_still_events() {
+        let mut notices = Notifications::default();
+        let mut attention = GlobalAttention::default();
+        attention.items.push(GlobalAttentionItem {
+            session: "main".into(),
+            is_current: true,
+            item: AttentionItem {
+                pane_id: PaneId::Terminal(1),
+                tab_id: 0,
+                tab_name: "work".into(),
+                pane_title: "Tests".into(),
+                attention: PaneAttention {
+                    status: AttentionStatus::NeedsYou,
+                    since_ms: notices.started_ms + 1,
+                    ..Default::default()
+                },
+            },
+        });
+        attention.items[0].item.attention.detail.body = Some(format!("{}a", "x".repeat(512)));
+        notices.observe(&attention, 1, None, true, false);
+        notices.notice = None;
+        attention.items[0].item.attention.detail.body = Some(format!("{}b", "x".repeat(512)));
+        notices.observe(&attention, 1, None, true, false);
+        assert!(
+            notices.notice().is_some(),
+            "the changed body should produce a notice"
+        );
     }
 
     #[test]

@@ -243,6 +243,16 @@ pub fn legacy() -> bool {
         .and_then(|h| h.join(".config/zellij/config.kdl").canonicalize().ok())
         .is_some_and(|p| p.file_name().is_some_and(|n| n == "config-legacy.kdl"))
 }
+pub fn fzf_theme() -> Result<String> {
+    let theme = match env::var_os("DOTFILES_THEME_DIR") {
+        Some(directory) => PathBuf::from(directory),
+        None => root()?.join("design-system/generated"),
+    };
+    let option = fs::read_to_string(theme.join("fzf.txt"))
+        .context("Cannot read picker theme; run make theme-generate")?;
+    Ok(option.trim().to_owned())
+}
+
 pub fn fzf(args: &[String], input: String) -> Result<Option<String>> {
     let mut child = Command::new("fzf")
         .args(args)
