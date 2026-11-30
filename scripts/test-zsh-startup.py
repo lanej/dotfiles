@@ -28,11 +28,15 @@ def test_transient_prompt(temporary, env, executables):
     git = shutil.which("git")
     git_gate = temporary / "hold-prompt-git"
     git_gate.touch()
+    git_scans = temporary / "prompt-git-scans"
+    git_scans.touch()
     git_command = executables / "git"
     git_command.write_text(
         "#!/bin/sh\n"
         f"gate={shlex.quote(str(git_gate))}\n"
+        f"scans={shlex.quote(str(git_scans))}\n"
         'if [ "$1 $2" = "--no-optional-locks status" ]; then\n'
+        '    printf "%s\\n" "$PWD" >> "$scans"\n'
         '    while [ -e "$gate" ]; do /bin/sleep 0.02; done\n'
         "fi\n"
         f'exec {shlex.quote(git)} "$@"\n'
@@ -228,6 +232,28 @@ def test_transient_prompt(temporary, env, executables):
         refresh_git(" other 1K+")
         git_run("add", "bulk", cwd=other)
         refresh_git(" other 1K+ +")
+
+        scans_before_burst = len(git_scans.read_text().splitlines())
+        (other / "new.md").touch()
+        git_gate.touch()
+        for _ in range(3):
+            os.write(terminal, b"true\r")
+            ready = read_until()
+            assert " other 1K+ +".encode() in escape.sub(b"", ready), ready
+        git_gate.unlink()
+        read_until(" other 1K+ + 1".encode(), plain=True)
+        scans = git_scans.read_text().splitlines()
+        assert scans[scans_before_burst:] == [str(other)], scans[scans_before_burst:]
+
+        os.write(terminal, b"GIT_DIR=''\r")
+        unexported = read_until()
+        assert " other".encode() in escape.sub(b"", unexported), unexported
+        os.write(terminal, b"export GIT_DIR\r")
+        override = read_until()
+        assert " other".encode() not in escape.sub(b"", override), override
+        (other / "newer.md").touch()
+        os.write(terminal, b"unset GIT_DIR\r")
+        read_until(" other 1K+ + 2".encode(), output=read_until(), plain=True)
     finally:
         git_gate.unlink(missing_ok=True)
         os.close(terminal)
@@ -366,7 +392,7 @@ zzz
               "Ctrl-B updates automatic tmux titles after Vim and preserves manual names and cancellation "
               "(controlled tmux and ZLE boundaries); native Zsh collapses accepted prompts, shows failures, "
               "and refreshes Git status and operation labels without blocking input or showing results "
-              "from the previous directory.")
+              "from the previous directory. A burst of commands keeps cached counts and triggers one refresh.")
 
 
 if __name__ == "__main__":

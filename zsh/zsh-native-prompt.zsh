@@ -14,7 +14,14 @@ unset prompt_theme_dir
 typeset -g _dotfiles_prompt_context='' _dotfiles_prompt_color='' _dotfiles_prompt_character='$'
 typeset -g _dotfiles_prompt_ssh_prefix=''
 typeset -g _dotfiles_prompt_git_segment='' _dotfiles_prompt_git_pwd=''
+typeset -g _dotfiles_prompt_git_key='' _dotfiles_prompt_git_scan_key=''
+typeset -g _dotfiles_prompt_git_cache_key='' _dotfiles_prompt_git_cache=''
 typeset -gi _dotfiles_prompt_generation=0 _dotfiles_prompt_git_generation=0 _dotfiles_prompt_git_fd=-1
+typeset -gi _dotfiles_prompt_git_waiting=0 _dotfiles_prompt_git_cooldown_centiseconds=0
+typeset -gF _dotfiles_prompt_git_started_at=0
+if zmodload zsh/datetime zsh/zselect 2>/dev/null; then
+	_dotfiles_prompt_git_cooldown_centiseconds=100
+fi
 typeset -g _dotfiles_prompt_full='${_dotfiles_prompt_ssh_prefix}%-1<…<${_dotfiles_prompt_context}${_dotfiles_prompt_git_segment}%<<
 ${_dotfiles_prompt_color}%B${_dotfiles_prompt_character}%b%f '
 
@@ -120,16 +127,29 @@ _dotfiles_prompt_chevrons() {
 
 _dotfiles_prompt_start_git() {
 	(( _dotfiles_prompt_git_fd < 0 )) || return 0
-	_dotfiles_prompt_git_generation=$_dotfiles_prompt_generation
-	_dotfiles_prompt_git_pwd=$PWD
-	exec {_dotfiles_prompt_git_fd}< <(
-		local snapshot REPLY
-		if snapshot=$(command git --no-optional-locks status --porcelain=v2 --branch --ahead-behind --untracked-files=all 2>/dev/null); then
-			_dotfiles_prompt_git_operation
-			_dotfiles_prompt_format_git "$snapshot" "$REPLY"
-		fi
-		print -r -- "$_dotfiles_prompt_git_segment"
-	) || return 0
+	local -i elapsed_centiseconds=$(( 100 * (${EPOCHREALTIME:-0} - _dotfiles_prompt_git_started_at) ))
+	_dotfiles_prompt_git_waiting=0
+	if [[ $_dotfiles_prompt_git_key == "$_dotfiles_prompt_git_scan_key" ]] &&
+	   (( elapsed_centiseconds >= 0 && elapsed_centiseconds < _dotfiles_prompt_git_cooldown_centiseconds )); then
+		_dotfiles_prompt_git_waiting=1
+		exec {_dotfiles_prompt_git_fd}< <(
+			zselect -t "$(( _dotfiles_prompt_git_cooldown_centiseconds - elapsed_centiseconds ))" || :
+			print -r --
+		) || return 0
+	else
+		_dotfiles_prompt_git_generation=$_dotfiles_prompt_generation
+		_dotfiles_prompt_git_pwd=$PWD
+		_dotfiles_prompt_git_scan_key=$_dotfiles_prompt_git_key
+		_dotfiles_prompt_git_started_at=${EPOCHREALTIME:-0}
+		exec {_dotfiles_prompt_git_fd}< <(
+			local snapshot REPLY _dotfiles_prompt_git_segment=''
+			if snapshot=$(command git --no-optional-locks status --porcelain=v2 --branch --ahead-behind --untracked-files=all 2>/dev/null); then
+				_dotfiles_prompt_git_operation
+				_dotfiles_prompt_format_git "$snapshot" "$REPLY"
+			fi
+			print -r -- "$_dotfiles_prompt_git_segment"
+		) || return 0
+	fi
 	if ! zle -F "$_dotfiles_prompt_git_fd" _dotfiles_prompt_git_ready; then
 		exec {_dotfiles_prompt_git_fd}<&-
 		_dotfiles_prompt_git_fd=-1
@@ -138,19 +158,24 @@ _dotfiles_prompt_start_git() {
 
 _dotfiles_prompt_git_ready() {
 	local fd=$1 segment=''
-	if [[ -z ${2-} || $2 == hup ]]; then
-		IFS= read -r -u "$fd" segment || segment=''
+	local -i received=0
+	if [[ -z ${2-} || $2 == hup ]] && IFS= read -r -u "$fd" segment; then
+		received=1
 	fi
 	zle -F "$fd"
 	exec {fd}<&-
 	_dotfiles_prompt_git_fd=-1
 
 	# Coalesce pending refreshes into one scan for the newest prompt.
-	if (( _dotfiles_prompt_git_generation != _dotfiles_prompt_generation )); then
+	if (( _dotfiles_prompt_git_waiting || _dotfiles_prompt_git_generation != _dotfiles_prompt_generation )); then
 		_dotfiles_prompt_start_git
-	elif [[ $PWD == "$_dotfiles_prompt_git_pwd" && -n $segment ]]; then
-		_dotfiles_prompt_git_segment=$segment
-		zle reset-prompt
+	elif (( received )) && [[ $PWD == "$_dotfiles_prompt_git_pwd" ]]; then
+		_dotfiles_prompt_git_cache_key=$_dotfiles_prompt_git_scan_key
+		_dotfiles_prompt_git_cache=$segment
+		if [[ $segment != "$_dotfiles_prompt_git_segment" ]]; then
+			_dotfiles_prompt_git_segment=$segment
+			zle reset-prompt
+		fi
 	fi
 }
 
@@ -175,7 +200,15 @@ _dotfiles_prompt_cwd() {
 }
 
 _dotfiles_prompt_precmd() {
-	local last_status=$? REPLY
+	local last_status=$? name REPLY
+	local -a git_context=("$PWD")
+	for name in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_IMPLICIT_WORK_TREE \
+	            GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES \
+	            GIT_CEILING_DIRECTORIES GIT_DISCOVERY_ACROSS_FILESYSTEM; do
+		if [[ ${parameters[$name]-} == *-export* ]]; then
+			git_context+=("$name" "${(P)name}")
+		fi
+	done
 	_dotfiles_prompt_color=''
 	if (( _dotfiles_prompt_generation && last_status != 0 )); then
 		_dotfiles_prompt_color='%F{9}'
@@ -188,7 +221,11 @@ _dotfiles_prompt_precmd() {
 	fi
 	_dotfiles_prompt_cwd
 	_dotfiles_prompt_context="%F{14}${REPLY}%f"
+	_dotfiles_prompt_git_key=${(pj:\0:)git_context}
 	_dotfiles_prompt_git_segment=''
+	if [[ $_dotfiles_prompt_git_key == "$_dotfiles_prompt_git_cache_key" ]]; then
+		_dotfiles_prompt_git_segment=$_dotfiles_prompt_git_cache
+	fi
 	PROMPT=$_dotfiles_prompt_full
 	_dotfiles_prompt_start_git
 }
