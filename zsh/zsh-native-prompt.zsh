@@ -54,7 +54,7 @@ _dotfiles_prompt_git_operation() {
 }
 
 _dotfiles_prompt_format_git() {
-	local snapshot=$1 operation=$2 entry branch oid ahead behind branch_label REPLY
+	local snapshot=$1 operation=$2 entry branch oid ahead behind branch_label operation_symbol='' REPLY
 	local -a tracking
 	local -i staged=0 changed=0 untracked=0 conflicted=0
 	for entry in ${(f)snapshot}; do
@@ -83,9 +83,12 @@ _dotfiles_prompt_format_git() {
 	fi
 	_dotfiles_prompt_git_group "$ahead" "${DOTFILES_AHEAD_SYMBOL:->}" 10 "$behind" "${DOTFILES_BEHIND_SYMBOL:-<}" 11
 	branch_label+=$REPLY
-	if [[ $operation == merge && -n ${DOTFILES_PROMPT_MERGE-} ]]; then
-		operation=${DOTFILES_PROMPT_MERGE//\%/%%}
-	fi
+	case $operation in
+		merge) operation_symbol=${DOTFILES_PROMPT_MERGE-} ;;
+		rebase) operation_symbol=${DOTFILES_PROMPT_REBASE-} ;;
+		cherry-pick) operation_symbol=${DOTFILES_PROMPT_CHERRY_PICK-} ;;
+	esac
+	[[ -z $operation_symbol ]] || operation=${operation_symbol//\%/%%}
 	[[ -z $operation ]] || branch_label+=" %F{11}%B$operation%b%f"
 	_dotfiles_prompt_git_group "$conflicted" "${DOTFILES_CONFLICT_SYMBOL:-!}" 9 "$staged" "${DOTFILES_STAGED_SYMBOL:-+}" 10 \
 		"$changed" "${DOTFILES_CHANGED_SYMBOL:-~}" 11 "$untracked" "${DOTFILES_UNTRACKED_SYMBOL:-?}" 12

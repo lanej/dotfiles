@@ -202,18 +202,18 @@ def test_transient_prompt(temporary, env, executables):
         git_run("switch", "-q", "topic", cwd=other)
         rebase = git_run("rebase", "other", cwd=other, check=False)
         assert rebase.returncode == 1, rebase
-        refresh_git(" rebase 1")
+        refresh_git(" 󱓍 1")
         git_run("rebase", "--abort", cwd=other)
         refresh_git(" topic")
 
         git_run("switch", "-q", "other", cwd=other)
         pick = git_run("cherry-pick", "topic~2..topic", cwd=other, check=False)
         assert pick.returncode == 1, pick
-        refresh_git(" other cherry-pick 1")
+        refresh_git(" other 󰜜 1")
         conflict.write_text("Resolved\n")
         git_run("add", "conflict.md", cwd=other)
         git_run("commit", "--no-edit", cwd=other)
-        refresh_git(" other cherry-pick")
+        refresh_git(" other 󰜜")
         git_run("cherry-pick", "--continue", cwd=other)
         refresh_git(" other")
     finally:

@@ -166,6 +166,8 @@ prompt = "@accent"
 "symbol.git.summary.untracked_files" = { type = "string", value = "?", ascii = "?" }
 "symbol.git.pull_request" = { type = "string", value = "", ascii = "P" }
 "symbol.git.operation.merge" = { type = "string", value = "", ascii = "" }
+"symbol.git.operation.rebase" = { type = "string", value = "󱓍", ascii = "" }
+"symbol.git.operation.cherry_pick" = { type = "string", value = "󰜜", ascii = "" }
 "symbol.diff.add" = { type = "string", value = "", ascii = "+" }
 "symbol.diff.change" = { type = "string", value = "", ascii = "~" }
 "symbol.diff.delete" = { type = "string", value = "", ascii = "-" }
