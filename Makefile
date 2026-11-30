@@ -298,6 +298,14 @@ DEV_CACHE_GOPATH ?=
 dev-cache-schedule: dev-cache-config FORCE
 	@bash "$(MAKE_SCRIPTS)/schedule-maintenance.sh" dev-cache "$(DOTFILES)" "$(HOME)" "$(UNAME_S)" "$(DEV_CACHE_NODE_PATH)" "$(DEV_CACHE_GOPATH)" "$(DEV_CACHE_PYTHON)" "$(DEV_CACHE_GO_PATH)"
 
+.PHONY: dev-cache-clean dev-cache-clean-preview
+DEV_CACHE_BUDGETS = $(or $(wildcard $(HOME)/.config/dev-cache-budgets.json),$(DOTFILES)/rc/dev-cache-budgets.json)
+dev-cache-clean:
+	@$(call shell-quote,$(DOTFILES_PYTHON)) "$(DOTFILES)/bin/dev-cache-prune" --artifacts-only --config "$(DEV_CACHE_BUDGETS)"
+
+dev-cache-clean-preview:
+	@$(call shell-quote,$(DOTFILES_PYTHON)) "$(DOTFILES)/bin/dev-cache-prune" --artifacts-only --config "$(DEV_CACHE_BUDGETS)" --dry-run
+
 test-dev-cache-prune: FORCE
 	@python3 "$(DOTFILES)/scripts/test-dev-cache-prune.py"
 test-tmp-cleanup: FORCE

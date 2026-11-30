@@ -4,5 +4,7 @@
   "go_modules_gib": 4,
   "npm_gib": 2,
   "cargo_gib": 2,
-  "rust_targets_gib": 8
+  "rust_targets_gib": 8,
+  "zellij_builds_gib": 4,
+  "studio_releases_gib": 2
 }
