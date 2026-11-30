@@ -83,6 +83,9 @@ _dotfiles_prompt_format_git() {
 	fi
 	_dotfiles_prompt_git_group "$ahead" "${DOTFILES_AHEAD_SYMBOL:->}" 10 "$behind" "${DOTFILES_BEHIND_SYMBOL:-<}" 11
 	branch_label+=$REPLY
+	if [[ $operation == merge && -n ${DOTFILES_PROMPT_MERGE-} ]]; then
+		operation="${DOTFILES_PROMPT_MERGE//\%/%%} $operation"
+	fi
 	[[ -z $operation ]] || branch_label+=" %F{11}%B$operation%b%f"
 	_dotfiles_prompt_git_group "$conflicted" "${DOTFILES_CONFLICT_SYMBOL:-!}" 9 "$staged" "${DOTFILES_STAGED_SYMBOL:-+}" 10 \
 		"$changed" "${DOTFILES_CHANGED_SYMBOL:-~}" 11 "$untracked" "${DOTFILES_UNTRACKED_SYMBOL:-?}" 12

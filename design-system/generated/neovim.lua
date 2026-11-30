@@ -1310,6 +1310,7 @@ return {
 ["symbol.git.file.untracked"] = "",
 ["symbol.git.summary.untracked_files"] = "",
 ["symbol.git.pull_request"] = "",
+["symbol.git.operation.merge"] = "",
 ["symbol.diff.change"] = "",
 ["symbol.model.context_usage"] = "",
 ["symbol.execution.plan"] = "",

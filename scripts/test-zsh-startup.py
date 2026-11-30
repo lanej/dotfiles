@@ -192,10 +192,10 @@ def test_transient_prompt(temporary, env, executables):
 
         merge = git_run("merge", "topic", cwd=other, check=False)
         assert merge.returncode == 1, merge
-        refresh_git(" other merge 1 1+")
+        refresh_git(" other  merge 1 1+")
         conflict.write_text("Resolved\n")
         git_run("add", "conflict.md", cwd=other)
-        refresh_git(" other merge 2+")
+        refresh_git(" other  merge 2+")
         git_run("merge", "--abort", cwd=other)
         refresh_git(" other")
 
