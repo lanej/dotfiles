@@ -6,8 +6,6 @@ on:
     paths:
       - 'paseo-tasks/**'
       - 'tools/task-runtime/**'
-      - 'tools/beads/**'
-      - 'config/beads/**'
       - 'scripts/install-worktree-manager'
       - 'bootstrap/tools.toml'
       - 'bin/paseo-pi'
@@ -23,8 +21,6 @@ on:
     paths:
       - 'paseo-tasks/**'
       - 'tools/task-runtime/**'
-      - 'tools/beads/**'
-      - 'config/beads/**'
       - 'scripts/install-worktree-manager'
       - 'bootstrap/tools.toml'
       - 'bin/paseo-pi'
@@ -70,17 +66,12 @@ jobs:
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["worktree-manager"]["version"])')
           sh scripts/install-worktree-manager "$version"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Stage pinned Beads service runtimes for isolated acceptance
+      - name: Install Homebrew native fixture inputs
         run: |
-          python3 tools/beads/beads-service.py install --no-start
-          python3 - <<'PYTHON'
-          import json, os
-          from pathlib import Path
-          runtime = json.loads((Path.home() / ".local/share/beads-service/runtime.json").read_text())
-          with open(os.environ["GITHUB_ENV"], "a") as output:
-              print(f"PASEO_TASKS_NATIVE_BEADS={runtime['bd']}", file=output)
-              print(f"PASEO_TASKS_NATIVE_DOLT={runtime['dolt']}", file=output)
-          PYTHON
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install beads dolt
+          echo "PASEO_TASKS_NATIVE_BEADS=$(command -v beads)" >> "$GITHUB_ENV"
+          echo "PASEO_TASKS_NATIVE_DOLT=$(command -v dolt)" >> "$GITHUB_ENV"
       - run: npm run check
         working-directory: paseo-tasks
       - run: make test-paseo-tasks

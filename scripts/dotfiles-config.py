@@ -45,25 +45,9 @@ SETTINGS = {
     },
 }
 TOOL_FILE = ROOT / "bootstrap/tools.toml"
-# Capability recipes stay beside their consumers; all other tools remain legacy.
-TOOL_FILES = (TOOL_FILE, ROOT / "tools/beads/tool.toml")
-
-
-def load_tools():
-    tools, sources = {}, {}
-    for source in TOOL_FILES:
-        recipes = tomllib.loads(source.read_text())["tools"]
-        if source != TOOL_FILE and set(recipes) != {"beads"}:
-            raise ValueError(f"{source}: expected only the Beads recipe")
-        for name, recipe in recipes.items():
-            if name in tools:
-                raise ValueError(f"{source}: duplicate tool {name!r}; already defined in {sources[name]}")
-            tools[name], sources[name] = recipe, source
-    return tools, sources
-
-
-TOOLS, TOOL_SOURCES = load_tools()
-INSTALLERS = {"studio", "approval-cli", "beads", "package", "system", "config", "build", "rust", "go", "zellij", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "treehouse", "firstmate", "macos-window-tool", "npm", "octo-manager"}
+TOOLS = tomllib.loads(TOOL_FILE.read_text())["tools"]
+TOOL_SOURCES = {name: TOOL_FILE for name in TOOLS}
+INSTALLERS = {"studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "treehouse", "firstmate", "macos-window-tool", "npm", "octo-manager"}
 HOOKS = {"directory-picker", "github-auth", "bedrock-credentials", "bedrock-router", "agent-status-broker", "kitty-terminfo", "kitty-native-hints", "neovim", "atuin-sync", "sql-formatters", "zellij-status", "zellij-copy-hop"}
 NPM_PACKAGE = r"(?:@[a-z0-9_.-]+/)?[a-z0-9_.-]+"
 NATIVE_MANAGERS = {"apt-get", "brew", "dnf", "pacman", "yay"}

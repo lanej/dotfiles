@@ -4,7 +4,7 @@ The shared Beads HTTP service owns task briefs, work status, constraints, eviden
 
 ## Configure the service
 
-Select `tools.beads = true` and follow [Beads service setup](beads.md). Inspect `beads-service status` for readiness and the service URL. Read `GET /v0/beads/context` to obtain its `project_id`, then configure the intended task host explicitly:
+Use an independently managed [Beads service](beads.md) and verify its readiness and service URL. Read `GET /v0/beads/context` to obtain its `project_id`, then configure the intended task host explicitly:
 
 ```text
 PASEO_TASKS_BEADS_URL=http://127.0.0.1:8790
