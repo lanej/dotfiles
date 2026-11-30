@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Build the native picker without replacing the installed Kitty or kitten.
 set -euo pipefail
+if ! command -v kitty >/dev/null 2>&1; then
+    echo "Skipping native hints helper: Kitty is not installed on PATH."
+    exit 0
+fi
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 installed=$(kitty --version 2>/dev/null) || installed=
 case "$installed" in
