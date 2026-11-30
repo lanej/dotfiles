@@ -435,10 +435,14 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse(self.log.exists())
 
     def test_executable_entrypoint(self):
-        result = subprocess.run([str(COMMAND), "status", "fixture", "--config", str(self.config)],
-                                env=self.env, text=True, capture_output=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout)[0]["outcome"], "ok")
+        installed = self.base / "project-update"
+        installed.symlink_to(COMMAND)
+        for executable in (COMMAND, installed):
+            with self.subTest(executable=executable):
+                result = subprocess.run([str(executable), "status", "fixture", "--config", str(self.config)],
+                                        cwd=self.base, env=self.env, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout)[0]["outcome"], "ok")
 
     def test_make_update_targets_propagate_incomplete_activation(self):
         fixture = self.base / "make fixture"
