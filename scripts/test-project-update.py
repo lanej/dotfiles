@@ -944,163 +944,6 @@ print(json.dumps({'schema_version':1,'targets':values}))
                 arguments = json.loads(log.read_text().splitlines()[-1])
                 self.assertEqual(arguments, ["-C", str(ROOT.resolve()), *targets])
 
-    def test_beads_stages_then_restarts_only_matching_artifacts(self):
-        scripts = self.checkout / "tools/beads"
-        scripts.mkdir(parents=True)
-        adapter = scripts / "project-update.py"
-        shutil.copyfile(ROOT / "tools/beads/project-update.py", adapter)
-        (scripts / "beads_config.py").write_text("# Fixture config reader\n")
-        (scripts / "beads_lifecycle.py").write_text('''import hashlib, json
-from pathlib import Path
-def artifact_identity(home):
-    share=home/'.local/share/beads-service'
-    return hashlib.sha256((share/'beads-service.py').read_bytes()).hexdigest()
-def inspect(home, action):
-    state=home/'beads-runtime.json'
-    target=json.loads(state.read_text()) if state.exists() else {
-        'target':'local','running_identity':None,'ready':False,'process':None,'sessions':[]}
-    target['expected_identity']=artifact_identity(home)
-    return {'schema_version':1,'targets':[target]}
-''')
-        catalog = scripts / "tool.toml"
-        catalog.write_text('[tools.beads]\nversion="1.3.4"\ndolt_version="2.7.4"\n')
-        profile = self.checkout / "config/beads/trial.toml"
-        profile.parent.mkdir(parents=True)
-        profile.write_text('profile="trial"\n')
-        controller = scripts / "beads-service.py"
-        controller.write_text('''import fcntl, json, os, shutil, sys
-from pathlib import Path
-from beads_lifecycle import inspect
-home=Path.home()
-share=home/'.local/share/beads-service'
-action=sys.argv[1]
-if action in ('install','restart'):
-    assert '--install-lock-fd' in sys.argv
-    with (share/'install.lock').open('a') as contender:
-        try:
-            fcntl.flock(contender,fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            pass
-        else:
-            raise AssertionError('The parent deployment lock must remain held')
-if action=='install':
-    assert '--no-start' in sys.argv
-    share.mkdir(parents=True,exist_ok=True)
-    shutil.copyfile(__file__,share/'beads-service.py')
-    shutil.copyfile(Path(__file__).with_name('beads_config.py'),share/'beads_config.py')
-    shutil.copyfile(Path(__file__).with_name('beads_lifecycle.py'),share/'beads_lifecycle.py')
-    binaries={}
-    for name, version in (('bd','9.8.7'),('dolt','8.7.6')):
-        binary=share/name
-        binary.write_text('#!'+sys.executable+'\\nimport sys\\n'
-                          'assert sys.argv[1:] == ["version"]\\n'
-                          'print('+repr(name+' version '+version)+')\\n')
-        binary.chmod(0o755)
-        binaries[name]=str(binary)
-    (share/'runtime.json').write_text(json.dumps(binaries))
-elif action=='restart':
-    if (home/'beads-native-refusal').exists():
-        print('Registered Beads service owner differs',file=sys.stderr)
-        sys.exit(3)
-    with (home/'beads-restarts').open('a') as output: output.write('restart\\n')
-    target=inspect(home,'inventory')['targets'][0]
-    target.update(running_identity=target['expected_identity'],ready=True)
-    target.pop('checkpoint',None)
-    (home/'beads-runtime.json').write_text(json.dumps(target))
-elif action=='status':
-    print(json.dumps({'ready':True}))
-elif action in ('inventory','checkpoint','verify','restore'):
-    value=inspect(home,action)
-    if action=='checkpoint':
-        value['targets'][0]['checkpoint']={'state':'confirmed','run_id':os.environ['PROJECT_UPDATE_RUN_ID']}
-        (home/'beads-runtime.json').write_text(json.dumps(value['targets'][0]))
-    print(json.dumps(value))
-''')
-        self.git(self.checkout, "add", ".")
-        self.git(self.checkout, "commit", "-m", "Beads adapter fixture")
-        revision = self.git(self.checkout, "rev-parse", "HEAD")
-        self.config.write_text(f'[projects.beads]\npath={json.dumps(str(self.checkout))}\n'
-                               f'command={json.dumps([sys.executable, str(adapter)])}\n')
-        persistent = self.base / ".local/state/beads-service/workspace/valuable"
-        persistent.parent.mkdir(parents=True)
-        persistent.write_text("retained task data")
-        local_config = self.base / ".config/beads-service/config.toml"
-        local_config.parent.mkdir(parents=True)
-        local_config.write_text("# retained operator settings\n")
-        self.invoke("restart", "beads", code=3)
-        self.invoke("build", "beads")
-        self.assertFalse((self.base / "beads-restarts").exists())
-        status = self.invoke("status", "beads")[0]["runtime"]
-        self.assertEqual(status["installed_revision"], revision)
-        self.assertIsNone(status["running_revision"])
-        # Darwin receipts report staged native versions, not the catalog pins.
-        expected_versions = ({"beads": "9.8.7", "dolt": "8.7.6"} if sys.platform == "darwin"
-                             else {"beads": "1.3.4", "dolt": "2.7.4"})
-        receipt = json.loads((self.base / ".local/share/beads-service/project-update.json").read_text())
-        self.assertEqual(receipt["versions"], expected_versions)
-        self.assertEqual(status["installed_versions"], expected_versions)
-        self.invoke("restart", "beads")
-        self.git(self.checkout, "commit", "--allow-empty", "-m", "Unrelated source revision")
-        self.assertEqual(self.invoke("status", "beads")[0]["runtime"]["installed_revision"], revision)
-        # Unrelated legacy pins are not Beads artifacts; its local recipe is.
-        legacy = self.checkout / "bootstrap/tools.toml"
-        legacy.parent.mkdir()
-        legacy.write_text('[tools.fzf]\nversion="0.99.0"\n')
-        before = json.loads((self.base / ".local/share/beads-service/project-update.json").read_text())
-        self.invoke("restart", "beads")
-        after = json.loads((self.base / ".local/share/beads-service/project-update.json").read_text())
-        self.assertEqual(after, before, "Unrelated catalog edit invalidated Beads staging")
-        current = subprocess.check_output([sys.executable, "-c",
-            "import json,runpy,sys; print(json.dumps(runpy.run_path(sys.argv[1])['beads_source']()))", str(adapter)],
-            env=self.env, text=True)
-        self.assertEqual(json.loads(current)["fingerprint"], before["source"]["fingerprint"],
-                         "Legacy catalog participates in Beads source identity")
-        catalog.write_text(catalog.read_text() + "# changed Beads recipe\n")
-        rejected = subprocess.run([sys.executable, str(adapter), "restart"], env=self.env, text=True, capture_output=True)
-        self.assertNotEqual(rejected.returncode, 0, rejected.stdout + rejected.stderr)
-        self.assertIn("Build this Beads source before restarting", rejected.stdout + rejected.stderr)
-        self.invoke("build", "beads")
-        changed = json.loads((self.base / ".local/share/beads-service/project-update.json").read_text())
-        self.assertNotEqual(changed["source"]["fingerprint"], before["source"]["fingerprint"])
-        profile.write_text(profile.read_text() + "# local configuration edit\n")
-        self.invoke("restart", "beads")  # the selected installation is already running
-        controller.write_text(controller.read_text() + "# updated controller image\n")
-        self.invoke("build", "beads")
-        status = self.invoke("status", "beads")[0]["runtime"]
-        self.assertIsNone(status["installed_revision"])
-        self.assertTrue(status["installed_source_dirty"])
-        self.invoke("restart", "beads")
-        state = self.base / "beads-runtime.json"
-        runtime = json.loads(state.read_text())
-        restarts_before = (self.base / "beads-restarts").read_text().splitlines()
-        runtime["ready"] = False
-        state.write_text(json.dumps(runtime))
-        self.invoke("restart", "beads")
-        self.assertTrue(json.loads(state.read_text())["ready"])
-        self.assertEqual(len((self.base / "beads-restarts").read_text().splitlines()),
-                         len(restarts_before) + 1)
-        self.invoke("restart", "beads")
-        self.assertEqual(len((self.base / "beads-restarts").read_text().splitlines()),
-                         len(restarts_before) + 1, "A healthy current owner was replaced")
-        runtime = json.loads(state.read_text())
-        runtime["running_identity"] = "previous-native-image"
-        state.write_text(json.dumps(runtime))
-        (self.base / "beads-native-refusal").touch()
-        refused = self.invoke("restart", "beads", code=3)
-        self.assertIn("Registered Beads service owner differs", refused[0]["reason"])
-        (self.base / "beads-native-refusal").unlink()
-        runtime["running_identity"] = runtime["expected_identity"]
-        runtime.pop("checkpoint", None)
-        state.write_text(json.dumps(runtime))
-        installed_helper = self.base / ".local/share/beads-service/beads_config.py"
-        installed_helper.write_text("modified outside staging\n")
-        self.assertIsNone(self.invoke("status", "beads")[0]["runtime"]["installed_versions"])
-        self.invoke("restart", "beads", code=3)
-        self.assertEqual((self.base / "beads-restarts").read_text().splitlines(),
-                         [*restarts_before, "restart"])
-        self.assertEqual(persistent.read_text(), "retained task data")
-        self.assertEqual(local_config.read_text(), "# retained operator settings\n")
-
     def test_worktree_manager_pulls_sources_then_builds_and_activates(self):
         scripts = self.checkout / "scripts"
         scripts.mkdir()
@@ -1290,7 +1133,7 @@ chmod +x "$HOME/.local/bin/worktree"
     def test_update_all_includes_registered_projects(self):
         machine = self.base / "machine.toml"
         env = {**self.env, "DOTFILES_CONFIG": str(machine)}
-        workstation = {"octo-manager", "zellij", "beads", "intent", "keylease",
+        workstation = {"octo-manager", "zellij", "intent", "keylease",
                        "worktree-manager", "studio", "copydesk"}
         easypost = {"bedrock-router"}
         for sets, expected in (([], set()), (["workstation"], workstation), (["easypost"], easypost),
@@ -1303,7 +1146,7 @@ chmod +x "$HOME/.local/bin/worktree"
                 plan = {row["project"]: row for row in json.loads(result.stdout)}
                 self.assertEqual(set(plan), expected)
                 for name, row in plan.items():
-                    branch = "master" if name in {"zellij", "beads", "worktree-manager"} else "main"
+                    branch = "master" if name in {"zellij", "worktree-manager"} else "main"
                     self.assertEqual(row["branch"], branch, name)
                 resolved = subprocess.run([sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--format", "json"],
                                           env=env, text=True, capture_output=True)

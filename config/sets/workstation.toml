@@ -28,14 +28,6 @@ lifecycle = "terminal"
 automatic_restart = false
 depends_on = ["studio", "keylease"]
 
-# Beads and Dolt versions are curated together in the dotfiles catalog.
-[projects.beads]
-parallel_build = true
-repository = "https://github.com/lanej/dotfiles.git"
-branch = "master"
-path = "{dotfiles}"
-command = ["{python}", "{dotfiles}/tools/beads/project-update.py"]
-
 [projects.intent]
 parallel_build = true
 repository = "https://github.com/lanej/intent.git"
@@ -69,7 +61,7 @@ branch = "main"
 path = "~/src/studio"
 command = ["{python}", "{dotfiles}/scripts/install-studio.py"]
 lifecycle = "consumer"
-depends_on = ["beads", "octo-manager", "intent"]
+depends_on = ["octo-manager", "intent"]
 
 [projects.copydesk]
 parallel_build = true

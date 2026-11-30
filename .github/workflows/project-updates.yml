@@ -12,7 +12,6 @@ on:
       - 'scripts/worktree-manager-update.sh'
       - 'scripts/worktree-manager-activation.py'
       - 'scripts/lib/git-worktree-runtime.sh'
-      - 'tools/beads/project-update.py'
       - 'scripts/make/project-update.sh'
       - 'scripts/test-project-update.py'
       - 'scripts/install-studio.py'
@@ -24,7 +23,6 @@ on:
       - 'scripts/dotfiles_project_config.py'
       - 'bootstrap.sh'
       - 'bootstrap/tools.toml'
-      - 'tools/beads/tool.toml'
       - 'config/sets/*.toml'
       - '.github/workflows/project-updates.yml'
   push:

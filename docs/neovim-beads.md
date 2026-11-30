@@ -4,7 +4,7 @@
 
 ## Configuration
 
-Run `:Beads` to discover and open the managed local workspace. Neovim reads `~/.local/state/beads-service/endpoint.json`, checks the live service context against the record, then pins the project UUID for the session. Use `beads-service status` if discovery fails, then retry `:Beads`. The local workspace is independent of the source checkout and current working directory.
+Run `:Beads` to discover and open a local workspace with an existing endpoint record. Neovim reads `~/.local/state/beads-service/endpoint.json`, checks the live service context against the record, then pins the project UUID for the session. Check the configured endpoint if discovery fails, then retry `:Beads`. The local workspace is independent of the source checkout and current working directory.
 
 For a remote service or named projects, set `vim.g.beads` before the plugin loads, or call `require("beads").setup(...)` after startup. Explicit projects take precedence over discovery.
 
