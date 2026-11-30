@@ -4,7 +4,7 @@ The URL and link/file shortcuts launch one local Go executable using Kitty's nat
 
 ## Install
 
-`make install` builds and installs `~/.local/bin/hint-native` when Kitty is selected. Install Kitty 0.50.0 or 0.51.1 separately and put `kitty` on `PATH` for the build; full installation supplies Go and Python. For a targeted rebuild, run `make kitty-native-hints` with a supported Kitty version, Go 1.26.2 or newer, and Python 3.11+ on `PATH`. The build verifies the pinned source archive matching the installed Kitty version and tests the helper before replacing the executable. If configuring separately, run `make kitty-config` and reload Kitty. Configuration targets do not download or compile the helper.
+`make install` builds and installs `~/.local/bin/hint-native` when Kitty is selected and `kitty` is on `PATH`; it skips the build when `kitty` is absent, including on SSH hosts. Install Kitty 0.50.0 or 0.51.1 separately and put `kitty` on `PATH` for the build; full installation supplies Go and Python. For a targeted rebuild, run `make kitty-native-hints` with a supported Kitty version, Go 1.26.2 or newer, and Python 3.11+ on `PATH`. The build verifies the pinned source archive matching the installed Kitty version and tests the helper before replacing the executable. If configuring separately, run `make kitty-config` and reload Kitty. Configuration targets do not download or compile the helper.
 
 Ctrl+Shift+E selects visible URLs. Cmd+Shift+U selects OSC 8 hyperlinks and files in the originating Zellij pane. Escape cancels; ordinary mouse clicks select highlighted targets. No persistent worker or custom Python kitten is involved at runtime.
 
