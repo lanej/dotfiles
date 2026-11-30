@@ -428,7 +428,7 @@ elif [[ ${DOTFILES_ZSH_PROMPT-} != starship ]] && command -v purs >/dev/null; th
 	add-zsh-hook precmd _prompt_purs_precmd
 elif [[ ${DOTFILES_ZSH_PROMPT-} != starship && -r "${HOME}/.oh-my-zsh/oh-my-zsh.sh" ]] &&
      command -v git >/dev/null 2>&1; then
-	# A partial framework install may not include these optional plugins/theme.
+	ZSH_THEME=''
 	plugins=()
 	for plugin in zsh-autosuggestions vi-mode; do
 		if [[ -r "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/$plugin/$plugin.plugin.zsh" || \
@@ -436,19 +436,10 @@ elif [[ ${DOTFILES_ZSH_PROMPT-} != starship && -r "${HOME}/.oh-my-zsh/oh-my-zsh.
 			plugins+=("$plugin")
 		fi
 	done
-	if [[ -n $ZSH_THEME && ! -r "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/$ZSH_THEME.zsh-theme" && \
-	      ! -r "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/$ZSH_THEME.zsh-theme" && \
-	      ! -r "$HOME/.oh-my-zsh/themes/$ZSH_THEME.zsh-theme" ]]; then
-		ZSH_THEME=''
-	fi
-	typeset -g POWERLEVEL9K_PROMPT_CHAR_OK_{VIINS,VICMD,VIVIS,VIOWR}_FOREGROUND=cyan
-	typeset -g POWERLEVEL9K_PROMPT_CHAR_ERROR_{VIINS,VICMD,VIVIS,VIOWR}_FOREGROUND=red
-	typeset -g POWERLEVEL9K_PROMPT_CHAR_{OK,ERROR}_VIINS_CONTENT_EXPANSION='$'
 	export DISABLE_FZF_AUTO_COMPLETION="true"
 	(( ${plugins[(Ie)zsh-autosuggestions]} )) && load_zsh_autosuggestions=false
 
 	source "${HOME}/.oh-my-zsh/oh-my-zsh.sh"
-	[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 elif command -v starship >/dev/null 2>&1 && (( $+functions[_cache_shell_init] )) && \
      _cache_shell_init "$HOME/.zsh/cache/starship-init.zsh" starship init zsh; then
 	[[ -r "${HOME}/.z.zsh" ]] && source "${HOME}/.z.zsh"

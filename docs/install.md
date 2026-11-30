@@ -52,6 +52,10 @@ Atuin sync tries to enable systemd linger as the target user before falling back
 
 `bash bootstrap.sh` and `bash bootstrap.sh install` are the script equivalents of `make bootstrap` and `make install`. The default `make` runs project updates after a successful install. Linting and tests run separately with `make lint` and the `test` targets.
 
+Bootstrap and installation show a progress bar in a terminal and plain phase lines in redirected logs. If a phase fails, its output appears with the failure. Authentication prompts and sudo notices stay visible while the command runs. Set `DOTFILES_BOOTSTRAP_VERBOSE=1` to stream all installer output or set `NO_COLOR=1` for a monochrome bar.
+
+![Terminal capture of make install at 1 of 5 phases while installing Zellij and at 5 of 5 phases with the completion message](images/bootstrap-progress.png)
+
 `make lua-check` runs StyLua and Luacheck on every tracked or untracked, non-ignored Lua source file, including Neovim, WezTerm, tests, scripts, fixtures, and generated modules. `make lua-format` applies formatting before analysis. The editor tool set can use an existing LuaRocks installation to install Luacheck into `~/.local`. Homebrew can also provide Luacheck without elevation. Generated data tables retain their generator's layout with StyLua directives; parsing and static analysis still cover those files. The Lua quality workflow runs the same check for Lua changes in pull requests and on `master`.
 
 ## Update an existing machine
@@ -143,7 +147,7 @@ The native platform set is selected automatically; explicitly requesting unsuppo
 
 Color is enabled in terminals. Use `NO_COLOR=1` to disable it or `CLICOLOR_FORCE=1` to enable it in captured output. The [setup requirements](setup-requirements.md) record the intended boundaries and acceptance criteria.
 
-Interactive Zsh sessions in a terminal use the native transient prompt by default. A Powerline notch marks the start of the Git branch segment after the directory. When available, the `shortpath` helper shortens each parent directory to its shortest unique sibling prefix and keeps the current directory in full. These abbreviations are display labels. The branch segment includes commits ahead or behind upstream, and a separate segment groups conflicts, staged changes, unstaged changes, and untracked files. Accepted commands retain a `$` marker in scrollback. The marker uses the terminal's error color after a failed command. To use Starship when installed, start a shell with `DOTFILES_ZSH_PROMPT=starship zsh`. [Shortpath installation](../tools/shortpath/README.md#install)
+Interactive Zsh sessions in a terminal use the native transient prompt by default. In SSH sessions, `username@` appears before the directory. When available, the `shortpath` helper shortens each parent directory to its shortest unique sibling prefix and keeps the current directory in full. These abbreviations are display labels. Git status loads in the background while the prompt accepts input. The prompt keeps the last result for the same directory while it refreshes. Consecutive scans in that directory start at least one second apart. A Powerline notch marks the start of the branch segment, which includes commits ahead or behind upstream and indicates an in-progress `merge`, `rebase`, `cherry-pick`, `revert`, `am`, or `bisect`. Merge, rebase, and cherry-pick use glyphs when the theme provides them. A separate segment groups conflicts, staged changes, unstaged changes, and untracked files. Git counts show `1K` at 1,000 and `1K+` above that. Accepted commands retain a `$` marker in scrollback. The marker uses the terminal's error color after a failed command. To use Starship when installed, start a shell with `DOTFILES_ZSH_PROMPT=starship zsh`. [Shortpath installation](../tools/shortpath/README.md#install)
 
 <details>
 <summary>Check shell startup and measure performance</summary>

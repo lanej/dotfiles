@@ -39,6 +39,12 @@ install_native_packages() {
 }
 
 bootstrap_sudo() {
+	if [ "${bootstrap_capturing:-0}" = 1 ]; then
+		bootstrap_clear_progress
+		printf 'Using sudo for system package setup: %s\n' "$*" >&9
+		sudo "$@" 2>&9
+		return
+	fi
 	printf 'Using sudo for system package setup: %s\n' "$*" >&2
 	sudo "$@"
 }
@@ -331,26 +337,19 @@ setup_gh_auth() {
 	if gh auth status &>/dev/null; then
 		echo "GitHub CLI already authenticated"
 		install_gh_extensions
+	elif [ "${bootstrap_capturing:-0}" = 1 ]; then
+		bootstrap_clear_progress
+		prompt_gh_auth >&9 2>&9
 	else
-		echo ""
-		echo "🔐 GitHub CLI is not authenticated yet."
-		echo "To use GitHub CLI features and install extensions, you need to authenticate."
-		echo ""
-		echo "Run the following command when you're ready:"
-		echo "  gh auth login"
-		echo ""
-		echo "After authentication, you can install useful extensions:"
-		echo "  gh extension install github/gh-copilot"
-		echo "  gh extension install https://github.com/github/gh-models"
-		echo ""
+		prompt_gh_auth
+	fi
+}
 
-		# Ask if user wants to authenticate now
-		if [ -t 0 ]; then # Check if running interactively
-			read -p "Would you like to authenticate with GitHub now? (y/n): " -r
-			if [[ $REPLY =~ ^[Yy]$ ]]; then
-				gh auth login && install_gh_extensions
-			fi
-		fi
+prompt_gh_auth() {
+	printf 'GitHub CLI is not authenticated. Run gh auth login to sign in.\n'
+	local reply
+	if [ -t 0 ] && read -r -p "Authenticate with GitHub now? (y/n): " reply && [[ $reply =~ ^[Yy]$ ]]; then
+		gh auth login && install_gh_extensions
 	fi
 }
 
@@ -1144,7 +1143,7 @@ install_cargo_from_release() {
 }
 
 prepare_bootstrap_environment() {
-	mkdir -p "$HOME/.local/bin"
+	mkdir -p "$HOME/.local/bin" || return 1
 	export GOPATH="${GOPATH:-$HOME/.local/go}"
 	export PATH="$HOME/.local/bin:$HOME/.cargo/bin:${GOPATH%%:*}/bin:/usr/local/go/bin:$PATH"
 	# Dev VM images provide Go outside PATH.
@@ -1152,10 +1151,10 @@ prepare_bootstrap_environment() {
 		local go_binary go_version
 		for go_binary in /opt/golang*/bin/go; do
 			[ -x "$go_binary" ] || continue
-			go_version=$("$go_binary" version | parse_semver | head -n1)
+			go_version=$("$go_binary" version | parse_semver | head -n1) || return 1
 			if semver_ge "$go_version" 1.26.2; then
-				ln -fs "$go_binary" "$HOME/.local/bin/go"
-				ln -fs "$(dirname "$go_binary")/gofmt" "$HOME/.local/bin/gofmt"
+				ln -fs "$go_binary" "$HOME/.local/bin/go" || return 1
+				ln -fs "$(dirname "$go_binary")/gofmt" "$HOME/.local/bin/gofmt" || return 1
 				break
 			fi
 		done
@@ -1165,7 +1164,7 @@ prepare_bootstrap_environment() {
 		export NVM_DIR="$HOME/.nvm"
 		# NOTE: NVM generates this file outside the repository.
 		# shellcheck disable=SC1091
-		source "$NVM_DIR/nvm.sh"
+		source "$NVM_DIR/nvm.sh" || return 1
 		if [ -n "${NVM_BIN:-}" ]; then
 			export PATH="$NVM_BIN:$PATH"
 			hash -r
@@ -1350,15 +1349,19 @@ install_dependencies() {
 	fi
 	while IFS=$'\t' read -r tool installer package version fallback fallback_package; do
 		[ -n "$tool" ] || continue
-		echo "Configuring tool: $tool"
+		printf 'Configuring tool: %s\n' "$tool"
 		if [ "$installer" = system-batch ] && ! declare -f "install_${package}_package" >/dev/null; then
 			if ! command -v "$package" >/dev/null; then
 				system_packages+=("$package")
 			fi
 			continue
 		fi
-		install_system_batch "${system_packages[@]}" || return 1
-		system_packages=()
+		if [ "${#system_packages[@]}" -gt 0 ]; then
+			bootstrap_tool_progress "Install system packages"
+			install_system_batch "${system_packages[@]}" || return 1
+			system_packages=()
+		fi
+		bootstrap_tool_progress "Install $tool"
 		case "$installer" in
 			npm)
 				current_npm_version=$(npm list --global --prefix "$HOME/.local" "$package" --depth=0 --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).dependencies?.[process.argv[1]]?.version || ""))' "$package") || current_npm_version=
@@ -1417,6 +1420,9 @@ install_dependencies() {
 				;;
 		esac
 	done <<<"$DOTFILES_INSTALL_PLAN"
+	if [ "${#system_packages[@]}" -gt 0 ]; then
+		bootstrap_tool_progress "Install system packages"
+	fi
 	install_system_batch "${system_packages[@]}"
 }
 
@@ -1482,23 +1488,134 @@ dotfiles_has_tool() {
 
 post_install_setup() {
 	run_configured_hooks "$DOTFILES_POST_HOOKS" "${1:-$HOME/.files}" || return 1
-	echo ""
-	echo "🎉 Dotfiles installation completed!"
-	echo ""
 
 	# Setup GitHub CLI authentication if not already done
 	if dotfiles_has_tool gh && command -v gh &>/dev/null; then
-		setup_gh_auth
+		setup_gh_auth || return 1
 	fi
+}
 
-	echo ""
-	echo "📝 Next steps:"
-	echo "  1. Restart your shell or run: source ~/.zshrc"
-	echo "  2. Configure your tools as needed"
-	if dotfiles_has_tool gh && command -v gh &>/dev/null && ! gh auth status &>/dev/null; then
-		echo "  3. Authenticate with GitHub: gh auth login"
+bootstrap_clear_progress() {
+	if [ "$bootstrap_terminal" = 1 ]; then
+		printf '\r\033[K' >&9
 	fi
-	echo ""
+}
+
+bootstrap_progress() {
+	local mark=$1 label=$2 tone=$3
+	if [ "$bootstrap_terminal" = 0 ]; then
+		printf '[%d/%d] %s\n' "$bootstrap_done" "$bootstrap_total" "$label" >&9
+		return
+	fi
+	local cells=16 position fill=0 line bar='' remaining reset=''
+	if [ "$bootstrap_columns" -lt 36 ]; then
+		cells=4
+	elif [ "$bootstrap_columns" -lt 48 ]; then
+		cells=8
+	fi
+	fill=$((cells * bootstrap_done / bootstrap_total))
+	for ((position = 0; position < cells; position++)); do
+		if [ "$position" -lt "$fill" ]; then
+			bar+="$bootstrap_full"
+		else
+			bar+="$bootstrap_empty"
+		fi
+	done
+	line="$mark $bar $bootstrap_done/$bootstrap_total "
+	remaining=$((bootstrap_columns - ${#line} - 1))
+	bootstrap_clear_progress
+	if [ -z "${NO_COLOR+x}" ]; then
+		tone=$(printf '\033[%sm' "$tone")
+		reset=$'\033[0m'
+	else
+		tone=''
+	fi
+	printf '%s%s%s%.*s' "$tone" "$line" "$reset" "$remaining" "$label" >&9
+}
+
+bootstrap_tool_progress() {
+	if [ "${bootstrap_capturing:-0}" = 1 ] && [ "$bootstrap_terminal" = 1 ]; then
+		bootstrap_progress "$bootstrap_active" "$1" 36
+	fi
+}
+
+bootstrap_step() {
+	local label=$1 status=0 bootstrap_capturing=0
+	shift
+	bootstrap_progress "$bootstrap_active" "$label" 36
+	if [ "${DOTFILES_BOOTSTRAP_VERBOSE:-0}" != 1 ]; then
+		bootstrap_log_phase=$label
+		bootstrap_log=$(mktemp "${TMPDIR:-/tmp}/dotfiles-bootstrap.XXXXXX") || return 1
+		bootstrap_capturing=1
+		"$@" >"$bootstrap_log" 2>&1 || status=$?
+	else
+		if [ "$bootstrap_terminal" = 1 ]; then
+			printf '\n' >&9
+		fi
+		"$@" || status=$?
+	fi
+	if [ "$status" -ne 0 ]; then
+		bootstrap_progress "$bootstrap_failed" "Failed: $label" 31
+		if [ "$bootstrap_terminal" = 1 ]; then
+			printf '\n' >&9
+		fi
+		if [ -n "$bootstrap_log" ]; then
+			cat "$bootstrap_log" >&9
+		fi
+	else
+		bootstrap_done=$((bootstrap_done + 1))
+	fi
+	if [ -n "$bootstrap_log" ]; then
+		rm -f -- "$bootstrap_log"
+		bootstrap_log=''
+	fi
+	return "$status"
+}
+
+bootstrap_run() {
+	local stage=$1 root=$2
+	local bootstrap_done=0 bootstrap_total=5 bootstrap_terminal=0 bootstrap_columns=80
+	local bootstrap_active='>' bootstrap_ok='+' bootstrap_failed='x' bootstrap_full='=' bootstrap_empty='-'
+	if [ -t 9 ] && [ "${TERM:-dumb}" != dumb ]; then
+		bootstrap_terminal=1
+		local _rows columns
+		read -r _rows columns < <(stty size <&9 2>/dev/null) || columns=''
+		if [[ $columns =~ ^[1-9][0-9]*$ ]]; then
+			bootstrap_columns=$columns
+			if [ "$columns" -lt 20 ]; then
+				bootstrap_terminal=0
+			fi
+		fi
+	fi
+	case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+		*[uU][tT][fF]-8* | *[uU][tT][fF]8*)
+			bootstrap_active='▸' bootstrap_ok='✓' bootstrap_failed='✗' bootstrap_full='▰' bootstrap_empty='▱'
+			;;
+	esac
+	case "$stage" in
+		bootstrap)
+			bootstrap_total=2
+			export PATH="$HOME/.local/bin:$PATH"
+			bootstrap_step "Link native config" make -C "$root" base || return 1
+			bootstrap_step "Install uv & Python" install_config_runtime || return 1
+			;;
+		install)
+			bootstrap_step "Prepare environment" prepare_bootstrap_environment || return 1
+			bootstrap_step "Install tools" install_dependencies || return 1
+			bootstrap_step "Prepare integrations" run_configured_hooks "$DOTFILES_PREPARE_HOOKS" || return 1
+			bootstrap_step "Apply configuration" make -C "$root" configure || return 1
+			bootstrap_step "Finish setup" post_install_setup "$root" || return 1
+			;;
+	esac
+	bootstrap_progress "$bootstrap_ok" "Complete" 32
+	if [ "$bootstrap_terminal" = 1 ]; then
+		printf '\n' >&9
+	fi
+	if [ "$stage" = bootstrap ]; then
+		printf 'Bootstrap complete. Run make install to install the selected tool sets.\n'
+	else
+		printf 'Dotfiles installation completed! Open a new shell to load your configuration.\n'
+	fi
 }
 
 bootstrap_dotfiles() {
@@ -1508,27 +1625,27 @@ bootstrap_dotfiles() {
 		return 2
 	fi
 	root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
-	case "$stage" in
-		bootstrap)
-			# No machine configuration or optional tool setup is needed here.
-			export PATH="$HOME/.local/bin:$PATH"
-			make -C "$root" base || return 1
-			install_config_runtime || return 1
-			printf '\nBootstrap complete. Run make install to install the selected tool sets.\n'
-			;;
-		install)
-			prepare_bootstrap_environment
-			install_dependencies || return 1
-			# Selected integrations prepare credentials before Make links configuration.
-			run_configured_hooks "$DOTFILES_PREPARE_HOOKS" || return 1
-			make -C "$root" configure || return 1
-			post_install_setup "$root"
-			;;
-	esac
+	bootstrap_log=''
+	bootstrap_run "$stage" "$root" 9>&2
+}
+
+bootstrap_exit() {
+	local status=$1
+	if [ -z "$bootstrap_log" ]; then
+		return
+	fi
+	if [ "$status" -ne 0 ]; then
+		printf '\nFailed: %s\n' "$bootstrap_log_phase" >&9
+		cat "$bootstrap_log" >&9
+	fi
+	rm -f -- "$bootstrap_log"
 }
 
 # Sourcing this file exposes installers without starting either stage.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
 	set -eo pipefail
+	bootstrap_log=''
+	exec 9>&2
+	trap 'bootstrap_exit "$?"' EXIT
 	bootstrap_dotfiles "$@"
 fi
