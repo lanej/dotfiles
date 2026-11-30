@@ -52,6 +52,10 @@ Atuin sync tries to enable systemd linger as the target user before falling back
 
 `bash bootstrap.sh` and `bash bootstrap.sh install` are the script equivalents of `make bootstrap` and `make install`. The default `make` runs project updates after a successful install. Linting and tests run separately with `make lint` and the `test` targets.
 
+Bootstrap and installation show a progress bar in a terminal and plain phase lines in redirected logs. If a phase fails, its output appears with the failure. Authentication prompts and sudo notices stay visible while the command runs. Set `DOTFILES_BOOTSTRAP_VERBOSE=1` to stream all installer output or set `NO_COLOR=1` for a monochrome bar.
+
+![Terminal capture of make install at 1 of 5 phases while installing Zellij and at 5 of 5 phases with the completion message](images/bootstrap-progress.png)
+
 `make lua-check` runs StyLua and Luacheck on every tracked or untracked, non-ignored Lua source file, including Neovim, WezTerm, tests, scripts, fixtures, and generated modules. `make lua-format` applies formatting before analysis. The editor tool set can use an existing LuaRocks installation to install Luacheck into `~/.local`. Homebrew can also provide Luacheck without elevation. Generated data tables retain their generator's layout with StyLua directives; parsing and static analysis still cover those files. The Lua quality workflow runs the same check for Lua changes in pull requests and on `master`.
 
 ## Update an existing machine

@@ -2,13 +2,17 @@
 """One fresh-box bootstrap workflow; downloads and package managers are fixtures."""
 from pathlib import Path
 import argparse
+import fcntl
 import hashlib
 import json
 import os
+import select
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import termios
 import tomllib
 
 
@@ -597,6 +601,86 @@ if [ -n "${NVM_BIN:-}" ]; then node --version; fi
         print("PASS selected NVM and installed tools precede older Go binaries; default GOPATH and custom GOBIN remain available")
 
 
+def test_bootstrap_output(root):
+    script = r'''
+source "$1"
+make() { printf 'fixture config chatter\n'; }
+install_config_runtime() {
+    printf 'fixture runtime chatter\n'
+    if [ "${FAIL_RUNTIME:-0}" = 1 ]; then
+        printf 'fixture runtime failed\n' >&2
+        return 1
+    fi
+}
+install_dependencies() {
+    DOTFILES_TOOLS=gh
+    bootstrap_tool_progress 'Install GitHub CLI'
+    printf 'fixture installer chatter\n' >&2
+}
+run_configured_hooks() { :; }
+gh() {
+    [ "$*" = "auth status" ] && return 1
+    printf 'fixture unexpected GitHub action\n' >&2
+    return 1
+}
+bootstrap_dotfiles "$2"
+'''
+    with tempfile.TemporaryDirectory(prefix="dotfiles-bootstrap-output-") as temporary:
+        env = {**os.environ, "HOME": temporary, "TERM": "xterm-256color", "LC_ALL": "C.UTF-8"}
+        for name in ("NO_COLOR", "DOTFILES_BOOTSTRAP_VERBOSE", "FAIL_RUNTIME"):
+            env.pop(name, None)
+        command = ["/bin/bash", "-c", script, "bootstrap-output-test", str(root / "bootstrap.sh")]
+
+        result = subprocess.run([*command, "bootstrap"], env=env, capture_output=True, text=True, timeout=5)
+        assert result.returncode == 0, result.stderr
+        assert "[2/2] Complete" in result.stderr and "\x1b" not in result.stderr, result.stderr
+        assert "chatter" not in result.stdout + result.stderr, result
+
+        verbose = subprocess.run([*command, "bootstrap"], env={**env, "DOTFILES_BOOTSTRAP_VERBOSE": "1"},
+                                 capture_output=True, text=True, timeout=5)
+        assert verbose.returncode == 0, verbose.stderr
+        assert "fixture runtime chatter" in verbose.stdout, verbose.stdout
+
+        failed = subprocess.run([*command, "bootstrap"], env={**env, "FAIL_RUNTIME": "1"},
+                                capture_output=True, text=True, timeout=5)
+        assert failed.returncode == 1, failed
+        assert "Failed: Install uv & Python" in failed.stderr, failed.stderr
+        assert "fixture runtime failed" in failed.stderr and "config chatter" not in failed.stderr, failed.stderr
+        assert "Complete" not in failed.stderr, failed.stderr
+
+        nvm = Path(temporary) / ".nvm"
+        nvm.mkdir()
+        nvm_init = nvm / "nvm.sh"
+        nvm_init.write_text("printf 'fixture NVM initialization failed\\n' >&2\nexit 7\n")
+        aborted = subprocess.run(["/bin/bash", str(root / "bootstrap.sh"), "install"],
+                                 env={**env, "TMPDIR": temporary}, capture_output=True, text=True, timeout=5)
+        assert aborted.returncode == 7, aborted
+        assert "Failed: Prepare environment" in aborted.stderr, aborted.stderr
+        assert "fixture NVM initialization failed" in aborted.stderr, aborted.stderr
+        assert not list(Path(temporary).glob("dotfiles-bootstrap.*")), aborted.stderr
+        nvm_init.unlink()
+
+        master, slave = os.openpty()
+        try:
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 42, 0, 0))
+            os.write(master, b"n\n")
+            terminal = subprocess.run([*command, "install"], env={**env, "NO_COLOR": "1"},
+                                      stdin=slave, stderr=slave, stdout=subprocess.PIPE, text=True, timeout=5)
+            transcript = bytearray()
+            while select.select([master], [], [], 0)[0]:
+                transcript.extend(os.read(master, 4096))
+        finally:
+            os.close(slave)
+            os.close(master)
+        rendered = transcript.decode()
+        assert terminal.returncode == 0, rendered
+        assert "▸ ▱" in rendered and "Install GitHub CLI" in rendered, rendered
+        assert "Authenticate with GitHub now?" in rendered and "unexpected GitHub action" not in rendered, rendered
+        assert "✓ ▰" in rendered and "5/5 Complete" in rendered and "\x1b[32m" not in rendered, rendered
+        assert "fixture installer chatter" not in rendered, rendered
+    print("PASS bootstrap reports phases, preserves live prompts, and shows failed or verbose installer output")
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
@@ -610,6 +694,7 @@ def main():
         test_bedrock(root)
     test_compatibility(root)
     test_go_path_precedence(root)
+    test_bootstrap_output(root)
     if options.compatibility_only:
         return
     with tempfile.TemporaryDirectory(prefix="dotfiles-bootstrap-") as temporary:
