@@ -24,6 +24,8 @@ The file respects `XDG_CONFIG_HOME` and `DOTFILES_CONFIG`. `make base` creates i
 
 **3. Bootstrap, preview, and install.**
 
+The default terminal set selects Kitty. Install Kitty 0.50.0 or 0.51.1 separately and make `kitty` available on `PATH` so `make install` can build the [native hint helper](../kitty/native-hints/README.md). On machines without Kitty, set `tools.kitty = false` in the machine configuration to skip its configuration and helper.
+
 ```sh
 make bootstrap
 make plan
