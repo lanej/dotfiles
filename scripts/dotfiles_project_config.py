@@ -192,7 +192,10 @@ def project_installation(name, owner_set):
         source = SETS_DIR / f"{owner_set}.toml"
         projects = load_projects(source)
         command += ["--config", str(source)]
-    return projects[name], [*command, "build", name]
+    project = projects[name]
+    if project["path"].exists():
+        verify_project_branch(project, project["path"])
+    return project, [*command, "build", name]
 
 
 def clone_project(project, destination):
@@ -208,8 +211,13 @@ def clone_project(project, destination):
         argv += ["--branch", branch]
     subprocess.run([*argv, "--", repository, str(destination)], cwd=destination.parent,
                    stdout=sys.stderr, check=True)
+    verify_project_branch(project, destination)
+
+
+def verify_project_branch(project, destination):
+    branch = project.get("branch")
     if branch is not None:
         current = subprocess.run(["git", "-C", str(destination), "symbolic-ref", "--quiet", "HEAD"],
                                  text=True, capture_output=True)
         if current.returncode or current.stdout.strip() != f"refs/heads/{branch}":
-            raise ValueError(f"{destination}: clone did not check out branch {branch}")
+            raise ValueError(f"{destination}: switch to branch {branch} before building")

@@ -1309,6 +1309,19 @@ chmod +x "$HOME/.local/bin/worktree"
                 self.assertEqual(valuable.read_text(), "preserve")
                 self.assertEqual((self.base / ".local/bin" / project).read_text(), fixture)
 
+    def test_approval_install_retries_refuse_tag_in_place_of_branch(self):
+        self.git(self.source, "tag", "main")
+        self.git(self.source, "push", "origin", "refs/tags/main")
+        env = {**self.env, "GIT_CONFIG_COUNT": "1",
+               "GIT_CONFIG_KEY_0": f"url.{self.origin}.insteadOf",
+               "GIT_CONFIG_VALUE_0": "https://github.com/lanej/intent.git"}
+        for _ in range(2):
+            result = subprocess.run([sys.executable, str(ROOT / "scripts/install-approval-cli.py"), "intent"],
+                                    env=env, text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("switch to branch main before building", result.stderr)
+            self.assertNotIn("intent: build", result.stderr)
+
     def test_studio_bootstrap_installs_selected_source_with_shared_runtime(self):
         self.git(self.source, "switch", "-c", "main")
         (self.source / "package.json").write_text(json.dumps({"engines": {"bun": ">=1.4.5"}}))
