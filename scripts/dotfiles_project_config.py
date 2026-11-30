@@ -34,6 +34,10 @@ PROJECT_SCHEMA = {
     "verify_remote": {"type": "boolean"},
     "hydrate_checkout": {"type": "boolean"},
     "pull_sources": {"type": "boolean"},
+    "parallel_build": {
+        "type": "boolean",
+        "description": "Allow this adapter's build to overlap builds in independent checkouts.",
+    },
     "lifecycle": {"type": "string", "enum": list(LIFECYCLES)},
     "automatic_restart": {"type": "boolean"},
     "depends_on": {"type": "array", "items": {"type": "string"}},
@@ -136,6 +140,8 @@ def validate_projects(projects):
             raise ValueError(f"{name}: command uses {{branch}} without a configured branch")
         if not isinstance(project.get("pull_sources", False), bool):
             raise ValueError(f"{name}: pull_sources must be a boolean")
+        if not isinstance(project.get("parallel_build", False), bool):
+            raise ValueError(f"{name}: parallel_build must be a boolean")
         if not isinstance(project.get("hydrate_checkout", True), bool):
             raise ValueError(f"{name}: hydrate_checkout must be a boolean")
         repository = project.get("repository")
@@ -198,7 +204,7 @@ def project_installation(name, owner_set):
     return project, [*command, "build", name]
 
 
-def clone_project(project, destination):
+def clone_project(project, destination, log=None):
     repository = project.get("repository")
     if repository is None:
         raise ValueError(f"Checkout not found: {destination}; configure repository to allow cloning")
@@ -210,7 +216,8 @@ def clone_project(project, destination):
     if branch is not None:
         argv += ["--branch", branch]
     subprocess.run([*argv, "--", repository, str(destination)], cwd=destination.parent,
-                   stdout=sys.stderr, check=True)
+                   stdout=sys.stderr if log is None else log,
+                   stderr=None if log is None else subprocess.STDOUT, check=True)
     verify_project_branch(project, destination)
 
 

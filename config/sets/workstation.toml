@@ -11,6 +11,7 @@ keylease = true
 # Each command receives one action as its last argument, in the project checkout.
 # Add missing projects only after identifying their real build/restart entrypoints.
 [projects.octo-manager]
+parallel_build = true
 repository = "https://github.com/lanej/octo-manager.git"
 branch = "main"
 path = "~/src/oss/octo-manager"
@@ -29,18 +30,21 @@ depends_on = ["studio", "keylease"]
 
 # Beads and Dolt versions are curated together in the dotfiles catalog.
 [projects.beads]
+parallel_build = true
 repository = "https://github.com/lanej/dotfiles.git"
 branch = "master"
 path = "{dotfiles}"
 command = ["{python}", "{dotfiles}/tools/beads/project-update.py"]
 
 [projects.intent]
+parallel_build = true
 repository = "https://github.com/lanej/intent.git"
 branch = "main"
 path = "~/src/intent"
 command = ["{python}", "{dotfiles}/scripts/project-lifecycle.py", "intent"]
 
 [projects.keylease]
+parallel_build = true
 repository = "https://github.com/lanej/keylease.git"
 branch = "main"
 path = "~/src/1password-agent"
@@ -59,6 +63,7 @@ pull_sources = true
 lifecycle = "stateless"
 
 [projects.studio]
+parallel_build = true
 repository = "https://github.com/lanej/studio.git"
 branch = "main"
 path = "~/src/studio"
@@ -67,6 +72,7 @@ lifecycle = "consumer"
 depends_on = ["beads", "octo-manager", "intent"]
 
 [projects.copydesk]
+parallel_build = true
 repository = "https://github.com/lanej/copydesk.git"
 branch = "main"
 path = "~/src/copydesk"
