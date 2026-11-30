@@ -439,7 +439,6 @@ install_skim_from_release	bootstrap.sh	/^install_skim_from_release() {$/;"	f
 install_starship_from_release	bootstrap.sh	/^install_starship_from_release() {$/;"	f
 install_stylua_from_release	bootstrap.sh	/^install_stylua_from_release() {$/;"	f
 installed_semver	bootstrap.sh	/^installed_semver() {$/;"	f
-instant_prompt_example	zsh/p10k.zsh	/^  function instant_prompt_example() {$/;"	f
 is_pair_interesting	bin/diff-highlight	/^sub is_pair_interesting {$/;"	s
 is_pair_interesting	bin/diff-so-fancy	/^  sub is_pair_interesting {$/;"	s
 is_windows	bin/diff-so-fancy	/^sub is_windows {$/;"	s
@@ -453,7 +452,6 @@ ls	zsh/zsh-syntax-highlighting/highlighters/main/test-data/function.zsh	/^ls() {
 mapleader	nvim/min.vim	/^let mapleader = ','$/;"	v
 mapleader	vim/init.vim	/^let mapleader = ','$/;"	v
 mark_empty_line	bin/diff-so-fancy	/^sub mark_empty_line {$/;"	s
-my_git_formatter	zsh/p10k.zsh	/^  function my_git_formatter() {$/;"	f
 neovim_current_semver	bootstrap.sh	/^neovim_current_semver() {$/;"	f
 on_highlights 	nvim/init.lua	/^				on_highlights = function(highlights, colors)$/;"	f
 output	share/z.sh	/^            function output(matches, best_match, common) {$/;"	f
@@ -462,7 +460,6 @@ package_semver	bootstrap.sh	/^package_semver() {$/;"	f
 parse_hunk_header	bin/diff-so-fancy	/^sub parse_hunk_header {$/;"	s
 parse_semver	bootstrap.sh	/^parse_semver() {$/;"	f
 prequire	nvim/init.lua	/^local function prequire(m)$/;"	f
-prompt_example	zsh/p10k.zsh	/^  function prompt_example() {$/;"	f
 provider 	nvim/lua/statusline.lua	/^      provider = function() return ' Neovim ' end,$/;"	f
 provider 	nvim/lua/statusline.lua	/^      provider = function() return string.format('  %s ', BufferTypeMap[vim.bo.filetype] or '?') end,$/;"	f
 provider 	nvim/lua/statusline.lua	/^      provider = function()$/;"	f
