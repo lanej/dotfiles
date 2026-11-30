@@ -87,6 +87,6 @@ Terminal projects can set `automatic_restart = false` in the registry. Deferred 
 
 Use `depends_on_if_present` for activation prerequisites supplied by another optional set. Keylease uses this field for Bedrock Router so the workstation and EasyPost sets can be used independently.
 
-Set `parallel_build = true` only when an adapter can build alongside projects in independent checkouts. Shared runtimes or installation paths require coordination. Builds with this field omitted or set to `false` run alone within the update.
+Set `parallel_build = true` only when an adapter can build alongside projects in independent checkouts. Shared runtimes or installation paths require coordination. Builds with this field omitted or set to `false` run alone within the update. A replacement command needs its own explicit opt-in.
 
 Run `make test-project-update` for the driver and adapter detector. Native owner detectors separately exercise real checkpoints, cancellation, process guards, and restoration; controlled adapters do not establish workstation or platform acceptance.

@@ -111,7 +111,10 @@ def resolve_projects(*documents):
         for name, fields in entries.items():
             if not isinstance(fields, dict):
                 raise ValueError(f"{path}: projects.{name} must be a table")
-            projects.setdefault(name, {}).update(fields)
+            project = projects.setdefault(name, {})
+            if "command" in fields and fields["command"] != project.get("command"):
+                project.pop("parallel_build", None)
+            project.update(fields)
     validate_projects(projects)
     return projects
 

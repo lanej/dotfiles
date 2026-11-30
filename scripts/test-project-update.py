@@ -1310,6 +1310,21 @@ chmod +x "$HOME/.local/bin/worktree"
                     self.assertEqual(terminal["activation"], "deferred")
                     self.assertEqual(terminal["steps"], ["pull", "inventory"])
 
+    def test_replacement_adapter_needs_its_own_parallel_build_opt_in(self):
+        machine = self.base / "machine.toml"
+        common = 'sets = ["workstation"]\n[projects.copydesk]\npath = "~/src/custom-copydesk"\n'
+        replacement = 'command = ["custom-copydesk-adapter"]\n'
+        command = [sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--config", str(machine),
+                   "--format", "json"]
+        for fields, parallel in (("", True), (replacement, False),
+                                 (replacement + "parallel_build = true\n", True)):
+            with self.subTest(fields=fields):
+                machine.write_text(common + fields)
+                result = subprocess.run(command, env=self.env, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                entry = json.loads(result.stdout)["projects"]["copydesk"]
+                self.assertIs(entry.get("parallel_build", False), parallel)
+
     def test_copydesk_skips_a_machine_with_neovim_disabled(self):
         machine = self.base / ".config/dotfiles/config.toml"
         machine.parent.mkdir(parents=True)
