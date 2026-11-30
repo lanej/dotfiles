@@ -186,7 +186,10 @@ setup_atuin_sync
                             self.assertEqual(Path(kwargs["env"]["ATUIN_KEY_PATH"]), data / "shared-key")
                             self.assertEqual(Path(kwargs["env"]["ATUIN_RECORD_STORE_PATH"]), data / "shared-records.db")
                         if (data / "shared-key").exists() and (data / "shared-records.db").exists():
-                            output = "Local store encryption verified OK\n"
+                            if home == homes[1]:
+                                error = "Local store encryption verified OK\n"
+                            else:
+                                output = "Local store encryption verified OK\n"
                         else:
                             output = "Local store encryption failed\n"
                     elif command == ["sync"]:

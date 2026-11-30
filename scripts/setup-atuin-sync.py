@@ -143,7 +143,8 @@ def configure_client(root, key, config_seed, enroll=False, atuin=None):
 
 
 def verify(atuin, env=None):
-    if "Local store encryption verified OK" not in call([atuin, "store", "verify"], env=env).stdout:
+    result = call([atuin, "store", "verify"], env=env)
+    if "Local store encryption verified OK" not in result.stdout + result.stderr:
         raise RuntimeError("Atuin did not confirm that the history store decrypts.")
 
 
