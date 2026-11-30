@@ -1312,7 +1312,7 @@ return {
 ["symbol.git.pull_request"] = "",
 ["symbol.git.operation.merge"] = "",
 ["symbol.git.operation.rebase"] = "󱓍",
-["symbol.git.operation.cherry_pick"] = "󰜜",
+["symbol.git.operation.cherry_pick"] = "󱁂",
 ["symbol.diff.change"] = "",
 ["symbol.model.context_usage"] = "",
 ["symbol.execution.plan"] = "",

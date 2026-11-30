@@ -195,7 +195,7 @@ return {
 ["git.pull_request"] = "",
 ["git.operation.merge"] = "",
 ["git.operation.rebase"] = "󱓍",
-["git.operation.cherry_pick"] = "󰜜",
+["git.operation.cherry_pick"] = "󱁂",
 ["diff.change"] = "",
 ["model.context_usage"] = "",
 ["execution.plan"] = "",
