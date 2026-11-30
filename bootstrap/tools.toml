@@ -263,10 +263,11 @@ requires = ["node"]
 version = "12.0.0"
 
 [tools.kitty]
-description = "Link Kitty configuration for a separately installed terminal."
+description = "Configure a separately installed Kitty terminal and build its native hint helper."
 installer = "config"
+requires = ["go"]
 setup = ["kitty-config", "kitty-terminfo"]
-post = ["kitty-terminfo"]
+post = ["kitty-terminfo", "kitty-native-hints"]
 
 
 [tools.neovim]

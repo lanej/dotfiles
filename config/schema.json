@@ -294,7 +294,7 @@
         },
         "kitty": {
           "type": "boolean",
-          "description": "Link Kitty configuration for a separately installed terminal."
+          "description": "Configure a separately installed Kitty terminal and build its native hint helper."
         },
         "neovim": {
           "type": "boolean",

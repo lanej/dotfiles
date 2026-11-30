@@ -696,6 +696,13 @@ def main():
         source.write_text(json.dumps({"bearer_token": token, "region": "us-east-1", "expiration": 4102444800}))
         (checkout / "kitty").mkdir()
         shutil.copyfile(root / "kitty/kitty.terminfo", checkout / "kitty/kitty.terminfo")
+        (checkout / "scripts/build-kitty-native-hints.sh").write_text(
+            '#!/bin/bash\nset -eu\n'
+            'go version >/dev/null\n'
+            'printf "kitty hints build\\n" >> "$HOME/events"\n'
+            'printf "#!/bin/sh\\nexit 0\\n" > "$HOME/.local/bin/hint-native"\n'
+            'chmod +x "$HOME/.local/bin/hint-native"\n'
+        )
         driver = fixture / "driver"
         driver.write_text(f"#!{sys.executable}\n" + r'''
 import os
@@ -914,6 +921,8 @@ elif name == "make" and "bedrock-router" in args:
 elif name == "make" and args[-1:] == ["base"]:
     subprocess.run(["/usr/bin/make", *args], check=True)
     record("base")
+elif name == "make" and args[-1:] == ["kitty-native-hints"]:
+    subprocess.run(["/usr/bin/make", *args], check=True)
 elif name == "make" and args[-1:] == ["zellij-helpers"]:
     assert shutil.which("cargo"), "native helpers require Rust"
     record("zellij helpers")
@@ -1138,6 +1147,7 @@ else:
         assert not (home / ".nvm").exists()
         assert not (home / ".cargo").exists()
         assert not (home / ".local/bin/codex").exists()
+        assert not (home / ".local/bin/hint-native").exists()
         assert not (home / ".config/bedrock/env").exists()
 
         # An up-to-date npm launcher must not satisfy the standalone Pi install.
@@ -1190,6 +1200,9 @@ else:
         assert events.index("eza direct install left no executable") < events.index("eza package"), events
         assert "treehouse build" in events
         assert "directory-picker build" in events
+        hint_helper = home / ".local/bin/hint-native"
+        assert os.access(hint_helper, os.X_OK), "Full installation did not install hint-native"
+        assert events.count("kitty hints build") == 1, events
         treehouse_command = ["/bin/bash", str(checkout / "scripts/install-treehouse")]
         for replaced in (False, True):
             if replaced:
@@ -1331,10 +1344,9 @@ else:
         assert not (checkout / "selected-token-executed").exists()
         assert "Dotfiles installation completed!" in result.stdout
 
-        # A local property removes the editor from the same composed bundles.
-        # Keep an older system editor present: installation must leave it alone
-        # and skip both the source install and Neovim's post-install setup.
-        machine_config.write_text(machine_config.read_text() + "neovim = false\nstudio = false\n")
+        # Disabling tools skips their installers and hooks without removing
+        # the system editor or the previously installed Kitty helper.
+        machine_config.write_text(machine_config.read_text() + "neovim = false\nstudio = false\nkitty = false\n")
         (home / ".local/bin/nvim").unlink()
         (home / "pi-version").write_text("1.5.0")
         previous_events = len((home / "events").read_text().splitlines())
@@ -1344,6 +1356,7 @@ else:
         new_events = (home / "events").read_text().splitlines()[previous_events:]
         assert "neovim build" not in new_events and "neovim setup" not in new_events
         assert "studio install" not in new_events
+        assert "kitty hints build" not in new_events and os.access(hint_helper, os.X_OK)
         assert "pi" not in new_events
         assert "mergiraf" not in new_events
         assert "system packages: zsh tmux" not in new_events
