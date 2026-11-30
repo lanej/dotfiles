@@ -107,7 +107,8 @@ test("removing an actual manifest edge is detected independently", () => {
 // This is also the worktree-manager integration's real provider-selection path.
 // Even SELECTED_TARGETS=git resolves the full catalog before running a recipe.
 const configureInputs = ["Makefile", "config/targets.mk", "scripts/dotfiles-config.py",
-  "scripts/runtime_requirements.py", "bootstrap/tools.toml", "tools/beads/tool.toml"];
+  "scripts/dotfiles_project_config.py", "scripts/runtime_requirements.py",
+  "bootstrap/tools.toml", "tools/beads/tool.toml"];
 const setInputs = readdirSync(join(root, "config/sets"))
   .filter(name => name.endsWith(".toml"))
   .map(name => `config/sets/${name}`);
