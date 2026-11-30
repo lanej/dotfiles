@@ -16,14 +16,16 @@ on:
       - 'scripts/make/project-update.sh'
       - 'scripts/test-project-update.py'
       - 'scripts/install-studio.py'
+      - 'scripts/install-approval-cli.py'
       - 'scripts/bun_runtime.py'
       - 'scripts/runtime_requirements.py'
       - 'scripts/prepare-project-runtimes.py'
       - 'scripts/dotfiles-config.py'
+      - 'scripts/dotfiles_project_config.py'
       - 'bootstrap.sh'
       - 'bootstrap/tools.toml'
       - 'tools/beads/tool.toml'
-      - 'config/project-updates.toml'
+      - 'config/sets/*.toml'
       - '.github/workflows/project-updates.yml'
   push:
     branches:

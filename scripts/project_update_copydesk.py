@@ -1,4 +1,4 @@
-"""Install the fetched Copydesk main revision in the active Neovim profile."""
+"""Install the fetched Copydesk revision in the active Neovim profile."""
 import argparse
 import json
 import os
@@ -53,8 +53,10 @@ def build(lazy_root, pin):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--branch", default="main")
     parser.add_argument("action", choices=("build", "status", "inventory", "checkpoint", "restart", "restore", "verify"))
-    action = parser.parse_args().action
+    args = parser.parse_args()
+    action, branch = args.action, args.branch
     settings = json.loads(subprocess.check_output(
         [sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--format", "json"], text=True,
     ))["settings"]
@@ -74,7 +76,7 @@ def main():
     source = Path.cwd()
     if git(source, "remote", "get-url", "origin") != REMOTE:
         raise ValueError(f"Expected the upstream Copydesk checkout: {source}")
-    expected = git(source, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}")
+    expected = git(source, "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}")
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
     lazy_root = data / (os.environ.get("NVIM_APPNAME") or "nvim") / "lazy"
     plugin = lazy_root / PLUGIN
@@ -89,7 +91,7 @@ def main():
         if not editor_available:
             raise ValueError(prerequisites)
         if revision != expected:
-            build(lazy_root, {"branch": "main", "commit": expected})
+            build(lazy_root, {"branch": branch, "commit": expected})
             if installed_revision(plugin) != expected:
                 raise ValueError("Copydesk installation did not match the fetched main revision")
         return 0
@@ -108,7 +110,7 @@ def main():
         "process": None,
         "sessions": [],
         "reason": ("Copydesk is available to new Neovim processes" if ready else
-                   "Build the fetched Copydesk main revision first" if editor_available else prerequisites),
+                   f"Build the fetched Copydesk {branch} revision first" if editor_available else prerequisites),
     }
     print(json.dumps({"schema_version": 1, "targets": [target]}))
     return 0 if target["ready"] or action == "inventory" else 3

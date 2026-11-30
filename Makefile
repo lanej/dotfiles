@@ -1,4 +1,4 @@
-.DEFAULT_GOAL := configure
+.DEFAULT_GOAL := sync
 DOTFILES := $(CURDIR)
 MAKE_SCRIPTS := $(dir $(abspath $(firstword $(MAKEFILE_LIST))))scripts/make
 # Bootstrap installs its managed runtime here even before shell setup exists.
@@ -676,13 +676,15 @@ intent-ssh-remove:
 test-intent-ssh:
 	@"$(UV)" run --no-project python "$(DOTFILES)/scripts/test-intent-ssh.py"
 
-.PHONY: update-zellij update-projects project-updates test-project-update
+.PHONY: sync update-zellij update-projects project-updates test-project-update
+sync: install
+
 project-updates: update-projects
 
 update-zellij:
 	@bash "$(MAKE_SCRIPTS)/project-update.sh" "$(DOTFILES)" zellij
 
-update-projects:
+sync update-projects:
 	@bash "$(MAKE_SCRIPTS)/project-update.sh" "$(DOTFILES)" --all
 
 test-project-update:

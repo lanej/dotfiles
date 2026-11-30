@@ -1,0 +1,215 @@
+"""Read and validate project entries in the dotfiles machine configuration."""
+
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tomllib
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SETS_DIR = ROOT / "config/sets"
+BASE_CONFIG = SETS_DIR / "base.toml"
+SET_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
+BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./-]*")
+LIFECYCLES = ("service", "consumer", "terminal", "stateless")
+SEMVER = re.compile(
+    r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    r"(?:-((?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+    r"(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?"
+    r"(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+)
+PROJECT_SCHEMA = {
+    "path": {"type": "string", "description": "Path to the project checkout."},
+    "repository": {"type": "string", "description": "Git clone URL or path for a missing checkout."},
+    "command": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "remote": {"type": "string"},
+    "branch": {"type": "string", "pattern": f"^{BRANCH.pattern}$",
+               "description": "Git branch to track. An omitted branch follows the remote default."},
+    "version": {
+        "type": "string", "pattern": f"^{SEMVER.pattern}$",
+        "description": "Semantic release version recorded for this project.",
+    },
+    "verify_remote": {"type": "boolean"},
+    "hydrate_checkout": {"type": "boolean"},
+    "pull_sources": {"type": "boolean"},
+    "lifecycle": {"type": "string", "enum": list(LIFECYCLES)},
+    "automatic_restart": {"type": "boolean"},
+    "depends_on": {"type": "array", "items": {"type": "string"}},
+    "depends_on_if_present": {
+        "type": "array", "items": {"type": "string"},
+        "description": "Project update prerequisites when those projects are selected.",
+    },
+}
+
+
+def machine_config_path(environment, explicit=None):
+    directory = Path(environment.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
+    return Path(explicit or environment.get("DOTFILES_CONFIG", directory / "dotfiles/config.toml")).expanduser().resolve()
+
+
+def read_toml(path):
+    with path.open("rb") as stream:
+        try:
+            return tomllib.load(stream)
+        except tomllib.TOMLDecodeError as error:
+            raise ValueError(f"{path}: {error}") from error
+
+
+def configuration_documents(path, host, *, explicit=False):
+    """Read the native defaults, ordered set composition, and machine overrides."""
+    applied, visiting = {}, []
+    local_sets = path.parent / "sets" if path is not None else None
+
+    def includes(source, document):
+        names = document.get("sets", [])
+        if not isinstance(names, list) or any(
+                not isinstance(name, str) or not SET_NAME.fullmatch(name) for name in names):
+            raise ValueError(f"{source}: sets must be an array of simple lowercase set names")
+        return names
+
+    def apply(name):
+        if name in visiting:
+            raise ValueError("configuration set cycle: " + " -> ".join([*visiting, name]))
+        if name in applied:
+            return
+        source = SETS_DIR / f"{name}.toml"
+        if name != "base" and local_sets is not None and (local_sets / source.name).exists():
+            source = local_sets / source.name
+        if not source.is_file():
+            raise ValueError(f"unknown configuration set {name!r} (requested by {visiting[-1] if visiting else path})")
+        document = read_toml(source)
+        visiting.append(name)
+        for parent in includes(source, document):
+            apply(parent)
+        visiting.pop()
+        applied[name] = (source, document)
+
+    apply("base")
+    apply(host)
+    baseline = applied.copy()
+    apply("shell")
+    apply("terminal")
+    machine = read_toml(path) if path is not None and (path.exists() or explicit) else {}
+    for name in includes(path, machine):
+        apply(name)
+    return baseline, applied, (path, machine)
+
+
+def resolve_projects(*documents):
+    """Apply project fields in document order and validate the resulting entries."""
+    projects = {}
+    for path, document in documents:
+        entries = document.get("projects", {})
+        if not isinstance(entries, dict):
+            raise ValueError(f"{path}: projects must be a table")
+        for name, fields in entries.items():
+            if not isinstance(fields, dict):
+                raise ValueError(f"{path}: projects.{name} must be a table")
+            projects.setdefault(name, {}).update(fields)
+    validate_projects(projects)
+    return projects
+
+
+def validate_projects(projects):
+    for name, project in projects.items():
+        if not isinstance(project.get("path"), str):
+            raise ValueError(f"{name}: expected a project path")
+        unknown = project.keys() - PROJECT_SCHEMA.keys()
+        if unknown:
+            raise ValueError(f"{name}: unknown project settings: {', '.join(sorted(unknown))}")
+        if "version" in project:
+            version = project["version"]
+            if not isinstance(version, str) or not SEMVER.fullmatch(version):
+                raise ValueError(f"{name}: version must be a semantic version such as 1.2.3")
+        if "branch" in project:
+            branch = project["branch"]
+            if (not isinstance(branch, str) or not BRANCH.fullmatch(branch) or ".." in branch
+                    or branch.endswith(".") or any(not part or part.startswith(".") or part.endswith(".lock")
+                                                   for part in branch.split("/"))):
+                raise ValueError(f"{name}: branch must be a valid Git branch name")
+        command = project.get("command")
+        if not isinstance(command, list) or not command or not all(isinstance(x, str) and x for x in command):
+            raise ValueError(f"{name}: command must be a nonempty argv array")
+        if "branch" not in project and any("{branch}" in arg for arg in command):
+            raise ValueError(f"{name}: command uses {{branch}} without a configured branch")
+        if not isinstance(project.get("pull_sources", False), bool):
+            raise ValueError(f"{name}: pull_sources must be a boolean")
+        if not isinstance(project.get("hydrate_checkout", True), bool):
+            raise ValueError(f"{name}: hydrate_checkout must be a boolean")
+        repository = project.get("repository")
+        if repository is not None and (not isinstance(repository, str) or not repository.strip()
+                                       or repository.startswith("-")):
+            raise ValueError(f"{name}: repository must be a nonempty Git clone URL or path")
+        if not isinstance(project.get("verify_remote", False), bool):
+            raise ValueError(f"{name}: verify_remote must be a boolean")
+        if project.get("verify_remote") and repository is None:
+            raise ValueError(f"{name}: verify_remote requires a repository URL")
+        for key in ("depends_on", "depends_on_if_present"):
+            dependencies = project.get(key, [])
+            if not isinstance(dependencies, list) or not all(isinstance(x, str) for x in dependencies):
+                raise ValueError(f"{name}: {key} must be an array of project names")
+        if project.get("lifecycle", "service") not in LIFECYCLES:
+            raise ValueError(f"{name}: invalid lifecycle class")
+        if type(project.get("automatic_restart", True)) is not bool:
+            raise ValueError(f"{name}: automatic_restart must be a boolean")
+        if project.get("automatic_restart") is False and project.get("lifecycle") != "terminal":
+            raise ValueError(f"{name}: manual restart policy requires a terminal lifecycle")
+        if "remote" in project and (not isinstance(project["remote"], str) or not project["remote"] or project["remote"].startswith("-")):
+            raise ValueError(f"{name}: invalid remote name")
+
+
+def load_projects(replacement=None):
+    """Resolve machine projects, or load an explicitly supplied standalone registry."""
+    if replacement is not None:
+        projects = resolve_projects((replacement, read_toml(replacement)))
+        if not projects:
+            raise ValueError(f"No projects registered in {replacement}")
+    else:
+        machine = machine_config_path(os.environ)
+        host = "macos" if sys.platform == "darwin" else sys.platform
+        _, sets, overrides = configuration_documents(machine, host, explicit="DOTFILES_CONFIG" in os.environ)
+        projects = resolve_projects(*sets.values(), overrides)
+    for name, project in projects.items():
+        if "depends_on_if_present" in project:
+            optional = [dependency for dependency in project.pop("depends_on_if_present") if dependency in projects]
+            project["depends_on"] = list(dict.fromkeys([*project.get("depends_on", []), *optional]))
+        configured_path = Path(project["path"].replace("{dotfiles}", str(ROOT))).expanduser().absolute()
+        project["configured_path"] = str(configured_path)
+        project["path"] = configured_path.resolve()
+        project["name"] = name
+        project["command"] = [arg.replace("{dotfiles}", str(ROOT)).replace("{python}", sys.executable)
+                              .replace("{branch}", project.get("branch", "{branch}")) for arg in project["command"]]
+    return projects
+
+
+def project_installation(name, owner_set):
+    """Use an explicitly selected tool's bundled build recipe when needed."""
+    projects = load_projects()
+    command = [sys.executable, str(ROOT / "bin/project-update")]
+    if name not in projects:
+        source = SETS_DIR / f"{owner_set}.toml"
+        projects = load_projects(source)
+        command += ["--config", str(source)]
+    return projects[name], [*command, "build", name]
+
+
+def clone_project(project, destination):
+    repository = project.get("repository")
+    if repository is None:
+        raise ValueError(f"Checkout not found: {destination}; configure repository to allow cloning")
+    argv = ["git"]
+    if not project.get("hydrate_checkout", True):
+        argv += ["-c", "hook.source-code-checkout.enabled=false"]
+    argv += ["clone", "--origin", project.get("remote", "origin")]
+    branch = project.get("branch")
+    if branch is not None:
+        argv += ["--branch", branch]
+    subprocess.run([*argv, "--", repository, str(destination)], cwd=destination.parent,
+                   stdout=sys.stderr, check=True)
+    if branch is not None:
+        current = subprocess.run(["git", "-C", str(destination), "symbolic-ref", "--quiet", "HEAD"],
+                                 text=True, capture_output=True)
+        if current.returncode or current.stdout.strip() != f"refs/heads/{branch}":
+            raise ValueError(f"{destination}: clone did not check out branch {branch}")

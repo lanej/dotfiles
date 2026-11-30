@@ -37,6 +37,79 @@
         ]
       }
     },
+    "projects": {
+      "type": "object",
+      "description": "Add project update entries or override fields of bundled projects.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path to the project checkout."
+          },
+          "repository": {
+            "type": "string",
+            "description": "Git clone URL or path for a missing checkout."
+          },
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "remote": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_./-]*$",
+            "description": "Git branch to track. An omitted branch follows the remote default."
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$",
+            "description": "Semantic release version recorded for this project."
+          },
+          "verify_remote": {
+            "type": "boolean"
+          },
+          "hydrate_checkout": {
+            "type": "boolean"
+          },
+          "pull_sources": {
+            "type": "boolean"
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "service",
+              "consumer",
+              "terminal",
+              "stateless"
+            ]
+          },
+          "automatic_restart": {
+            "type": "boolean"
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "depends_on_if_present": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Project update prerequisites when those projects are selected."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "features": {
       "type": "object",
       "additionalProperties": false,

@@ -7,3 +7,71 @@ mail = true
 quarto = true
 intent = true
 keylease = true
+
+# Each command receives one action as its last argument, in the project checkout.
+# Add missing projects only after identifying their real build/restart entrypoints.
+[projects.octo-manager]
+repository = "https://github.com/lanej/octo-manager.git"
+branch = "main"
+path = "~/src/oss/octo-manager"
+command = ["{python}", "{dotfiles}/scripts/project-lifecycle.py", "octo-manager"]
+
+# Dotfiles owns the curated runtime pin and compatible plugin revisions.
+# Pull dotfiles' master branch, rather than Zellij's upstream main mirror.
+[projects.zellij]
+repository = "https://github.com/lanej/dotfiles.git"
+branch = "master"
+path = "{dotfiles}"
+command = ["{python}", "{dotfiles}/scripts/project-lifecycle.py", "zellij"]
+lifecycle = "terminal"
+automatic_restart = false
+depends_on = ["studio", "keylease"]
+
+# Beads and Dolt versions are curated together in the dotfiles catalog.
+[projects.beads]
+repository = "https://github.com/lanej/dotfiles.git"
+branch = "master"
+path = "{dotfiles}"
+command = ["{python}", "{dotfiles}/tools/beads/project-update.py"]
+
+[projects.intent]
+repository = "https://github.com/lanej/intent.git"
+branch = "main"
+path = "~/src/intent"
+command = ["{python}", "{dotfiles}/scripts/project-lifecycle.py", "intent"]
+
+[projects.keylease]
+repository = "https://github.com/lanej/keylease.git"
+branch = "main"
+path = "~/src/1password-agent"
+command = ["{python}", "{dotfiles}/scripts/project-lifecycle.py", "keylease"]
+lifecycle = "consumer"
+depends_on = ["intent"]
+depends_on_if_present = ["bedrock-router"]
+
+# Dotfiles pins the manager and patches; pull also selects upstream stable Git.
+[projects.worktree-manager]
+repository = "https://github.com/lanej/dotfiles.git"
+branch = "master"
+path = "{dotfiles}"
+command = ["bash", "{dotfiles}/scripts/worktree-manager-update.sh"]
+pull_sources = true
+lifecycle = "stateless"
+
+[projects.studio]
+repository = "https://github.com/lanej/studio.git"
+branch = "main"
+path = "~/src/studio"
+command = ["{python}", "{dotfiles}/scripts/install-studio.py"]
+lifecycle = "consumer"
+depends_on = ["beads", "octo-manager", "intent"]
+
+[projects.copydesk]
+repository = "https://github.com/lanej/copydesk.git"
+branch = "main"
+path = "~/src/copydesk"
+remote = "origin"
+verify_remote = true
+hydrate_checkout = false
+command = ["{python}", "{dotfiles}/scripts/project_update_copydesk.py", "--branch", "{branch}"]
+lifecycle = "stateless"

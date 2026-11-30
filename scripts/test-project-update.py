@@ -31,6 +31,7 @@ class LifecycleTests(unittest.TestCase):
                     "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
                     "GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.test",
                     "GIT_COMMITTER_NAME": "Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.test"}
+        self.env.pop("DOTFILES_CONFIG", None)
         tools = self.base / "fixture-bin"
         tools.mkdir()
         go = tools / "go"
@@ -103,6 +104,29 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(self.git(self.checkout, "rev-parse", "HEAD"), self.git(self.source, "rev-parse", "HEAD"))
         self.assertEqual([json.loads(line) for line in self.log.read_text().splitlines()],
                          [[action] for action in ("build", "inventory", "checkpoint", "restart", "restore", "verify")])
+
+    def test_tracks_configured_branch_when_remote_default_differs(self):
+        self.git(self.source, "switch", "-c", "main")
+        self.commit("main content")
+        self.git(self.source, "push", "-u", "origin", "main")
+        main = self.git(self.source, "rev-parse", "HEAD")
+        with self.config.open("a") as output:
+            output.write(f'branch = "main"\nrepository = {json.dumps(str(self.origin))}\n')
+        status = self.invoke("status", "fixture", "--fetch")[0]
+        self.assertEqual(status["upstream_ref"], "refs/remotes/origin/main")
+        self.assertEqual(status["upstream_revision"], main)
+        refused = self.invoke("pull", "fixture", code=1)[0]
+        self.assertIn("switch to main explicitly", refused["error"])
+        self.assertEqual(self.git(self.checkout, "symbolic-ref", "--short", "HEAD"), "trunk")
+        new_checkout = self.base / "main checkout"
+        self.config.write_text(self.config.read_text().replace(str(self.checkout), str(new_checkout)))
+        self.invoke("pull", "fixture")
+        self.assertEqual(self.git(new_checkout, "symbolic-ref", "--short", "HEAD"), "main")
+        self.assertEqual(self.git(new_checkout, "rev-parse", "HEAD"), main)
+        self.commit("next main revision")
+        self.git(self.source, "push")
+        self.invoke("pull", "fixture")
+        self.assertEqual((new_checkout / "content").read_text(), "next main revision")
 
     def test_update_clones_missing_checkout_from_registered_repository(self):
         shutil.rmtree(self.checkout)
@@ -328,6 +352,46 @@ class LifecycleTests(unittest.TestCase):
                     self.assertEqual(result.returncode == 0, code == 0, result.stderr)
                     if code:
                         self.assertIn(f"Error {code}", result.stderr)
+
+    def test_default_make_installs_before_updating_projects(self):
+        fixture = self.base / "make fixture"
+        (fixture / "bin").mkdir(parents=True)
+        (fixture / "bootstrap.sh").write_text(
+            'test "$*" = install || exit 7\nprintf "install\\n" >> "$SYNC_LOG"\nexit "$INSTALL_RESULT"\n')
+        update = fixture / "bin/project-update"
+        update.write_text('#!/bin/sh\ntest "$*" = "update --all" || exit 8\n'
+                          'printf "update\\n" >> "$SYNC_LOG"\nexit "$UPDATE_RESULT"\n')
+        update.chmod(0o755)
+        command = ["make", "--no-print-directory", "-j4", "-f", str(ROOT / "Makefile"), f"DOTFILES={fixture}"]
+        log = self.base / "sync.log"
+        for install, update_code, expected, preview in (
+            (0, 0, [], True), (0, 0, ["install", "update"], False),
+            (1, 0, ["install"], False), (0, 3, ["install", "update"], False),
+        ):
+            with self.subTest(install=install, update=update_code, preview=preview):
+                log.unlink(missing_ok=True)
+                env = {**self.env, "SYNC_LOG": str(log), "INSTALL_RESULT": str(install),
+                       "UPDATE_RESULT": str(update_code)}
+                result = subprocess.run([*command, *(["-n"] if preview else [])],
+                                        env=env, text=True, capture_output=True)
+                self.assertEqual(result.returncode == 0, install == update_code == 0,
+                                 result.stdout + result.stderr)
+                self.assertEqual(log.read_text().splitlines() if log.exists() else [], expected)
+
+    def test_status_tracks_declared_and_checked_out_semantic_versions(self):
+        self.git(self.checkout, "tag", "v1.2.3")
+        self.git(self.checkout, "tag", "-am", "candidate", "2.0.0-rc.1+build.5")
+        self.git(self.checkout, "tag", "nightly")
+        configuration = self.config.read_text()
+        self.config.write_text(configuration + 'version = "2.0.0"\n')
+        status = self.invoke("status", "fixture")[0]
+        self.assertEqual(status["version"], "2.0.0")
+        self.assertEqual(status["checkout_versions"], ["1.2.3", "2.0.0-rc.1+build.5"])
+        self.config.write_text(configuration + 'version = "2.0.0-rc.01"\n')
+        result = subprocess.run([sys.executable, str(COMMAND), "status", "fixture", "--config", str(self.config)],
+                                env=self.env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("version must be a semantic version", result.stderr)
 
     def test_concurrent_mutation_is_rejected(self):
         cache = self.base / "cache/dotfiles/project-update"
@@ -1111,33 +1175,61 @@ chmod +x "$HOME/.local/bin/worktree"
         self.assertEqual(log.read_bytes(), before, "An incompatible host received a native lifecycle request")
 
     def test_update_all_includes_registered_projects(self):
-        result = subprocess.run([sys.executable, str(COMMAND), "update", "--all", "--dry-run"],
-                                env=self.env, text=True, capture_output=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        plan = {row["project"]: row for row in json.loads(result.stdout)}
-        self.assertEqual(set(plan),
-                         {"octo-manager", "zellij", "beads", "bedrock-router", "intent",
-                          "keylease", "worktree-manager", "studio", "copydesk"})
-        terminal = plan["zellij"]
-        self.assertEqual(terminal["activation"], "deferred")
-        self.assertEqual(terminal["steps"], ["pull", "inventory"])
+        machine = self.base / "machine.toml"
+        env = {**self.env, "DOTFILES_CONFIG": str(machine)}
+        workstation = {"octo-manager", "zellij", "beads", "intent", "keylease",
+                       "worktree-manager", "studio", "copydesk"}
+        easypost = {"bedrock-router"}
+        for sets, expected in (([], set()), (["workstation"], workstation), (["easypost"], easypost),
+                               (["workstation", "easypost"], workstation | easypost)):
+            with self.subTest(sets=sets):
+                machine.write_text(f"sets = {json.dumps(sets)}\n")
+                result = subprocess.run([sys.executable, str(COMMAND), "update", "--all", "--dry-run"],
+                                        env=env, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                plan = {row["project"]: row for row in json.loads(result.stdout)}
+                self.assertEqual(set(plan), expected)
+                for name, row in plan.items():
+                    branch = "master" if name in {"zellij", "beads", "worktree-manager"} else "main"
+                    self.assertEqual(row["branch"], branch, name)
+                resolved = subprocess.run([sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--format", "json"],
+                                          env=env, text=True, capture_output=True)
+                self.assertEqual(resolved.returncode, 0, resolved.stderr)
+                self.assertEqual(set(json.loads(resolved.stdout)["projects"]), expected)
+                if "workstation" in sets:
+                    terminal = plan["zellij"]
+                    self.assertEqual(terminal["activation"], "deferred")
+                    self.assertEqual(terminal["steps"], ["pull", "inventory"])
 
     def test_copydesk_skips_a_machine_with_neovim_disabled(self):
-        machine = self.base / "machine.toml"
-        machine.write_text("[tools]\nneovim = false\n")
+        machine = self.base / ".config/dotfiles/config.toml"
+        machine.parent.mkdir(parents=True)
+        configuration = ('sets = ["workstation"]\n\n[tools]\nneovim = false\n\n[projects.copydesk]\n'
+                         f"path = {json.dumps(str(self.checkout))}\n")
+        machine.write_text(configuration)
         data = self.base / "editor-data"
-        env = {**self.env, "DOTFILES_CONFIG": str(machine), "XDG_DATA_HOME": str(data)}
-        (self.base / "src/copydesk").mkdir(parents=True)
+        env = {**self.env, "XDG_DATA_HOME": str(data)}
+        resolved = subprocess.run([sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--format", "json"],
+                                  env=env, text=True, capture_output=True)
+        self.assertEqual(resolved.returncode, 0, resolved.stderr)
+        settings = json.loads(resolved.stdout)
+        self.assertFalse(settings["settings"]["tools.neovim"])
+        self.assertEqual(settings["projects"]["copydesk"]["path"], str(self.checkout))
+        plan = subprocess.run([sys.executable, str(COMMAND), "build", "copydesk", "--dry-run"],
+                              env=env, text=True, capture_output=True)
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertEqual(json.loads(plan.stdout)[0]["path"], str(self.checkout.resolve()))
         for action in ("build", "verify"):
             result = subprocess.run([sys.executable, str(COMMAND), action, "copydesk"],
                                     env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(result.stdout)[0]["outcome"], "ok")
+        self.assertEqual(machine.read_text(), configuration)
         self.assertFalse(data.exists(), "Disabled Neovim still created editor data")
 
     def test_copydesk_selects_its_fetched_main_revision(self):
         machine = self.base / "machine.toml"
-        machine.write_text("[tools]\nneovim = true\n")
+        machine.write_text('sets = ["workstation"]\n\n[tools]\nneovim = true\n')
         data = self.base / "editor-data"
         env = {**self.env, "DOTFILES_CONFIG": str(machine), "XDG_DATA_HOME": str(data)}
         source = self.base / "src/copydesk"
@@ -1155,6 +1247,9 @@ chmod +x "$HOME/.local/bin/worktree"
         self.assertFalse(data.exists(), "Status created editor data")
 
     def test_copydesk_refuses_to_pull_an_unrelated_checkout(self):
+        machine = self.base / "machine.toml"
+        machine.write_text('sets = ["workstation"]\n')
+        env = {**self.env, "DOTFILES_CONFIG": str(machine)}
         source = self.base / "src/copydesk"
         source.parent.mkdir()
         self.checkout.rename(source)
@@ -1163,13 +1258,14 @@ chmod +x "$HOME/.local/bin/worktree"
         self.git(self.source, "push", "origin", "trunk")
         for args in (("pull", "copydesk"), ("status", "copydesk", "--fetch")):
             result = subprocess.run([sys.executable, str(COMMAND), *args],
-                                    env=self.env, text=True, capture_output=True)
+                                    env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 1)
             self.assertIn("does not match the registered repository URL", result.stdout + result.stderr)
         self.assertEqual(self.git(source, "rev-parse", "HEAD"), before)
         self.assertEqual(self.git(source, "rev-parse", "origin/trunk"), before)
 
     def test_dotfiles_install_clones_and_preserves_both_tools(self):
+        self.git(self.source, "switch", "-c", "main")
         for project, directory in (("intent", "intent"), ("keylease", "1password-agent")):
             with self.subTest(project=project):
                 fixture = (f"#!{sys.executable}\n"
@@ -1186,7 +1282,7 @@ chmod +x "$HOME/.local/bin/worktree"
                     f"\tcp payload bin/{project}\n\tcp bin/{project} $(PREFIX)/bin/{project}\n\tchmod +x bin/{project} $(PREFIX)/bin/{project}\n")
                 self.git(self.source, "add", ".")
                 self.git(self.source, "commit", "-m", project)
-                self.git(self.source, "push")
+                self.git(self.source, "push", "-u", "origin", "main")
                 env = {**self.env, "GIT_CONFIG_COUNT": "1",
                        "GIT_CONFIG_KEY_0": f"url.{self.origin}.insteadOf",
                        "GIT_CONFIG_VALUE_0": f"https://github.com/lanej/{project}.git"}
@@ -1196,6 +1292,7 @@ chmod +x "$HOME/.local/bin/worktree"
                 result = install()
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 checkout = self.base / "src" / directory
+                self.assertEqual(self.git(checkout, "symbolic-ref", "--short", "HEAD"), "main")
                 head = self.git(checkout, "rev-parse", "HEAD")
                 self.git(self.source, "commit", "--allow-empty", "-m", "new remote source")
                 self.git(self.source, "push")
@@ -1213,12 +1310,13 @@ chmod +x "$HOME/.local/bin/worktree"
                 self.assertEqual((self.base / ".local/bin" / project).read_text(), fixture)
 
     def test_studio_bootstrap_installs_selected_source_with_shared_runtime(self):
+        self.git(self.source, "switch", "-c", "main")
         (self.source / "package.json").write_text(json.dumps({"engines": {"bun": ">=1.4.5"}}))
         (self.source / "scripts").mkdir()
         (self.source / "scripts/lifecycle.mjs").write_text("// Controlled Studio boundary\n")
         self.git(self.source, "add", ".")
         self.git(self.source, "commit", "-m", "Studio fixture")
-        self.git(self.source, "push")
+        self.git(self.source, "push", "-u", "origin", "main")
         runtime = self.base / ".local/bin/bun"
         runtime.parent.mkdir(parents=True)
         calls = self.base / "studio-calls"

@@ -168,15 +168,14 @@ def main():
         (executables / "python3").symlink_to(sys.executable)
         merger.write_text("#!/bin/sh\nprintf '%s\\n' '*.toml merge=mergiraf'\n")
         merger.chmod(0o755)
-        # Plain make must also configure completions for installed tools.
+        # Configuration also applies completions for installed tools.
         fd = executables / "fd"
         fd.write_text('#!/bin/sh\n[ "$*" = "--gen-completions zsh" ] || exit 7\n'
                        "printf '#compdef fd\\n# Installed fd completion\\n'\n")
         fd.chmod(0o755)
         completion_cache = home / ".zcompdump"
         completion_cache.write_text("stale completion cache")
-        # NOTE: Plain make must apply the chosen bundles to that same baseline.
-        configure = command
+        configure = [*command, "configure"]
         before_preview = snapshot(home)
         selected_preview = subprocess.run([*configure, "-n"], cwd=repo, env=env,
                                           capture_output=True, text=True, timeout=30)
@@ -187,7 +186,7 @@ def main():
                                        capture_output=True, text=True, timeout=30)
         assert (home / ".bashrc").is_symlink(), selected_only.stdout + selected_only.stderr
         assert "Installed fd completion" in (home / ".zsh/completions/_fd").read_text()
-        assert not completion_cache.exists(), "default setup left a stale completion cache"
+        assert not completion_cache.exists(), "configuration left a stale completion cache"
         assert not (home / ".config/nvim").exists()
         assert (home / ".tmux.conf").resolve() == repo / "rc/tmux.conf"
         assert not (home / "broker-installed").exists()
@@ -234,7 +233,7 @@ def main():
         assert "\033[32m✓\033[0m tmux-config" in partial.stdout, partial.stdout
         assert "\033[32m✓\033[0m agent-status-broker" in partial.stdout, partial.stdout
         assert (home / "broker-installed").is_file()
-        assert not (home / "broker-started").exists(), "default make started the broker"
+        assert not (home / "broker-started").exists(), "configuration started the broker"
         assert "incomplete" in partial.stdout
         assert "instruction-size" not in partial.stdout and "audit-skills" not in partial.stdout
         assert "test-ui-review" not in partial.stdout
@@ -285,7 +284,7 @@ def main():
         local_layout.write_text("layout { pane }\n")
 
         # Install the missing dependency and fixture TPM at their external
-        # boundaries, then retry through the same default make entrypoint.
+        # boundaries, then retry configuration.
         tmux = executables / "tmux"
         tmux.write_text('#!/bin/sh\ncase "$1" in\n'
                         '  list-sessions) test -f "$SETUP_TMUX_STATE" ;;\n'

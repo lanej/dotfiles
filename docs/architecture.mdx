@@ -24,11 +24,11 @@ Dependencies apply before the including set. Each named set applies once; later 
 
 [Configuration composition](configuration.md) covers examples, validation, alternate paths, and editor schema support.
 
-## Two configuration paths
+## Configuration and installation paths
 
 `make base` works before Python is installed. It initializes a missing machine file and links Git, shell helpers, and the built-in native target list without installing the Git runtime. It does not resolve private sets or machine overrides.
 
-Default `make` resolves the full selection and requires Python 3.11+. `make configure`, `make setup`, and `make all` are aliases. This distinction follows the current Makefile and README; the older default-command wording in the [setup requirements](https://github.com/lanej/dotfiles/blob/master/docs/setup-requirements.md) has not yet caught up.
+Default `make` installs and configures the full selection, then runs the selected project updates. Use `make configure`, `make setup`, or `make all` for configuration alone.
 
 ## Shared definitions, generated views
 

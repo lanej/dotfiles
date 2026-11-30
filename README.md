@@ -64,7 +64,7 @@ The native OS baseline is selected automatically. Use individual bundles or over
 ```sh
 make bootstrap
 make plan
-make install
+make
 ```
 
 `make bootstrap` installs uv and Python. **Read the plan before installing**, then open a new shell when setup finishes. The [installation guide](docs/install.md) covers alternate configuration paths, partial installs, recovery, and shell completions.
@@ -93,7 +93,7 @@ Machine properties override the composed sets. Private bundles live in `~/.confi
 
 ## Everyday use
 
-**`make` applies configuration. `make install` installs selected tools and configures them.** Edit files in the checkout; symlinks keep applications pointed at that source.
+**`make` installs and configures selected tools, then runs the selected project updates.** Use `make configure` for configuration alone. Edit files in the checkout; symlinks keep applications pointed at that source.
 
 To update an existing machine:
 
