@@ -3,14 +3,14 @@
 import argparse
 import os
 from pathlib import Path
-import runpy
 import subprocess
 import sys
 import tempfile
 from bun_runtime import ensure_runtime, require_runtime
 from runtime_requirements import project_requirements, register_requirements
 
-ROOT = Path(__file__).resolve().parents[1]
+from dotfiles_project_config import clone_project, project_installation
+
 REPOSITORY = "https://github.com/lanej/studio.git"
 
 
@@ -18,14 +18,15 @@ def run(argv, **kwargs):
     return subprocess.check_output(argv, text=True, **kwargs).strip()
 
 
-def checkout():
-    controller = runpy.run_path(str(ROOT / "bin/project-update"))
-    source = controller["load_projects"](ROOT / "config/project-updates.toml")["studio"]["path"]
+def checkout(project=None):
+    if project is None:
+        project, _ = project_installation("studio", "workstation")
+    source = project["path"]
     if not source.exists():
         source.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".studio-", dir=source.parent) as temporary:
             stage = Path(temporary) / "checkout"
-            subprocess.run(["git", "clone", "--", REPOSITORY, str(stage)], check=True)
+            clone_project(project, stage)
             stage.rename(source)
     validate_source(source)
     return source
@@ -43,9 +44,10 @@ def main():
     parser.add_argument("action", nargs="?", default="install", choices=("install", "build", "status", "inventory", "checkpoint", "restart", "restore", "verify"))
     args = parser.parse_args()
     if args.action == "install":
-        checkout()
+        project, build = project_installation("studio", "workstation")
+        checkout(project)
         # The shared controller serializes updates; Studio owns installation and configuration.
-        return subprocess.call([sys.executable, str(ROOT / "bin/project-update"), "build", "studio"])
+        return subprocess.call(build)
     source = Path.cwd()
     validate_source(source)
     home = Path.home()

@@ -34,9 +34,10 @@ if name == "uv":
     assert args[:3] == ["run", "--no-project", "python"], args
     os.execv(sys.executable, [sys.executable, *args[3:]])
 elif name == "git":
-    if args[:2] == ["clone", "--"]:
-        assert args[2] == "https://github.com/lanej/bedrock-router.git", args
-        checkout = Path(args[3])
+    if args[:1] == ["clone"]:
+        assert args[:-1] == ["clone", "--origin", "origin", "--branch", "main", "--",
+                             "https://github.com/lanej/bedrock-router.git"], args
+        checkout = Path(args[-1])
         checkout.mkdir(parents=True)
         (checkout / "config.json").write_text('{"port":18081}\n')
         builder = checkout / "scripts/build-lifecycle.py"
@@ -52,6 +53,8 @@ elif name == "git":
             "with (home/'events').open('a') as events:events.write('build\\n')\n"
         )
         record("clone")
+    elif args[2:] == ["symbolic-ref", "--quiet", "HEAD"]:
+        print("refs/heads/main")
     elif args == ["rev-parse", "HEAD"]:
         print("a" * 40)
     elif args[:2] == ["status", "--porcelain"]:
@@ -638,6 +641,7 @@ def main():
         (checkout / "scripts").mkdir()
         shutil.copyfile(root / "scripts/install-pi", checkout / "scripts/install-pi")
         shutil.copyfile(root / "scripts/dotfiles-config.py", checkout / "scripts/dotfiles-config.py")
+        shutil.copyfile(root / "scripts/dotfiles_project_config.py", checkout / "scripts/dotfiles_project_config.py")
         shutil.copyfile(root / "scripts/runtime_requirements.py", checkout / "scripts/runtime_requirements.py")
         (checkout / "scripts/prepare-project-runtimes.py").write_text(
             'import json, pathlib, sys\n'

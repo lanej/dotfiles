@@ -4,11 +4,11 @@
 import os
 import json
 from pathlib import Path
-import runpy
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parent.parent
+from dotfiles_project_config import clone_project, project_installation
+
 
 
 def run(args, **kwargs):
@@ -48,14 +48,12 @@ def main():
             arguments.append("--no-start")
         run(arguments)
     else:
-        controller = runpy.run_path(str(ROOT / "bin/project-update"))
-        projects = controller["load_projects"](ROOT / "config/project-updates.toml")
-        checkout = projects["bedrock-router"]["path"]
+        project, build = project_installation("bedrock-router", "easypost")
+        checkout = project["path"]
         if not checkout.exists():
             checkout.parent.mkdir(parents=True, exist_ok=True)
-            run(["git", "clone", "--", "https://github.com/lanej/bedrock-router.git", str(checkout)])
-        command = [sys.executable, str(ROOT / "bin/project-update")]
-        run([*command, "build", "bedrock-router"])
+            clone_project(project, checkout)
+        run(build)
         arguments = [str(installed), "install", "--keep-env", "--preserve-mcp"]
         config = installed.parent / "config.json"
         if config.is_file():

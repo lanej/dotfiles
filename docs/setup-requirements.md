@@ -1,6 +1,6 @@
 # Configuration and software installation requirements
 
-Default setup must make the checkout useful for configuration before development runtimes exist. Software installation is a separate, explicit operation. These requirements govern the native OS baseline, machine TOML, composed tool sets, bootstrap, and full installation on macOS and Linux.
+The native baseline must be usable before development runtimes exist. Default `make` runs the full install and configuration stage followed by the selected project updates. These requirements govern the native OS baseline, machine TOML, composed tool sets, bootstrap, and full installation on macOS and Linux.
 
 The requirements define intended behavior; the implementation and tests must remain consistent with them. See [issue #128](https://github.com/lanej/dotfiles/issues/128) for the regression that motivated this separation and the [installation guide](install.md) for usage instructions. **MUST** and **MUST NOT** identify required behavior. Requirement IDs remain stable as implementation details change.
 
@@ -8,7 +8,8 @@ The requirements define intended behavior; the implementation and tests must rem
 
 | Command | Prerequisites | Permitted effects |
 |---|---|---|
-| `make` / `make base` | Make, Bash, standard system utilities | Initialize a missing machine TOML and link the built-in native configuration. |
+| `make` / `make sync` | Full installation prerequisites and Git | Install selected tools and apply configuration, then run selected project updates after successful installation. |
+| `make base` | Make, Bash, standard system utilities | Initialize a missing machine TOML and link the built-in native configuration. |
 | `make shell git` | Make, Bash, standard system utilities | Link the explicitly requested basic configuration. |
 | `make configure` / `make setup` / `make all` | Python 3.11+ and tooling required by selected integrations | Apply resolved configuration and integrations without running the full catalog installation plan. |
 | `make config` / `make plan` | Python 3.11+ | Inspect resolved settings or the installation plan. |
@@ -17,9 +18,9 @@ The requirements define intended behavior; the implementation and tests must rem
 
 ## Default configuration
 
-**SETUP-01 — No implicit software installation.** Default `make` and `make base` MUST install configuration only. They MUST NOT invoke package managers, provision runtimes, download or compile software, run authentication flows, or start services. They MUST work without Python, Node, uv, Cargo, or optional application binaries. A missing dependency MUST NOT silently turn a configuration command into bootstrap.
+**SETUP-01 — Native baseline without software installation.** `make base` MUST install configuration only. They MUST NOT invoke package managers, provision runtimes, download or compile software, run authentication flows, or start services. They MUST work without Python, Node, uv, Cargo, or optional application binaries. A missing dependency MUST NOT silently turn a configuration command into bootstrap.
 
-**SETUP-02 — Native baseline initialization.** Default `make` MUST detect macOS or Linux, initialize a missing machine TOML with `sets = ["macos"]` or `sets = ["linux"]`, and apply that platform's built-in configuration. Unsupported platforms MUST fail before initialization or configuration writes. This first stage MUST work without parsing machine TOML or loading private sets; machine overrides take effect in the resolved configuration and installation stages.
+**SETUP-02 — Native baseline initialization.** `make base` MUST detect macOS or Linux, initialize a missing machine TOML with `sets = ["macos"]` or `sets = ["linux"]`, and apply that platform's built-in configuration. Unsupported platforms MUST fail before initialization or configuration writes. This first stage MUST work without parsing machine TOML or loading private sets; machine overrides take effect in the resolved configuration and installation stages.
 
 **SETUP-03 — Configuration destination and preservation.** Initialization and resolution MUST agree on the machine file location, in this order:
 
@@ -47,7 +48,7 @@ Initialization MUST create missing parent directories and MUST preserve existing
 
 ## Convergence and maintenance
 
-**SETUP-09 — Safe reruns and visible failures.** Setup MUST converge when rerun and preserve user-managed configuration outside its managed links and explicitly selected integrations. Disabling a tool MUST NOT implicitly uninstall an existing application. Configuration checklists MUST report failed steps, continue independent configuration steps where possible, and return nonzero when incomplete. Both installation stages MUST use the current checkout without implicitly pulling updates or switching its revision.
+**SETUP-09 — Safe reruns and visible failures.** Setup MUST converge when rerun and preserve user-managed configuration outside its managed links and explicitly selected integrations. Disabling a tool MUST NOT implicitly uninstall an existing application. Configuration checklists MUST report failed steps, continue independent configuration steps where possible, and return nonzero when incomplete. The bootstrap and install stages MUST use the current checkout. The default `make` chains project updates after successful installation and MUST report update failures.
 
 **SETUP-10 — Shared definitions.** Configuration and installation MUST derive their selections from the same sets and tool catalog. A checked-in projection that keeps first-stage Make independent of Python MUST be reproducible from those definitions and checked for drift. Tool versions, dependencies, configuration targets, and hooks MUST NOT acquire a separate, conflicting installation plan in the bootstrap path.
 
@@ -74,7 +75,7 @@ Keep protection in the existing feature detectors, following the repository's [v
 
 | Workflow | Required observations | Existing detector |
 |---|---|---|
-| Fresh configuration with only system utilities | Default and basic dry runs leave the home untouched. Actual setup creates the detected native TOML and links without Python or software installers. Edited TOML survives a rerun. Unsupported platform targets fail before writing configuration. | [Setup](../scripts/test-setup.py) |
+| Fresh configuration with only system utilities | Default and basic dry runs leave the home untouched. `make base` creates the detected native TOML and links without Python or software installers. Edited TOML survives a rerun. Unsupported platform targets fail before writing configuration. | [Setup](../scripts/test-setup.py) |
 | Compose, inspect, override, and reject a plan | Selected sets and machine overrides produce the expected tools and configuration; Make and bootstrap use the same file. Invalid selection fails before replacing the selected runtime. Generated schema and Make metadata remain consistent with the definitions. | [Configuration](../scripts/test-dotfiles-config.py) |
 | Minimal bootstrap followed by explicit installation | Bootstrap succeeds with missing Python and invalid machine TOML, provisions only the runtime and native configuration, and leaves optional tools and work hooks untouched. Subsequent inspection finds the runtime without a shell restart. Explicit installation adds selected tools; a disabled editor skips installation and post-install setup. | [Bootstrap](../scripts/test-bootstrap.py) |
 

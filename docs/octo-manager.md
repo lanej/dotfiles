@@ -22,7 +22,7 @@ make install
 
 The managed installer supports macOS and Linux on x64 and arm64. The recipe installs its declared Git, GitHub CLI, Go and Bun dependencies, checks out the exact Octo revision pinned in `bootstrap/tools.toml`, and delegates release installation, service startup and Codex hook configuration to Octo's own installer. Octo uses shared Bun on PATH and declares its minimum in `package.json`; successful installation contributes that minimum to the [shared runtime requirements](setup-requirements.md#project-runtime-requirements). Dotfiles retains a qualifying installed Bun and prefers the system package manager when an upgrade is needed. Its shared release fallback verifies SHA-256 checksums and supports Linux musl. Modified cached checkouts and conflicting installation locks fail without being replaced.
 
-`make` continues to apply configuration without installing software or starting services. Octo activation happens during explicit installation. Rerunning installation reuses its checkout and existing versioned release while reapplying the native hook/service configuration without duplicate hook commands. The application revision remains pinned; only the explicit `pull-latest` target selects upstream `main`. These commands preserve existing user checkouts.
+`make configure` applies configuration without installing or starting Octo. The install stage uses the pinned revision and reuses existing releases while reapplying the native hook and service configuration. With `workstation` selected, default `make` also runs Project Update for Octo, which can advance its checkout and activate a new release through its native lifecycle controls. The explicit `pull-latest` target is available for managing Octo directly.
 
 ## Manage Octo directly
 

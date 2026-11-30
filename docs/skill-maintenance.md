@@ -36,13 +36,7 @@ are skipped in the source scan; the installed scan follows them. The installed
 The Bash checker uses `wc -l` and `wc -c`, including a final unterminated line.
 It needs Git, standard Unix tools, and the same `jq` already used by setup.
 
-Run `make instruction-size` explicitly to check repository and installed
-instructions. Default `make` performs setup only and does not run validation. Installed coverage matches the
-Makefile's destinations: `~/.claude/CLAUDE.md`, `~/.claude/CONSTITUTION.md`,
-and `~/.claude/{commands,agents,skills}`. It follows file and
-directory symlinks, includes local untracked additions in those trees, and
-reports source and installed results separately. Absent destinations are
-skipped; broken links or unreadable instructions fail the check.
+Run `make instruction-size` explicitly to check repository and installed instructions. The check covers the Makefile’s destinations `~/.claude/CLAUDE.md`, `~/.claude/CONSTITUTION.md`, and `~/.claude/{commands,agents,skills}`. It follows file and directory symlinks, includes local untracked additions in those trees, and reports source and installed results separately. Absent destinations are skipped. Broken links or unreadable instructions fail the check.
 
 Each limit is the larger of that budget and the file's size on the PR base.
 Existing overages may stay the same size or shrink; new entrypoints must meet

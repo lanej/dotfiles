@@ -1,6 +1,6 @@
 # Installation
 
-**Run `make` to apply configuration. Run `make install` to install selected tools and configure them.** Both use this machine's [configuration sets](configuration.md).
+**Run `make` to install and configure selected tools and run the selected project updates.** It uses this machine's [configuration sets](configuration.md).
 
 ## Set up a new machine
 
@@ -29,12 +29,12 @@ The default terminal set selects Kitty. Install Kitty 0.50.0 or 0.51.1 separatel
 ```sh
 make bootstrap
 make plan
-make install
+make
 ```
 
 Open a new shell after setup to load the linked shell configuration.
 
-Run `make install` from your normal account. The installer reuses suitable tools and prefers user-level installers. It reports when a missing system dependency needs `sudo` and installs the system package separately from the tools and configuration in your home directory.
+Run `make` from your normal account. The installer reuses suitable tools and prefers user-level installers. It reports when a missing system dependency needs `sudo` and installs the system package separately from the tools and configuration in your home directory.
 
 Atuin sync tries to enable systemd linger as the target user before falling back to `sudo` on the Linux host. This also applies when a Mac configures the Linux host over SSH.
 
@@ -42,14 +42,15 @@ Atuin sync tries to enable systemd linger as the target user before falling back
 
 | Command | Use it to |
 | --- | --- |
-| `make` | Reapply the native baseline, selected bundles, and individual overrides. Configuration only; requires Python 3.11+. |
+| `make` / `make sync` | Install and configure selected tools, then run the selected project updates. |
+| `make configure` / `make setup` / `make all` | Apply selected configuration without running the tool installers or project updates. |
 | `make base` | Initialize missing machine TOML and link the built-in native baseline, without Python. |
 | `make shell git` | Link basic shell and Git configuration without Python. |
 | `make bootstrap` | Apply the native baseline and install only uv and Python. Ignores machine TOML. |
 | `make plan` | Preview the selected tools and configuration before installation. |
 | `make install` | Install selected tools and apply their configuration and integrations. Ensures uv and Python are available first. |
 
-`make configure`, `make setup`, and `make all` are aliases for `make`. `bash bootstrap.sh` and `bash bootstrap.sh install` are the script equivalents of the two installation stages. Neither stage pulls updates or switches branches. Linting and tests run separately with `make lint` and the `test` targets.
+`bash bootstrap.sh` and `bash bootstrap.sh install` are the script equivalents of `make bootstrap` and `make install`. The default `make` runs project updates after a successful install. Linting and tests run separately with `make lint` and the `test` targets.
 
 `make lua-check` runs StyLua and Luacheck on every tracked or untracked, non-ignored Lua source file, including Neovim, WezTerm, tests, scripts, fixtures, and generated modules. `make lua-format` applies formatting before analysis. The editor tool set can use an existing LuaRocks installation to install Luacheck into `~/.local`. Homebrew can also provide Luacheck without elevation. Generated data tables retain their generator's layout with StyLua directives; parsing and static analysis still cover those files. The Lua quality workflow runs the same check for Lua changes in pull requests and on `master`.
 

@@ -2,7 +2,7 @@
 
 [`project-update update --all`](../bin/project-update) activates supported projects through verified native controls. Zellij builds and session replacement are deferred by default; its result explicitly reports `activation: "deferred"` and `activation_verified: false`. Services and live consumers verify readiness and restoration. Stateless entries verify the installed artifact. Legacy processes without a trustworthy native checkpoint stay intact and return incomplete activation.
 
-Use `make project-updates` (also `make update-projects`) for routine updates, or `make update-zellij` to update the Zellij installation for future sessions while preserving running sessions. Make fails on incomplete activation and reports recipe error 3; use the CLI directly when distinguishing exit codes. uv, Python 3.11+, and Git are required. Invoke `./bin/project-update` directly, or run `make shell` to link it after applying the change to the normal dotfiles source.
+Default `make` installs and configures dotfiles before updating the selected projects. Use `make project-updates` (also `make update-projects`) for project updates alone, or `make update-zellij` to update the Zellij installation for future sessions while preserving running sessions. Make fails on incomplete activation and reports recipe error 3; use the CLI directly when distinguishing exit codes. uv, Python 3.11+, and Git are required. Invoke `./bin/project-update` directly, or run `make shell` to link it after applying the change to the normal dotfiles source.
 
 ```sh
 project-update status --all --fetch
@@ -52,25 +52,33 @@ Beads maintenance does not push or pull task history, migrate a database, or alt
 
 ## Preserve source selection and local work
 
-`pull` clones a missing checkout from the registry’s `repository` URL or local Git path, using the remote’s default branch. The `remote` setting names the clone’s remote and defaults to `origin`. With `verify_remote = true`, the fetch URL must match the registered repository before Project Update fetches or fast-forwards an existing checkout. The registry can set `hydrate_checkout = false` for projects such as Copydesk whose initial clone is used for revision selection. This skips workstation source-code guidance hydration for that clone. Existing paths must already be checkout roots and are never replaced. Dangling symlinks in a configured path are rejected before cloning; live symlinks to existing checkout roots remain supported. Failed clones stop that project before build and leave the reserved destination for inspection before retrying. Status, build, restart, verify and dry runs never create checkouts. For an existing checkout, `pull` resolves the remote's default branch, fetches it, and fast-forwards a checkout already on that branch. It prefers `upstream` when present, otherwise `origin`, unless the registry selects a remote. Nonconflicting local edits and untracked files survive; conflicting files, unfinished Git operations, topic branches, detached heads, local commits, and diverged history block the pull. The command never stashes, resets, switches branches, or pushes. Native projects may additionally require clean source before installation.
+`pull` clones a missing checkout from the registry’s `repository` URL or local Git path, using the configured `branch` or the remote’s default branch. The `remote` setting names the clone’s remote and defaults to `origin`. With `verify_remote = true`, the fetch URL must match the registered repository before Project Update fetches or fast-forwards an existing checkout. The registry can set `hydrate_checkout = false` for projects such as Copydesk whose initial clone is used for revision selection. This skips workstation source-code guidance hydration for that clone. Existing paths must already be checkout roots and are never replaced. Dangling symlinks in a configured path are rejected before cloning; live symlinks to existing checkout roots remain supported. Failed clones stop that project before build and leave the reserved destination for inspection before retrying. Status, build, restart, verify and dry runs never create checkouts. Standalone built-in projects select `main`. Zellij, Beads, and Worktree Manager select `master` in the shared dotfiles checkout. Custom entries without a `branch` follow the remote’s default. For an existing checkout, `pull` fetches the selected branch and fast-forwards a checkout already on it. It prefers `upstream` when present, otherwise `origin`, unless the registry selects a remote. Nonconflicting local edits and untracked files survive; conflicting files, unfinished Git operations, topic branches, detached heads, local commits, and diverged history block the pull. The command never stashes, resets, switches branches, or pushes. Native projects may additionally require clean source before installation.
 
 Projects sharing a checkout pull it once per invocation. `pull_sources = true` invokes an adapter's explicit additional source pull afterward; worktree manager uses it to select stable Git. Build and restart do not refresh sources implicitly. Mutations are locked per affected checkout, independently of other Git tools. `status` reports checkout and installation state; upstream information is cached or unknown unless `--fetch` is requested. `--dry-run` prints actions without fetching, locking, building, or restarting.
 
 ## Add a native adapter
 
-The registry is `config/project-updates.toml`; `--config PATH` selects a replacement registry. Paths expand `~` and `{dotfiles}`; argv also expands `{python}`. The optional `repository` is required to create a missing checkout. Commands execute in the checkout without a shell and receive the action as their final argument.
+Projects are part of the dotfiles configuration. The `workstation` set includes Copydesk and the other general project updates. The `easypost` set includes Bedrock Router. Select both sets to update both groups. Run `make config` to see the resolved entries. Add new entries or override individual fields under `[projects.<name>]` in `~/.config/dotfiles/config.toml`. Project Update honors `XDG_CONFIG_HOME` and `DOTFILES_CONFIG` like the rest of dotfiles. If you customized the former `config/project-updates.toml`, move your project additions and overrides into your machine config.
+
+`project-update --config PATH` still accepts a standalone replacement for isolated runs. Paths expand `~` and `{dotfiles}`. Command arguments also expand `{python}` and the configured `{branch}`. The optional `repository` is required to create a missing checkout. Commands execute in the checkout without a shell and receive the action as their final argument.
 
 ```toml
 [projects.example]
 path = "~/src/example"
 repository = "https://github.com/example/example.git"
+branch = "main"
 command = ["./scripts/project-update"]
 lifecycle = "consumer"
 depends_on = ["intent"]
+version = "1.2.3"
 ```
+
+Set the optional `version` field to record a semantic release version, including a prerelease or build suffix when needed. `project-update status` reports the declared version and any semantic tags pointing at the checkout commit. Tags can have a leading `v`. Builds continue to use the project’s existing Git source selection.
 
 Adapters implement `build`, `status`, `inventory`, `checkpoint`, `restart`, `restore`, and `verify`. Native activation actions emit the versioned target contract validated by `scripts/project_update_activation.py`, including explicit checkpoint confirmation and restoration dispositions. Establish the owner's authoritative lifecycle contract before adding its adapter. A successful launch request is insufficient evidence of activation. An optional `clean` removes only project-owned build artifacts and never runs automatically; bundled adapters preserve releases, sessions, dependencies, and state.
 
 Terminal projects can set `automatic_restart = false` in the registry. Deferred terminals are inventoried without checkpoint, restart, or restoration requests. The bundled Zellij entry uses this policy; explicit opt-in still requires a supported native restoration contract.
+
+Use `depends_on_if_present` for activation prerequisites supplied by another optional set. Keylease uses this field for Bedrock Router so the workstation and EasyPost sets can be used independently.
 
 Run `make test-project-update` for the driver and adapter detector. Native owner detectors separately exercise real checkpoints, cancellation, process guards, and restoration; controlled adapters do not establish workstation or platform acceptance.

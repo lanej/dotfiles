@@ -33,7 +33,7 @@ Requires Git, Make, and Bash on macOS or Linux. An existing `~/.files` checkout 
 Then [choose this machine’s tool sets](configuration.md) in `~/.config/dotfiles/config.toml`, for example `workstation` for the broad setup. From the checkout, preview and install that selection:
 
 ```sh
-make plan && make install
+make plan && make
 ```
 
 ## Find your next step
@@ -49,15 +49,16 @@ make plan && make install
 
 <NavigationCard icon="radar" title="Tech radar" description="My tool decisions at a glance: what I use, what I’m exploring, and what I’ve set aside." href="./radar.md" />
 
-## Configure first. Install deliberately.
+## Install and update
 
 | Command | What it does |
 | --- | --- |
 | `make base` | Create a missing machine configuration and link the native OS baseline. |
 | `make bootstrap` | Apply the native baseline and provision uv and Python. |
 | `make plan` | Show the tools and configuration selected by this machine’s settings. |
+| `make` | Install and configure selected tools, then run selected project updates. |
 | `make install` | Install the selected tools and apply their configuration. |
 
-After setup, `make` reapplies the resolved configuration without installing packages. [Follow the installation guide](install.md) for prerequisites and machine settings.
+Use `make configure` to reapply configuration alone. [Follow the installation guide](install.md) for prerequisites and machine settings.
 
 The reference pages are built directly from this checkout’s documentation. Their **Edit page** links lead to the original source, so the website and repository stay in step.

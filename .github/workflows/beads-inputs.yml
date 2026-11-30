@@ -6,6 +6,7 @@ on:
       - 'tools/beads/tool.toml'
       - 'bootstrap/tools.toml'
       - 'scripts/dotfiles-config.py'
+      - 'scripts/dotfiles_project_config.py'
       - 'scripts/runtime_requirements.py'
       - 'Makefile'
       - 'config/targets.mk'

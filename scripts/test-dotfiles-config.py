@@ -110,7 +110,8 @@ def main():
         # A capability cannot silently shadow a legacy recipe during composition.
         with tempfile.TemporaryDirectory(prefix="tool-catalog-conflict-") as directory:
             fixture = Path(directory)
-            for name in ("scripts/dotfiles-config.py", "scripts/runtime_requirements.py", "tools/beads/tool.toml"):
+            for name in ("scripts/dotfiles-config.py", "scripts/dotfiles_project_config.py",
+                         "scripts/runtime_requirements.py", "tools/beads/tool.toml"):
                 destination = fixture / name
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 destination.write_bytes((ROOT / name).read_bytes())
