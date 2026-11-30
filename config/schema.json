@@ -81,6 +81,10 @@
           "pull_sources": {
             "type": "boolean"
           },
+          "parallel_build": {
+            "type": "boolean",
+            "description": "Allow this adapter's build to overlap builds in independent checkouts."
+          },
           "lifecycle": {
             "type": "string",
             "enum": [

@@ -14,11 +14,17 @@ project-update restart beads
 project-update update zellij --dry-run
 ```
 
-Commands retain one JSON result array on stdout. Target reports include expected and running artifact identities, native process ownership, readiness, and session restoration. Project and target reasons explain incomplete results. Exit codes are **0** completion of requested activation, **1** operational failure, **2** invalid usage, and **3** incomplete activation. A deliberately deferred Zellij target does not fail a routine update or count as verified. `verify --all` remains strict and read-only: a mismatch or unknown running identity returns 3, including for Zellij.
+In a terminal, updates show a color-coded progress bar for each project and an overall milestone count, followed by a summary of completed, deferred, incomplete, and failed work. A blue clock marks work intentionally deferred. An amber exclamation mark flags incomplete work. Bars advance as milestones finish, so a long build can hold at the same position. `project-update wait RUN_ID` shows progress for the existing run. Piped or redirected stdout receives one JSON result array. Use `--format json` to request that output explicitly or `--format human` to keep the readable summary in a log. Set `NO_COLOR=1` for a monochrome terminal display.
+
+![Project Update with an overall milestone bar, concurrent builds, and distinct deferred and incomplete outcomes](images/project-update-terminal.png)
+
+JSON target reports include expected and running artifact identities, native process ownership, readiness, and session restoration. Project and target reasons explain incomplete results. Exit codes are **0** completion of requested activation, **1** operational failure, **2** invalid usage, and **3** incomplete activation. A deliberately deferred Zellij target does not fail a routine update or count as verified. `verify --all` remains strict and read-only. A mismatch or unknown running identity returns 3, including for Zellij.
 
 ## Stage first, then checkpoint and restore
 
 `update` pulls shared checkouts once, stages selected builds except deferred Zellij builds under `--all`, and inventories selected targets plus affected consumers before disruption. An explicit `update zellij` or `build zellij` can stage its curated installation without restarting sessions. `restart` uses the selected installations without pulling or rebuilding. Healthy targets running the selected artifact avoid replacement; an unready target still requires guarded activation. A consumer checkpoints when a prerequisite will change. Failed targets retain their evidence while independent targets continue. Failed prerequisites block dependent activation.
+
+Independent source pulls and eligible builds can overlap in batches of up to four. Use `--jobs N` with `pull`, `build`, or `update` to change the limit. Shared checkouts and linked worktrees stay serialized, as do adapter-defined source pulls and builds that use shared installation state. Activation begins after staging and follows its existing dependency order. The coordinator log points to separate stage logs for concurrent jobs.
 
 The detached coordinator survives loss of the invoking process. It requests native checkpoints bound to verified ownership, process-start identities, native session IDs, and an operation UUID. Each target has at most 60 seconds to confirm a safe checkpoint. Refused or uncertain checkpoints preserve their owners; cancellation never escalates automatically to forced termination. Services activate before consumers. Applications needing restoration through a deferred Zellij session are preserved before checkpointing and report `terminal-session-restart-deferred`.
 
@@ -80,5 +86,7 @@ Adapters implement `build`, `status`, `inventory`, `checkpoint`, `restart`, `res
 Terminal projects can set `automatic_restart = false` in the registry. Deferred terminals are inventoried without checkpoint, restart, or restoration requests. The bundled Zellij entry uses this policy; explicit opt-in still requires a supported native restoration contract.
 
 Use `depends_on_if_present` for activation prerequisites supplied by another optional set. Keylease uses this field for Bedrock Router so the workstation and EasyPost sets can be used independently.
+
+Set `parallel_build = true` only when an adapter can build alongside projects in independent checkouts. Shared runtimes or installation paths require coordination. Builds with this field omitted or set to `false` run alone within the update. A replacement command needs its own explicit opt-in.
 
 Run `make test-project-update` for the driver and adapter detector. Native owner detectors separately exercise real checkpoints, cancellation, process guards, and restoration; controlled adapters do not establish workstation or platform acceptance.

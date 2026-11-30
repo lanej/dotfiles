@@ -6,13 +6,16 @@
 """Update selected projects through verified, project-owned activation."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
 import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
 import uuid
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,14 +25,15 @@ from project_update_activation import (IncompleteActivation, native, original_re
                                        reconcile_sessions, verified)
 from project_update_operations import (acquire, operation_path, private_directory,
                                       read_json, state_root, wait_result, write_json)
+from project_update_output import summary, terminal_progress
 
 ACTIONS = ("status", "pull", "build", "restart", "clean", "update", "verify", "wait")
 
 
-def run(args, cwd, capture=False):
+def run(args, cwd, capture=False, log=None):
     result = subprocess.run(args, cwd=cwd, text=True, check=True,
-                            stdout=subprocess.PIPE if capture else sys.stderr,
-                            stderr=subprocess.PIPE if capture else None)
+                            stdout=subprocess.PIPE if capture else (sys.stderr if log is None else log),
+                            stderr=subprocess.PIPE if capture else (None if log is None else subprocess.STDOUT))
     return result.stdout.strip() if capture else ""
 
 
@@ -174,7 +178,91 @@ def activate(names, projects, rows, directory, save):
     activate_targets(names, projects, rows, directory, save, ordered(names, projects), failure)
 
 
-def execute(action, names, projects, fetch=False, directory=None):
+def shared_git_directory(path):
+    if not path.is_dir():
+        return None
+    try:
+        return Path(git(path, "rev-parse", "--path-format=absolute", "--git-common-dir")).resolve()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def stage_batches(step, names, projects, git_directories, jobs):
+    """Schedule independent checkouts and keep unclassified adapter effects exclusive."""
+    pending = list(names)
+    while pending:
+        batch = []
+        for name in pending:
+            project = projects[name]
+            if step == "build" and jobs > 1 and any(dep in pending for dep in project.get("depends_on", [])):
+                continue
+            exclusive = (jobs == 1 or (step == "pull" and project.get("pull_sources"))
+                         or (step == "build" and not (project.get("parallel_build") or project.get("build_deferred"))))
+            if exclusive:
+                if not batch:
+                    batch.append(name)
+                break
+            path = project["path"]
+            for other in batch:
+                candidate = projects[other]["path"]
+                common = git_directories[path]
+                if (path == candidate or path in candidate.parents or candidate in path.parents
+                        or (common is not None and common == git_directories[candidate])):
+                    break
+            else:
+                batch.append(name)
+            if len(batch) == jobs:
+                break
+        if not batch:
+            raise ValueError("Unable to schedule project build prerequisites")
+        yield batch
+        pending = [name for name in pending if name not in batch]
+
+
+def execute_step(step, project, row, fetch, pulled, log=None):
+    path, name = project["path"], row["project"]
+    deferred = step == "build" and project.get("build_deferred")
+    try:
+        if step == "pull":
+            ensure_checkout(path, project, log)
+        if not path.is_dir():
+            raise ValueError(f"Checkout not found: {path}")
+        if deferred:
+            row["staging"] = "deferred"
+            return
+        if log is None:
+            print(f"{name}: {step}", file=sys.stderr, flush=True)
+        if step == "status":
+            row.update(status(path, project, fetch))
+        elif step == "verify":
+            row["targets"] = native(project, "verify")
+            complete, reason = verified(row["targets"])
+            if not complete:
+                raise IncompleteActivation(reason)
+        elif step == "pull":
+            # A batch contains at most one worker for each checkout.
+            key = (path, project.get("remote"), project.get("branch"))
+            if key not in pulled:
+                try:
+                    pull(path, project)
+                    pulled[key] = None
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    pulled[key] = error
+            if pulled[key] is not None:
+                raise pulled[key]
+            if project.get("pull_sources", False):
+                run([*project["command"], "pull"], path, log=log)
+        else:
+            run([*project["command"], step], path, log=log)
+        row["completed"].append(step)
+    except (OSError, ValueError, IncompleteActivation, subprocess.SubprocessError) as error:
+        failure(row, error)
+        if log is not None:
+            detail = Path(log.name).name if isinstance(log.name, str) else "grouped stderr"
+            row["error"] += f" (see {detail})"
+
+
+def execute(action, names, projects, fetch=False, directory=None, jobs=1):
     rows = {name: {"project": name, "completed": [], "outcome": "ok"} for name in names}
     affected = affected_projects(names, projects) if action in ("update", "restart") else names
     for name in affected:
@@ -186,16 +274,20 @@ def execute(action, names, projects, fetch=False, directory=None):
     if directory is not None:
         for row in rows.values():
             row.update(run_id=directory.name, recovery_path=str(directory))
+    active_steps = {}
+
     def save():
         if directory is not None:
-            write_json(directory / "progress.json", {"results": list(rows.values())})
+            write_json(directory / "progress.json", {"results": list(rows.values()), "active_steps": active_steps})
     save()
     pulled = {}
     with ExitStack() as locks:
         if action not in ("status", "verify") or fetch:
             cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "dotfiles/project-update"
             cache.mkdir(parents=True, exist_ok=True)
-            for path in sorted({projects[name]["path"] for name in affected}):
+            paths = {projects[name]["path"] for name in affected}
+            git_directories = {path: shared_git_directory(path) for path in paths}
+            for path in sorted(paths | {common for common in git_directories.values() if common is not None}):
                 key = hashlib.sha256(os.fsencode(path)).hexdigest()
                 locks.enter_context(acquire(cache / f"{key}.lock", private=False))
         if directory is not None:
@@ -208,46 +300,40 @@ def execute(action, names, projects, fetch=False, directory=None):
         steps = ("pull", "build") if action == "update" else (() if action == "restart" else (action,))
         # Stage the whole selection before any checkpoint or replacement.
         for step in steps:
-            for name in names:
-                project, row = projects[name], rows[name]
-                if row["outcome"] != "ok":
-                    continue
-                path = project["path"]
-                try:
-                    if step == "pull":
-                        ensure_checkout(path, project)
-                    if not path.is_dir():
-                        raise ValueError(f"Checkout not found: {path}")
-                    if step == "build" and project.get("build_deferred"):
-                        row["staging"] = "deferred"
-                        save()
-                        continue
-                    print(f"{name}: {step}", file=sys.stderr, flush=True)
-                    if step == "status":
-                        row.update(status(path, project, fetch))
-                    elif step == "verify":
-                        row["targets"] = native(project, "verify")
-                        complete, reason = verified(row["targets"])
-                        if not complete:
-                            raise IncompleteActivation(reason)
-                    elif step == "pull":
-                        key = (path, project.get("remote"), project.get("branch"))
-                        if key not in pulled:
-                            try:
-                                pull(path, project)
-                                pulled[key] = None
-                            except (OSError, ValueError, subprocess.SubprocessError) as error:
-                                pulled[key] = error
-                        if pulled[key] is not None:
-                            raise pulled[key]
-                        if project.get("pull_sources", False):
-                            run([*project["command"], "pull"], path)
-                    else:
-                        run([*project["command"], step], path)
-                    row["completed"].append(step)
-                except (OSError, ValueError, IncompleteActivation, subprocess.SubprocessError) as error:
-                    failure(row, error)
+            selected = [name for name in names if rows[name]["outcome"] == "ok"]
+            batches = (stage_batches(step, selected, projects, git_directories, jobs)
+                       if step in ("pull", "build") else ([name] for name in selected))
+            for batch in batches:
+                active_steps.update({name: step for name in batch
+                                     if step != "build" or not projects[name].get("build_deferred")})
                 save()
+                if len(batch) == 1:
+                    name, = batch
+                    execute_step(step, projects[name], rows[name], fetch, pulled)
+                    active_steps.pop(name, None)
+                    save()
+                    continue
+                with ExitStack() as logs, ThreadPoolExecutor(max_workers=len(batch)) as workers:
+                    futures = {}
+                    for name in batch:
+                        log_path = directory / f"{step}-{names.index(name) + 1:02}.log" if directory else None
+                        log = logs.enter_context(log_path.open("x+b") if log_path else tempfile.TemporaryFile())
+                        detail = f" ({log_path.name})" if log_path else ""
+                        print(f"{name}: {step}{detail}", file=sys.stderr, flush=True)
+                        row = {**rows[name], "completed": rows[name]["completed"].copy()}
+                        future = workers.submit(execute_step, step, projects[name], row, fetch, pulled, log)
+                        futures[future] = (name, row, log)
+                    for future in as_completed(futures):
+                        future.result()
+                        name, row, log = futures[future]
+                        if directory is None and log.seek(0, os.SEEK_END):
+                            print(f"{name}: {step} output", file=sys.stderr, flush=True)
+                            log.seek(0)
+                            shutil.copyfileobj(log, sys.stderr.buffer)
+                            sys.stderr.buffer.flush()
+                        rows[name] = row
+                        active_steps.pop(name, None)
+                        save()
         if action in ("update", "restart"):
             activate(affected, projects, rows, directory, save)
     return {"exit_code": result_code(rows.values()), "results": list(rows.values())}
@@ -261,7 +347,7 @@ def coordinator(directory, lock_fd):
         for project in projects.values():
             project["path"] = Path(project["path"])
         try:
-            result = execute(intent["action"], intent["names"], projects, directory=directory)
+            result = execute(intent["action"], intent["names"], projects, directory=directory, jobs=intent.get("jobs", 1))
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             rows = read_json(directory / "progress.json")["results"]
             for row in rows:
@@ -271,13 +357,18 @@ def coordinator(directory, lock_fd):
     return result["exit_code"]
 
 
-def detached(action, names, projects):
+def watch(directory, action, projects, human):
+    with terminal_progress(action, projects, human) as on_progress:
+        return wait_result(directory, on_progress)
+
+
+def detached(action, names, projects, human, jobs):
     run_id = str(uuid.uuid4())
     directory = private_directory(state_root() / run_id)
     lock = acquire(directory / "coordinator.lock")
     try:
         write_json(directory / "intent.json", {
-            "action": action, "names": names,
+            "action": action, "names": names, "jobs": jobs,
             "projects": {name: {**project, "path": str(project["path"])} for name, project in projects.items()}})
         write_json(directory / "progress.json", {"results": [
             {"project": name, "completed": [], "outcome": "ok", "run_id": run_id,
@@ -292,9 +383,9 @@ def detached(action, names, projects):
         print(f"project-update: run {run_id}; recover with project-update wait {run_id}", file=sys.stderr, flush=True)
     finally:
         lock.close()
-    result = wait_result(directory)
+    result = watch(directory, action, projects, human)
     child.wait()
-    return result
+    return result, directory
 
 
 def remote_for(path, project):
@@ -319,7 +410,7 @@ def refresh(path, remote, branch):
     return branch, target
 
 
-def ensure_checkout(path, project):
+def ensure_checkout(path, project, log=None):
     configured = Path(project.get("configured_path", str(path)))
     for component in (configured, *configured.parents):
         if component.is_symlink() and not component.exists():
@@ -337,7 +428,7 @@ def ensure_checkout(path, project):
     path.mkdir()
     print(f"{project['name']}: clone {repository} into {path}", file=sys.stderr, flush=True)
     try:
-        clone_project(project, path)
+        clone_project(project, path, log=log)
     except subprocess.SubprocessError as error:
         raise ValueError(f"Clone failed; inspect reserved checkout before retrying: {path}") from error
 
@@ -400,9 +491,20 @@ def main():
     parser.add_argument("--config", type=Path, help="replace the bundled project registry")
     parser.add_argument("--fetch", action="store_true", help="refresh upstream while inspecting status")
     parser.add_argument("--dry-run", action="store_true", help="print the actions without running them")
+    parser.add_argument("--jobs", type=int, help="maximum parallel staging jobs (default: 4)")
+    parser.add_argument("--format", choices=("auto", "human", "json"), default="auto",
+                        help="human output on a terminal and JSON when piped (default: auto)")
     parser.add_argument("--restart-zellij", action="store_true",
                         help="explicitly request Zellij session replacement (currently unsupported)")
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args()
+    if args.jobs is not None and (args.jobs < 1 or args.action not in ("pull", "build", "update")):
+        parser.error("--jobs requires a positive integer and a pull, build, or update action")
+    jobs = args.jobs or 4
+    human = args.format == "human" or (args.format == "auto" and sys.stdout.isatty())
+
+    def output(action, rows, *, preview=False, directory=None):
+        print(summary(action, rows, preview=preview, directory=directory) if human else json.dumps(rows, indent=2))
+
     if args.action == "wait":
         if len(args.projects) != 1 or args.all or args.fetch or args.dry_run or args.config or args.restart_zellij:
             parser.error("wait requires exactly one RUN_ID")
@@ -412,8 +514,11 @@ def main():
                 raise ValueError()
         except ValueError:
             parser.error("RUN_ID must be a complete operation UUID")
-        result = wait_result(operation_path(args.projects[0]))
-        print(json.dumps(result["results"], indent=2))
+        directory = operation_path(args.projects[0])
+        intent = read_json(directory / "intent.json") if human else {}
+        action = intent.get("action", "wait")
+        result = watch(directory, action, intent.get("projects", {}), human)
+        output(action, result["results"], directory=directory)
         return result["exit_code"]
     if args.all == bool(args.projects):
         parser.error("select project names or --all")
@@ -432,7 +537,7 @@ def main():
     if unknown:
         parser.error("unknown projects: " + ", ".join(sorted(unknown)))
     if not names and not args.restart_zellij:
-        print("[]")
+        output(args.action, [])
         return 0
     if args.action in ("update", "restart"):
         for name, project in projects.items():
@@ -450,7 +555,7 @@ def main():
     except ValueError as error:
         parser.error(str(error))
     if args.dry_run:
-        print(json.dumps([{ "project": name, "path": str(projects[name]["path"]),
+        plan = [{ "project": name, "path": str(projects[name]["path"]),
                             "steps": list(("pull", "inventory") if projects[name].get("build_deferred")
                                           else ("pull", "build", "inventory")
                                           if args.action == "update" else ("inventory",))
@@ -458,16 +563,22 @@ def main():
                             **({"activation": "deferred"} if projects[name].get("activation_deferred") else {}),
                             **({"version": projects[name]["version"]} if "version" in projects[name] else {}),
                             **({"branch": projects[name]["branch"]} if "branch" in projects[name] else {}),
-                            "command": projects[name]["command"]} for name in names], indent=2))
+                            "command": projects[name]["command"]} for name in names]
+        output(args.action, plan, preview=True)
         return 0
-    result = detached(args.action, names, projects) if args.action in ("update", "restart") else execute(
-        args.action, names, projects, args.fetch)
-    print(json.dumps(result["results"], indent=2))
+    directory = None
+    if args.action in ("update", "restart"):
+        result, directory = detached(args.action, names, projects, human, jobs)
+    else:
+        result = execute(args.action, names, projects, args.fetch, jobs=jobs)
+    output(args.action, result["results"], directory=directory)
     return result["exit_code"]
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
     except (OSError, ValueError) as error:
         sys.exit(f"project-update: {error}")

@@ -2,16 +2,22 @@
 """Exercise the public command with real local Git remotes and bounded adapters."""
 
 import json
+import errno
 import fcntl
 import hashlib
 
 import os
+import pty
+import re
+import select
 import shutil
 import shlex
+import struct
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import termios
 import time
 import unittest
 
@@ -104,6 +110,109 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(self.git(self.checkout, "rev-parse", "HEAD"), self.git(self.source, "rev-parse", "HEAD"))
         self.assertEqual([json.loads(line) for line in self.log.read_text().splitlines()],
                          [[action] for action in ("build", "inventory", "checkpoint", "restart", "restore", "verify")])
+
+    def test_terminal_update_shows_live_progress_then_human_summary(self):
+        (self.checkout / "pause-build").touch()
+        terminal, streams = pty.openpty()
+        try:
+            fcntl.ioctl(streams, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 62, 0, 0))
+            command = [sys.executable, str(COMMAND), "update", "fixture", "--config", str(self.config)]
+            env = {**self.env, "TERM": "xterm-256color", "PYTHONIOENCODING": "utf-8"}
+            env.pop("NO_COLOR", None)
+            with subprocess.Popen(command, stdout=streams, stderr=streams, env=env) as process:
+                output = bytearray()
+                deadline = time.monotonic() + 12
+                try:
+                    while time.monotonic() < deadline:
+                        if not select.select([terminal], [], [], 0.2)[0]:
+                            if process.poll() is not None:
+                                break
+                            continue
+                        try:
+                            chunk = os.read(terminal, 4096)
+                        except OSError as error:
+                            if error.errno != errno.EIO:
+                                raise
+                            break
+                        if not chunk:
+                            break
+                        output.extend(chunk)
+                        if b"Building" in output:
+                            (self.checkout / "continue-build").touch()
+                        if process.poll() is not None and b"1 completed" in output:
+                            break
+                finally:
+                    (self.checkout / "continue-build").touch()
+                    if process.poll() is None and time.monotonic() >= deadline:
+                        process.terminate()
+                transcript = output.decode(errors="replace")
+                self.assertEqual(process.wait(timeout=5), 0, transcript)
+                self.assertIn("\x1b[36m▸\x1b[0m", transcript)
+                plain = re.sub(r"\x1b\[[0-9;]*m", "", transcript)
+                self.assertIn("▸ fixture", plain)
+                self.assertIn("Overall", plain)
+                self.assertIn("1/4 milestones", plain)
+                self.assertIn("Building", plain)
+                self.assertIn("1 completed", transcript)
+                self.assertLess(transcript.index("\x1b[?1049l"), transcript.index("1 completed"))
+        finally:
+            os.close(streams)
+            os.close(terminal)
+
+    def test_parallel_builds_serialize_shared_checkouts_and_prerequisites(self):
+        linked = self.base / "linked"
+        self.git(self.checkout, "worktree", "add", "--detach", str(linked))
+        second, dependent = self.base / "second", self.base / "dependent"
+        for path in (second, dependent):
+            self.git(self.base, "clone", str(self.origin), str(path))
+        gate = self.base / "release-first"
+        adapter = self.base / "build-order.py"
+        adapter.write_text(
+            "from pathlib import Path\nimport os, sys, time\n"
+            f"state = Path({str(self.base)!r})\n"
+            "name, action = sys.argv[1:]\n"
+            "assert action == 'build'\n"
+            "(state / (name + '.started')).touch()\n"
+            "if name == 'first':\n"
+            "    while not (state / 'release-first').exists(): time.sleep(0.02)\n"
+            "    (state / 'first.completed').touch()\n"
+            "if name != 'second' and name != 'first':\n"
+            "    assert (state / 'first.completed').exists()\n"
+            "if name == 'second' and os.environ.get('FAIL_SECOND'):\n"
+            "    print('second project needs its runtime', file=sys.stderr); sys.exit(5)\n")
+        projects = (("first", self.checkout), ("linked", linked), ("second", second), ("dependent", dependent))
+        self.config.write_text("\n".join(
+            f"[projects.{name}]\npath = {json.dumps(str(path))}\nparallel_build = true\n"
+            f"command = {json.dumps([sys.executable, str(adapter), name])}\n"
+            + ('depends_on = ["first"]\n' if name == "dependent" else "") for name, path in projects))
+        command = [sys.executable, str(COMMAND), "build", "--config", str(self.config)]
+        with subprocess.Popen([*command, "--all", "--jobs", "2"], env=self.env,
+                              text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+            try:
+                deadline = time.monotonic() + 8
+                while not all((self.base / f"{name}.started").exists() for name in ("first", "second")):
+                    self.assertIsNone(process.poll(), "Independent builds did not reach the barrier")
+                    self.assertLess(time.monotonic(), deadline, "Independent builds did not overlap")
+                    time.sleep(0.02)
+                self.assertFalse((self.base / "linked.started").exists())
+                self.assertFalse((self.base / "dependent.started").exists())
+                conflicting = subprocess.run([*command, "linked", "--jobs", "1"], env=self.env,
+                                             capture_output=True, text=True, timeout=5)
+                self.assertNotEqual(conflicting.returncode, 0)
+                self.assertFalse((self.base / "linked.started").exists())
+            finally:
+                gate.touch()
+            output, errors = process.communicate(timeout=10)
+            self.assertEqual(process.returncode, 0, errors)
+            self.assertEqual([row["project"] for row in json.loads(output)], [name for name, _ in projects])
+        failed = subprocess.run([*command, "first", "second", "--jobs", "2"],
+                                env={**self.env, "FAIL_SECOND": "1"}, capture_output=True, text=True, timeout=8)
+        self.assertEqual(failed.returncode, 1, failed.stderr)
+        first, second = json.loads(failed.stdout)
+        self.assertEqual(first["outcome"], "ok")
+        self.assertIn("see grouped stderr", second["error"])
+        self.assertIn("second: build output\nsecond project needs its runtime", failed.stderr)
+        self.assertNotIn("second project needs its runtime", failed.stdout)
 
     def test_tracks_configured_branch_when_remote_default_differs(self):
         self.git(self.source, "switch", "-c", "main")
@@ -1200,6 +1309,21 @@ chmod +x "$HOME/.local/bin/worktree"
                     terminal = plan["zellij"]
                     self.assertEqual(terminal["activation"], "deferred")
                     self.assertEqual(terminal["steps"], ["pull", "inventory"])
+
+    def test_replacement_adapter_needs_its_own_parallel_build_opt_in(self):
+        machine = self.base / "machine.toml"
+        common = 'sets = ["workstation"]\n[projects.copydesk]\npath = "~/src/custom-copydesk"\n'
+        replacement = 'command = ["custom-copydesk-adapter"]\n'
+        command = [sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--config", str(machine),
+                   "--format", "json"]
+        for fields, parallel in (("", True), (replacement, False),
+                                 (replacement + "parallel_build = true\n", True)):
+            with self.subTest(fields=fields):
+                machine.write_text(common + fields)
+                result = subprocess.run(command, env=self.env, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                entry = json.loads(result.stdout)["projects"]["copydesk"]
+                self.assertIs(entry.get("parallel_build", False), parallel)
 
     def test_copydesk_skips_a_machine_with_neovim_disabled(self):
         machine = self.base / ".config/dotfiles/config.toml"
