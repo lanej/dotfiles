@@ -35,6 +35,16 @@ Scale structure and evidence to consequence and complexity. Small utilities need
 
 Record material deviations near the contract: **requirement ID → concrete constraint → retained protections → revisit condition**. A prevented MUST property remains an explicit compliance gap; justified alternatives to SHOULD techniques do not erase contradictory evidence.
 
+## Construction target
+
+Use the plan's target for each capability or infer it from the requested outcome. Finish the pass when its acceptance criteria and applicable project requirements are met.
+
+- **Make it work** — Exercise one representative case through the real path. Test speed or accuracy here if viability depends on it. A failed experiment may settle a feasibility question while the capability itself remains unproven.
+- **Make it good** — Start from evidence that this path works. Preserve the demonstrated behavior and address the named weakness.
+- **Optimize** — Establish the working behavior and a baseline on a representative workload. Compare the named measure under the same conditions against the requested improvement.
+
+Reuse existing evidence. If a prerequisite is unproven, run the smallest check that could establish it before dependent work. During construction or review, interrupt for a finding that defeats this target, undermines its evidence, or violates an existing obligation. A possible improvement for a later pass can wait.
+
 ## Develop a steel thread
 
 Start with a **steel thread**: one narrow, executable path from the capability's real entrypoint, through the decisions and necessary integration boundaries, to an observable result. Choose a representative input and expected outcome, connect only what that path needs, and exercise it before broadening behavior or building supporting layers. For an existing system, extend its working path rather than rebuilding the stack. A small utility's thread may be a single input-to-output transformation; no distributed architecture is implied.

@@ -2,6 +2,8 @@
 
 Keep Markdown paragraphs on one source line. Honor repository instructions and explicitly installed project guidance.
 
+Infer the engineering target from the request. Demonstrate the real path, improve a named weakness, or optimize a named measure. Before hardening or optimizing, reuse or establish evidence that the path works. For optimization, compare against a pre-change baseline on the same workload. Carry the target into delegated work and review. Finish when the target and applicable project requirements are met.
+
 # Agent coordination
 
 Use Codex's native agent tools to delegate and communicate with other Codex agents. Paseo is used with Pi; do not use Paseo to create, delegate to, or message Codex agents.

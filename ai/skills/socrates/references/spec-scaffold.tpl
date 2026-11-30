@@ -5,6 +5,8 @@ Specification Version: v1
 Frozen: false
 Type: [Engineering | Research/Analysis | Writing | General]
 Readiness Contract: evidence-v1
+<!-- For engineering work, add “Construction target: [target] — [capability]” here.
+Put starting evidence or its prerequisite check in the existing Validation Contract. -->
 
 ## Decision Record
 
