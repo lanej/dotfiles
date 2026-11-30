@@ -292,6 +292,7 @@ case "$target" in
         ln -fs "${dotfiles}/kitty/kittyconf" "${setup_home}/.config/kitty/kitty.conf"
         ln -fs "${dotfiles}/kitty/close_tab_with_confirmation.py" "${setup_home}/.config/kitty/close_tab_with_confirmation.py"
         ln -fs "${dotfiles}/kitty/open_last_url.py" "${setup_home}/.config/kitty/open_last_url.py"
+        ln -fs "${dotfiles}/kitty/launch_hints.py" "${setup_home}/.config/kitty/launch_hints.py"
         for retired in select_hint.py hint_overlay.py hint_renderer.py hint_session.py; do
             link="${setup_home}/.config/kitty/$retired"
             if [[ -L "$link" && "$(readlink "$link")" == "${dotfiles}/kitty/$retired" ]]; then

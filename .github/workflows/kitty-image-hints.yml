@@ -4,6 +4,7 @@ on:
     paths: &image-hint-paths
       - 'config/keybindings.toml'
       - 'kitty/kittyconf'
+      - 'kitty/launch_hints.py'
       - 'kitty/native-hints/**'
       - 'scripts/build-kitty-native-hints.sh'
       - 'scripts/benchmark-kitty-hints.py'

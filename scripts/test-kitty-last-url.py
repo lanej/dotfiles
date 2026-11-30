@@ -69,12 +69,12 @@ def main():
             actions[chr(key.key)] = options.alias_map.resolve_aliases(definitions[-1].definition)
     if actions["o"][0].func != "kitten" or actions["o"][0].args != ("open_last_url.py",):
         raise AssertionError("Cmd+Shift+O no longer invokes the tested last-link opener")
-    if actions["u"][0].func != "launch" or actions["u"][0].args[-3:] != ("hint-native", "hyperlink", "@active-kitty-window-id"):
+    if actions["u"][0].func != "kitten" or actions["u"][0].args != ("launch_hints.py", "hyperlink"):
         raise AssertionError("Cmd+Shift+U does not invoke the link and image picker")
     url_actions = [options.alias_map.resolve_aliases(definitions[-1].definition)
                    for key, definitions in keymap.items()
                    if key.mods == GLFW_MOD_CONTROL | GLFW_MOD_SHIFT and key.key == ord("e")]
-    if len(url_actions) != 1 or url_actions[0][0].func != "launch" or url_actions[0][0].args[-3:] != ("hint-native", "url", "@active-kitty-window-id"):
+    if len(url_actions) != 1 or url_actions[0][0].func != "kitten" or url_actions[0][0].args != ("launch_hints.py", "url"):
         raise AssertionError("Ctrl+Shift+E does not invoke styled URL hints")
     print("PASS: Cmd+Shift+O opens exact OSC 8 destinations; Cmd+Shift+U invokes the hint picker.")
 

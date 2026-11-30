@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import tempfile
 import sys
@@ -111,6 +112,26 @@ def main():
                         raise AssertionError(f"Representative frame is missing rendered color {color}")
                 command("xdotool", "key", "--clearmodifiers", "Escape")
                 until("unchanged source after cancellation", lambda:
+                    all(w["title"] != "Choose URL" for w in windows()) and remote("get-text", "--ansi") == source)
+
+                # Hold the real picker before startup so even a brief premature
+                # switch to an empty overlay is observable.
+                release = work / "release-picker"
+                installed.unlink()
+                installed.write_text(
+                    "#!/bin/sh\n"
+                    f"while [ ! -f {shlex.quote(str(release))} ]; do sleep .05; done\n"
+                    f'exec {shlex.quote(str(helper))} "$@"\n'
+                )
+                installed.chmod(0o755)
+                command("xdotool", "key", "--clearmodifiers", "ctrl+shift+e")
+                until("starting URL picker", lambda: any(w["title"] == "Choose URL" for w in windows()))
+                if remote("get-text", "--ansi") != source:
+                    raise AssertionError("The URL picker replaced the source before drawing its first frame")
+                release.touch()
+                until("ready picker becomes active", lambda: "a github.com/lanej/dotfiles/pull/429" in remote("get-text"))
+                command("xdotool", "key", "--clearmodifiers", "Escape")
+                until("source restored after delayed startup", lambda:
                     all(w["title"] != "Choose URL" for w in windows()) and remote("get-text", "--ansi") == source)
             except Exception:
                 print((work / "kitty.log").read_text()[-6000:])
