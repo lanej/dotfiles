@@ -496,7 +496,7 @@ def main():
                         help="human output on a terminal and JSON when piped (default: auto)")
     parser.add_argument("--restart-zellij", action="store_true",
                         help="explicitly request Zellij session replacement (currently unsupported)")
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args()
     if args.jobs is not None and (args.jobs < 1 or args.action not in ("pull", "build", "update")):
         parser.error("--jobs requires a positive integer and a pull, build, or update action")
     jobs = args.jobs or 4
