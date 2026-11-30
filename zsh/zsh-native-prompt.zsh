@@ -23,6 +23,12 @@ _dotfiles_prompt_git_group() {
 	REPLY=''
 	for count glyph color in "$@"; do
 		[[ $count == <-> && $count != 0 ]] || continue
+		if (( count > 1000 )); then
+			count='1K+'
+			[[ $glyph != '+' ]] || count+=' '
+		elif (( count == 1000 )); then
+			count='1K'
+		fi
 		REPLY+=" %F{$color}${count}${glyph//\%/%%}%f"
 	done
 	return 0

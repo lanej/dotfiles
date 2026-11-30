@@ -216,6 +216,18 @@ def test_transient_prompt(temporary, env, executables):
         refresh_git(" other 󱁂")
         git_run("cherry-pick", "--continue", cwd=other)
         refresh_git(" other")
+
+        bulk = other / "bulk"
+        bulk.mkdir()
+        for index in range(999):
+            (bulk / str(index)).touch()
+        refresh_git(" other 999")
+        (bulk / "999").touch()
+        refresh_git(" other 1K")
+        (bulk / "1000").touch()
+        refresh_git(" other 1K+")
+        git_run("add", "bulk", cwd=other)
+        refresh_git(" other 1K+ +")
     finally:
         git_gate.unlink(missing_ok=True)
         os.close(terminal)
