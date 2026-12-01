@@ -4,6 +4,7 @@ use anyhow::{bail, Context, Result};
 use std::env;
 use std::fs;
 use std::io::{Read, Write};
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::{symlink, DirBuilderExt, FileTypeExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
@@ -83,8 +84,8 @@ fn live_agent(path: &Path, deadline: Instant) -> Result<bool> {
     }
     let mut stream = UnixStream::from(std::os::fd::OwnedFd::from(socket));
     stream
-        .set_write_timeout(Some(timeout))
-        .context("Set SSH agent write timeout")?;
+        .set_nonblocking(true)
+        .context("Set SSH agent nonblocking mode")?;
     // SSH2_AGENTC_REQUEST_IDENTITIES lists public keys without signing or prompting.
     stream
         .write_all(&[0, 0, 0, 1, 11])
@@ -113,19 +114,51 @@ fn live_agent(path: &Path, deadline: Instant) -> Result<bool> {
 }
 
 fn read_agent(stream: &mut UnixStream, mut bytes: &mut [u8], deadline: Instant) -> Result<()> {
+    // macOS rejects socket options after peer shutdown, even with buffered replies.
+    // Nonblocking reads retain those replies while enforcing one absolute deadline.
     while !bytes.is_empty() {
-        let remaining = deadline
-            .checked_duration_since(Instant::now())
-            .filter(|duration| !duration.is_zero())
-            .context("Agent discovery timed out")?;
-        stream
-            .set_read_timeout(Some(remaining))
-            .context("Set SSH agent read timeout")?;
-        let read = stream.read(bytes).context("Read SSH agent response")?;
+        anyhow::ensure!(Instant::now() < deadline, "Agent discovery timed out");
+        let read = match stream.read(bytes) {
+            Ok(read) => read,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                wait_agent_response(stream, deadline)?;
+                continue;
+            }
+            Err(error) => return Err(error).context("Read SSH agent response"),
+        };
         anyhow::ensure!(read != 0, "SSH agent closed before replying");
         bytes = &mut bytes[read..];
     }
     Ok(())
+}
+
+fn wait_agent_response(stream: &UnixStream, deadline: Instant) -> Result<()> {
+    let mut descriptor = libc::pollfd {
+        fd: stream.as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    loop {
+        let remaining = deadline
+            .checked_duration_since(Instant::now())
+            .context("Agent discovery timed out")?;
+        let timeout = remaining
+            .as_millis()
+            .saturating_add(1)
+            .min(i32::MAX as u128) as i32;
+        // SAFETY: descriptor points to one valid pollfd and the stream owns its fd.
+        let ready = unsafe { libc::poll(&mut descriptor, 1, timeout) };
+        if ready > 0 {
+            return Ok(());
+        }
+        if ready < 0 {
+            let error = std::io::Error::last_os_error();
+            if error.kind() != std::io::ErrorKind::Interrupted {
+                return Err(error).context("Wait for SSH agent response");
+            }
+        }
+    }
 }
 
 fn recover(link: &Path, explicit: Option<&Path>) -> Result<()> {
@@ -314,6 +347,10 @@ mod tests {
         let error = recover_from(&link, None, &[work.path().to_owned()]).unwrap_err();
         assert!(
             error.to_string().contains("selection preserved"),
+            "{error:#}"
+        );
+        assert!(
+            format!("{error:#}").contains("Agent discovery timed out"),
             "{error:#}"
         );
         assert_eq!(fs::read_link(&link).unwrap(), selected);
