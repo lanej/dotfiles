@@ -69,26 +69,32 @@ fn live_agent(path: &Path, deadline: Instant) -> Result<bool> {
     let timeout = deadline
         .checked_duration_since(Instant::now())
         .context("Agent discovery timed out")?;
-    let socket = socket2::Socket::new(socket2::Domain::UNIX, socket2::Type::STREAM, None)?;
-    if let Err(error) = socket.connect_timeout(&socket2::SockAddr::unix(path)?, timeout) {
+    let socket = socket2::Socket::new(socket2::Domain::UNIX, socket2::Type::STREAM, None)
+        .context("Create SSH agent connection")?;
+    let address = socket2::SockAddr::unix(path).context("Build SSH agent socket address")?;
+    if let Err(error) = socket.connect_timeout(&address, timeout) {
         if matches!(
             error.kind(),
             std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
         ) {
             return Ok(false);
         }
-        return Err(error.into());
+        return Err(error).context("Connect to SSH agent");
     }
     let mut stream = UnixStream::from(std::os::fd::OwnedFd::from(socket));
-    stream.set_write_timeout(Some(timeout))?;
+    stream
+        .set_write_timeout(Some(timeout))
+        .context("Set SSH agent write timeout")?;
     // SSH2_AGENTC_REQUEST_IDENTITIES lists public keys without signing or prompting.
-    stream.write_all(&[0, 0, 0, 1, 11])?;
+    stream
+        .write_all(&[0, 0, 0, 1, 11])
+        .context("Request SSH agent identities")?;
     let mut header = [0; 4];
-    read_agent(&mut stream, &mut header, deadline)?;
+    read_agent(&mut stream, &mut header, deadline).context("Read SSH agent response header")?;
     let length = u32::from_be_bytes(header) as usize;
     anyhow::ensure!((5..=262_144).contains(&length), "Invalid agent reply size");
     let mut response = vec![0; length];
-    read_agent(&mut stream, &mut response, deadline)?;
+    read_agent(&mut stream, &mut response, deadline).context("Read SSH agent identities")?;
     anyhow::ensure!(response[0] == 12, "Expected an identities answer");
     let count = u32::from_be_bytes(response[1..5].try_into()?);
     let mut fields = &response[5..];
@@ -112,8 +118,10 @@ fn read_agent(stream: &mut UnixStream, mut bytes: &mut [u8], deadline: Instant) 
             .checked_duration_since(Instant::now())
             .filter(|duration| !duration.is_zero())
             .context("Agent discovery timed out")?;
-        stream.set_read_timeout(Some(remaining))?;
-        let read = stream.read(bytes)?;
+        stream
+            .set_read_timeout(Some(remaining))
+            .context("Set SSH agent read timeout")?;
+        let read = stream.read(bytes).context("Read SSH agent response")?;
         anyhow::ensure!(read != 0, "SSH agent closed before replying");
         bytes = &mut bytes[read..];
     }
