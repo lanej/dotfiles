@@ -7,6 +7,7 @@ on:
       - 'zellij/**'
       - 'design-system/generated/zellij-symbols.rs'
       - 'design-system/generated/zellij-states.rs'
+      - 'design-system/generated/zellij-fullscreen.patch'
       - 'design-system/generated/terminal-ui.json'
       - 'design-system/generated/zellij.kdl'
       - 'design-system/generated/fzf.txt'
@@ -60,6 +61,7 @@ on:
       - 'zellij/**'
       - 'design-system/generated/zellij-symbols.rs'
       - 'design-system/generated/zellij-states.rs'
+      - 'design-system/generated/zellij-fullscreen.patch'
       - 'design-system/generated/terminal-ui.json'
       - 'design-system/generated/zellij.kdl'
       - 'design-system/generated/fzf.txt'
@@ -167,7 +169,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cache/dotfiles/zellij
-          key: zellij-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij') }}
+          key: zellij-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij', 'scripts/build-zellij-activation.py', 'design-system/generated/zellij-fullscreen.patch') }}
           restore-keys: zellij-${{ runner.os }}-${{ runner.arch }}-
       - name: Install pinned Zellij fork
         id: zellij_install

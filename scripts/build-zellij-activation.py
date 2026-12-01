@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Build the unchanged curated Zellij base as an immutable installation."""
+"""Build the curated Zellij runtime as an immutable installation."""
 
 import fcntl
 import hashlib
-import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -13,7 +13,9 @@ import tempfile
 
 
 def main():
-    revision, toolchain, host = sys.argv[1:]
+    revision, toolchain, host, patch = sys.argv[1:]
+    patch_bytes = Path(patch).read_bytes()
+    patch_digest = hashlib.sha256(patch_bytes).hexdigest()
     cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "dotfiles/zellij"
     cache.mkdir(parents=True, exist_ok=True)
     with (cache / "activation-build.lock").open("a") as lock:
@@ -37,28 +39,25 @@ def main():
                                stdout=output, check=True)
             with tarfile.open(archive) as content:
                 content.extractall(exported, filter="data")
+            subprocess.run(["git", "apply", "--whitespace=error", "-"], input=patch_bytes,
+                           cwd=exported, check=True)
             stage = work / "installed"
-            environment = {**os.environ,
-                           "CARGO_TARGET_DIR": str(cache / "target" / (revision + "-curated"))}
+            target = cache / "target" / f"{revision}-{patch_digest}"
+            environment = {**os.environ, "CARGO_TARGET_DIR": str(target)}
             environment.pop("ZELLIJ_ACTIVATION_BUILD_ID", None)
-            subprocess.run(["rustup", "run", toolchain, "cargo", "install", "--path", str(exported),
+            cargo = ["rustup", "run", toolchain, "cargo"]
+            subprocess.run([*cargo, "build", "--locked", "--release", "--target", "wasm32-wasip1",
+                            "-p", "bars"], cwd=exported, env=environment, check=True)
+            shutil.copyfile(target / "wasm32-wasip1/release/bars.wasm",
+                            exported / "zellij-utils/assets/plugins/bars.wasm")
+            subprocess.run([*cargo, "install", "--path", str(exported),
                             "--locked", "--root", str(stage), "--target", host,
                             "--no-default-features",
                             "--features", "plugins_from_target,vendored_curl,web_server_capability",
                             "--bin", "zellij"], env=environment, check=True)
             helper = Path(__file__).with_name("zellij-artifacts.py")
-            subprocess.run([sys.executable, str(helper), "runtime", str(stage / "bin/zellij")],
-                           check=True)
-            runtime = (Path.home() / ".local/bin/zellij").resolve()
-            receipt = {"schema_version": 1, "base_revision": revision, "activation_patch": None,
-                       "toolchain": toolchain, "host": host,
-                       "sha256": hashlib.sha256(runtime.read_bytes()).hexdigest()}
-            selected = runtime.parent / "build.json"
-            if selected.exists() and json.loads(selected.read_text()) != receipt:
-                raise ValueError("Preserving a changed immutable runtime build receipt")
-            if not selected.exists():
-                selected.write_text(json.dumps(receipt) + "\n")
-                selected.chmod(0o444)
+            subprocess.run([sys.executable, str(helper), "runtime", str(stage / "bin/zellij"),
+                            revision, toolchain, host, patch_digest], check=True)
 
 
 if __name__ == "__main__":
