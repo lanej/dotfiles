@@ -746,25 +746,25 @@ def main():
         shutil.copytree(root / "scripts/make", checkout / "scripts/make")
         shutil.copyfile(root / "scripts/install-zellij", checkout / "scripts/install-zellij")
         shutil.copyfile(root / "scripts/zellij-artifacts.py", checkout / "scripts/zellij-artifacts.py")
+        fullscreen_patch = checkout / "design-system/generated/zellij-fullscreen.patch"
+        fullscreen_patch.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / fullscreen_patch.relative_to(checkout), fullscreen_patch)
         # Control the native build boundary; the wrapper selects real immutable artifacts.
         (checkout / "scripts/build-zellij-activation.py").write_text(
             "import hashlib,json,os,pathlib,subprocess,sys,tempfile\n"
             "home=pathlib.Path.home()\n"
-            "revision,toolchain,host=sys.argv[1:]\n"
+            "revision,toolchain,host,patch=sys.argv[1:]\n"
+            "patch_digest=hashlib.sha256(pathlib.Path(patch).read_bytes()).hexdigest()\n"
             "assert toolchain=='1.95.0' and host=='aarch64-unknown-linux-gnu'\n"
             "assert os.environ['CARGO_PROFILE_RELEASE_LTO']=='true'\n"
             "assert os.environ['CARGO_PROFILE_RELEASE_CODEGEN_UNITS']=='1'\n"
-            "target=home/'.cache/dotfiles/zellij/target'/(revision+'-curated')\n"
-            "with (home/'zellij-installs').open('a') as log:log.write(json.dumps({'revision':revision,'target_dir':str(target),'patch':None})+'\\n')\n"
+            "target=home/'.cache/dotfiles/zellij/target'/f'{revision}-{patch_digest}'\n"
+            "with (home/'zellij-installs').open('a') as log:log.write(json.dumps({'revision':revision,'target_dir':str(target),'patch':patch_digest})+'\\n')\n"
             "if os.environ.get('FIXTURE_FAIL_ZELLIJ_INSTALL'):sys.exit('fixture native build failed')\n"
             "with tempfile.TemporaryDirectory() as stage:\n"
             " out=pathlib.Path(stage)/'zellij'\n"
             " out.write_bytes((home/'fixture/driver').read_bytes()+('\\n# revision '+revision+'\\n').encode());out.chmod(0o755)\n"
-            " subprocess.run([sys.executable,str(pathlib.Path(__file__).with_name('zellij-artifacts.py')),'runtime',str(out)],check=True)\n"
-            " selected=(home/'.local/bin/zellij').resolve()\n"
-            " receipt=selected.parent/'build.json'\n"
-            " if not receipt.exists():\n"
-            "  receipt.write_text(json.dumps({'schema_version':1,'base_revision':revision,'activation_patch':None,'toolchain':toolchain,'host':host,'sha256':hashlib.sha256(selected.read_bytes()).hexdigest()}));receipt.chmod(0o444)\n"
+            " subprocess.run([sys.executable,str(pathlib.Path(__file__).with_name('zellij-artifacts.py')),'runtime',str(out),revision,toolchain,host,patch_digest],check=True)\n"
             "(home/'zellij-owned').write_text(revision)\n"
             "with (home/'events').open('a') as log:log.write('zellij\\n')\n"
         )
@@ -1317,8 +1317,9 @@ else:
             return [json.loads(line) for line in (home / "zellij-installs").read_text().splitlines()]
         first_call, = runtime_calls()
         revision = first_call["revision"]
-        assert first_call["target_dir"] == str(home / ".cache/dotfiles/zellij/target" / (revision + "-curated"))
-        assert first_call["patch"] is None
+        patch_digest = hashlib.sha256(fullscreen_patch.read_bytes()).hexdigest()
+        assert first_call["target_dir"] == str(home / ".cache/dotfiles/zellij/target" / f"{revision}-{patch_digest}")
+        assert first_call["patch"] == patch_digest
         repeated = subprocess.run(runtime_command, env=runtime_env, capture_output=True, text=True)
         assert repeated.returncode == 0, repeated.stdout + repeated.stderr
         assert installed.resolve() == selected and installed.read_bytes() == previous
@@ -1375,6 +1376,12 @@ else:
         assert restored.returncode == 0, restored.stdout + restored.stderr
         assert installed.resolve() == selected and runtime_calls()[-1]["target_dir"] == isolated_target
         assert (home / "zellij-owned").read_text() == revision
+        fullscreen_patch.write_bytes(fullscreen_patch.read_bytes() + b"\n")
+        changed_patch = subprocess.run(runtime_command, env=runtime_env, capture_output=True, text=True)
+        assert changed_patch.returncode == 0, changed_patch.stdout + changed_patch.stderr
+        assert runtime_calls()[-1]["target_dir"] != isolated_target
+        assert runtime_calls()[-1]["patch"] == hashlib.sha256(fullscreen_patch.read_bytes()).hexdigest()
+        assert installed.resolve() == selected and installed.read_bytes() == previous
         font_dir = home / ".local/share/fonts"
         assert (font_dir / "HackNerdFontMono-Regular.ttf").read_bytes() == b"fixture font"
         assert not (font_dir / "HackNerdFont-Regular.ttf").exists()

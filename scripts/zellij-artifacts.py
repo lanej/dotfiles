@@ -50,6 +50,15 @@ def select(destination, source):
         staged.replace(destination)
 
 
+def runtime_receipt(runtime, revision, toolchain, host, patch_digest):
+    # Distinct source patches can produce identical binaries.
+    name = f"build-{revision}-{toolchain}-{host}-{patch_digest}.json"
+    value = {"schema_version": 1, "base_revision": revision, "activation_patch": None,
+             "fullscreen_tab_patch": patch_digest, "toolchain": toolchain, "host": host,
+             "sha256": runtime.parent.name}
+    return runtime.with_name(name), value
+
+
 def plugin(name, source, target, destination):
     files = sorted(source.glob("src/**/*.rs")) + [source / "Cargo.toml"]
     lock = source / "Cargo.lock"
@@ -85,28 +94,38 @@ def plugin(name, source, target, destination):
 
 
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == "runtime":
+    if len(sys.argv) in (3, 7) and sys.argv[1] == "runtime":
         source = Path(sys.argv[2])
         selected = immutable(source, "runtimes")
+        if len(sys.argv) == 7:
+            receipt, expected = runtime_receipt(selected, *sys.argv[3:])
+            if receipt.is_symlink() or (receipt.exists() and json.loads(receipt.read_text()) != expected):
+                raise ValueError("Preserving a changed immutable runtime build receipt")
+            if not receipt.exists():
+                with tempfile.NamedTemporaryFile(mode="w", dir=receipt.parent, delete=False) as staged:
+                    staged_path = Path(staged.name)
+                    staged.write(json.dumps(expected) + "\n")
+                staged_path.chmod(0o444)
+                staged_path.replace(receipt)
         select(Path.home() / ".local/bin/zellij", selected)
-    elif len(sys.argv) in (2, 5) and sys.argv[1] == "runtime-selected":
+    elif len(sys.argv) in (2, 6) and sys.argv[1] == "runtime-selected":
         selected = (Path.home() / ".local/bin/zellij").resolve()
         root = (Path.home() / ".local/lib/zellij/runtimes").resolve()
         if selected.parent.parent != root or selected.parent.name != digest(selected):
             raise ValueError("Selected immutable runtime image differs")
-        if len(sys.argv) == 5:
-            revision, toolchain, host = sys.argv[2:]
-            receipt = selected.parent / "build.json"
+        if len(sys.argv) == 6:
+            revision, toolchain, host, patch = sys.argv[2:]
+            receipt, expected = runtime_receipt(selected, revision, toolchain, host, digest(Path(patch)))
             if receipt.is_symlink() or not receipt.is_file():
                 raise ValueError("Selected curated runtime build receipt is unavailable")
-            expected = {"schema_version": 1, "base_revision": revision, "activation_patch": None,
-                        "toolchain": toolchain, "host": host, "sha256": digest(selected)}
             if json.loads(receipt.read_text()) != expected:
                 raise ValueError("Selected runtime does not match the curated build")
     elif len(sys.argv) == 6 and sys.argv[1] == "plugin":
         plugin(sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4]), Path(sys.argv[5]))
     else:
-        raise ValueError("Usage: zellij-artifacts.py runtime SOURCE | plugin NAME SOURCE TARGET DESTINATION")
+        raise ValueError("Usage: zellij-artifacts.py runtime SOURCE [REV TOOLCHAIN HOST PATCH_DIGEST] "
+                         "| runtime-selected [REV TOOLCHAIN HOST PATCH_FILE] "
+                         "| plugin NAME SOURCE TARGET DESTINATION")
 
 
 if __name__ == "__main__":

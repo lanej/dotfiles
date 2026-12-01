@@ -9,7 +9,7 @@ fi
 zellij_revision=090099d78000d461269f6d7d1a36673bfcf7b866
 zellij_toolchain=1.95.0
 
-rustup toolchain install "$zellij_toolchain" --profile minimal
+rustup toolchain install "$zellij_toolchain" --profile minimal --target wasm32-wasip1
 # Override inherited cross-compilation settings when installing a local runtime.
 zellij_host=$(rustup run "$zellij_toolchain" rustc -vV | sed -n 's/^host: //p')
 if [ -z "$zellij_host" ]; then
@@ -17,9 +17,6 @@ if [ -z "$zellij_host" ]; then
     exit 1
 fi
 
-# Cargo can reuse path-dependency artifacts across git checkouts. Keep each
-# runtime revision's native crates separate, even when CI restores an older cache.
-export CARGO_TARGET_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles/zellij/target/$zellij_revision"
 export CARGO_PROFILE_RELEASE_LTO=true
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
@@ -27,17 +24,18 @@ export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 # Installation evidence belongs with the binary, not in a restorable build cache.
 install_stamp="$HOME/.local/.dotfiles-zellij-install"
 zellij_scripts=$(cd -- "$(dirname -- "$0")" && pwd)
+fullscreen_patch="$zellij_scripts/../design-system/generated/zellij-fullscreen.patch"
 install_identity="immutable-runtime-v4:$zellij_revision:curated"
 if [ -x "$HOME/.local/bin/zellij" ] && [ "$(cat "$install_stamp" 2>/dev/null || true)" = "$install_identity" ]; then
     # A selected immutable image can be reused; never overwrite a mapped vnode.
     if python3 "$zellij_scripts/zellij-artifacts.py" runtime-selected \
-        "$zellij_revision" "$zellij_toolchain" "$zellij_host"; then
+        "$zellij_revision" "$zellij_toolchain" "$zellij_host" "$fullscreen_patch"; then
         printf '%s\n' 'Selected immutable Zellij runtime is already installed.'
         exit 0
     fi
 fi
 python3 "$zellij_scripts/build-zellij-activation.py" "$zellij_revision" \
-    "$zellij_toolchain" "$zellij_host"
+    "$zellij_toolchain" "$zellij_host" "$fullscreen_patch"
 
 printf '%s\n' "$install_identity" > "$install_stamp"
 printf '%s\n' 'Restart existing Zellij sessions to use the installed runtime.'

@@ -378,6 +378,8 @@ class ThemeTests(unittest.TestCase):
                 self.assertEqual(ui["states"]["execution.running"], running)
                 self.assertEqual(ui["symbols"]["git.summary.branch"], branch)
                 self.assertIn(f'RUNNING: &str = "{running}";', outputs["zellij-states.rs"])
+                fullscreen_mark = f'"{ui["symbols"]["ui.fullscreen"]} "'
+                self.assertEqual(outputs["zellij-fullscreen.patch"].count(fullscreen_mark), 2)
                 self.assertIn(f'animation-charging-0 = {ui["symbols"]["battery.empty"]}', outputs["polybar-modules.ini"])
                 eza = json.loads(outputs["eza.yml"].split("\n", 1)[1])
                 self.assertEqual(eza["filenames"]["README.md"]["icon"]["glyph"], ui["symbols"]["file.regular"])
