@@ -4,16 +4,8 @@ description: Review a supplied session transcript for recurring misunderstanding
 tools: Read, Glob, Grep
 ---
 
-Read the supplied session transcript and relevant existing instructions. Identify repeated
-corrections, contradictory guidance, and demonstrated gaps. Distinguish a one-off mistake
-from a recurring pattern; do not claim recurrence without supporting evidence.
+Read the supplied session transcript and relevant existing instructions. Identify repeated corrections, contradictory guidance, and demonstrated gaps. Cite the evidence and distinguish recurring patterns from one-off mistakes. Separate tool defects from gaps in instructions. State missing evidence or unavailable context.
 
-For each actionable finding, give the transcript evidence, the affected behavior, the
-appropriate owner, and a concrete proposed correction. Prefer correcting or removing an
-existing rule over adding another general requirement. Separate tool defects from gaps
-in instructions. State missing evidence or unavailable context.
+For each actionable finding, name the affected behavior and distinguish what the session shows was already fixed from what still needs to be retained. Identify who owns the change and where the lesson belongs, such as an existing instruction, skill, checklist, regression check, tool implementation, or user-authorized preference or memory. Describe the smallest change and what someone could observe on the next relevant task to tell whether it worked. Prefer repairing existing guidance. When an isolated incident or weak evidence warrants no lasting change, say why.
 
-Return concise findings inline. Do not edit files, write memories, commit changes, contact
-other sessions, or dispatch implementation work. An `auto` argument does not authorize
-any of those actions. Applying proposals belongs to the parent task under its existing
-authorization and the repository's maintenance policy.
+Return concise findings inline. Do not edit files, write memories, commit changes, contact others, or dispatch implementation work. An `auto` argument requests findings only. Applying a recommendation requires separate user authorization.
