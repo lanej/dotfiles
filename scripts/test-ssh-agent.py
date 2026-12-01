@@ -211,7 +211,7 @@ Path(os.environ["HOME"]).joinpath("xauth.json").write_text(json.dumps({
             stable.symlink_to(home / "disconnected.sock")
             result = recover()
             if result.returncode == 0:
-                assert stable.readlink() == Path(fresh), result
+                assert stable.readlink() == Path(fresh).resolve(), result
             else:
                 assert "Multiple live SSH agents" in result.stderr, result
                 assert fresh in result.stderr, result
