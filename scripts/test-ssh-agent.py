@@ -7,6 +7,7 @@ from pathlib import Path
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -46,7 +47,10 @@ Path(os.environ["ATTACHED"]).write_text(json.dumps({
             "PATH": os.pathsep.join((str(bindir), os.environ["PATH"])),
             "SSH_CONNECTION": "127.0.0.1 1111 127.0.0.1 22",
             "ATTACHED": str(attached),
+            "TMPDIR": str(home / "tmp"),
         }
+        recovery_dir = home / "tmp/ssh-recovery"
+        recovery_dir.mkdir(parents=True, mode=0o700)
         stable = home / ".ssh/dotfiles-agent/forwarded.sock"
         processes = []
 
@@ -123,13 +127,13 @@ Path(os.environ["ATTACHED"]).write_text(json.dumps({
             login("", DOTFILES_SSH_INCOMING_SOCK=first)
             assert stable.readlink() == Path(other), "Login without forwarding republished an inherited agent"
             for mux in ("ZELLIJ", "TMUX"):
-                rejected = subprocess.run(
+                retained = subprocess.run(
                     [str(bindir / "zellij-agent"), "publish-login"],
                     env={**env, "SSH_AUTH_SOCK": str(stable),
                          "DOTFILES_SSH_INCOMING_SOCK": first, mux: "fixture"},
                     capture_output=True, text=True,
                 )
-                assert rejected.returncode != 0 and "outside Zellij or tmux" in rejected.stderr, rejected
+                assert retained.returncode == 0, retained
                 assert stable.readlink() == Path(other), "Mux publication replaced the current agent"
             # Even an old non-mux caller selects without republishing its raw
             # socket, while that socket still exists and after it disappears.
@@ -184,6 +188,61 @@ Path(os.environ["HOME"]).joinpath("xauth.json").write_text(json.dumps({
                 assert rejected.returncode != 0 and rejected.stderr
                 assert stable.readlink() == Path(other), "Rejected login changed the agent"
 
+            def recover(*args, **updates):
+                return subprocess.run(
+                    [str(bindir / "zellij-agent"), "publish-login", *args],
+                    env={**env, "ZELLIJ": "0", "SSH_AUTH_SOCK": str(stable),
+                         "DOTFILES_SSH_INCOMING_SOCK": other, **updates},
+                    capture_output=True, text=True, timeout=5,
+                )
+
+            # These sockets use OpenSSH's directory layout so discovery crosses
+            # a real agent protocol boundary, independent of inherited metadata.
+            fresh, fresh_agent = start("tmp/ssh-recovery/agent.fresh")
+            stable.unlink()
+            stable.symlink_to(home / "disconnected.sock")
+            # Other host agents must not interfere with isolated discovery.
+            # Explicit selection is also usable when the host has several.
+            result = recover("--socket", fresh)
+            assert result.returncode == 0, result
+            assert stable.readlink() == Path(fresh), result
+            assert_live(stable)
+            stable.unlink()
+            stable.symlink_to(home / "disconnected.sock")
+            result = recover()
+            if result.returncode == 0:
+                assert stable.readlink() == Path(fresh).resolve(), result
+            else:
+                assert "Multiple live SSH agents" in result.stderr, result
+                assert fresh in result.stderr, result
+                assert stable.readlink() == home / "disconnected.sock"
+            second, _ = start("tmp/ssh-recovery/agent.second")
+            stable.unlink()
+            stable.symlink_to(home / "disconnected.sock")
+            result = recover()
+            assert result.returncode != 0 and "Multiple live SSH agents" in result.stderr, result
+            assert fresh in result.stderr and second in result.stderr, result
+            assert stable.readlink() == home / "disconnected.sock"
+            result = recover("--socket", fresh, ZELLIJ="", TMUX="fixture")
+            assert result.returncode == 0, result
+            fresh_agent.terminate()
+            fresh_agent.wait(timeout=5)
+            result = recover("--socket", fresh)
+            assert result.returncode != 0 and "unavailable" in result.stderr, result
+            assert stable.readlink() == Path(fresh), "Failed recovery replaced the selection"
+            result = recover("--socket", str(local))
+            assert result.returncode != 0, "Recovery accepted an unmanaged symlink"
+            assert stable.readlink() == Path(fresh)
+            with socket.socket(socket.AF_UNIX) as unresponsive:
+                stalled = recovery_dir / "agent.stalled"
+                unresponsive.bind(str(stalled))
+                unresponsive.listen()
+                started = time.monotonic()
+                result = recover("--socket", str(stalled))
+                assert result.returncode != 0 and "unavailable" in result.stderr, result
+                assert time.monotonic() - started < 3, "Agent probe did not respect its deadline"
+                assert stable.readlink() == Path(fresh)
+
             stable.unlink()
             stable.write_text("preserve unmanaged file")
             rejected = subprocess.run([str(bindir / "zellij-agent"), "publish-login"],
@@ -192,6 +251,7 @@ Path(os.environ["HOME"]).joinpath("xauth.json").write_text(json.dumps({
             assert stable.read_text() == "preserve unmanaged file"
             print("PASS: local agents are preserved; remote shells and direct attachments inherit one stable socket.")
             print("PASS: reconnects refresh existing consumers; stale mux children and unsafe sources cannot replace it.")
+            print("PASS: mux recovery discovers responding agents, rejects ambiguity, and bounds stalled probes.")
         finally:
             for agent in processes:
                 if agent.poll() is None:
