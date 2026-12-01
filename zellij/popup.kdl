@@ -26,6 +26,10 @@ keybinds clear-defaults=true {
         bind "j" "Down" { MoveFocus "Down"; SwitchToMode "Locked"; }
         bind "k" "Up" { MoveFocus "Up"; SwitchToMode "Locked"; }
         bind "l" "Right" { MoveFocus "Right"; SwitchToMode "Locked"; }
+        bind "H" { MovePane "Left"; SwitchToMode "Locked"; }
+        bind "J" { MovePane "Down"; SwitchToMode "Locked"; }
+        bind "K" { MovePane "Up"; SwitchToMode "Locked"; }
+        bind "L" { MovePane "Right"; SwitchToMode "Locked"; }
         bind "Tab" "o" { FocusNextPane; SwitchToMode "Locked"; }
         bind ";" { FocusLastPane; SwitchToMode "Locked"; }
         bind "x" { CloseFocus; SwitchToMode "Locked"; }

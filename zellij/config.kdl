@@ -150,8 +150,10 @@ keybinds clear-defaults=true {
         bind "x" { CloseFocus; SwitchToMode "Locked"; }
         bind "z" { ToggleFocusFullscreen; SwitchToMode "Locked"; }
         bind "Z" { ToggleFocusNoUiFullscreen; SwitchToMode "Locked"; }
+        bind "H" { MovePane "Left"; SwitchToMode "Locked"; }
         bind "J" { MovePane "Down"; SwitchToMode "Locked"; }
         bind "K" { MovePane "Up"; SwitchToMode "Locked"; }
+        bind "L" { MovePane "Right"; SwitchToMode "Locked"; }
         bind "<" { Resize "Increase Left"; SwitchToMode "Locked"; }
         bind ">" { Resize "Increase Right"; SwitchToMode "Locked"; }
         bind "+" { Resize "Increase Up"; SwitchToMode "Locked"; }
