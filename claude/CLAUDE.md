@@ -17,6 +17,8 @@ The claude-mem startup-hook timeline fires only for the primary agent — sub-ag
 
 ## Execution & Delegation
 
+Infer the engineering target from the request. Demonstrate the real path, improve a named weakness, or optimize a named measure. Before hardening or optimizing, reuse or establish evidence that the path works. For optimization, compare against a pre-change baseline on the same workload. Carry the target into delegated work and review. Finish when the target and applicable project requirements are met.
+
 When working in a shared terminal context, use the user-level `zellij` skill to inspect and present relevant panes while preserving other sessions.
 
 Delegate self-contained work when isolation, independent judgment, or parallelism helps. Keep bounded lookups and routine edits inline; file and tool counts don't require delegation. Honor task scope and session constraints; announce delegations. Use native agent tools; never use Paseo for Claude or Codex coordination. Paseo is for Pi.

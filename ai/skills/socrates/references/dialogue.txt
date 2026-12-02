@@ -30,6 +30,7 @@ Initialization (a task title was supplied):
 3. In Claude, write this session's pointer when both actual identity values are available. Otherwise retain the explicit session path in context and use the picker on resume.
 4. Identify the task type from the request and evidence, correcting it if later
    information warrants. Types can combine; do not force a mixed task into one box.
+   For engineering work, set the construction target below before asking questions.
 5. Apply the dialogue loop below. A fully specified request can reach readiness
    immediately; do not manufacture an opening question.
 
@@ -50,6 +51,16 @@ Respect the harness's active write and approval restrictions. A command cannot
 override plan-only mode to write session files. If writes are restricted, keep the
 draft in the permitted plan artifact or conversation, state that persistence is
 pending, and persist only once permitted. Never report an unwritten artifact as saved.
+
+## Engineering construction target
+
+Name the capability and infer its target for this pass from the requested outcome. One target covers all tasks serving that capability. Ask about the intended outcome only when plausible interpretations would materially change acceptance.
+
+- **Make it work** — Demonstrate a representative case through the real path. Include speed or accuracy here when viability depends on it. For a feasibility question, a credible negative result can answer the question; it cannot establish that the capability works.
+- **Make it good** — Identify the working path and the specific weakness to address while preserving it.
+- **Optimize** — Identify the working path, the measure to improve, the representative workload, and what measured change would count as success.
+
+For Make it good and Optimize, cite existing evidence that the same path works or plan the cheapest credible check before dependent work. For Optimize, also cite or measure a baseline on the chosen workload before changing the implementation. Judge questions and critique findings against this pass's acceptance criteria, the credibility of the evidence, and existing obligations. A later improvement alone cannot block the pass. On resume, use the saved scope and criteria; a missing target label by itself never reopens a frozen spec.
 
 ## Progress record
 

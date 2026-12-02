@@ -10,6 +10,8 @@ Before drafting the first plan, choose a short, memorable label from the frozen 
 
 When the host restricts writes, keep the chosen label in context, use the provisional session path in the draft, and report that naming is pending. Once writes are available, save the frozen spec and apply the naming step before saving the first plan. Keep provisional links in an already reviewed draft exact. They resolve through the alias after naming.
 
+Put the engineering capability and its construction target at the top of the plan. Carry its starting evidence and acceptance criteria into the execution handoff. Where evidence is missing, give dependent tasks the prerequisite check as a predecessor and define what to do if it fails. Building and review end at the approved target and applicable project requirements.
+
 For data structure or interface changes, carry the relevant before-and-after and representative exchange from the shared dialogue into the plan before listing implementation steps. Tie the steps to that design, including applicable compatibility work and a check that can expose a broken invariant or boundary. Use the existing contracts directly when they already support the requested behavior.
 
 Include a **Work dependencies** section in the plan itself. Give each task an ID and a short action name, the requirement IDs it satisfies, its deliverable, its predecessor task IDs (or `none`), and the smallest check that would catch a defect in that deliverable. Include these two planning judgments for each task, in the same table or keyed by task ID.
