@@ -5,8 +5,13 @@ on:
     paths:
       - '.github/workflows/zellij-copy-hop.yml'
       - 'zellij/copy-hop/**'
+      - 'zellij/protocol/**'
       - 'zellij/config.kdl'
+      - 'design-system/generated/zellij-fullscreen.patch'
+      - 'design-system/generated/zellij-symbols.rs'
       - 'scripts/install-zellij'
+      - 'scripts/build-zellij-activation.py'
+      - 'scripts/zellij-artifacts.py'
       - 'scripts/install-zellij-copy-hop.py'
       - 'scripts/test-zellij-copy-hop.py'
       - 'scripts/test-zellij-command-prompt.py'
@@ -17,7 +22,38 @@ permissions:
   contents: read
 
 jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: astral-sh/setup-uv@v6
+      - name: Select Copy Hop tests
+        id: select
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^1 HEAD -- \
+            .github/workflows/zellij-copy-hop.yml \
+            zellij/copy-hop zellij/protocol \
+            design-system/generated/zellij-fullscreen.patch design-system/generated/zellij-symbols.rs \
+            scripts/install-zellij scripts/build-zellij-activation.py scripts/zellij-artifacts.py \
+            scripts/install-zellij-copy-hop.py scripts/test-zellij-copy-hop.py \
+            scripts/test-zellij-command-prompt.py scripts/test-zellij.py; then
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          else
+            base_config="$RUNNER_TEMP/copy-hop-base.kdl"
+            git show HEAD^1:zellij/config.kdl > "$base_config"
+            changed=$(uv run --script scripts/test-zellij-copy-hop.py --compare-config "$base_config")
+            echo "run=$changed" >> "$GITHUB_OUTPUT"
+            echo "Copy Hop fixture changed: $changed"
+          fi
+
   copy-hop:
+    needs: inputs
+    if: needs.inputs.outputs.run == 'true'
     strategy:
       fail-fast: false
       matrix:
