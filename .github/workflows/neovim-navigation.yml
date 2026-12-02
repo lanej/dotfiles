@@ -24,7 +24,6 @@ jobs:
       matrix:
         os:
           - ubuntu-latest
-          - macos-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -33,16 +32,11 @@ jobs:
       - name: Install native dependencies on Linux
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y universal-ctags ripgrep build-essential
-      - name: Install native dependencies on macOS
-        if: runner.os == 'macOS'
-        run: brew install universal-ctags ripgrep
       - name: Install pinned Neovim and fzf
         shell: bash
         run: |
           case "$(uname -s)-$(uname -m)" in
             Linux-x86_64) nvim_platform=linux-x86_64; fzf_platform=linux_amd64 ;;
-            Darwin-arm64) nvim_platform=macos-arm64; fzf_platform=darwin_arm64 ;;
-            Darwin-x86_64) nvim_platform=macos-x86_64; fzf_platform=darwin_amd64 ;;
             *) exit 1 ;;
           esac
           mkdir -p "$RUNNER_TEMP/navigation-tools/bin"

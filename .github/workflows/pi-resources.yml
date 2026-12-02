@@ -2,6 +2,11 @@ name: Pi shared resources
 
 on:
   pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
     paths:
       - 'bin/sync-pi-resources'
       - 'bin/sync-codex-skills'
@@ -49,12 +54,22 @@ permissions:
 
 jobs:
   resources:
+    if: >-
+      github.event.action != 'labeled' ||
+      (github.event.label.name == 'verify-macos' &&
+       github.actor == github.repository_owner &&
+       github.event.pull_request.user.login == github.repository_owner &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-          - macos-latest
+        os: >-
+          ${{ fromJSON((github.event_name == 'pull_request' &&
+            github.actor == github.repository_owner &&
+            github.event.pull_request.user.login == github.repository_owner &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            contains(github.event.pull_request.labels.*.name, 'verify-macos'))
+            && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:

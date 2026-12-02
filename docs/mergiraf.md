@@ -44,7 +44,7 @@ These are synthetic examples shaped like this repository's tool configuration an
 python3 scripts/test-mergiraf.py
 ```
 
-The script creates disposable repositories and a temporary home, runs the real `make mergiraf-config` target, reads the driver and attributes location from `git/gitconfig`, and prints ordinary Git and Mergiraf results. It checks the expected combinations, retained disagreements, rerun stability, repository overrides, and the escape hatch. CI runs the same comparison on macOS and Linux.
+The script creates disposable repositories and a temporary home, runs the real `make mergiraf-config` target, reads the driver and attributes location from `git/gitconfig`, and prints ordinary Git and Mergiraf results. It checks the expected combinations, retained disagreements, rerun stability, repository overrides, and the escape hatch. CI runs the comparison on Linux.
 
 | Concurrent change | Ordinary Git | Mergiraf |
 | --- | --- | --- |

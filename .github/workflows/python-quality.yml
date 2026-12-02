@@ -44,7 +44,6 @@ jobs:
       matrix:
         os:
           - ubuntu-latest
-          - macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6

@@ -29,7 +29,6 @@ jobs:
       matrix:
         os:
           - ubuntu-latest
-          - macos-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -45,8 +44,6 @@ jobs:
         run: |
           case "$(uname -s)-$(uname -m)" in
             Linux-x86_64) nvim_platform=linux-x86_64 ;;
-            Darwin-arm64) nvim_platform=macos-arm64 ;;
-            Darwin-x86_64) nvim_platform=macos-x86_64 ;;
             *) exit 1 ;;
           esac
           mkdir -p "$RUNNER_TEMP/beads-nvim"

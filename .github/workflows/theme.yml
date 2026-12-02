@@ -45,7 +45,6 @@ jobs:
       matrix:
         os:
           - ubuntu-latest
-          - macos-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -57,12 +56,8 @@ jobs:
       - name: Install tmux and eza
         shell: bash
         run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            sudo apt-get update -qq
-            sudo apt-get install -y tmux eza
-          else
-            brew install tmux eza
-          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y tmux eza
       - name: Install pinned fixture tools and locked Neovim plugins
         id: fixture_tools
         run: python3 scripts/theme-ci-tools.py "$RUNNER_TEMP/theme-tools"

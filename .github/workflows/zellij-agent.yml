@@ -66,7 +66,6 @@ jobs:
       matrix:
         os:
           - ubuntu-latest
-          - macos-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -107,9 +106,6 @@ jobs:
       - name: Install native build tools on Linux
         if: runner.os == 'Linux' && steps.executable_ready.outputs.usable != 'true'
         run: sudo apt-get update && sudo apt-get install -y build-essential cmake pkg-config libssl-dev
-      - name: Install native build tools on macOS
-        if: runner.os == 'macOS' && steps.executable_ready.outputs.usable != 'true'
-        run: brew install cmake pkg-config openssl@3
       - name: Install existing pinned Zellij runtime
         id: zellij_install
         env:

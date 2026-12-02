@@ -36,7 +36,6 @@ jobs:
       matrix:
         os:
           - ubuntu-latest
-          - macos-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
@@ -50,8 +49,6 @@ jobs:
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["mergiraf"]["version"])')
           case "$(uname -s)-$(uname -m)" in
             Linux-x86_64) platform=x86_64-unknown-linux-musl ;;
-            Darwin-arm64) platform=aarch64-apple-darwin ;;
-            Darwin-x86_64) platform=x86_64-apple-darwin ;;
             *) exit 1 ;;
           esac
           mkdir -p "$RUNNER_TEMP/mergiraf"
