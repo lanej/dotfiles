@@ -6,7 +6,8 @@ on:
       - 'scripts/test-intent-ssh.py'
       - '.github/workflows/intent-ssh.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths:
       - 'scripts/setup-intent-ssh.py'
       - 'scripts/test-intent-ssh.py'

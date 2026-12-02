@@ -15,7 +15,8 @@ on:
       - 'tools/task-runtime/**'
       - '.github/workflows/neovim-beads.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths: *beads-paths
 
 permissions:
@@ -26,7 +27,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
+          - macos-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:

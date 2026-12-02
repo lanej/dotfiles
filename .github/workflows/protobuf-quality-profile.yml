@@ -14,7 +14,8 @@ on:
       - 'ai/skills/source-code-lifecycle/references/languages.json'
       - '.github/workflows/protobuf-quality-profile.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths:
       - 'ai/skills/protobuf/assets/check-protobuf.py'
       - 'ai/skills/protobuf/assets/protobuf-quality.json'
@@ -35,7 +36,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
+          - macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6

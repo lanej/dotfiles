@@ -15,7 +15,8 @@ on:
       - 'zsh/zshrc'
       - '.github/workflows/directory-picker.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths: *picker-paths
 permissions:
   contents: read
@@ -23,7 +24,9 @@ jobs:
   picker:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
+          - macos-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5

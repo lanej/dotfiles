@@ -37,7 +37,8 @@ on:
       - 'zellij/Cargo.lock'
       - '.github/workflows/kitty-image-hints.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths: *image-hint-paths
 permissions:
   contents: read

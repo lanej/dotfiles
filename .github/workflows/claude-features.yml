@@ -39,7 +39,8 @@ on:
       - 'scripts/make/require.sh'
       - '.github/workflows/claude-features.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths:
       - 'bin/claude-autoname-hook*'
       - 'bin/claude-json-prune*'
@@ -87,7 +88,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
+          - macos-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
