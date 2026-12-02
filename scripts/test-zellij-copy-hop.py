@@ -21,8 +21,9 @@ workflow = importlib.import_module("test-zellij")
 ROOT = workflow.ROOT
 
 
-def configuration():
-    source = (ROOT / "zellij/config.kdl").read_text()
+def configuration(source=None):
+    if source is None:
+        source = (ROOT / "zellij/config.kdl").read_text()
     bindings = ui.block(source, r"keybinds\b")
     prefix = ui.block(bindings, r"\btmux\s*\{")
     alias = re.search(r'^\s*copy-hop location=.*$', ui.block(source, r"\bplugins\s*\{"), re.M).group().strip()
@@ -154,7 +155,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', default=os.environ.get('ZELLIJ_TEST_ZELLIJ_BIN', shutil.which('zellij')))
     parser.add_argument('--plugin', type=Path, default=Path(os.environ.get('ZELLIJ_COPY_HOP_WASM', Path.home() / '.local/share/zellij/plugins/copy-hop.wasm')))
+    parser.add_argument('--compare-config', type=Path,
+                        help='print whether the supplied config changes the native test fixture')
     args = parser.parse_args()
+    if args.compare_config is not None:
+        changed = configuration(args.compare_config.read_text()) != configuration()
+        print(str(changed).lower())
+        return
     assert args.binary, 'Install the native-copy API runtime first'
     plugin = args.plugin.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix='zj-copy-hop-', dir='/tmp') as directory:
