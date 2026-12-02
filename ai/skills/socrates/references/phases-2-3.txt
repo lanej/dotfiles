@@ -12,7 +12,26 @@ When the host restricts writes, keep the chosen label in context, use the provis
 
 Put the engineering capability and its construction target at the top of the plan. Carry its starting evidence and acceptance criteria into the execution handoff. Where evidence is missing, give dependent tasks the prerequisite check as a predecessor and define what to do if it fails. Building and review end at the approved target and applicable project requirements.
 
-For data structure or interface changes, carry the relevant before-and-after and representative exchange from the shared dialogue into the plan before listing implementation steps. Tie the steps to that design, including applicable compatibility work and a check that can expose a broken invariant or boundary. Use the existing contracts directly when they already support the requested behavior.
+### Show the design before the work
+
+Follow the short outcome and construction target with a **Design** section before implementation steps. Engineering plans must show each affected view below using concrete artifacts in the draft presented for approval. A component list, prose description, or promise to design during implementation does not supply the design.
+
+| View | Show in the plan |
+|---|---|
+| **Data design** | Focused before-and-after types, schemas, or field tables, with an ER or class diagram when relationships change. Show the identity, cardinality, ownership, lifecycle, and invariants that determine the behavior. |
+| **Interface design** | For GUI or TUI changes, show a wireframe, mockup, or annotated screenshot with layout, the primary interaction, and states relevant to acceptance. For APIs, functions, events, or CLI contracts, show concrete inputs, outputs, and meaningful errors through a representative exchange. Include both when the change spans human and programmatic interfaces. |
+| **Architecture** | A component or boundary diagram showing responsibilities, owned state, and dependency direction. Distinguish policy from mechanism where that separation matters. Label existing, changed, and proposed elements. |
+| **Flow** | A sequence, state, or branching flow diagram tracing a representative operation across those boundaries. Include a failure, recovery, or cancellation path when it affects acceptance. Show event order or transitions explicitly; a static architecture diagram alone does not supply the flow. |
+
+Carry the inspected contracts and agreed decisions from the shared dialogue into these views. Use the same names across diagrams, types, interface examples, and tasks. Label assumptions and proposed behavior; do not present an invented current model as observed. Tie implementation steps and their checks to the design, including applicable compatibility or migration work and checks that can expose a broken invariant or boundary.
+
+Scale fidelity to the construction target. **Make it work** needs rough, concrete views of the representative path; **Make it good** adds the states and boundaries involved in the identified weakness; **Optimize** locates the measured path and proposed change against its baseline. Do not expand scope to fill a view. Account for unchanged or inapplicable views in one short sentence, reuse existing contracts, and combine views when one artifact clearly answers both questions. A local wording or configuration edit can use a compact before/after without decorative diagrams.
+
+Prefer renderable Mermaid fences for structural and behavioral diagrams. Use a dark/night theme for rendered diagrams and mockups, with readable labels and distinctions that do not depend on color alone. Embed visuals beside the decision they explain; keep editable diagram source with any rendered export. Split crowded diagrams by responsibility or scenario. Use short prose for rationale, tradeoffs, and open decisions rather than narrating every box and arrow. Avoid ASCII art and dense tables that merely repackage paragraphs.
+
+Within a host that cannot render or permits only a plan file, include the complete Mermaid source and a compact labeled screen-layout table where needed in the permitted plan. State when rendering could not be checked; do not claim an unseen preview was inspected. Do not require extra files, a new tool installation, or another approval gate merely to present the design. Keep approved plans exact on resume; apply this presentation contract when drafting or revising, without reopening settled work solely for missing visuals.
+
+### Work dependencies and execution handoff
 
 Include a **Work dependencies** section in the plan itself. Give each task an ID and a short action name, the requirement IDs it satisfies, its deliverable, its predecessor task IDs (or `none`), and the smallest check that would catch a defect in that deliverable. Include these two planning judgments for each task, in the same table or keyed by task ID.
 
