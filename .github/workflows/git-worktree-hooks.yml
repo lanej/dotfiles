@@ -2,6 +2,11 @@ name: Patched Git worktree hooks
 
 on:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Build and verify Darwin packages
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'bootstrap.sh'
@@ -57,11 +62,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-22.04
-          - ubuntu-22.04-arm
-          - macos-15
-          - macos-15-intel
+        os: >-
+          ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.macos)
+            && '["ubuntu-22.04","ubuntu-22.04-arm","macos-15","macos-15-intel"]'
+            || '["ubuntu-22.04","ubuntu-22.04-arm"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:

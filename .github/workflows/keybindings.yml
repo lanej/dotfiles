@@ -11,7 +11,8 @@ on:
       - 'yabai/skhdrc'
       - '.github/workflows/keybindings.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths: *keybinding-paths
 permissions:
   contents: read

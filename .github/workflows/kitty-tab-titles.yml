@@ -17,7 +17,8 @@ on:
       - 'scripts/test-kitty-tab-titles.py'
       - '.github/workflows/kitty-tab-titles.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths: *title-paths
 permissions:
   contents: read

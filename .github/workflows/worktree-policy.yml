@@ -1,11 +1,33 @@
 name: Native worktree policy
 on:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Build and verify Darwin packages
+        type: boolean
+        default: false
   pull_request:
-    paths: ['tools/worktree-policy/**', 'scripts/build-worktree-policy.sh', 'scripts/install-worktree-policy', 'scripts/test-install-worktree-policy.py', 'bin/git-worktree-policy', 'bin/git-worktree-policy-hook', 'bootstrap/tools.toml', '.github/workflows/worktree-policy.yml']
+    paths:
+      - 'tools/worktree-policy/**'
+      - 'scripts/build-worktree-policy.sh'
+      - 'scripts/install-worktree-policy'
+      - 'scripts/test-install-worktree-policy.py'
+      - 'bin/git-worktree-policy'
+      - 'bin/git-worktree-policy-hook'
+      - 'bootstrap/tools.toml'
+      - '.github/workflows/worktree-policy.yml'
   push:
-    branches: [master]
-    paths: ['tools/worktree-policy/**', 'scripts/build-worktree-policy.sh', 'scripts/install-worktree-policy', 'scripts/test-install-worktree-policy.py', 'bin/git-worktree-policy', 'bin/git-worktree-policy-hook', 'bootstrap/tools.toml', '.github/workflows/worktree-policy.yml']
+    branches:
+      - master
+    paths:
+      - 'tools/worktree-policy/**'
+      - 'scripts/build-worktree-policy.sh'
+      - 'scripts/install-worktree-policy'
+      - 'scripts/test-install-worktree-policy.py'
+      - 'bin/git-worktree-policy'
+      - 'bin/git-worktree-policy-hook'
+      - 'bootstrap/tools.toml'
+      - '.github/workflows/worktree-policy.yml'
 permissions:
   contents: read
 jobs:
@@ -13,7 +35,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, macos-15-intel]
+        os: >-
+          ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.macos)
+            && '["ubuntu-22.04","ubuntu-22.04-arm","macos-15","macos-15-intel"]'
+            || '["ubuntu-22.04","ubuntu-22.04-arm"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -40,7 +65,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5

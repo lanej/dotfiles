@@ -36,7 +36,8 @@ on:
       - 'claude/evals/socrates-dialogue/**'
       - '.github/workflows/socrates-dialogue.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths:
       - 'ai/skills/socrates/**'
       - 'ai/skills/data-change-planning/**'

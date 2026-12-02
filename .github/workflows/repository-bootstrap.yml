@@ -52,7 +52,8 @@ on:
       - 'docs/octo-pr-submission.md'
       - '.github/workflows/repository-bootstrap.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths:
       - 'bin/repo-bootstrap'
       - 'bin/source-code'
@@ -110,7 +111,8 @@ jobs:
   repository-bootstrap:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:

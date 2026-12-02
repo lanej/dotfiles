@@ -39,7 +39,8 @@ on:
       - 'scripts/make/require.sh'
       - '.github/workflows/claude-features.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths:
       - 'bin/claude-autoname-hook*'
       - 'bin/claude-json-prune*'
@@ -87,7 +88,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -115,9 +117,6 @@ jobs:
       - name: Install tmux on Linux
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y tmux
-      - name: Install tmux on macOS
-        if: runner.os == 'macOS'
-        run: command -v tmux || brew install tmux
       - name: Explain private integration restriction for forks
         if: env.TRUSTED_BROKER_TEST != 'true'
         run: echo '::notice::Broker integration requires private source access and runs on trusted repository branches.'

@@ -115,7 +115,6 @@ jobs:
       matrix:
         os:
           - ubuntu-latest
-          - macos-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -135,7 +134,6 @@ jobs:
       matrix:
         os:
           - ubuntu-latest
-          - macos-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -158,9 +156,6 @@ jobs:
       - name: Install native build tools on Linux
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y build-essential cmake pkg-config libssl-dev
-      - name: Install native build tools on macOS
-        if: runner.os == 'macOS'
-        run: brew install cmake pkg-config openssl@3
       - name: Cache native Zellij build
         uses: actions/cache/restore@v4
         id: zellij_cache
@@ -199,19 +194,11 @@ jobs:
       - name: Install shell tools on Linux
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y fzf jq zsh tmux
-      - name: Install shell tools on macOS
-        if: runner.os == 'macOS'
-        run: |
-          command -v fzf || brew install fzf
-          command -v tmux || brew install tmux
-          command -v jq || brew install jq
       - name: Install Neovim 0.12.5
         shell: bash
         run: |
           case "$(uname -s)-$(uname -m)" in
             Linux-x86_64) nvim_platform=linux-x86_64 ;;
-            Darwin-arm64) nvim_platform=macos-arm64 ;;
-            Darwin-x86_64) nvim_platform=macos-x86_64 ;;
             *) exit 1 ;;
           esac
           mkdir -p "$RUNNER_TEMP/zellij-tools"

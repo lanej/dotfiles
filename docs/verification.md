@@ -37,6 +37,8 @@ a local pass does not establish a CI or live-integration pass.
 
 Feature workflows follow their implementation, configuration, and detector paths. A shared `Makefile` edit runs setup checks rather than every feature suite. When changing a feature's Make recipe, run its affected detector explicitly; feature workflows also support manual dispatch.
 
+Use Linux for portable checks and shared native behavior. Use macOS for checks that exercise an Apple-specific implementation or produce a Darwin deliverable. Changes to the macOS configuration set or yabai run the native setup check. Dispatch that check manually when a change to shared setup code affects its Darwin behavior. The patched Git worktree hooks and native worktree policy workflows build and test Darwin packages when manually dispatched with `macos` enabled. For a Pi resources PR owned by the repository owner and opened from this repository, the owner can apply `verify-macos` to request the native Mac check and its revision-bound verification status.
+
 Shell lint wiring has its own workflow. Small command wrappers should exercise the real wrapper with controlled external-command responses when that establishes their behavior; they do not need a terminal, editor, or native plugin build for argument selection alone. Such a check establishes the wrapper's decisions, not compatibility with the external program.
 
 Keep independently selectable features out of long acceptance journeys. For example, `make test-zellij-attach` checks launcher selection through the `zj` alias with the Zellij CLI simulated; `make test-zellij-sessions` checks real popup, detach, and shutdown interactions.

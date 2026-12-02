@@ -57,7 +57,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15-intel]
+        os:
+          - ubuntu-24.04
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -74,9 +75,6 @@ jobs:
             sudo apt-get update --error-on=any -o Acquire::Retries=3
             sudo apt-get install -y -o Acquire::Retries=3 build-essential cmake pkg-config libssl-dev
           fi
-      - name: Install native build tools on macOS
-        if: runner.os == 'macOS'
-        run: brew install cmake pkg-config openssl@3
       - name: Install plugin toolchain
         run: rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy --target wasm32-wasip1
       - uses: actions/cache@v4
