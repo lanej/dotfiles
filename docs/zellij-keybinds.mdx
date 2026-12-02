@@ -14,6 +14,7 @@ The orange window outline means **Ctrl-f** is waiting for a key. The tab bar sta
 | Split below / right | **Ctrl-f s** / **Ctrl-f v** |
 | [Move through editor splits and panes](zellij/smart-navigation.mdx) | **Ctrl-h/j/k/l** |
 | Zoom / restore the pane | **Ctrl-f z** |
+| Swap this pane with a neighbor | **Ctrl-f H/J/K/L** |
 | [Find a tab](zellij/tab-picker.mdx) | **Ctrl-f Ctrl-f** |
 | Return to the last-focused tab | **Ctrl-f Ctrl-p** |
 | [Move this pane to a tab](zellij/move-pane.mdx) | **Ctrl-f m** |
@@ -42,7 +43,7 @@ The complete prefix map follows. Keys in the [mode tables](#keys-inside-modes) a
 | `z` | Zoom or restore the focused pane |
 | `Z` | Zoom or restore without the surrounding UI |
 | `x` | Close the focused pane and its program |
-| `J` / `K` | Move the pane down / up within the tab |
+| `H` / `J` / `K` / `L` | Swap the focused pane left / down / up / right |
 | `!` | [Move the pane directly to a new tab](zellij/move-pane.mdx) |
 | `m` | [Choose a new or existing destination tab](zellij/move-pane.mdx) |
 | `M` | [Gather all live panes into an existing tab](zellij/gather-panes.mdx) |
@@ -216,7 +217,7 @@ The legacy configuration still assigns `m` and `W`, but their custom pickers req
 
 ## tmux habits that do not transfer
 
-- **Cross-session pane movement:** `m`, `M`, and `!` move panes between tabs in this session only. `H` and `S` are unbound.
+- **Cross-session pane movement:** `m`, `M`, and `!` move panes between tabs in this session only. `S` is unbound.
 - **Reload shortcuts:** `R`, `Ctrl-l`, and `*` are unbound.
 - **Timed repeats:** use **Ctrl-f Ctrl-r** for repeated resizing. Most other prefix commands return immediately to the application.
 - **Stock Zellij defaults:** use this map rather than the upstream default shortcut sheet.
