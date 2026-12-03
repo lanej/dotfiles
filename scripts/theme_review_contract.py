@@ -134,7 +134,7 @@ def fuzzy_matches(rules, rows, theme, check):
             current = any(bg == roles["selection.bg"] for _, bg in ink)
             fill = roles["selection.bg" if current else "surface"]
             check("fuzzy.match." + anchor, all(fg == roles["match"] and bg == fill for fg, bg in ink),
-                  {"fg": roles["match"], "bg": fill}, sorted(set(ink)))
+                  {"fg": roles["match"], "bg": fill}, [list(pair) for pair in sorted(set(ink))])
         (selected if current else ordinary).append(anchor)
     check("fuzzy.selected-and-unselected", len(selected) == 1 and bool(ordinary),
           "one selected match and at least one unselected match", {"selected": selected, "unselected": ordinary})

@@ -103,6 +103,12 @@ def fuzzy_grid(theme, *, atuin=False):
 
 
 class NativeReviewContractTests(unittest.TestCase):
+    def test_fuzzy_audits_replay_after_json_round_trip(self):
+        for surface, atuin in (("fuzzy-fzf", False), ("fuzzy-atuin", True)):
+            with self.subTest(surface=surface):
+                audit = review.audit_capture(surface, fuzzy_grid(THEME, atuin=atuin), THEME, POLICY)
+                self.assertEqual(json.loads(json.dumps(audit)), audit)
+
     def test_fuzzy_roles_reject_selected_and_unselected_regressions_for_both_presets(self):
         for preset in ("sage", "nord"):
             theme = copy.deepcopy(THEME)
