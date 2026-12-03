@@ -6,12 +6,16 @@ Separate policy from mechanism.
 
 See the [runbook](https://example.com/docs).
 
-- Configure `retry_budget` before deployment.
-- Retain *context* when reporting failures.
+## Release checklist
+
+- [x] Configure `retry_budget` before deployment.
+- [ ] Retain *context* when reporting failures.
+
+| Service | Evidence |
+| --- | --- |
+| API | Current |
 
 > Implementation details may change.
-
-## Example
 
 ```lua
 local retries = 3

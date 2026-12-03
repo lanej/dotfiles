@@ -339,9 +339,15 @@ vim.opt.tabstop = 4
 local ns = vim.api.nvim_create_namespace("language-review")
 vim.diagnostic.config({virtual_text = {current_line = false, prefix = "·"},
   signs = {text = {[vim.diagnostic.severity.WARN] = "!"}}})
-vim.diagnostic.set(ns, 0, {{lnum = 0, col = 0,
-  severity = vim.diagnostic.severity.WARN, message = "Review retry policy"}})
-vim.api.nvim_win_set_cursor(0, {4, 0})
+if vim.bo.filetype == "markdown" then
+  -- Keep the common document visible without unrelated diagnostic overlays.
+  vim.opt.cursorline = false
+  vim.api.nvim_win_set_cursor(0, {1, 0})
+else
+  vim.diagnostic.set(ns, 0, {{lnum = 0, col = 0,
+    severity = vim.diagnostic.severity.WARN, message = "Review retry policy"}})
+  vim.api.nvim_win_set_cursor(0, {4, 0})
+end
 ''')
             command = ["nvim", "-u", "NONE", "-i", "NONE", "-n",
                        "--cmd", "set rtp^=" + str(ROOT / "nvim"),
@@ -352,19 +358,21 @@ vim.api.nvim_win_set_cursor(0, {4, 0})
             anchors = policy["surfaces"][surface]["anchors"]
             if treesitter_site is not None:
                 env = {**env, "THEME_TREESITTER_SITE": str(treesitter_site)}
+            columns, lines = (88, 30) if language == "markdown" else (112, 24)
             return terminal(command, env, lambda screen: all(
                 anchor in "\n".join(screen.display) for anchor in anchors),
-                columns=112, lines=24, capture_lines=24, raw_path=raw_path)
+                columns=columns, lines=lines, capture_lines=lines, raw_path=raw_path)
         if app == "bat":
             marker = work / "language-bat-cache-ready"
             if not marker.exists():
                 subprocess.run(["bat", "cache", "--build"], env=env, check=True, capture_output=True)
                 marker.touch()
+            columns = 88 if language == "markdown" else 112
             command = ["bat", "--theme=Dotfiles", "--color=always", "--paging=never",
-                       "--style=numbers,header,grid", "--terminal-width=112",
+                       "--style=numbers,header,grid", f"--terminal-width={columns}",
                        "--language=" + fixture["bat_language"], str(source)]
             output = subprocess.check_output(command, env=env, text=True)
-            return observed_ansi(output, columns=112, lines=max(24, len(output.splitlines()) + 1))
+            return observed_ansi(output, columns=columns, lines=max(30 if language == "markdown" else 24, len(output.splitlines()) + 1))
         raise ValueError(surface)
 
     if surface == "neovim":
@@ -505,33 +513,12 @@ print(json.dumps({name: str(getattr(opts, name)) for name in ("foreground", "bac
     if surface == "glow":
         document = ROOT / "design-system/fixtures/document.md"
         if review:
-            document = work / "review.md"
-            document.write_text("""# Service inspection
-
-Review **api** and its [runbook](https://example.com/runbook) before publishing.
-
-## Release checklist
-
-- [x] Configuration validated
-- [ ] Approval pending
-
-| Service | Status | Evidence |
-| --- | --- | --- |
-| api | Ready | Current |
-| worker | Failed | Stale |
-
-> Missing data remains unknown.
-
-Inspect the value of `retry_budget`:
-
-```lua
--- Retry only when the connection is transient.
-local retries = 3
-return retries
-```
-""")
-        text = subprocess.check_output(["glow", "--style", str(GENERATED / "glow.json"), "--width=70", str(document)], env=env, stdin=subprocess.DEVNULL, text=True)
-        return observed_ansi(text, lines=max(24, len(text.splitlines()) + 1) if review else 14)
+            # The editor, source pager and rendered preview consume one exact file.
+            policy = tomllib.loads(review_contract.CONTRACT.read_text())
+            document = ROOT / policy["languages"]["markdown"]["file"]
+        width = 80 if review else 70
+        text = subprocess.check_output(["glow", "--style", str(GENERATED / "glow.json"), f"--width={width}", str(document)], env=env, stdin=subprocess.DEVNULL, text=True)
+        return observed_ansi(text, columns=88 if review else 76, lines=max(32, len(text.splitlines()) + 1) if review else 14)
     if surface == "fzf":
         if review:
             semantic = json.loads((GENERATED / "tokens.json").read_text())["semantic_states"]

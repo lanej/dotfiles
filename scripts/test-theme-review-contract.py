@@ -118,7 +118,9 @@ class NativeReviewContractTests(unittest.TestCase):
         self.assertIn("zellij.plain-heading", failures(report("zellij", specimen)))
 
     def test_language_profile_and_monochrome_negative_control(self):
-        self.assertEqual(len(POLICY["languages"]), 9)
+        self.assertEqual(set(POLICY["languages"]), {
+            "rust", "go", "typescript", "python", "ruby", "lua", "bash", "json", "toml", "markdown",
+        })
         for language, fixture in POLICY["languages"].items():
             self.assertTrue((review.ROOT / fixture["file"]).is_file())
             for app in ("neovim", "bat"):
@@ -150,6 +152,17 @@ class NativeReviewContractTests(unittest.TestCase):
         paint(declaration, "let", "#95B5D3", "#0D1513")
         specimen.append(declaration)
         self.assertEqual(report(surface, specimen)["status"], "pass")
+
+    def test_markdown_comparison_shares_content_anchors(self):
+        fixture = POLICY["languages"]["markdown"]["file"]
+        content = (review.ROOT / fixture).read_text()
+        anchors = set(POLICY["surfaces"]["glow"]["anchors"])
+        self.assertTrue(anchors)
+        for app in ("neovim", "bat"):
+            source = set(POLICY["surfaces"][f"{app}-code-markdown"]["anchors"])
+            self.assertEqual(source - {Path(fixture).name}, anchors)
+        for anchor in anchors:
+            self.assertIn(anchor, content)
 
     def test_primitives_are_reusable_and_fail_closed(self):
         policy = copy.deepcopy(POLICY)

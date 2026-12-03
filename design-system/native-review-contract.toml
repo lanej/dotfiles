@@ -53,9 +53,11 @@ anchors = ["service.lua", "local retries = 2", "local retries = 3"]
 primitives = [{ kind = "change-markers", patterns = ["-\\s*local retries = 2", "\\+\\s*local retries = 3"] }]
 
 [surfaces.glow]
-anchors = ["Service inspection", "Release checklist", "runbook", "Approval pending", "Evidence", "Missing data remains unknown.", "return retries"]
+anchors = ["Service architecture","Separate policy from mechanism.","Decision","Keep the runtime independent.","runbook","Release checklist","retry_budget","Retain","context","Evidence","Current","Implementation details may change.","local retries = 3","return retries"]
 primitives = [
-  { kind = "syntax-roles", name = "markdown-emphasis", anchor = "Review api", tokens = { Review = "text", api = "markup.strong" }, distinct = true },
+  { kind = "syntax-roles", name = "markdown-emphasis", anchor = "Decision", tokens = { Decision = "markup.strong" } },
+  { kind = "syntax-roles", name = "markdown-body", anchor = "Separate policy from mechanism.", tokens = { "Separate policy from mechanism." = "text" } },
+  { kind = "syntax-roles", name = "markdown-heading", anchor = "Release checklist", tokens = { "Release checklist" = "markup.heading" } },
   { kind = "syntax-roles", name = "markdown-reference", anchor = "runbook", tokens = { runbook = "markup.link" } },
   { kind = "syntax-roles", name = "markdown-inline-code", anchor = "retry_budget", tokens = { retry_budget = "markup.code" } },
 ]
@@ -292,7 +294,7 @@ filetype = "markdown"
 bat_language = "Markdown"
 
 [surfaces.neovim-code-markdown]
-anchors = ["review.md", "Service architecture", "Decision", "runbook", "retry_budget", "Review retry policy"]
+anchors = ["review.md","Service architecture","Separate policy from mechanism.","Decision","Keep the runtime independent.","runbook","Release checklist","retry_budget","Retain","context","Evidence","Current","Implementation details may change.","local retries = 3","return retries"]
 forbidden = ["E1568:", "Error detected while processing", "Press ENTER or type command"]
 primitives = [
   { kind = "syntax-roles", name = "markdown-heading", anchor = "Service architecture", tokens = { "Service architecture" = "markup.heading" } },
@@ -302,7 +304,7 @@ primitives = [
 ]
 
 [surfaces.bat-code-markdown]
-anchors = ["review.md", "Service architecture", "Decision", "runbook", "retry_budget"]
+anchors = ["review.md","Service architecture","Separate policy from mechanism.","Decision","Keep the runtime independent.","runbook","Release checklist","retry_budget","Retain","context","Evidence","Current","Implementation details may change.","local retries = 3","return retries"]
 primitives = [
   { kind = "syntax-roles", name = "markdown-heading", anchor = "Service architecture", tokens = { "Service architecture" = "markup.heading" } },
   { kind = "syntax-roles", name = "markdown-strong", anchor = "Decision", tokens = { Decision = "markup.strong" } },
