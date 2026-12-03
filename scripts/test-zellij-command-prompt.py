@@ -769,13 +769,13 @@ def exercise_session_keys(first, second, home, clients):
     # descended host can have no rows. Check the actual requesting PTY and its
     # original regular shell instead of treating guest focus as a detach.
     print('Host focused-client rows while descended:\n' + popup.action('list-clients'), flush=True)
-    assert os.waitpid(popup.pid, os.WNOHANG) == (0, 0), 'Requesting client exited after P'
+    assert os.waitpid(popup.pid, os.WNOHANG) == (0, 0), 'Requesting client exited after O'
     os.kill(regular_pid, 0)
     assert client_count(original) == 1
     os.kill(old_pid, 0)
     os.kill(popup_pid, 0)
     print('PASS: direct C with two clients, preserved shells/cwd, native rename commit/cancel/'
-          'validation, and regular layout/P binding after creating from popup.')
+          'validation, and regular layout/O binding after creating from popup.')
 
 
 def main():
