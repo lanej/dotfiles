@@ -143,6 +143,7 @@ class ThemeTests(unittest.TestCase):
         source = theme.SOURCE
         expected = {
             "markup.heading": "#ACC8B7",
+            "markup.table.header": "#DDA783",
             "markup.link": "#95B5D3",
             "markup.strong": "#D89DAE",
             "markup.code": "#B7CB91",
@@ -176,9 +177,12 @@ class ThemeTests(unittest.TestCase):
                                     ("mdCode", "markup.code"), ("mdListBullet", "markup.list"),
                                     ("mdQuote", "markup.quote"), ("mdLinkUrl", "markup.link.destination")):
                     self.assertEqual(pi[token], colors[role])
+                self.assertEqual(json.loads(outputs["pi.json"])["vars"]["mdTableHeader"],
+                                 colors["markup.table.header"])
                 lumis = json.loads(outputs["lumis.json"])["highlights"]
                 for scope, style in {
                     "markup.heading": {"fg": colors["markup.heading"], "bold": True},
+                    "markup.heading.markdown": {"fg": colors["markup.table.header"], "bold": True},
                     "markup.link": {"fg": colors["markup.link"]},
                     "markup.link.label": {"fg": colors["markup.link"], "underline": True},
                     "markup.link.url": {"fg": colors["markup.link.destination"], "underline": "none"},

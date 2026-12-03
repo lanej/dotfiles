@@ -667,6 +667,10 @@ return {
 ["fg"] = "#ACC8B7",
 ["bold"] = true,
 },
+["@markup.table.header"] = {
+["fg"] = "#DDA783",
+["bold"] = true,
+},
 ["@markup.raw"] = {
 ["fg"] = "#B7CB91",
 },
@@ -699,6 +703,9 @@ return {
 },
 ["@markup.quote"] = {
 ["fg"] = "#9CAB9F",
+},
+["@markup.heading.markdown"] = {
+["link"] = "@markup.table.header",
 },
 ["@markup.heading.1.markdown"] = {
 ["link"] = "@markup.heading",
@@ -756,6 +763,12 @@ return {
 },
 ["markdownH6"] = {
 ["link"] = "@markup.heading",
+},
+["DotfilesMarkdownTableHeader"] = {
+["link"] = "@markup.table.header",
+},
+["DotfilesMarkdownTablePipe"] = {
+["link"] = "Normal",
 },
 ["markdownBold"] = {
 ["link"] = "@markup.strong",
@@ -1371,6 +1384,7 @@ return {
 ["selection.content.success"] = "#0D1513",
 ["selection.content.number"] = "#0D1513",
 ["markup.link"] = "#95B5D3",
+["markup.table.header"] = "#DDA783",
 ["markup.strong"] = "#D89DAE",
 ["markup.quote"] = "#9CAB9F",
 ["diff.add.bg"] = "#253225",

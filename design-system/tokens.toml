@@ -97,6 +97,7 @@ prompt = "@accent"
 
 # Prose roles are independent of application chrome and code syntax.
 "markup.heading" = "@heading"
+"markup.table.header" = "@heading"
 "markup.link" = "@link"
 "markup.strong" = "@text"
 "markup.code" = "@syntax.string"

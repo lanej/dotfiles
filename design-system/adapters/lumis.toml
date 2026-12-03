@@ -22,6 +22,9 @@ module = "syntax.type"
 label = "syntax.section"
 attribute = "syntax.special"
 "markup.heading" = { fg = "@markup.heading", bold = true }
+# Markdown table cells use the unnumbered heading capture. Section headings
+# use markup.heading.1 through .6 and retain the generic heading fallback.
+"markup.heading.markdown" = { fg = "@markup.table.header", bold = true }
 "markup.link" = "markup.link"
 "markup.link.label" = { fg = "@markup.link", underline = true }
 "markup.link.url" = { fg = "@markup.link.destination", underline = "none" }

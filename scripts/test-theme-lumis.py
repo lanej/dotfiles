@@ -71,12 +71,14 @@ def main():
                             "--language", "markdown", "--line-numbers", str(MARKDOWN))
         assert rendered(env, PREVIEW, str(MARKDOWN)) == numbered
 
-        # Italic changes typeface, preserving an enclosing heading/strong role.
+        # Italic preserves an enclosing section, strong, or table header color.
         nested = rendered(env, "lumis", "highlight", "--theme", str(generated / "lumis.json"),
                           "--language", "markdown",
-                          data=b"# Heading *nested heading*\n\n**Strong *nested strong* tail**\n")
+                          data=(b"# Heading *nested heading*\n\n**Strong *nested strong* tail**\n\n"
+                                b"| *nested header* | Value |\n| --- | --- |\n| row | data |\n"))
         assert_emphasis(nested, "nested heading", roles["markup.heading"])
         assert_emphasis(nested, "nested strong", roles["markup.strong"])
+        assert_emphasis(nested, "nested header", roles["markup.table.header"])
 
         source = b"local unused = nil\n"
         output = rendered(env, VIEWER, "--color=always", "--no-pager", "-l", "lua", "-", data=source)

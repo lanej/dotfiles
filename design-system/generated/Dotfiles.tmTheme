@@ -321,6 +321,28 @@
       </dict>
       <dict>
         <key>scope</key>
+        <string>meta.table.header.markdown-gfm</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#DDA783</string>
+          <key>fontStyle</key>
+          <string>bold</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>meta.table.header.markdown-gfm punctuation.separator.table-cell.markdown</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#D7DFD9</string>
+          <key>fontStyle</key>
+          <string />
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
         <string>markup.bold.markdown</string>
         <key>settings</key>
         <dict>

@@ -17,6 +17,7 @@ on:
       - 'yabai/yabairc'
       - 'nvim/colors/dotfiles.lua'
       - 'nvim/after/syntax/lua.vim'
+      - 'nvim/after/syntax/markdown.vim'
       - 'nvim/lua/dotfiles-theme.lua'
       - 'nvim/lua/markdown-fenced-languages.lua'
       - 'nvim/lua/markview-config.lua'

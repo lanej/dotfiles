@@ -31,6 +31,9 @@ variable = "syntax.variable"
 "keyword.operator" = "syntax.operator"
 "constant.character.escape" = "syntax.special"
 "markup.heading" = { role = "markup.heading", font_style = "bold" }
+"meta.table.header.markdown-gfm" = { role = "markup.table.header", font_style = "bold" }
+# Keep table delimiters outside the header text role.
+"meta.table.header.markdown-gfm punctuation.separator.table-cell.markdown" = { role = "text", font_style = "" }
 "markup.bold.markdown" = { role = "markup.strong", font_style = "bold" }
 "markup.italic.markdown" = { role = "text", font_style = "italic" }
 "markup.bold.markdown markup.italic.markdown, markup.italic.markdown markup.bold.markdown" = { role = "markup.strong", font_style = "bold italic" }

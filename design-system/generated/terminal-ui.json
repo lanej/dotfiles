@@ -90,6 +90,7 @@
     "selection.content.success": "#0D1513",
     "selection.content.number": "#0D1513",
     "markup.link": "#95B5D3",
+    "markup.table.header": "#DDA783",
     "markup.strong": "#D89DAE",
     "markup.quote": "#9CAB9F",
     "diff.add.bg": "#253225",

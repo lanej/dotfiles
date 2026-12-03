@@ -81,6 +81,10 @@
       "fg": "#ACC8B7",
       "bold": true
     },
+    "markup.heading.markdown": {
+      "fg": "#DDA783",
+      "bold": true
+    },
     "markup.link": {
       "fg": "#95B5D3"
     },

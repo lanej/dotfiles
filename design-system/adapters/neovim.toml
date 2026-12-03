@@ -662,6 +662,10 @@ link = "Delimiter"
 component = "heading"
 fg = "@markup.heading"
 
+["@markup.table.header"]
+fg = "@markup.table.header"
+bold = true
+
 ["@markup.raw"]
 fg = "@markup.code"
 
@@ -695,6 +699,11 @@ link = "Normal"
 
 ["@markup.quote"]
 fg = "@markup.quote"
+
+# The locked Markdown query uses the unnumbered heading capture for table cells.
+# Section headings use the explicit numbered captures below.
+["@markup.heading.markdown"]
+link = "@markup.table.header"
 
 ["@markup.heading.1.markdown"]
 link = "@markup.heading"
@@ -754,6 +763,12 @@ link = "@markup.heading"
 
 ["markdownH6"]
 link = "@markup.heading"
+
+["DotfilesMarkdownTableHeader"]
+link = "@markup.table.header"
+
+["DotfilesMarkdownTablePipe"]
+link = "Normal"
 
 ["markdownBold"]
 link = "@markup.strong"
