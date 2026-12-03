@@ -297,7 +297,7 @@ def atuin_history(work, env, entries, *, preview=True):
     return isolated
 
 
-def fuzzy_picker(surface, work, env, plugins, raw_path):
+def fuzzy_picker(surface, work, env, plugins, raw_path, treesitter_site):
     """Capture the actual consumers with one candidate set and terminal size."""
     fixture_path = ROOT / "design-system/fixtures/fuzzy-picker.toml"
     fixture = tomllib.loads(fixture_path.read_text())
@@ -338,31 +338,61 @@ def fuzzy_picker(surface, work, env, plugins, raw_path):
     elif consumer == "atuin":
         isolated = atuin_history(work, isolated, reversed(fixture["candidates"]), preview=False)
         command = ["atuin", "search", "--interactive", "--", query]
-    elif consumer == "neovim":
+    elif consumer in ("neovim", "neovim-blines", "neovim-grep"):
+        provider = {"neovim": "command_history", "neovim-blines": "blines", "neovim-grep": "live_grep"}[consumer]
         commands = work / "commands.json"
         commands.write_text(json.dumps([item["command"] for item in fixture["candidates"]]))
+        source_dir = work / "source"
+        source_dir.mkdir()
+        source = source_dir / "commands.sh"
+        source.write_text(candidates.read_text())
         script = work / "fuzzy.lua"
         script.write_text('''
 vim.opt.runtimepath:prepend(vim.env.THEME_ROOT .. "/nvim")
 vim.opt.runtimepath:append(vim.env.THEME_PLUGINS .. "/fzf-lua")
+if vim.env.THEME_TREESITTER_SITE then
+  vim.opt.runtimepath:prepend(vim.env.THEME_TREESITTER_SITE)
+  vim.treesitter.language.register("bash", "sh")
+end
 vim.opt.swapfile = false
 vim.opt.shadafile = "NONE"
 vim.opt.showmode = false
 require("dotfiles-theme").setup()
 require("fzfconfig")
-vim.fn.histdel("cmd")
 local commands = vim.json.decode(table.concat(vim.fn.readfile(vim.env.THEME_FUZZY_COMMANDS), "\\n"))
-for index = #commands, 1, -1 do vim.fn.histadd("cmd", commands[index]) end
+local provider = vim.env.THEME_FUZZY_PROVIDER
+if provider == "command_history" then
+  assert(vim.treesitter.language.add("vim"), "Missing Vim parser")
+  vim.fn.histdel("cmd")
+  for index = #commands, 1, -1 do vim.fn.histadd("cmd", commands[index]) end
+else
+  assert(vim.env.THEME_TREESITTER_SITE, "Source picker capture requires --treesitter-site")
+  vim.cmd.edit(vim.fn.fnameescape(vim.env.THEME_FUZZY_SOURCE))
+  vim.bo.filetype = "sh"
+  vim.treesitter.start(0, "bash")
+  vim.api.nvim_win_set_cursor(0, {1, 0})
+end
 vim.schedule(function()
-  require("fzf-lua").command_history({
+  local options = {
     query = vim.env.THEME_FUZZY_QUERY,
     fzf_opts = {["--no-sort"] = true, ["--header"] = "Fuzzy matches"},
     winopts = {width = 1, height = 1, row = 0, col = 0, border = "none", preview = {hidden = "hidden"}},
-  })
+  }
+  if provider == "live_grep" then
+    assert(vim.fn.executable("rg") == 1, "Live grep capture requires ripgrep")
+    options.query = nil
+    options.search = vim.env.THEME_FUZZY_QUERY
+    options.cwd = vim.env.THEME_FUZZY_SOURCE_DIR
+  end
+  require("fzf-lua")[provider](options)
 end)
 ''')
         isolated.update(THEME_ROOT=str(ROOT), THEME_PLUGINS=str(plugins.resolve()),
-                        THEME_FUZZY_COMMANDS=str(commands), THEME_FUZZY_QUERY=query)
+                        THEME_FUZZY_COMMANDS=str(commands), THEME_FUZZY_QUERY=query,
+                        THEME_FUZZY_PROVIDER=provider, THEME_FUZZY_SOURCE=str(source),
+                        THEME_FUZZY_SOURCE_DIR=str(source_dir))
+        if treesitter_site:
+            isolated["THEME_TREESITTER_SITE"] = str(treesitter_site)
         command = ["nvim", "--clean", "-n", "-i", "NONE", "-S", str(script)]
     else:
         raise ValueError("Unknown fuzzy consumer: " + consumer)
@@ -381,7 +411,7 @@ def run(surface, work, env, plugins, *, raw_path=None, treesitter_site=None, mar
     if surface.startswith("fuzzy-"):
         if not review:
             raise ValueError("Fuzzy picker captures require --review-dir")
-        return fuzzy_picker(surface, work, env, plugins, raw_path)
+        return fuzzy_picker(surface, work, env, plugins, raw_path, treesitter_site)
 
     if surface == "atuin":
         if not review:
@@ -759,8 +789,8 @@ def main():
         parser.error("unknown surface or language capture outside review mode")
     treesitter_site = args.treesitter_site.resolve() if args.treesitter_site else None
     if treesitter_site is not None:
-        if not args.review_dir or not any(surface.startswith("neovim-code-") or surface == "neovim-markview" for surface in surfaces):
-            parser.error("--treesitter-site requires a Neovim language review capture")
+        if not args.review_dir or not any(surface.startswith(("neovim-code-", "fuzzy-neovim")) or surface == "neovim-markview" for surface in surfaces):
+            parser.error("--treesitter-site requires a Neovim language or fuzzy syntax review capture")
         if not treesitter_site.is_dir():
             parser.error("--treesitter-site must be an existing directory")
     markview_plugin = args.markview_plugin.resolve() if args.markview_plugin else None

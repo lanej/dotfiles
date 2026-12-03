@@ -133,8 +133,30 @@ def fuzzy_matches(rules, rows, theme, check):
         else:
             current = any(bg == roles["selection.bg"] for _, bg in ink)
             fill = roles["selection.bg" if current else "surface"]
-            check("fuzzy.match." + anchor, all(fg == roles["match"] and bg == fill for fg, bg in ink),
-                  {"fg": roles["match"], "bg": fill}, [list(pair) for pair in sorted(set(ink))])
+            if rules.get("syntax"):
+                syntax = entry[rules["syntax"]]
+                match_role = syntax[query]
+                check("fuzzy.syntax-match." + anchor,
+                      all(fg == roles[match_role] and bg == fill and cell["underscore"] and not cell["reverse"]
+                          for cell, (fg, bg) in zip(matched, ink)),
+                      {"fg": roles[match_role], "bg": fill, "underline": True, "reverse": False},
+                      [{"fg": fg, "bg": bg, "underline": cell["underscore"], "reverse": cell["reverse"]}
+                       for cell, (fg, bg) in zip(matched, ink)])
+                for token, role in syntax.items():
+                    if token == query:
+                        continue
+                    token_bounds = span(rows[y], token, lines[y].find(anchor))
+                    token_cells = rows[y][token_bounds[0]:token_bounds[1]] if token_bounds else []
+                    observed = []
+                    for cell in token_cells:
+                        fg, bg = effective_ink(theme, cell)
+                        observed.append({"fg": fg, "bg": bg, "underline": cell["underscore"]})
+                    check("fuzzy.syntax-context." + anchor + "." + token,
+                          bool(observed) and all(cell["fg"] == roles[role] and cell["bg"] == fill and not cell["underline"] for cell in observed),
+                          {"fg": roles[role], "bg": fill, "underline": False}, observed)
+            else:
+                check("fuzzy.match." + anchor, all(fg == roles["match"] and bg == fill for fg, bg in ink),
+                      {"fg": roles["match"], "bg": fill}, [list(pair) for pair in sorted(set(ink))])
         (selected if current else ordinary).append(anchor)
     check("fuzzy.selected-and-unselected", len(selected) == 1 and bool(ordinary),
           "one selected match and at least one unselected match", {"selected": selected, "unselected": ordinary})

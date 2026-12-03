@@ -1,6 +1,8 @@
 # Fuzzy matching
 
-The shared `match` role gives matched characters the same foreground on selected and unselected results wherever the native application exposes that control. Sage resolves it to dusty pink (`#D89DAE`). Nord keeps its existing `status.success` alias (`#A3BE8C`); the shared default remains unchanged. Selection backgrounds, ordinary result text, pointers, multi-selection markers, and diagnostic status have separate roles. Bold or underline can add emphasis without changing the match color.
+Fuzzy pickers preserve useful syntax and semantic styling while making matches visible on selected and unselected results. Match emphasis and row selection are separate. Plain results use the shared `match` foreground; results with syntax can use matched-character underlines while retaining syntax colors. The selection background and pointer identify the current result.
+
+The `match` foreground is dusty pink in Sage (`#D89DAE`) and Nord's existing `status.success` alias (`#A3BE8C`). Some syntax overlays paint a foreground after the matcher has rendered. Those results keep their syntax and use an independent match attribute instead of discarding syntax to force every match pink. Native tools with fewer style controls retain the explicit exceptions below. Status, pointers, and multi-selection markers keep separate roles; there is no promise that every matched character has the same color across every native surface.
 
 Matching and ranking remain native to each tool. A shared color does not make different engines choose the same results or matched character positions. An empty query adds no match emphasis.
 
@@ -22,7 +24,7 @@ Edit [shared role defaults](../../design-system/tokens.toml), [preset roles](../
 | `design-system/adapters/atuin.toml` | Preserve Atuin's supported semantic and syntax foregrounds. |
 | `design-system/integrations.toml` | Record native ownership, reload behavior, and customization limits. |
 
-The two Skim outputs are deliberate: the installed `sk` binary and embedded library expose different color-option vocabularies. Both use `matched` and `current_match` for the shared match foreground, with explicit normal and selected match backgrounds. Standalone 0.16.0 names ordinary text `fg`/`bg`; embedded 5.9.0 requires `normal`/`normal_bg` and supports additional attributes and fields. The older parser does not support per-color bold modifiers. Changing a version pin requires checking its adapter and native fixture together; fixture installers read the standalone Skim and Atuin pins from the tool catalog.
+The two Skim outputs are deliberate: the installed `sk` binary and embedded library expose different color-option vocabularies. Both use `matched` and `current_match` for the shared match foreground, with explicit normal and selected match backgrounds. Standalone 0.16.0 names ordinary text `fg`/`bg`; embedded 5.9.0 requires `normal`/`normal_bg` and supports additional attributes and fields. The older parser does not support per-color bold modifiers. Changing a version pin requires checking its adapter and native fixture together; fixture installers read the standalone Skim, Atuin, and ripgrep pins from the tool catalog.
 
 ## Active consumers
 
@@ -30,11 +32,30 @@ The shell loads `shell.sh` after application defaults. `bin/dotfiles-fzf` reads 
 
 The [directory and worktree picker](../directory-picker.md) uses the native Go/Charmed renderer in `tools/directory-picker/view.go`. Its launcher passes the generated `colors.json` roles through the existing JSON configuration. Matched runes use `match` plus underline, preserving the row's selection background and `NO_COLOR` behavior. When the native binary is absent, the launcher uses fzf with `fzf.txt` and adds only underline attributes to `hl` and `hl+`; that fallback retains the shared match foreground.
 
-Neovim maps `FzfLuaFzfMatch` and `BlinkCmpLabelMatch` to `match`. [The FzfLua configuration](../../nvim/lua/fzfconfig.lua) keeps generated colors enabled for the highlights, command-history, and search-history providers, which otherwise supply their own match colors. It disables Tree-sitter overlays in the result window with `winopts.treesitter.enabled = false`: those decorations can replace fzf's match foreground, including matches inside quoted strings. Preview syntax highlighting remains enabled. Selection keeps its native highlight background.
+Neovim maps `FzfLuaFzfMatch` and `BlinkCmpLabelMatch` to `match`. [The FzfLua configuration](../../nvim/lua/fzfconfig.lua) retains Tree-sitter syntax in result windows and leaves preview syntax enabled. For Tree-sitter results, native fzf `hl` and `hl+` attributes underline matches on selected and unselected rows. The syntax decoration owns the foreground; the underline remains the match signal. Providers without Tree-sitter retain the shared match foreground. This uses the native match positions without adding a second matcher.
+
+The highlights, command-history, and search-history providers keep generated fzf colors enabled instead of supplying their own inverse match colors. Source providers such as buffer lines and grep use their real buffer/file metadata for syntax. When ripgrep is available, the configuration also enables native result syntax for `live_grep`. Its ripgrep options clear the usual match color with `match:none`, then add `match:style:underline`, preserving regex-match emphasis under the syntax layer. Those positions come from ripgrep; fuzzy-match underlines come from fzf. Selection retains its native background independently of either matcher.
 
 Blink has a shared highlight mapping; the fuzzy comparison profile does not capture a completion menu. Telescope is disabled in `nvim/init.lua`; its retained compatibility groups do not make it an active integration.
 
 Regenerate colors and open a new picker to apply changes. Existing shells need to source the regenerated `shell.sh`; Neovim can reload with `:colorscheme dotfiles`. Changes to the Rust component require rebuilding and installing the CLI. Explicit caller color arguments and later environment options can override the generated defaults.
+
+## Syntax sources and extension boundaries
+
+Syntax needs a declared source type. A buffer's filetype, a source file, or an explicit shell-history provider supplies one. A generic clipboard string or directory label does not. Keep unmatched syntax and semantic colors intact, and check match emphasis and selection backgrounds separately when extending a renderer.
+
+| Active path | Available source information | Current syntax behavior and extension boundary |
+| --- | --- | --- |
+| FzfLua buffer lines, grep/live grep, and source-location providers | Buffer filetype or source path and line | Native result syntax uses that metadata; matches remain underlined. Live grep requires ripgrep; all source syntax requires its grammar. |
+| Shell fzf command history | The configured shell-history provider is Zsh | `zsh/zlogin` already supplies a Zsh preview through `dotfiles-view`. Inline syntax would need to preserve history identity, query matching, and selection output. |
+| Shell file pickers and completion | The selected filesystem path | `bin/fzf-path-preview` and `dotfiles-view` provide typed file previews. Result labels remain paths, not source-code snippets. |
+| Standalone Skim | Caller-provided standard input | The shared adapter supplies colors. A caller must provide real source metadata or preformatted content before adding syntax. |
+| Embedded Skim clipboard history | Stored strings, without language or source-file metadata | Results and previews remain text. Do not assign a grammar by guessing what a copied string resembles. A future source-aware caller can supply a typed display separately from its selectable identity. |
+| Go/Charmed directory picker | Paths, branches, status, agent labels, and a selected README file | Result fields retain their semantic roles outside matches. README previews use Glow/Bat. These fields are not treated as code; a future code-result provider would need source metadata. |
+
+The [shell setup](../../zsh/zlogin), [clipboard item](../../zellij/cli/src/clipboard.rs), and [directory preview renderer](../../scripts/directory_preview.py) define these boundaries. A colored preview does not establish syntax highlighting in the searchable result list.
+
+For a producer that already supplies ANSI syntax spans, [fzf 0.59's native color composition](https://github.com/junegunn/fzf/blob/v0.59.0/src/result.go) can preserve surrounding syntax while applying `hl`/`hl+` to the actual matched positions. A `match` foreground replaces the syntax foreground on those matched characters; attribute-only `hl:-1:underline,hl+:-1:underline` retains their original foreground instead. This is a supported path for typed ANSI producers, not an automatic language classifier. Neovim's later Tree-sitter decorations are a separate rendering layer, which is why those providers use underlines.
 
 ## Native exceptions
 
@@ -60,15 +81,16 @@ The native command prompt is separate from the CLI's Skim pickers. Its [completi
 
 ## Native review
 
-The `fuzzy` profile in [the native review contract](../../design-system/native-review-contract.toml) compares the same candidate list, nonempty query, and terminal geometry across `fuzzy-fzf`, `fuzzy-sk`, `fuzzy-embedded`, `fuzzy-neovim`, and `fuzzy-atuin`. Each also has an `-empty` case using a query with no results. The [shared fixture](../../design-system/fixtures/fuzzy-picker.toml) includes ordinary commands, a match inside a quoted string, Unicode before a match, and a long candidate so a color check can also expose syntax-color overrides, shifted highlighting, or truncation mistakes.
+The `fuzzy` profile in [the native review contract](../../design-system/native-review-contract.toml) compares the same candidates, nonempty query, and terminal geometry across `fuzzy-fzf`, `fuzzy-sk`, `fuzzy-embedded`, `fuzzy-atuin`, and three actual Neovim providers: `fuzzy-neovim` (command history), `fuzzy-neovim-blines` (buffer lines), and `fuzzy-neovim-grep` (live grep). Each also has an `-empty` case using a query with no results. The [shared fixture](../../design-system/fixtures/fuzzy-picker.toml) includes ordinary commands, a match inside a quoted string, Unicode before a match, and a long candidate so a color check can also expose syntax-color overrides, shifted highlighting, or truncation mistakes.
 
-The first four surfaces check the shared foreground on selected and unselected matches. Atuin checks its documented native styles and status colors. Its history database is disposable; the fixture does not read or sync personal history. Run the profile against generated Sage and Nord output. The runner requires the pinned binaries and locked Neovim plugins; the embedded surface also needs the compiled Rust picker fixture.
+The plain fzf and both Skim surfaces check the shared foreground on selected and unselected matches. Neovim checks syntax foregrounds, match underlines, and selection backgrounds; buffer lines and live grep use an isolated Bash source file and the locked parser. Atuin checks its documented native styles and status colors using disposable history. Run the profile against generated Sage and Nord output. The runner requires the pinned binaries, including ripgrep, locked Neovim plugins and grammars, and the compiled Rust picker fixture.
 
 ```sh
 DOTFILES_THEME_DIR=/path/to/generated-theme \
 THEME_SKIM_FIXTURE_BIN=/path/to/lane_zellij-test \
   uv run --script scripts/test-theme-native.py --profile fuzzy \
-  --plugins-dir /path/to/theme-tools/plugins --review-dir /tmp/fuzzy-review
+  --plugins-dir /path/to/theme-tools/plugins \
+  --treesitter-site /path/to/theme-nvim-tools/site --review-dir /tmp/fuzzy-review
 ```
 
 The Charmed directory picker retains its separate [native workflow check](../../scripts/test-directory-picker-native.py). That fixture checks the exact `/pmt` matched glyphs and shared foreground on a selected worktree and an unselected directory alongside its existing filtering, resize, and shell-navigation assertions.

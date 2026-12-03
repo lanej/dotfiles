@@ -26,7 +26,7 @@ max_base_contrast = 2
 [profiles]
 theme = ["neovim","neovim-frame","tmux","cli","fzf","bat","delta","glow","bottom","neovim-code-rust","bat-code-rust","neovim-code-go","bat-code-go","neovim-code-typescript","bat-code-typescript","neovim-code-python","bat-code-python","neovim-code-ruby","bat-code-ruby","neovim-code-lua","bat-code-lua","neovim-code-bash","bat-code-bash","neovim-code-json","bat-code-json","neovim-code-toml","bat-code-toml","neovim-code-markdown","bat-code-markdown","lumis-code-markdown","neovim-markview","atuin"]
 zellij = ["zellij"]
-fuzzy = ["fuzzy-fzf", "fuzzy-fzf-empty", "fuzzy-sk", "fuzzy-sk-empty", "fuzzy-embedded", "fuzzy-embedded-empty", "fuzzy-neovim", "fuzzy-neovim-empty", "fuzzy-atuin", "fuzzy-atuin-empty"]
+fuzzy = ["fuzzy-fzf", "fuzzy-fzf-empty", "fuzzy-sk", "fuzzy-sk-empty", "fuzzy-embedded", "fuzzy-embedded-empty", "fuzzy-neovim", "fuzzy-neovim-empty", "fuzzy-neovim-blines", "fuzzy-neovim-blines-empty", "fuzzy-neovim-grep", "fuzzy-neovim-grep-empty", "fuzzy-atuin", "fuzzy-atuin-empty"]
 
 [surfaces]
 
@@ -58,10 +58,33 @@ fuzzy = "empty"
 anchors = []
 forbidden = ["Error detected", "Press ENTER", "stack traceback", "E5108:", "Missing bundled"]
 fuzzy = "matches"
+syntax = "history_syntax"
 
 [surfaces.fuzzy-neovim-empty]
 anchors = []
 forbidden = ["Error detected", "Press ENTER", "stack traceback", "E5108:", "Missing bundled"]
+fuzzy = "empty"
+
+[surfaces.fuzzy-neovim-blines]
+anchors = []
+forbidden = ["Error detected", "Press ENTER", "stack traceback", "E5108:"]
+fuzzy = "matches"
+syntax = "source_syntax"
+
+[surfaces.fuzzy-neovim-blines-empty]
+anchors = []
+forbidden = ["Error detected", "Press ENTER", "stack traceback", "E5108:"]
+fuzzy = "empty"
+
+[surfaces.fuzzy-neovim-grep]
+anchors = []
+forbidden = ["Error detected", "Press ENTER", "stack traceback", "E5108:"]
+fuzzy = "matches"
+syntax = "source_syntax"
+
+[surfaces.fuzzy-neovim-grep-empty]
+anchors = []
+forbidden = ["Error detected", "Press ENTER", "stack traceback", "E5108:"]
 fuzzy = "empty"
 
 [surfaces.fuzzy-atuin]

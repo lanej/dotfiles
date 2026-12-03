@@ -7,7 +7,7 @@ require("fzf-lua").setup({
 	-- NOTE: Forcing fzf instead of sk to avoid NVIM_LISTEN_ADDRESS issue (ibhagwan/fzf-lua#1812)
 	fzf_bin = "fzf",
 	fzf_colors = true,
-	-- These providers otherwise replace the shared match color with inverse text.
+	-- Keep plain matches themed; syntax providers add underline emphasis below.
 	highlights = { fzf_colors = true },
 	command_history = { fzf_colors = true },
 	search_history = { fzf_colors = true },
@@ -38,8 +38,14 @@ require("fzf-lua").setup({
 	},
 	winopts = {
 		border = "single",
-		-- Result syntax overlays hide fuzzy match colors; previews retain syntax.
-		treesitter = { enabled = false },
+		-- Underlines survive syntax foregrounds without changing selection colors.
+		treesitter = {
+			enabled = true,
+			fzf_colors = {
+				["hl"] = "-1:regular:underline",
+				["hl+"] = "-1:regular:underline",
+			},
+		},
 		preview = {
 			layout = "flex",
 			-- WHY: Keep search results full-width until both panes have room.
@@ -49,6 +55,11 @@ require("fzf-lua").setup({
 		},
 	},
 	grep = {
+		-- Ripgrep underlines keep live matches visible through source syntax colors.
+		-- Leave grep's fallback at its native Tree-sitter auto-disable setting.
+		_treesitter = vim.fn.executable("rg") == 1 and true or 1,
+		rg_opts = "--colors=match:none --colors=match:style:underline "
+			.. require("fzf-lua.config").defaults.grep.rg_opts,
 		-- Shorten paths in grep results to save horizontal space for match text
 		-- Using 2 chars per directory as a compromise between readability and space
 		-- e.g., ~/.co/nv/lua/file.lua instead of ~/.config/nvim/lua/file.lua

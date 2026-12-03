@@ -19,7 +19,7 @@ id = "neovim"
 owner = "Owned colorscheme, standard groups and explicit plugin groups"
 mechanism = "generated Lua mappings; reapplied after LazyLoad/VeryLazy"
 reload = ":colorscheme dotfiles"
-coverage = "Real Gitsigns, lualine and fzf-lua loads plus colorscheme reload checked. FzfLuaFzfMatch and BlinkCmpLabelMatch map to the shared match foreground; provider options retain it in FzfLua highlights and history pickers. Tree-sitter result-window overlays are disabled because they override matched-character colors; preview syntax remains enabled. The fuzzy profile covers the native FzfLua command-history picker; Blink has highlight mappings, not a completion-menu capture in that profile. Telescope is disabled and its compatibility mappings are not evidence of an active integration. Ten language fixtures run through locked Tree-sitter grammars. Markdown is captured with legacy syntax, Tree-sitter and the locked Markview plugin using production configuration. Other plugins have mappings or inherit core groups; full interactive coverage remains incomplete. Presentation checks exercise heading emphasis, Gitsigns extmarks, branch gutter symbols and lualine separators; colorscheme reload refreshes the token consumers. Gutter symbols are limited by Neovim to two display cells; actual glyph width depends on the font."
+coverage = "Real Gitsigns, lualine and fzf-lua loads plus colorscheme reload checked. FzfLuaFzfMatch and BlinkCmpLabelMatch map plain results to the shared match foreground. FzfLua retains native result and preview syntax; Tree-sitter results use matched-character underlines on selected and unselected rows so syntax foregrounds remain meaningful. The highlights and history providers retain shared fzf colors before the native syntax path composes its attributes. Live grep enables result syntax when ripgrep is available and uses ripgrep match underlines. The fuzzy profile covers actual command-history, source-buffer-line, and live-grep providers; Blink has highlight mappings, not a completion-menu capture in that profile. Telescope is disabled and its compatibility mappings are not evidence of an active integration. Ten language fixtures run through locked Tree-sitter grammars. Markdown is captured with legacy syntax, Tree-sitter and the locked Markview plugin using production configuration. Other plugins have mappings or inherit core groups; full interactive coverage remains incomplete. Presentation checks exercise heading emphasis, Gitsigns extmarks, branch gutter symbols and lualine separators; colorscheme reload refreshes the token consumers. Gutter symbols are limited by Neovim to two display cells; actual glyph width depends on the font."
 sources = ["nvim/lua/dotfiles-theme.lua", "design-system/adapters/neovim.toml", "nvim/lua/fzfconfig.lua", "nvim/init.lua"]
 
 [[items]]
@@ -59,8 +59,8 @@ id = "fzf"
 owner = "Standalone fzf and fzf subprocesses launched by owned pickers"
 mechanism = "generated fzf.txt through shell.sh, dotfiles-fzf, or the Rust CLI utility"
 reload = "Open a new picker; source the generated shell.sh for an existing shell"
-coverage = "Both hl and hl+ use match; selection foreground/background, pointer, marker, and status retain separate roles. The fuzzy-fzf and fuzzy-fzf-empty surfaces exercise populated and empty result sets. Caller-supplied --color or later FZF_DEFAULT_OPTS can deliberately override the theme."
-sources = ["design-system/adapters/fuzzy.toml", "scripts/theme.py", "design-system/generated/fzf.txt", "design-system/generated/shell.sh", "bin/dotfiles-fzf", "zellij/cli/src/util.rs"]
+coverage = "Both hl and hl+ use match for plain results; selection foreground/background, pointer, marker, and status retain separate roles. Shell history has an explicit Zsh preview and file pickers have source-path previews; the shared color adapter does not assign a grammar to arbitrary input. The fuzzy-fzf and fuzzy-fzf-empty surfaces exercise populated and empty result sets. Caller-supplied --color or later FZF_DEFAULT_OPTS can deliberately override the theme."
+sources = ["design-system/adapters/fuzzy.toml", "scripts/theme.py", "design-system/generated/fzf.txt", "design-system/generated/shell.sh", "bin/dotfiles-fzf", "zellij/cli/src/util.rs", "zsh/zlogin", "bin/fzf-path-preview"]
 
 [[items]]
 id = "skim"
@@ -75,8 +75,8 @@ id = "skim-embedded"
 owner = "Skim embedded in the Rust Zellij CLI pickers"
 mechanism = "generated skim-5.txt loaded by the shared Rust picker component"
 reload = "Rebuild/install after Rust changes; open a new picker after regenerating colors"
-coverage = "The adapter targets the locked Skim 5.9.0 API. matched and current_match use match with their respective normal and selected backgrounds. The fuzzy-embedded and fuzzy-embedded-empty surfaces exercise the shared picker component. Candidate formatting, previews, ranking, and actions remain owned by each picker."
-sources = ["design-system/adapters/fuzzy.toml", "scripts/theme.py", "zellij/cli/src/components/picker.rs", "zellij/Cargo.lock"]
+coverage = "The adapter targets the locked Skim 5.9.0 API. matched and current_match use match with their respective normal and selected backgrounds. The current clipboard-history caller stores strings without language metadata; it does not guess a syntax grammar. The fuzzy-embedded and fuzzy-embedded-empty surfaces exercise the shared picker component. Candidate formatting, previews, ranking, and actions remain owned by each picker."
+sources = ["design-system/adapters/fuzzy.toml", "scripts/theme.py", "zellij/cli/src/components/picker.rs", "zellij/cli/src/clipboard.rs", "zellij/Cargo.lock"]
 
 [[items]]
 id = "directory-picker"

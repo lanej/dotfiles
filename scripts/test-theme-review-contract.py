@@ -73,7 +73,7 @@ def failures(audit):
     return {c["id"] for c in audit["checks"] if not c["passed"]}
 
 
-def fuzzy_grid(theme, *, atuin=False):
+def fuzzy_grid(theme, *, atuin=False, syntax=None):
     fixture = tomllib.loads((review.ROOT / "design-system/fixtures/fuzzy-picker.toml").read_text())
     roles = theme["roles"]
     rows = [row("Search > " + fixture["query"], width=fixture["columns"])]
@@ -90,13 +90,18 @@ def fuzzy_grid(theme, *, atuin=False):
             paint(cells, entry["anchor"], roles["status.error"] if selected else roles["text"], fill)
             paint(cells, "12ms", roles["status.error" if entry["exit"] else "status.info"], fill)
             fg = roles["status.warning" if selected else entry["atuin_unselected_role"]]
+        elif syntax:
+            for token, role in entry[syntax].items():
+                paint(cells, token, roles[role], fill)
+            fg = roles[entry[syntax][fixture["query"]]]
         else:
             fg = roles["match"]
         paint(cells, fixture["query"], fg, fill)
-        if atuin:
+        if atuin or syntax:
             start, end = review.span(cells, fixture["query"])
             for cell in cells[start:end]:
-                cell["bold"] = True
+                cell["bold"] = bool(atuin)
+                cell["underscore"] = bool(syntax)
         rows.append(cells)
     rows.extend(row("", width=fixture["columns"]) for _ in range(fixture["lines"] - len(rows)))
     return rows
@@ -129,6 +134,34 @@ class NativeReviewContractTests(unittest.TestCase):
                 unqueried = copy.deepcopy(rows)
                 unqueried[0] = row("Search > ", width=len(rows[0]))
                 self.assertIn("fuzzy.query", failures(audit(unqueried)))
+
+    def test_syntax_pickers_preserve_syntax_and_native_match_underlines(self):
+        for preset in ("sage", "nord"):
+            theme = copy.deepcopy(THEME)
+            theme["theme"] = preset
+            for surface in ("fuzzy-neovim", "fuzzy-neovim-blines", "fuzzy-neovim-grep"):
+                with self.subTest(preset=preset, surface=surface):
+                    rows = fuzzy_grid(theme, syntax=POLICY["surfaces"][surface]["syntax"])
+                    def audit(grid):
+                        return review.audit_capture(surface, grid, theme, POLICY)
+                    self.assertEqual(audit(rows)["status"], "pass")
+                    self.assertEqual(json.loads(json.dumps(audit(rows))), audit(rows))
+                    for index in (1, 3):  # Selected and ordinary syntax-covered strings.
+                        start, end = review.span(rows[index], "git")
+                        for mutation in ({"underscore": False}, {"fg": theme["roles"]["match"].lstrip("#")},
+                                         {"bg": "010203"}, {"reverse": True}):
+                            damaged = copy.deepcopy(rows)
+                            for cell in damaged[index][start:end]:
+                                cell.update(mutation)
+                            self.assertTrue(any(name.startswith("fuzzy.syntax-match.") for name in failures(audit(damaged))))
+                    for token, mutation in (("echo", {"fg": theme["roles"]["text"].lstrip("#")}),
+                                            ("status", {"underscore": True}),
+                                            ("status", {"bg": theme["roles"]["surface"].lstrip("#")})):
+                        damaged = copy.deepcopy(rows)
+                        start, end = review.span(damaged[1], token)
+                        for cell in damaged[1][start:end]:
+                            cell.update(mutation)
+                        self.assertTrue(any(name.startswith("fuzzy.syntax-context.") for name in failures(audit(damaged))))
 
     def test_fuzzy_empty_result_rejects_stale_candidates(self):
         fixture = tomllib.loads((review.ROOT / "design-system/fixtures/fuzzy-picker.toml").read_text())

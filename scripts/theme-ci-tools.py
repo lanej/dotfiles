@@ -24,7 +24,8 @@ def main():
     catalog = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())["tools"]
     atuin_version = catalog["atuin"]["version"]
     skim_version = catalog["skim"]["version"]
-    skim_triple = triple.replace("-gnu", "-musl")
+    ripgrep_version = catalog["ripgrep"]["version"]
+    musl_triple = triple.replace("-gnu", "-musl")
     releases = [
         ("atuinsh/atuin", f"v{atuin_version}", f"atuin-{triple}.tar.gz", "atuin"),
         ("sharkdp/bat", "v0.26.1", f"bat-v0.26.1-{triple}.tar.gz", "bat"),
@@ -32,7 +33,8 @@ def main():
         ("ClementTsang/bottom", "0.15.0", f"bottom_{triple}.tar.gz", "btm"),
         ("charmbracelet/glow", "v3.0.0", f"glow_3.0.0_{glow_platform}.tar.gz", "glow"),
         ("junegunn/fzf", "v0.59.0", f"fzf-0.59.0-{fzf_platform}.tar.gz", "fzf"),
-        ("skim-rs/skim", f"v{skim_version}", f"skim-{skim_triple}.tgz", "sk"),
+        ("BurntSushi/ripgrep", ripgrep_version, f"ripgrep-{ripgrep_version}-{musl_triple}.tar.gz", "rg"),
+        ("skim-rs/skim", f"v{skim_version}", f"skim-{musl_triple}.tgz", "sk"),
         ("neovim/neovim", "v0.12.6", f"nvim-{nvim_platform}.tar.gz", "nvim"),
         ("starship/starship", "v1.27.0", f"starship-{triple}.tar.gz", "starship"),
     ]
