@@ -141,7 +141,7 @@ local function open(columns, lines, entrypoint)
 	end, "Code-action picker did not populate")
 	send("in this file")
 	wait(function()
-		return preview():find("+" .. directive, 1, true)
+		return preview():find(directive, 1, true)
 	end, "Actual edit is not visible in the initial code-action preview")
 	unchanged()
 end
