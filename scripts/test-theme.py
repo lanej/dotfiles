@@ -362,8 +362,11 @@ class ThemeTests(unittest.TestCase):
                 check("Zellij " + name + " fill", style["background"], bg, 3)
 
         pi = json.loads(outputs["pi.json"])["colors"]
+        # Pi uses thinkingOff only for its idle editor border. Thinking content
+        # and the shared off-state text role retain the text contrast floor.
+        self.assertEqual(pi["thinkingOff"], c["frame.idle.border"])
         for bg in (c["surface"], pi["userMessageBg"], pi["selectedBg"]):
-            check("Pi thinking off", pi["thinkingOff"], bg)
+            check("Pi thinking text", pi["thinkingText"], bg)
         check("Pi tool error output", pi["toolOutput"], pi["toolErrorBg"])
         check("Pi tool error status", pi["error"], pi["toolErrorBg"])
 

@@ -15,15 +15,15 @@ return {
 ["bg"] = "#17231E",
 },
 ["FloatBorder"] = {
-["fg"] = "#6B8575",
+["fg"] = "#3C4D44",
 ["bg"] = "NONE",
 },
 ["WinSeparator"] = {
-["fg"] = "#6B8575",
+["fg"] = "#3C4D44",
 ["bg"] = "NONE",
 },
 ["VertSplit"] = {
-["fg"] = "#6B8575",
+["fg"] = "#3C4D44",
 ["bg"] = "NONE",
 },
 ["FloatTitle"] = {
@@ -1318,6 +1318,8 @@ return {
 ["annotation.guide"] = "#3C4D44",
 ["selection.bg"] = "#26352D",
 ["annotation.guide.selected"] = "#4F6558",
+["border.passive"] = "#3C4D44",
+["frame.idle.border"] = "#3C4D44",
 ["status.success"] = "#A6CD82",
 ["status.warning"] = "#E8C88B",
 ["status.error"] = "#F18C96",

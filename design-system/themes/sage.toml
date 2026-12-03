@@ -56,6 +56,8 @@ match = "$dusty_rose"
 "annotation.whitespace" = { mix = ["@surface", "@border"], amount = 0.5 }
 "annotation.guide" = "@annotation.whitespace"
 "annotation.guide.selected" = { mix = ["@selection.bg", "@border"], amount = 0.6 }
+"border.passive" = "@annotation.guide"
+"frame.idle.border" = "@border.passive"
 "status.success" = "$success"
 "status.warning" = "$amber"
 "status.error" = "$rose"
