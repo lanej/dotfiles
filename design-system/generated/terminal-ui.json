@@ -89,6 +89,10 @@
     "selection.content.accent": "#0D1513",
     "selection.content.success": "#0D1513",
     "selection.content.number": "#0D1513",
+    "markup.link": "#95B5D3",
+    "markup.table.header": "#DDA783",
+    "markup.strong": "#D89DAE",
+    "markup.quote": "#9CAB9F",
     "diff.add.bg": "#253225",
     "diff.change.bg": "#303226",
     "diff.delete.bg": "#312828",
@@ -117,7 +121,11 @@
     "file.executable": "#A6CD82",
     "file.special": "#C4B2D9",
     "file.archive": "#DDA783",
-    "file.project": "#E8C88B"
+    "file.project": "#E8C88B",
+    "markup.heading": "#ACC8B7",
+    "markup.code": "#B7CB91",
+    "markup.list": "#E8C88B",
+    "markup.link.destination": "#A3B1A7"
   },
   "ansi": [
     "#17231E",

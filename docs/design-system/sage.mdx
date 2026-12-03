@@ -97,6 +97,26 @@ Add `--gallery-dir docs/design-system/review/sage/native` to require all publish
 
 Passing the contract does **not** approve the design. The evidence is reconstructed from terminal cells, not an OS-level screenshot; font rasterization, opacity, real terminal behavior and subjective composition still require an independent visual sign-off. A structured observation without pixels is marked not-visual. Approval remains pending even when all automated checks pass.
 
+### Markdown and prose
+
+Markdown uses a separate semantic namespace. General UI headings and navigation retain sage; prose does not reuse generic link, diagnostic, or programming-language roles directly. The Sage preset uses the existing palette, with no additional colors.
+
+| Role | Sage foreground | Meaning |
+| --- | --- | --- |
+| `markup.heading` | `#ACC8B7` | Document structure |
+| `markup.link` | `#95B5D3` | Visible references and link labels, underlined |
+| `markup.link.destination` | `#A3B1A7` | Quiet source-only URL destinations |
+| `markup.strong` | `#D89DAE` | Strong emphasis, with bold weight where supported |
+| `markup.code` | `#B7CB91` | Inline technical expressions |
+| `markup.list` | `#E8C88B` | List markers, not list content |
+| `markup.quote` | `#9CAB9F` | Quoted context |
+
+Body text remains off-white, italic emphasis retains its weight/style, and fenced source uses its language grammar rather than inheriting inline-code color. Saturated error rose remains a status color, not a prose accent. The role schema provides defaults for other presets and permits independent overrides.
+
+Neovim maps Tree-sitter, legacy Markdown, Markview and RenderMarkdown groups to these roles. Glow uses plain bold headings, underlined link labels, strong text, quotes, inline code, and a colored ordinary unordered list prefix. Glamour renders checkbox markers and ordered numbers with the parent style; it also fixes tables to the available width and defaults fenced code to terminal256. These native limitations are distinct from the shared theme, and are not hidden by recoloring captured images. Lumis maps source grammar scopes, emits native bold/italic/underline attributes, and gives URL destinations their quiet role. Italics inherit the enclosing foreground, including inside headings and strong emphasis. TextMate supplies the equivalent source scopes to bat. Pi exposes heading, link, inline-code, list and quote colors but has no independent strong-emphasis foreground; its Markdown renderer retains bold weight. The [Studio snapshot](https://github.com/lanej/studio/pull/101) and [Charmed renderer](https://github.com/lanej/charmed/pull/76) consume the same shared roles. Claude Code and Codex own their transcript rendering, so syntax theme mappings do not imply control over native prose formatting.
+
+Neovim with Vim syntax or Tree-sitter, Markview, Lumis, bat, and Glow consume the exact same [Markdown fixture](../../design-system/fixtures/languages/review.md). The contract checks matching document content, typography, quiet visible URL destinations, unfilled headings, ordinary bullet markers and lexical colors inside fenced Lua. Markview retains native preview concealment, portable task markers and a raised code surface; task-state colors do not tint the paragraph. With prose wrapping enabled, the pinned plugin draws table edges with Markdown punctuation color; its native border override applies only to unwrapped tables. Its capture requires successful plugin extmarks before recording. The Lumis capture calls its binary directly, while a separate native check proves that the shell viewer and fzf preview match it without a bat fallback. Studio and Charmed copy the fixture with its source hash and capture their own real renderers in their companion PRs. The reviewed Glow regression baselines reflect the plain headings and semantic prose roles; this does not replace final visual approval. Inspect the recorded [Lumis](review/sage/markdown/lumis-code-markdown.svg), [Tree-sitter](review/sage/markdown/neovim-code-markdown.svg), and [Markview](review/sage/markdown/neovim-markview.svg) Markdown frames alongside their CI evidence.
+
 ### Language syntax evidence
 
 Sage gives booleans, null, and strings separate syntax roles. `true` uses the muted blue so it stands apart from lichen strings, `false` uses lavender, and `null` uses dusty rose. Native adapters map the grammar’s token scopes to those roles wherever the grammar distinguishes them. Diagnostics use their own status roles.
@@ -110,6 +130,8 @@ The theme review profile requires separate native Neovim and bat captures for Ru
 The bundled [bat Rust grammar](../../bat/syntaxes/Rust.sublime-syntax) scopes `impl Trait` bounds so the theme can distinguish the keyword from the trait name. Run `make theme-cache` after updating an existing installation to load the grammar and generated theme.
 
 The `syntax-roles` checks in the [native review contract](../../design-system/native-review-contract.toml) bind a token within a uniquely identified source excerpt to its expected semantic foreground. For example, in `"state": "blocked"`, `state` must use the member role and `blocked` must use the string role. The two foregrounds must differ. Audit JSON records the expected role and RGB alongside the actual row and columns. A readable capture can therefore fail when a semantic distinction disappears.
+
+CI builds the language parsers from the locked nvim-treesitter definitions and verifies all ten language fixtures in Tree-sitter mode. It also captures legacy Vim Markdown separately. `python3 scripts/theme-nvim-tools.py /tmp/theme-nvim-tools` installs the locked review plugins and parsers and records their revisions. Add `--treesitter-site /tmp/theme-nvim-tools/site --markview-plugin /tmp/theme-nvim-tools/plugins/markview.nvim` when capturing the complete `theme` profile. Lumis must be on `PATH`, with its Markdown, Markdown-inline and Lua parsers prefetched into `LUMIS_DATA_DIR`.
 
 Pass `--treesitter-site "$HOME/.local/share/nvim/site"` to the capture runner to use installed Tree-sitter parsers and queries for Neovim language surfaces. The runner records the engine in the manifest, and `--require-treesitter` makes the verifier reject evidence from Vim syntax. The Lua receiver and metatable checks in Neovim require the Tree-sitter capture mode. Shared checks such as the JSON key and value pair run in either mode.
 

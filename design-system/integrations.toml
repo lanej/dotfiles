@@ -19,7 +19,7 @@ id = "neovim"
 owner = "Owned colorscheme, standard groups and explicit plugin groups"
 mechanism = "generated Lua mappings; reapplied after LazyLoad/VeryLazy"
 reload = ":colorscheme dotfiles"
-coverage = "Real Gitsigns, lualine and fzf-lua loads plus colorscheme reload checked. Other plugins have mappings or inherit core groups; full interactive coverage remains incomplete. Presentation checks exercise heading emphasis, Gitsigns extmarks, branch gutter symbols and lualine separators; colorscheme reload refreshes the token consumers. Gutter symbols are limited by Neovim to two display cells; actual glyph width depends on the font."
+coverage = "Real Gitsigns, lualine and fzf-lua loads plus colorscheme reload checked. Ten language fixtures run through locked Tree-sitter grammars. Markdown is captured with legacy syntax, Tree-sitter and the locked Markview plugin using production configuration. Other plugins have mappings or inherit core groups; full interactive coverage remains incomplete. Presentation checks exercise heading emphasis, Gitsigns extmarks, branch gutter symbols and lualine separators; colorscheme reload refreshes the token consumers. Gutter symbols are limited by Neovim to two display cells; actual glyph width depends on the font."
 sources = ["nvim/lua/dotfiles-theme.lua", "design-system/adapters/neovim.toml"]
 
 [[items]]
@@ -67,7 +67,7 @@ id = "lumis"
 owner = "Tree-sitter source viewing in the local shell and file previews"
 mechanism = "generated Lumis JSON theme passed by the dotfiles viewer"
 reload = "Regenerate the theme and open a new login shell"
-coverage = "Interactive cat and bat aliases and fzf file previews use Lumis for supported invocations. Bat handles unsupported options, man and help formats, and Delta's syntax assets."
+coverage = "Interactive cat and bat aliases and fzf file previews use Lumis for supported invocations. Direct native Markdown captures check semantic ink and typography; the shell viewer and fzf preview must match direct Lumis output. Table header text uses a separate role from numbered section headings. Nested italic emphasis preserves enclosing heading, strong, or table header colors. Bat handles unsupported options, man and help formats, and Delta's syntax assets."
 sources = ["design-system/adapters/lumis.toml", "bin/dotfiles-view", "sh/alias"]
 
 [[items]]
@@ -83,7 +83,7 @@ id = "glow"
 owner = "Native Glamour style"
 mechanism = "generated JSON and existing shell wrapper"
 reload = "Run glow again"
-coverage = "Real Markdown output captured. Verbatim embedded images and arbitrary upstream ANSI are outside theme ownership."
+coverage = "Real Markdown output captured. Glamour exposes one table style for headers and body, so Glow retains neutral table text rather than coloring data cells with the header role. Verbatim embedded images and arbitrary upstream ANSI are outside theme ownership."
 sources = ["design-system/adapters/glow.toml", "sh/alias"]
 
 [[items]]
@@ -147,7 +147,7 @@ id = "external-color-owners"
 owner = "Filetype icons, literal-color previews, other plugins and optional tools"
 mechanism = "explicit gaps"
 reload = "Application specific"
-coverage = "Devicons may assign filetype colors; nvim-highlight-colors intentionally displays data colors; Markview, Snacks, Noice, Octo and other enabled plugin surfaces need interactive audits. Optional presenterm, btop, Xresources, NeoMutt and graphical apps are outside this daily-theme migration."
+coverage = "Devicons may assign filetype colors; nvim-highlight-colors intentionally displays data colors; Snacks, Noice, Octo and other enabled plugin surfaces need interactive audits. Optional presenterm, btop, Xresources, NeoMutt and graphical apps are outside this daily-theme migration."
 sources = ["nvim/init.lua", "presenterm/themes/nord.yaml", "btop/btop.conf", "wezterm.lua", "rc/Xresources", "mail/neomuttrc"]
 
 

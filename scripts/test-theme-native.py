@@ -261,7 +261,7 @@ vim.fn.writefile({vim.json.encode(before)}, vim.env.THEME_OBSERVATIONS)
     return json.loads(path.read_text())
 
 
-def run(surface, work, env, plugins, *, raw_path=None, treesitter_site=None):
+def run(surface, work, env, plugins, *, raw_path=None, treesitter_site=None, markview_plugin=None):
     review = raw_path is not None
 
     def observed_ansi(text, *, columns=76, lines=10):
@@ -305,10 +305,10 @@ def run(surface, work, env, plugins, *, raw_path=None, treesitter_site=None):
                         isolated, lambda screen: all(a in "\n".join(screen.display) for a in anchors),
                         columns=112, lines=25, capture_lines=25, raw_path=raw_path)
 
-    if "-code-" in surface:
+    if "-code-" in surface or surface == "neovim-markview":
         if not review:
             raise ValueError("language captures require --review-dir")
-        app, language = surface.split("-code-", 1)
+        app, language = ("neovim", "markdown") if surface == "neovim-markview" else surface.split("-code-", 1)
         policy = tomllib.loads(review_contract.CONTRACT.read_text())
         fixture = policy["languages"][language]
         source = ROOT / fixture["file"]
@@ -339,32 +339,55 @@ vim.opt.tabstop = 4
 local ns = vim.api.nvim_create_namespace("language-review")
 vim.diagnostic.config({virtual_text = {current_line = false, prefix = "·"},
   signs = {text = {[vim.diagnostic.severity.WARN] = "!"}}})
-vim.diagnostic.set(ns, 0, {{lnum = 0, col = 0,
-  severity = vim.diagnostic.severity.WARN, message = "Review retry policy"}})
-vim.api.nvim_win_set_cursor(0, {4, 0})
+if vim.bo.filetype == "markdown" then
+  -- Keep the common document visible without unrelated diagnostic overlays.
+  vim.opt.cursorline = false
+  vim.api.nvim_win_set_cursor(0, {1, 0})
+else
+  vim.diagnostic.set(ns, 0, {{lnum = 0, col = 0,
+    severity = vim.diagnostic.severity.WARN, message = "Review retry policy"}})
+  vim.api.nvim_win_set_cursor(0, {4, 0})
+end
 ''')
             command = ["nvim", "-u", "NONE", "-i", "NONE", "-n",
                        "--cmd", "set rtp^=" + str(ROOT / "nvim"),
                        "--cmd", "set rtp+=" + str(ROOT / "nvim/after"),
+                       "--cmd", "lua vim.g.markdown_fenced_languages = require('markdown-fenced-languages')",
                        "-c", "colorscheme dotfiles", "-c", "syntax on",
                        "-c", "set filetype=" + fixture["filetype"],
                        str(source), "-c", "luafile " + str(script)]
             anchors = policy["surfaces"][surface]["anchors"]
             if treesitter_site is not None:
                 env = {**env, "THEME_TREESITTER_SITE": str(treesitter_site)}
-            return terminal(command, env, lambda screen: all(
+            columns, lines = (88, 30) if language == "markdown" else (112, 24)
+            markview_ready = None
+            if surface == "neovim-markview":
+                markview_ready = work / "markview-ready"
+                env = {**env, "THEME_MARKVIEW_PLUGIN": str(markview_plugin),
+                       "THEME_MARKVIEW_READY": str(markview_ready)}
+                command += ["-c", "luafile " + str(ROOT / "scripts/theme-markview-review.lua")]
+                lines = 32
+            return terminal(command, env, lambda screen: (markview_ready is None or markview_ready.is_file()) and all(
                 anchor in "\n".join(screen.display) for anchor in anchors),
-                columns=112, lines=24, capture_lines=24, raw_path=raw_path)
+                columns=columns, lines=lines, capture_lines=lines, raw_path=raw_path)
         if app == "bat":
             marker = work / "language-bat-cache-ready"
             if not marker.exists():
                 subprocess.run(["bat", "cache", "--build"], env=env, check=True, capture_output=True)
                 marker.touch()
+            columns = 88 if language == "markdown" else 112
             command = ["bat", "--theme=Dotfiles", "--color=always", "--paging=never",
-                       "--style=numbers,header,grid", "--terminal-width=112",
-                       "--language=" + fixture["bat_language"], str(source)]
+                       "--italic-text=always", "--style=numbers,header,grid", f"--terminal-width={columns}",
+                       "--language=" + fixture["bat_language"], "--file-name=" + source.name, str(source)]
             output = subprocess.check_output(command, env=env, text=True)
-            return observed_ansi(output, columns=112, lines=max(24, len(output.splitlines()) + 1))
+            return observed_ansi(output, columns=columns, lines=max(30 if language == "markdown" else 24, len(output.splitlines()) + 1))
+        if app == "lumis":
+            # Invoke Lumis directly: the shell viewer can legitimately fall back
+            # to bat, which must not be mistaken for a native Lumis capture.
+            command = ["lumis", "highlight", "--theme", str(GENERATED / "lumis.json"),
+                       "--language", language, "--line-numbers", str(source)]
+            output = subprocess.check_output(command, env=env, text=True)
+            return observed_ansi(output, columns=88, lines=max(30, len(output.splitlines()) + 1))
         raise ValueError(surface)
 
     if surface == "neovim":
@@ -505,33 +528,12 @@ print(json.dumps({name: str(getattr(opts, name)) for name in ("foreground", "bac
     if surface == "glow":
         document = ROOT / "design-system/fixtures/document.md"
         if review:
-            document = work / "review.md"
-            document.write_text("""# Service inspection
-
-Review **api** and its [runbook](https://example.com/runbook) before publishing.
-
-## Release checklist
-
-- [x] Configuration validated
-- [ ] Approval pending
-
-| Service | Status | Evidence |
-| --- | --- | --- |
-| api | Ready | Current |
-| worker | Failed | Stale |
-
-> Missing data remains unknown.
-
-Inspect the value of `retries`:
-
-```lua
--- Retry only when the connection is transient.
-local retries = 3
-return retries
-```
-""")
-        text = subprocess.check_output(["glow", "--style", str(GENERATED / "glow.json"), "--width=70", str(document)], env=env, stdin=subprocess.DEVNULL, text=True)
-        return observed_ansi(text, lines=max(24, len(text.splitlines()) + 1) if review else 14)
+            # The editor, source pager and rendered preview consume one exact file.
+            policy = tomllib.loads(review_contract.CONTRACT.read_text())
+            document = ROOT / policy["languages"]["markdown"]["file"]
+        width = 80 if review else 70
+        text = subprocess.check_output(["glow", "--style", str(GENERATED / "glow.json"), f"--width={width}", str(document)], env=env, stdin=subprocess.DEVNULL, text=True)
+        return observed_ansi(text, columns=88 if review else 76, lines=max(32, len(text.splitlines()) + 1) if review else 14)
     if surface == "fzf":
         if review:
             semantic = json.loads((GENERATED / "tokens.json").read_text())["semantic_states"]
@@ -635,6 +637,8 @@ def main():
     parser.add_argument("--plugins-dir", type=Path, default=Path.home() / ".local/share/nvim/lazy")
     parser.add_argument("--treesitter-site", type=Path,
                         help="Use installed parsers and queries from this runtime directory in Neovim language captures")
+    parser.add_argument("--markview-plugin", type=Path,
+                        help="Use this locked Markview installation for its native Markdown preview")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--record", action="store_true", help="Explicitly replace observed baselines; inspect changes before accepting them")
     mode.add_argument("--review-dir", type=Path, help="Write unapproved native review evidence outside regression baselines")
@@ -667,10 +671,13 @@ def main():
         parser.error("unknown surface or language capture outside review mode")
     treesitter_site = args.treesitter_site.resolve() if args.treesitter_site else None
     if treesitter_site is not None:
-        if not args.review_dir or not any(surface.startswith("neovim-code-") for surface in surfaces):
+        if not args.review_dir or not any(surface.startswith("neovim-code-") or surface == "neovim-markview" for surface in surfaces):
             parser.error("--treesitter-site requires a Neovim language review capture")
         if not treesitter_site.is_dir():
             parser.error("--treesitter-site must be an existing directory")
+    markview_plugin = args.markview_plugin.resolve() if args.markview_plugin else None
+    if "neovim-markview" in surfaces and (treesitter_site is None or markview_plugin is None or not markview_plugin.is_dir()):
+        parser.error("neovim-markview requires --treesitter-site and --markview-plugin")
     neovim_syntax = "treesitter" if treesitter_site is not None else "vim"
     if args.review_dir:
         if len(set(surfaces)) != len(surfaces):
@@ -697,7 +704,7 @@ def main():
         (home / ".gitconfig").write_text('[include]\npath = ' + str(GENERATED / 'delta.gitconfig') + '\n[delta]\nfeatures = dotfiles\n')
         locale = "C.UTF-8" if sys.platform.startswith("linux") else "en_US.UTF-8"
         env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"), "XDG_CACHE_HOME": str(home / ".cache"), "XDG_DATA_HOME": str(home / ".local/share"), "BAT_CONFIG_DIR": str(home / ".config/bat"), "BAT_CACHE_PATH": str(home / ".cache/bat"), "TERM": "xterm-256color", "COLORTERM": "truecolor", "CLICOLOR_FORCE": "1", "DOTFILES_THEME_DIR": str(GENERATED), "LANG": locale, "LC_ALL": locale}
-        for name in ("TMUX", "TMUX_PANE", "NO_COLOR", "FZF_DEFAULT_OPTS", "FZF_DEFAULT_OPTS_FILE", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "BAT_THEME", "DELTA_FEATURES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "THEME_TREESITTER_SITE"):
+        for name in ("TMUX", "TMUX_PANE", "NO_COLOR", "FZF_DEFAULT_OPTS", "FZF_DEFAULT_OPTS_FILE", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "BAT_THEME", "DELTA_FEATURES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "THEME_TREESITTER_SITE", "THEME_MARKVIEW_PLUGIN", "THEME_MARKVIEW_READY"):
             env.pop(name, None)
         # Delta reads Git configuration via Git; isolate it from the checkout and host.
         env["GIT_CONFIG_GLOBAL"] = str(home / ".gitconfig")
@@ -706,7 +713,8 @@ def main():
             raw_path = args.review_dir / (surface + ".ansi") if args.review_dir else None
             incomplete = None
             try:
-                observed = run(surface, work, env, args.plugins_dir, raw_path=raw_path, treesitter_site=treesitter_site)
+                observed = run(surface, work, env, args.plugins_dir, raw_path=raw_path, treesitter_site=treesitter_site,
+                               markview_plugin=markview_plugin)
             except IncompleteCapture as error:
                 if not args.review_dir:
                     raise

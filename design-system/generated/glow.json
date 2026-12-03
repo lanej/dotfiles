@@ -6,6 +6,7 @@
     "indent": 2
   },
   "block_quote": {
+    "color": "#9CAB9F",
     "indent": 1,
     "indent_token": "│ "
   },
@@ -19,10 +20,8 @@
     "bold": true
   },
   "h1": {
-    "prefix": " ",
-    "suffix": " ",
-    "color": "#0D1513",
-    "background_color": "#ACC8B7",
+    "prefix": "# ",
+    "color": "#ACC8B7",
     "bold": true
   },
   "h2": {
@@ -50,14 +49,16 @@
     "italic": true
   },
   "strong": {
-    "bold": true
+    "bold": true,
+    "color": "#D89DAE"
   },
   "hr": {
     "color": "#9CAB9F",
     "format": "\n--------\n"
   },
   "item": {
-    "block_prefix": "• "
+    "prefix": "• ",
+    "color": "#E8C88B"
   },
   "enumeration": {
     "block_prefix": ". "
@@ -67,20 +68,21 @@
     "unticked": "[ ] "
   },
   "link": {
-    "color": "#ACC8B7",
+    "color": "#95B5D3",
     "underline": true,
     "format": "{{if not (and (ge (len .text) 4) (eq (slice .text 0 4) \"\\x1b]8;\"))}}{{.text}}{{end}}"
   },
   "link_text": {
-    "color": "#ACC8B7",
-    "bold": true
+    "color": "#95B5D3",
+    "underline": true,
+    "bold": false
   },
   "image": {
-    "color": "#ACC8B7",
+    "color": "#95B5D3",
     "underline": true
   },
   "image_text": {
-    "color": "#ACC8B7",
+    "color": "#95B5D3",
     "format": "Image: {{.text}} →"
   },
   "code": {

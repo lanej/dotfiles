@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pyte==0.8.2"]
+# ///
 """Exercise Lumis through the installed shell viewer and fzf preview."""
 import json
 import os
@@ -7,10 +11,13 @@ import re
 import subprocess
 import tempfile
 
+import pyte
+
 ROOT = Path(__file__).resolve().parents[1]
 VIEWER = ROOT / "bin/dotfiles-view"
 PREVIEW = ROOT / "bin/fzf-path-preview"
 LUA = ROOT / "design-system/fixtures/code.lua"
+MARKDOWN = ROOT / "design-system/fixtures/languages/review.md"
 SGR = re.compile(rb"\x1b\[[0-9;]*m")
 
 
@@ -25,6 +32,16 @@ def assert_color(output, token, expected):
     rgb = ";".join(str(int(expected[i:i + 2], 16)) for i in (1, 3, 5))
     ansi = f"\x1b[38;2;{rgb}m{token}\x1b[".encode()
     assert ansi in output, f"{token}: expected {expected}, got {output!r}"
+
+
+def assert_emphasis(output, token, expected_color):
+    screen = pyte.Screen(80, 10)
+    pyte.Stream(screen).feed(output.decode().replace("\n", "\r\n"))
+    matches = [(row, line.index(token)) for row, line in enumerate(screen.display) if token in line]
+    assert len(matches) == 1, f"{token}: expected one native occurrence, got {matches}"
+    row, column = matches[0]
+    for cell in (screen.buffer[row][column + offset] for offset in range(len(token))):
+        assert cell.fg == expected_color[1:].lower() and cell.bold and cell.italics, (token, cell)
 
 
 def main():
@@ -43,6 +60,25 @@ def main():
         preview = rendered(env, PREVIEW, str(LUA))
         assert_color(preview, "greet", roles["syntax.function"])
         assert_color(preview, "nil", roles["syntax.null"])
+
+        # Compare the real viewer and preview with direct Lumis output. A bat
+        # fallback must not make the native Markdown integration look healthy.
+        native = rendered(env, "lumis", "highlight", "--theme", str(generated / "lumis.json"),
+                          "--language", "markdown", str(MARKDOWN))
+        assert SGR.sub(b"", native) == MARKDOWN.read_bytes()
+        assert rendered(env, VIEWER, "--color=always", "--no-pager", "--", str(MARKDOWN)) == native
+        numbered = rendered(env, "lumis", "highlight", "--theme", str(generated / "lumis.json"),
+                            "--language", "markdown", "--line-numbers", str(MARKDOWN))
+        assert rendered(env, PREVIEW, str(MARKDOWN)) == numbered
+
+        # Italic preserves an enclosing section, strong, or table header color.
+        nested = rendered(env, "lumis", "highlight", "--theme", str(generated / "lumis.json"),
+                          "--language", "markdown",
+                          data=(b"# Heading *nested heading*\n\n**Strong *nested strong* tail**\n\n"
+                                b"| *nested header* | Value |\n| --- | --- |\n| row | data |\n"))
+        assert_emphasis(nested, "nested heading", roles["markup.heading"])
+        assert_emphasis(nested, "nested strong", roles["markup.strong"])
+        assert_emphasis(nested, "nested header", roles["markup.table.header"])
 
         source = b"local unused = nil\n"
         output = rendered(env, VIEWER, "--color=always", "--no-pager", "-l", "lua", "-", data=source)
