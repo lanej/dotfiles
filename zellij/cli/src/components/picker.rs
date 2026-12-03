@@ -1,6 +1,9 @@
 use anyhow::{Context, Result};
 use serde_json::Value;
-use skim::prelude::{Skim, SkimItem, SkimOptionsBuilder};
+use skim::prelude::{
+    unbounded, Arc, Skim, SkimItem, SkimItemReceiver, SkimItemSender, SkimOptionsBuilder,
+};
+use skim::tui::BorderType;
 use std::{env, fs, path::PathBuf};
 
 fn theme() -> Result<String> {
@@ -24,11 +27,13 @@ fn theme() -> Result<String> {
         ("query", "text"),
         ("query_bg", "surface"),
         ("cursor", "accent"),
+        ("cursor_bg", "selection.bg"),
         ("selected", "status.success"),
         ("header", "heading"),
         ("prompt", "prompt"),
         ("info", "text.muted"),
         ("border", "border"),
+        ("separator", "border"),
         ("spinner", "status.info"),
     ];
     let mut colors = vec!["dark".to_owned()];
@@ -36,7 +41,12 @@ fn theme() -> Result<String> {
         let value = palette["roles"][role]
             .as_str()
             .with_context(|| format!("Missing picker theme role {role}"))?;
-        colors.push(format!("{key}:{value}"));
+        let weight = if matches!(key, "query" | "current" | "current_match") {
+            ":bold"
+        } else {
+            ""
+        };
+        colors.push(format!("{key}:{value}{weight}"));
     }
     Ok(colors.join(","))
 }
@@ -53,15 +63,44 @@ pub(crate) fn choose<T: SkimItem + Clone>(
         .multi(false)
         .no_sort(true)
         .no_mouse(true)
+        // Match the configured fzf picker instead of relying on Skim defaults.
+        .selector_icon("▌")
+        .multi_select_icon("┃")
+        .highlight_line(true)
+        .ellipsis("··")
+        .separator("─")
         .header(heading)
         .color(theme()?)
         // Enable the preview pane. Each item provides its preview directly.
         .preview("")
-        .preview_window("right:60%:wrap")
+        .preview_window("right:60%")
         .build()
         .map_err(|error| anyhow::anyhow!("Invalid picker options: {error}"))?;
-    let output =
-        Skim::run_items(options, items).map_err(|error| anyhow::anyhow!("Picker: {error}"))?;
+    let (sender, receiver): (SkimItemSender, SkimItemReceiver) = unbounded();
+    sender
+        .send(
+            items
+                .into_iter()
+                .map(|item| Arc::new(item) as Arc<dyn SkimItem>)
+                .collect(),
+        )
+        .map_err(|error| anyhow::anyhow!("Picker input: {error}"))?;
+    drop(sender);
+    let mut skim: Skim =
+        Skim::init(options, Some(receiver)).map_err(|error| anyhow::anyhow!("Picker: {error}"))?;
+    // Skim's global border option also frames the input and list. fzf only
+    // frames the preview, so configure that widget through the public API.
+    skim.app_mut().preview.border = BorderType::Rounded;
+    skim.start();
+    skim.init_tui()
+        .map_err(|error| anyhow::anyhow!("Picker: {error}"))?;
+    tokio::runtime::Runtime::new()?
+        .block_on(async {
+            skim.enter().await?;
+            skim.run().await
+        })
+        .map_err(|error| anyhow::anyhow!("Picker: {error}"))?;
+    let output = skim.output();
     if output.is_abort {
         return Ok(None);
     }
