@@ -23,3 +23,4 @@ kdl = { version = "=4.5.0", default-features = false }
 socket2 = "0.5"
 directories = { version = "6.0", default-features = false }
 skim = { version = "=5.9.0", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread"] }

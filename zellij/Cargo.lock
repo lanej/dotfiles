@@ -874,6 +874,7 @@ dependencies = [
  "skim",
  "socket2 0.5.10",
  "tempfile",
+ "tokio",
  "toml",
  "unicode-general-category",
  "unicode-width 0.2.3",

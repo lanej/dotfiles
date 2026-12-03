@@ -1,6 +1,9 @@
 use anyhow::{Context, Result};
 use serde_json::Value;
-use skim::prelude::{Skim, SkimItem, SkimOptionsBuilder};
+use skim::prelude::{
+    unbounded, Arc, Skim, SkimItem, SkimItemReceiver, SkimItemSender, SkimOptionsBuilder,
+};
+use skim::tui::BorderType;
 use std::{env, fs, path::PathBuf};
 
 fn theme() -> Result<String> {
@@ -73,8 +76,31 @@ pub(crate) fn choose<T: SkimItem + Clone>(
         .preview_window("right:60%")
         .build()
         .map_err(|error| anyhow::anyhow!("Invalid picker options: {error}"))?;
-    let output =
-        Skim::run_items(options, items).map_err(|error| anyhow::anyhow!("Picker: {error}"))?;
+    let (sender, receiver): (SkimItemSender, SkimItemReceiver) = unbounded();
+    sender
+        .send(
+            items
+                .into_iter()
+                .map(|item| Arc::new(item) as Arc<dyn SkimItem>)
+                .collect(),
+        )
+        .map_err(|error| anyhow::anyhow!("Picker input: {error}"))?;
+    drop(sender);
+    let mut skim: Skim =
+        Skim::init(options, Some(receiver)).map_err(|error| anyhow::anyhow!("Picker: {error}"))?;
+    // Skim's global border option also frames the input and list. fzf only
+    // frames the preview, so configure that widget through the public API.
+    skim.app_mut().preview.border = BorderType::Rounded;
+    skim.start();
+    skim.init_tui()
+        .map_err(|error| anyhow::anyhow!("Picker: {error}"))?;
+    tokio::runtime::Runtime::new()?
+        .block_on(async {
+            skim.enter().await?;
+            skim.run().await
+        })
+        .map_err(|error| anyhow::anyhow!("Picker: {error}"))?;
+    let output = skim.output();
     if output.is_abort {
         return Ok(None);
     }
