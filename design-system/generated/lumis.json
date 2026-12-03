@@ -17,6 +17,9 @@
     "string.escape": {
       "fg": "#E8C88B"
     },
+    "string.special.symbol": {
+      "fg": "#B7CB91"
+    },
     "character": {
       "fg": "#B7CB91"
     },
@@ -42,10 +45,46 @@
       "fg": "#D89DAE"
     },
     "keyword": {
-      "fg": "#95B5D3"
+      "fg": "#ACC8B7"
+    },
+    "keyword.operator": {
+      "fg": "#D7DFD9"
+    },
+    "keyword.return.bash": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.c": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.cpp": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.go": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.javascript": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.lua": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.python": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.ruby": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.rust": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.typescript": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.tsx": {
+      "fg": "#DDA783"
     },
     "operator": {
-      "fg": "#95B5D3"
+      "fg": "#D7DFD9"
     },
     "function": {
       "fg": "#8CC5CC"
@@ -62,6 +101,9 @@
     "variable.builtin": {
       "fg": "#ACC8B7"
     },
+    "variable.builtin.bash": {
+      "fg": "#8FB9A8"
+    },
     "variable.member": {
       "fg": "#8FB9A8"
     },
@@ -75,6 +117,33 @@
       "fg": "#ACC8B7"
     },
     "attribute": {
+      "fg": "#8CC5CC"
+    },
+    "attribute.rust": {
+      "fg": "#B7BDE3"
+    },
+    "character.special": {
+      "fg": "#D7DFD9"
+    },
+    "punctuation.special": {
+      "fg": "#D7DFD9"
+    },
+    "punctuation.special.javascript": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.typescript": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.tsx": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.python": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.ruby": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.bash": {
       "fg": "#E8C88B"
     },
     "markup.heading": {

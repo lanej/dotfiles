@@ -51,6 +51,7 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(colors["diff.add.bg"], "#414A4C")
         self.assertEqual(colors["git.file.modified"], "#EBCB8B")
         self.assertEqual(colors["git.file.stashed"], "#E5E9F0")
+        self.assertEqual(colors["syntax.exit"], colors["syntax.keyword"])
 
     def test_sage_preset_contrast_and_native_outputs(self):
         def linear_srgb(color):
@@ -89,6 +90,23 @@ class ThemeTests(unittest.TestCase):
                 self.assertEqual(colors["surface.raised"], "#17231E")
                 self.assertEqual(colors["surface.selected"], "#26352D")
                 self.assertEqual(colors["accent"], "#ACC8B7")
+                self.assertEqual(colors["syntax.keyword"], colors["accent"])
+                self.assertEqual(colors["syntax.exit"], "#DDA783")
+                for role in ("syntax.variable", "syntax.operator", "syntax.special"):
+                    self.assertEqual(colors[role], colors["text"])
+                for role, semantic_peer in (("syntax.annotation", "syntax.function"),
+                                            ("syntax.lifetime", "syntax.type"),
+                                            ("syntax.symbol", "syntax.string"),
+                                            ("syntax.interpolation", "syntax.escape")):
+                    self.assertEqual(colors[role], colors[semantic_peer])
+                # These accents have narrow code meanings; other UI namespaces
+                # may legitimately reuse their colors for unrelated reading tasks.
+                for accent, expected_roles in (
+                    ("syntax.exit", {"syntax.exit"}),
+                    ("syntax.escape", {"syntax.escape", "syntax.interpolation"}),
+                ):
+                    self.assertEqual({role for role in colors if role.startswith("syntax.")
+                                      and colors[role] == colors[accent]}, expected_roles)
                 self.assertEqual(colors["focus"], "#C4B2D9")
                 self.assertEqual(colors["status.error"], "#F18C96")
                 self.assertEqual(colors["text.subtle"], "#909F95")
@@ -180,6 +198,12 @@ class ThemeTests(unittest.TestCase):
                     self.assertEqual(pi[token], colors[role])
                 self.assertEqual(json.loads(outputs["pi.json"])["vars"]["mdTableHeader"],
                                  colors["markup.table.header"])
+                for token, role in (("syntaxBooleanTrue", "syntax.boolean.true"),
+                                    ("syntaxBooleanFalse", "syntax.boolean.false"),
+                                    ("syntaxAnnotation", "syntax.annotation"),
+                                    ("syntaxSymbol", "syntax.symbol"),
+                                    ("syntaxSpecial", "syntax.special")):
+                    self.assertEqual(json.loads(outputs["pi.json"])["vars"][token], colors[role])
                 lumis = json.loads(outputs["lumis.json"])["highlights"]
                 for scope, style in {
                     "markup.heading": {"fg": colors["markup.heading"], "bold": True},
@@ -413,6 +437,8 @@ class ThemeTests(unittest.TestCase):
                                          ("directory", "directory"), ("contextUsage", "model.context_usage")):
                     self.assertEqual(statusline[field], components[f"statusline.{component}"]["symbol"])
                 self.assertEqual(pi["vars"]["syntaxNull"], roles["syntax.null"])
+                self.assertEqual(pi["vars"]["syntaxExit"], roles["syntax.exit"])
+                self.assertNotIn("syntaxExit", pi["colors"])
                 self.assertEqual(pi["vars"]["footerBg"], "#1C2B23")
                 self.assertEqual(pi["vars"]["footerDirectoryBg"], "#35493E")
                 self.assertEqual(pi["vars"]["footerModelBg"], "#2A4034")
@@ -975,6 +1001,49 @@ done
         full = ET.fromstring(render_svg("full", rows, theme_data, trim=False))
         self.assertEqual(full.get("width"), str(8 * 9 + 24))
         self.assertEqual(full.get("height"), str(2 * 20 + 24))
+
+    @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
+    def test_legacy_javascript_keeps_ambiguous_exit_words_structural(self):
+        lines = [
+            "const object = { return() { return 1; }, throw() { throw new Error(); } };",
+            "class Policy { return /* method */ () { return (1); } throw = () => {}; }",
+            "class Iterator { return; }",
+            "function end() { return; }",
+            "const record = { return: 1, throw: 2 };",
+            "object . return();",
+        ]
+        positions = [[row, match.start() + 1] for row, line in enumerate(lines, 1)
+                     for match in re.finditer(r"\b(?:return|throw)\b", line)]
+        with tempfile.TemporaryDirectory(prefix="theme-javascript-") as directory:
+            work = Path(directory)
+            source, observations, script = work / "scope.js", work / "styles.json", work / "scope.lua"
+            source.write_text("\n".join(lines) + "\n")
+            script.write_text('''
+local styles = {}
+for _, position in ipairs(vim.json.decode(vim.env.THEME_TEST_POSITIONS)) do
+  local group = vim.fn.synIDtrans(vim.fn.synID(position[1], position[2], 1))
+  table.insert(styles, vim.fn.synIDattr(group, "fg#"))
+end
+vim.fn.writefile({vim.json.encode(styles)}, vim.env.THEME_TEST_OBSERVATIONS)
+vim.cmd.qa()
+''')
+            command = ["nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n",
+                       "--cmd", "set rtp^=" + str(ROOT / "nvim"),
+                       "--cmd", "set rtp+=" + str(ROOT / "nvim/after"),
+                       "-c", "colorscheme dotfiles", "-c", "syntax on",
+                       "-c", "set filetype=javascript", str(source),
+                       "-c", "luafile " + str(script)]
+            result = subprocess.run(command, text=True, capture_output=True, timeout=15,
+                                    env={**os.environ, "DOTFILES_THEME_DIR": str(theme.SOURCE / "generated"),
+                                         "THEME_TEST_POSITIONS": json.dumps(positions),
+                                         "THEME_TEST_OBSERVATIONS": str(observations)})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            colors = json.loads((theme.SOURCE / "generated/colors.json").read_text())["roles"]
+            actual = json.loads(observations.read_text())
+            self.assertEqual(len(actual), len(positions))
+            for position, color in zip(positions, actual):
+                with self.subTest(line=lines[position[0] - 1], column=position[1]):
+                    self.assertEqual(color.lower(), colors["syntax.keyword"].lower())
 
     def test_terminal_color_queries_across_split_reads(self):
         from theme_review import TerminalColorQueries

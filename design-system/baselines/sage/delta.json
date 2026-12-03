@@ -113,7 +113,7 @@
       "bg": "default",
       "bold": false,
       "data": "local",
-      "fg": "95b5d3",
+      "fg": "acc8b7",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -121,25 +121,7 @@
     {
       "bg": "default",
       "bold": false,
-      "data": " service ",
-      "fg": "d7dfd9",
-      "italics": false,
-      "reverse": false,
-      "underscore": false
-    },
-    {
-      "bg": "default",
-      "bold": false,
-      "data": "=",
-      "fg": "95b5d3",
-      "italics": false,
-      "reverse": false,
-      "underscore": false
-    },
-    {
-      "bg": "default",
-      "bold": false,
-      "data": " ",
+      "data": " service = ",
       "fg": "d7dfd9",
       "italics": false,
       "reverse": false,
@@ -178,7 +160,7 @@
       "bg": "312828",
       "bold": false,
       "data": "local",
-      "fg": "95b5d3",
+      "fg": "acc8b7",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -186,25 +168,7 @@
     {
       "bg": "312828",
       "bold": false,
-      "data": " retries ",
-      "fg": "d7dfd9",
-      "italics": false,
-      "reverse": false,
-      "underscore": false
-    },
-    {
-      "bg": "312828",
-      "bold": false,
-      "data": "=",
-      "fg": "95b5d3",
-      "italics": false,
-      "reverse": false,
-      "underscore": false
-    },
-    {
-      "bg": "312828",
-      "bold": false,
-      "data": " ",
+      "data": " retries = ",
       "fg": "d7dfd9",
       "italics": false,
       "reverse": false,
@@ -243,7 +207,7 @@
       "bg": "253225",
       "bold": false,
       "data": "local",
-      "fg": "95b5d3",
+      "fg": "acc8b7",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -251,25 +215,7 @@
     {
       "bg": "253225",
       "bold": false,
-      "data": " retries ",
-      "fg": "d7dfd9",
-      "italics": false,
-      "reverse": false,
-      "underscore": false
-    },
-    {
-      "bg": "253225",
-      "bold": false,
-      "data": "=",
-      "fg": "95b5d3",
-      "italics": false,
-      "reverse": false,
-      "underscore": false
-    },
-    {
-      "bg": "253225",
-      "bold": false,
-      "data": " ",
+      "data": " retries = ",
       "fg": "d7dfd9",
       "italics": false,
       "reverse": false,
@@ -308,7 +254,7 @@
       "bg": "default",
       "bold": false,
       "data": "return",
-      "fg": "95b5d3",
+      "fg": "dda783",
       "italics": false,
       "reverse": false,
       "underscore": false

@@ -61,6 +61,12 @@ infoBg = "@surface.raised"
 
 [vars]
 syntaxNull = "@syntax.null"
+syntaxExit = "@syntax.exit"
+syntaxBooleanTrue = "@syntax.boolean.true"
+syntaxBooleanFalse = "@syntax.boolean.false"
+syntaxAnnotation = "@syntax.annotation"
+syntaxSymbol = "@syntax.symbol"
+syntaxSpecial = "@syntax.special"
 # Studio's pinned Pi adapter opts into this role; stock Pi accepts unused vars.
 mdTableHeader = "@markup.table.header"
 footerBg = "@statusline.bg"

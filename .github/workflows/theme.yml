@@ -8,6 +8,7 @@ on:
       - 'scripts/theme-ci-tools.py'
       - 'scripts/theme-nvim-tools.py'
       - 'scripts/theme-markview-review.lua'
+      - 'scripts/lumis-queries.py'
       - 'bootstrap.sh'
       - 'bootstrap/tools.toml'
       - 'scripts/theme_review.py'
@@ -16,8 +17,7 @@ on:
       - 'yabai/bordersrc'
       - 'yabai/yabairc'
       - 'nvim/colors/dotfiles.lua'
-      - 'nvim/after/syntax/lua.vim'
-      - 'nvim/after/syntax/markdown.vim'
+      - 'nvim/after/syntax/**'
       - 'nvim/lua/dotfiles-theme.lua'
       - 'nvim/lua/fzfconfig.lua'
       - 'nvim/lua/markdown-fenced-languages.lua'
@@ -96,13 +96,13 @@ jobs:
         run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/theme-nvim-tools.py "$RUNNER_TEMP/theme-nvim-tools"
       - name: Validate compiler and configuration wiring
         run: make theme-check test-theme
-      - name: Install pinned Lumis and prefetch Markdown and Lua parsers
+      - name: Install pinned Lumis and configure native syntax queries
         shell: bash
         run: |
           source ./bootstrap.sh
           lumis_version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["lumis"]["version"])')
           install_lumis_from_release "$lumis_version" "$RUNNER_TEMP/theme-tools/bin"
-          "$RUNNER_TEMP/theme-tools/bin/lumis" --data-dir "$RUNNER_TEMP/lumis" languages download markdown markdown_inline lua
+          PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/lumis-queries.py --data-dir "$RUNNER_TEMP/lumis" --download
       - name: Exercise native fixtures
         shell: bash
         run: |

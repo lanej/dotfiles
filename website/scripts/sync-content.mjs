@@ -45,6 +45,7 @@ const pages = [
   { file: 'docs/components.mdx', slug: 'components' },
   { file: 'docs/design-system.mdx', slug: 'design-system' },
   { file: 'docs/design-system/tokens.mdx', slug: 'design-system/tokens' },
+  { file: 'docs/design-system/coding.mdx', slug: 'design-system/coding' },
   { file: 'docs/design-system/nord.mdx', slug: 'design-system/nord' },
   { file: 'docs/design-system/sage.mdx', slug: 'design-system/sage' },
   { file: 'docs/terminal-workflows.mdx', slug: 'terminal' },

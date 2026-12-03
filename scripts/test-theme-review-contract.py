@@ -28,7 +28,11 @@ THEME = {
         "syntax.function": "#8CC5CC",
         "syntax.variable": "#D7DFD9", "syntax.type": "#B7BDE3",
         "syntax.number": "#C4B2D9", "syntax.operator": "#95B5D3", "syntax.special": "#E8C88B",
+        "syntax.escape": "#E8C88B", "syntax.interpolation": "#E8C88B",
+        "syntax.annotation": "#8CC5CC", "syntax.lifetime": "#B7BDE3",
+        "syntax.symbol": "#B7CB91", "syntax.comment": "#9CAB9F",
         "syntax.keyword": "#95B5D3",
+        "syntax.exit": "#DDA783",
         "markup.heading": "#ACC8B7", "markup.strong": "#D89DAE",
     },
     "ansi": ["#17231E", "#F18C96", "#A6CD82", "#E8C88B", "#95B5D3", "#C4B2D9", "#8CC5CC", "#D7DFD9",
@@ -257,7 +261,8 @@ class NativeReviewContractTests(unittest.TestCase):
         for label, color in (("Some", "#B7BDE3"), ("3", "#C4B2D9"), ("=>", "#95B5D3"), ("Outcome", "#B7BDE3")):
             paint(specimen[-2], label, color, "#0D1513")
         paint(specimen[-1], "Outcome", "#B7BDE3", "#0D1513")
-        paint(specimen[-1], "'a", "#E8C88B", "#0D1513")
+        paint(specimen[-1], "'a", "#B7BDE3", "#0D1513")
+        return_type = specimen[-1]
         trait_bound = row("&impl Policy, n: u32")
         paint(trait_bound, "impl", "#95B5D3", "#0D1513")
         paint(trait_bound, "Policy", "#B7BDE3", "#0D1513")
@@ -265,7 +270,13 @@ class NativeReviewContractTests(unittest.TestCase):
         declaration = row("let retry = match outcome")
         paint(declaration, "let", "#95B5D3", "#0D1513")
         specimen.append(declaration)
+        exit_statement = row("return retry;")
+        paint(exit_statement, "return", "#DDA783", "#0D1513")
+        specimen.append(exit_statement)
         self.assertEqual(report(surface, specimen)["status"], "pass")
+        paint(return_type, "'a", "#E8C88B", "#0D1513")
+        self.assertEqual(failures(report(surface, specimen)),
+                         {surface + ".syntax-roles.generic-return-type"})
 
     def test_markdown_comparison_shares_content_anchors(self):
         fixture = POLICY["languages"]["markdown"]["file"]
@@ -330,6 +341,66 @@ class NativeReviewContractTests(unittest.TestCase):
         collapsed = copy.deepcopy(THEME)
         collapsed["roles"]["syntax.member"] = collapsed["roles"]["syntax.string"]
         self.assertEqual(failures(review.audit_capture(surface, specimen, collapsed, POLICY)), {check_id})
+
+    def test_code_roles_reject_catchall_and_oversized_interpolation(self):
+        # Correct specimens use fixed inks, independent of compiler/adapters.
+        cases = [
+            ("typescript", "type-annotations", "delay(attempt: number): Promise",
+             [("number", "#B7BDE3"), ("Promise", "#B7BDE3")], ("number", "#C4B2D9")),
+            ("typescript", "template-boundaries", "retry in ${ms}",
+             [("retry in", "#B7CB91"), ("${", "#E8C88B"), ("}", "#E8C88B")],
+             ("ms", "#E8C88B")),
+            ("typescript", "literal-escape", r'const note = "retry\n";',
+             [("retry", "#B7CB91"), (r"\n", "#E8C88B")], (r"\n", "#B7CB91")),
+            ("python", "annotation", "@dataclass(frozen=True, repr=False)",
+             [("@dataclass", "#8CC5CC")], ("@dataclass", "#E8C88B")),
+            ("python", "literal-escape", r'label = "retry\n"',
+             [("retry", "#B7CB91"), (r"\n", "#E8C88B")], (r"\n", "#B7CB91")),
+            ("ruby", "symbol", "state: :queued",
+             [(":queued", "#B7CB91")], (":queued", "#E8C88B")),
+            ("ruby", "template-boundaries", "#{@delays.size}",
+             [("#{", "#E8C88B"), ("@delays", "#8FB9A8"), ("}", "#E8C88B")],
+             ("@delays", "#E8C88B")),
+        ]
+        for language, name, source, correct, incorrect in cases:
+            apps = ("neovim", "bat") if language == "ruby" else ("neovim", "bat", "lumis")
+            for app in apps:
+                surface = f"{app}-code-{language}"
+                primitive = next(p for p in POLICY["surfaces"][surface]["primitives"] if p.get("name") == name)
+                policy = {**POLICY, "surfaces": {surface: {"anchors": [source], "primitives": [primitive]}}}
+                with self.subTest(surface=surface, primitive=name):
+                    specimen = [row(source)]
+                    for label, color in correct:
+                        paint(specimen[0], label, color, "#0D1513")
+                    self.assertEqual(review.audit_capture(surface, specimen, THEME, policy,
+                                                          neovim_syntax="treesitter")["status"], "pass")
+                    paint(specimen[0], *incorrect, "#0D1513")
+                    self.assertEqual(failures(review.audit_capture(surface, specimen, THEME, policy,
+                                                                  neovim_syntax="treesitter")),
+                                     {surface + ".syntax-roles." + name})
+
+    def test_code_normal_typography_rejects_extra_emphasis(self):
+        cases = [
+            ("keyword-normal", r'const note = "retry\n";', "const", "#95B5D3"),
+            ("type-normal", "delay(attempt: number): Promise", "number", "#B7BDE3"),
+            ("comment-normal", "// The words return, throw, and raise are comments here.",
+             "// The words return, throw, and raise are comments here.", "#9CAB9F"),
+        ]
+        for app in ("neovim", "bat", "lumis"):
+            surface = app + "-code-typescript"
+            for name, source, token, color in cases:
+                primitive = next(p for p in POLICY["surfaces"][surface]["primitives"] if p.get("name") == name)
+                policy = {**POLICY, "surfaces": {surface: {"anchors": [source], "primitives": [primitive]}}}
+                specimen = [row(source)]
+                paint(specimen[0], token, color, "#0D1513")
+                self.assertEqual(review.audit_capture(surface, specimen, THEME, policy)["status"], "pass")
+                start, _ = review.span(specimen[0], primitive.get("token", token))
+                for field in ("bold", "italics", "underscore"):
+                    with self.subTest(surface=surface, primitive=name, field=field):
+                        specimen[0][start][field] = True
+                        self.assertEqual(failures(review.audit_capture(surface, specimen, THEME, policy)),
+                                         {surface + ".text-style." + name})
+                        specimen[0][start][field] = False
 
     def test_treesitter_role_checks_run_only_in_the_requested_engine(self):
         policy = copy.deepcopy(POLICY)

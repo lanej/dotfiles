@@ -1,0 +1,2 @@
+syntax keyword DotfilesSyntaxExit return raise
+highlight default link DotfilesSyntaxExit Statement

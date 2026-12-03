@@ -24,7 +24,7 @@
       "bg": "default",
       "bold": false,
       "data": "local",
-      "fg": "95b5d3",
+      "fg": "acc8b7",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -32,25 +32,7 @@
     {
       "bg": "default",
       "bold": false,
-      "data": " retries ",
-      "fg": "d7dfd9",
-      "italics": false,
-      "reverse": false,
-      "underscore": false
-    },
-    {
-      "bg": "default",
-      "bold": false,
-      "data": "=",
-      "fg": "95b5d3",
-      "italics": false,
-      "reverse": false,
-      "underscore": false
-    },
-    {
-      "bg": "default",
-      "bold": false,
-      "data": " ",
+      "data": " retries = ",
       "fg": "d7dfd9",
       "italics": false,
       "reverse": false,
@@ -80,7 +62,7 @@
       "bg": "default",
       "bold": false,
       "data": "local",
-      "fg": "95b5d3",
+      "fg": "acc8b7",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -98,7 +80,7 @@
       "bg": "default",
       "bold": false,
       "data": "function",
-      "fg": "95b5d3",
+      "fg": "acc8b7",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -154,7 +136,7 @@
       "bg": "default",
       "bold": false,
       "data": "if",
-      "fg": "95b5d3",
+      "fg": "acc8b7",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -162,25 +144,7 @@
     {
       "bg": "default",
       "bold": false,
-      "data": " name ",
-      "fg": "d7dfd9",
-      "italics": false,
-      "reverse": false,
-      "underscore": false
-    },
-    {
-      "bg": "default",
-      "bold": false,
-      "data": "==",
-      "fg": "95b5d3",
-      "italics": false,
-      "reverse": false,
-      "underscore": false
-    },
-    {
-      "bg": "default",
-      "bold": false,
-      "data": " ",
+      "data": " name == ",
       "fg": "d7dfd9",
       "italics": false,
       "reverse": false,
@@ -208,7 +172,7 @@
       "bg": "default",
       "bold": false,
       "data": "then",
-      "fg": "95b5d3",
+      "fg": "acc8b7",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -237,7 +201,7 @@
       "bg": "default",
       "bold": false,
       "data": "return",
-      "fg": "95b5d3",
+      "fg": "dda783",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -284,7 +248,7 @@
       "bg": "default",
       "bold": false,
       "data": "end",
-      "fg": "95b5d3",
+      "fg": "acc8b7",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -313,7 +277,7 @@
       "bg": "default",
       "bold": false,
       "data": "return",
-      "fg": "95b5d3",
+      "fg": "dda783",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -339,25 +303,7 @@
     {
       "bg": "default",
       "bold": false,
-      "data": " ",
-      "fg": "d7dfd9",
-      "italics": false,
-      "reverse": false,
-      "underscore": false
-    },
-    {
-      "bg": "default",
-      "bold": false,
-      "data": "..",
-      "fg": "95b5d3",
-      "italics": false,
-      "reverse": false,
-      "underscore": false
-    },
-    {
-      "bg": "default",
-      "bold": false,
-      "data": " name",
+      "data": " .. name",
       "fg": "d7dfd9",
       "italics": false,
       "reverse": false,
@@ -378,7 +324,7 @@
       "bg": "default",
       "bold": false,
       "data": "end",
-      "fg": "95b5d3",
+      "fg": "acc8b7",
       "italics": false,
       "reverse": false,
       "underscore": false

@@ -1458,6 +1458,7 @@ run_configured_hooks() {
 			kitty-terminfo) setup_kitty_terminfo || return 1 ;;
 			kitty-native-hints) make -C "$configuration_root" kitty-native-hints || return 1 ;;
 			neovim) setup_neovim || return 1 ;;
+			lumis-queries) python3 "$configuration_root/scripts/lumis-queries.py" --download || return 1 ;;
 			atuin-sync) setup_atuin_sync || return 1 ;;
 			zellij-status)
 				if [ "$DOTFILES_ZELLIJ_SOURCE" != release ]; then
