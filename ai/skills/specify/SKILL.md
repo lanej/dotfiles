@@ -5,7 +5,7 @@ description: Develop or resume an evidence-backed Socrates specification and sto
 
 # Specify
 
-Read [the shared dialogue procedure](../socrates/references/dialogue.txt) before initializing or resuming. It owns session resolution, evidence, decisions, questions, critique reconciliation, readiness, freezing, reopening, and legacy adaptation. Read [the specification scaffold](../socrates/references/spec-scaffold.tpl) when initializing.
+Read [the shared dialogue procedure](../socrates/references/dialogue.txt) and [the linked-document contract](../socrates/references/documents.md) before initializing or resuming. They own session resolution, evidence, decisions, readable records, questions, critique reconciliation, readiness, freezing, reopening, and compatibility. Load the entire declared specification set before assessing readiness. Read [the specification scaffold](../socrates/references/spec-scaffold.tpl) when initializing.
 
 A task title initializes a new session; an explicit spec path or session directory selects an existing one; no arguments continue the bound session or invoke the shared picker. Use `$specify` in Codex or `/specify` in Claude Code. Preserve settled decisions and saved artifacts.
 
