@@ -3,9 +3,9 @@ name = "dotfiles"
 
 [colors]
 accent = "@accent"
-border = "@border.passive"
+border = "@border"
 borderAccent = "@focus"
-borderMuted = "@border.passive"
+borderMuted = "@border"
 success = "@status.success"
 error = "@status.error"
 warning = "@status.warning"
@@ -46,7 +46,7 @@ syntaxNumber = "@syntax.number"
 syntaxType = "@syntax.type"
 syntaxOperator = "@syntax.operator"
 syntaxPunctuation = "@syntax.operator"
-thinkingOff = "@frame.idle.border"
+thinkingOff = "@status.off"
 thinkingMinimal = "@text.muted"
 thinkingLow = "@accent.secondary"
 thinkingMedium = "@accent"
@@ -61,6 +61,10 @@ infoBg = "@surface.raised"
 
 [vars]
 syntaxNull = "@syntax.null"
+# Studio's native adapter separates passive strokes from embedded border labels.
+framePassiveBorder = "@border.passive"
+frameIdleBorder = "@frame.idle.border"
+frameBorderText = "@frame.border.text"
 # Studio's pinned Pi adapter opts into this role; stock Pi accepts unused vars.
 mdTableHeader = "@markup.table.header"
 footerBg = "@statusline.bg"
