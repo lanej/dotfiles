@@ -155,7 +155,12 @@ bindkey '^X^T' _fixture_buffer
                           f"Hide hidden and ignored {mode} candidates again")
                     assert mode != "path" or has_base_candidate(location), text()
                     if mode == "path" and location == "spaced":
-                        os.write(descriptor, b"visible.txt\r")
+                        # Native filtering is asynchronous; accept only its completed frame.
+                        os.write(descriptor, b"visible.txt")
+                        until(lambda: "project with spaces/visible.txt" in choices()
+                              and "visible-dir" not in choices() and not has_base_candidate(location),
+                              "Filter to the single visible file before accepting")
+                        os.write(descriptor, b"\r")
                         until(lambda: "READY> " in text(), "Accept the path with spaces")
                         assert shlex.split(buffer()) == ["cat", "project with spaces/visible.txt"], text()
                     else:
