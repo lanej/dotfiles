@@ -81,7 +81,19 @@
       "fg": "#ACC8B7"
     },
     "markup.link": {
-      "fg": "#ACC8B7"
+      "fg": "#95B5D3"
+    },
+    "markup.strong": {
+      "fg": "#D89DAE"
+    },
+    "markup.raw": {
+      "fg": "#B7CB91"
+    },
+    "markup.list": {
+      "fg": "#E8C88B"
+    },
+    "markup.quote": {
+      "fg": "#9CAB9F"
     },
     "diff.plus": {
       "fg": "#A6CD82"

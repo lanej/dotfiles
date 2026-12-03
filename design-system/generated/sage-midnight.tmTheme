@@ -319,6 +319,51 @@
       </dict>
       <dict>
         <key>scope</key>
+        <string>markup.bold.markdown</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#D89DAE</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>markup.underline.link.markdown, meta.link.inline.description.markdown, meta.link.reference.description.markdown, string.other.link.title.markdown</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#95B5D3</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>markup.raw.inline.markdown</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#B7CB91</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>markup.quote.markdown</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#9CAB9F</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>punctuation.definition.list.begin.markdown, punctuation.definition.list.markdown</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#E8C88B</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
         <string>markup.inserted</string>
         <key>settings</key>
         <dict>
