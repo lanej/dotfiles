@@ -108,6 +108,8 @@ Give a fresh agent only the installed Socrates entrypoint, [the fictional foreca
 
 Inspect the resulting entrypoint and linked files. Check whether the consequential evidence delay is visible near the top, a completed investigation can retain a blocked release gate, the supplied requirements and authority survive, and readable links lead directly to canonical definitions. Pending independent review must remain pending; structural success is not approval or runtime verification.
 
+Assess F-pattern scanning by reading the title, headings, and paragraph or list openings before the full text. These should expose the intended outcome, decisions requiring approval, consequential release blocker, work that may proceed, and next required gate. Follow representative requirement and task links: their opening text should state the obligation or action before supporting explanation, with complete canonical labels intact. Record concrete excerpts and compare the scan's impression with the full content; formatting counts alone do not establish scannability.
+
 Run the installed checker on the emitted session:
 
 ```sh
