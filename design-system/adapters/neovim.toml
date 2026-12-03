@@ -118,6 +118,11 @@ fg = "@syntax.operator"
 [Keyword]
 fg = "@syntax.keyword"
 
+[DotfilesSyntaxExit]
+fg = "@syntax.exit"
+bold = false
+italic = false
+
 [Exception]
 fg = "@syntax.keyword"
 
@@ -600,6 +605,9 @@ link = "Operator"
 
 ["@keyword.return"]
 link = "Keyword"
+
+["@keyword.exit"]
+link = "DotfilesSyntaxExit"
 
 ["@keyword.import"]
 link = "Include"

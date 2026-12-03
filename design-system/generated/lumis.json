@@ -42,10 +42,10 @@
       "fg": "#D89DAE"
     },
     "keyword": {
-      "fg": "#95B5D3"
+      "fg": "#ACC8B7"
     },
     "operator": {
-      "fg": "#95B5D3"
+      "fg": "#D7DFD9"
     },
     "function": {
       "fg": "#8CC5CC"

@@ -12,4 +12,10 @@ class Policy:
         return next(iter(self.remaining(attempt)), None)
 
 def describe(policy: Policy) -> str:
-    return f"retry budget: {len(policy.delays)}"
+    try:
+        if not policy.delays: raise ValueError("return throw raise")
+        return f"retry budget: {len(policy.delays)}"
+    except ValueError:
+        raise
+    finally:
+        pass

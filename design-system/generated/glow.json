@@ -106,22 +106,22 @@
         "color": "#9CAB9F"
       },
       "comment_preproc": {
-        "color": "#95B5D3"
+        "color": "#ACC8B7"
       },
       "keyword": {
-        "color": "#95B5D3"
+        "color": "#ACC8B7"
       },
       "keyword_reserved": {
-        "color": "#95B5D3"
+        "color": "#ACC8B7"
       },
       "keyword_namespace": {
-        "color": "#95B5D3"
+        "color": "#ACC8B7"
       },
       "keyword_type": {
         "color": "#B7BDE3"
       },
       "operator": {
-        "color": "#95B5D3"
+        "color": "#D7DFD9"
       },
       "punctuation": {
         "color": "#D7DFD9"
@@ -133,7 +133,7 @@
         "color": "#D7DFD9"
       },
       "name_tag": {
-        "color": "#95B5D3"
+        "color": "#ACC8B7"
       },
       "name_attribute": {
         "color": "#D7DFD9"

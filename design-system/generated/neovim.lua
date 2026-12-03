@@ -104,46 +104,51 @@ return {
 ["fg"] = "#8CC5CC",
 },
 ["Statement"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Conditional"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Repeat"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Label"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Operator"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#D7DFD9",
 },
 ["Keyword"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
+},
+["DotfilesSyntaxExit"] = {
+["fg"] = "#DDA783",
+["bold"] = false,
+["italic"] = false,
 },
 ["Exception"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["PreProc"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Include"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Define"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Macro"] = {
 ["fg"] = "#8CC5CC",
 },
 ["PreCondit"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Type"] = {
 ["fg"] = "#B7BDE3",
 },
 ["StorageClass"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Structure"] = {
 ["fg"] = "#B7BDE3",
@@ -605,6 +610,9 @@ return {
 },
 ["@keyword.return"] = {
 ["link"] = "Keyword",
+},
+["@keyword.exit"] = {
+["link"] = "DotfilesSyntaxExit",
 },
 ["@keyword.import"] = {
 ["link"] = "Include",
@@ -1320,7 +1328,8 @@ return {
 ["status.idle"] = "#A3B1A7",
 ["status.off"] = "#909F95",
 ["syntax.comment"] = "#9CAB9F",
-["syntax.keyword"] = "#95B5D3",
+["syntax.keyword"] = "#ACC8B7",
+["syntax.exit"] = "#DDA783",
 ["syntax.function"] = "#8CC5CC",
 ["syntax.string"] = "#B7CB91",
 ["syntax.type"] = "#B7BDE3",
@@ -1329,7 +1338,7 @@ return {
 ["syntax.boolean.false"] = "#C4B2D9",
 ["syntax.null"] = "#D89DAE",
 ["syntax.constant"] = "#D7DFD9",
-["syntax.operator"] = "#95B5D3",
+["syntax.operator"] = "#D7DFD9",
 ["syntax.special"] = "#E8C88B",
 ["syntax.variable"] = "#D7DFD9",
 ["syntax.member"] = "#8FB9A8",

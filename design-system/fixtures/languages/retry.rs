@@ -16,5 +16,5 @@ fn should_retry(outcome: &Outcome<'_>) -> bool {
         Outcome::Retry(_) => true,
         Outcome::Stop(_) => false,
     };
-    retry
+    return retry;
 }

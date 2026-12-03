@@ -1,5 +1,8 @@
 ; extends
 
+("return" @keyword.exit
+  (#set! priority 130))
+
 ((boolean_literal) @boolean.true
   (#eq? @boolean.true "true"))
 
