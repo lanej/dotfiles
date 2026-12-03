@@ -61,6 +61,10 @@ infoBg = "@surface.raised"
 
 [vars]
 syntaxNull = "@syntax.null"
+# Studio's native adapter separates passive strokes from embedded border labels.
+framePassiveBorder = "@border.passive"
+frameIdleBorder = "@frame.idle.border"
+frameBorderText = "@frame.border.text"
 syntaxExit = "@syntax.exit"
 syntaxBooleanTrue = "@syntax.boolean.true"
 syntaxBooleanFalse = "@syntax.boolean.false"

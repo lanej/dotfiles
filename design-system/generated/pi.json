@@ -61,6 +61,9 @@
   },
   "vars": {
     "syntaxNull": "#D89DAE",
+    "framePassiveBorder": "#3C4D44",
+    "frameIdleBorder": "#3C4D44",
+    "frameBorderText": "#909F95",
     "syntaxExit": "#DDA783",
     "syntaxBooleanTrue": "#95B5D3",
     "syntaxBooleanFalse": "#C4B2D9",

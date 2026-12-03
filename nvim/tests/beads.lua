@@ -135,12 +135,13 @@ vim.cmd.colorscheme("default")
 assert(vim.api.nvim_get_hl(0, { name = "BeadsBlocked", link = false }).fg, "Colorscheme reload removed Beads colors")
 vim.cmd.colorscheme("dotfiles")
 
--- Exercise real Nui guide spans, including a selected row with shortened ancestry.
+-- Exercise a shared horizontal viewport, including selected connectors and clipped ancestry.
 do
 	local ui = require("beads.ui")
 	local guide_buf = vim.api.nvim_create_buf(false, true)
 	local guide_win = vim.api.nvim_open_win(guide_buf, true, { split = "below", height = 12 })
 	ui.window(guide_win)
+	vim.api.nvim_win_set_width(guide_win, 42)
 	local project = {
 		name = "Guide review",
 		tree_buf = guide_buf,
@@ -162,10 +163,30 @@ do
 			end
 		end
 	end
+	project.graph.items[1].title = "123456789界é tail"
 	project.selection = "guide-10"
 	ui.render(project)
 	ui.select(project, guide_win)
-	local _, selected_row = project.widget:get_node("task:guide-10")
+	local selected_node, selected_row = project.widget:get_node("task:guide-10")
+	assert(vim.fn.strdisplaywidth(selected_node.guides) == 27, "The model discarded ancestor columns")
+	local function rendered(id)
+		local _, row = project.widget:get_node("task:" .. id)
+		return vim.api.nvim_buf_get_lines(guide_buf, row - 1, row, false)[1]
+	end
+	local function branch_column(id)
+		local text = rendered(id)
+		local byte = assert(text:find("├", 1, true) or text:find("└", 1, true), "Visible branch is missing")
+		return vim.fn.strdisplaywidth(text:sub(1, byte - 1))
+	end
+	for depth = 8, 10 do
+		local parent = branch_column("guide-" .. depth)
+		local child = rendered("guide-" .. (depth + 1))
+		assert(branch_column("guide-" .. (depth + 1)) == parent + 3, "A deeper branch changed column phase")
+		assert(vim.fn.strcharpart(child, parent, 1) == "│", "A child rail no longer meets its parent branch")
+	end
+	assert(branch_column("guide-sibling-10") == branch_column("guide-10"), "Sibling branches lost alignment")
+	assert(rendered("guide-0") == "  …  é tail", "Left clipping reanchored a shallow row or split a wide character")
+	assert(rendered("guide-10"):find("A level 10", 1, true), "The selected title is not readable")
 	local rail_span, structural = nil, ""
 	local function span_text(span)
 		return vim.api.nvim_buf_get_text(guide_buf, span[2], span[3], span[2], span[4].end_col, {})[1]
@@ -186,18 +207,20 @@ do
 				rail_span = span
 				local text = span_text(span)
 				assert(
-					text:find("│", 1, true) and text:gsub("│", ""):match("^ *$"),
-					"Rail span contains a broken Unicode glyph or meaningful structure"
+					text:find("│", 1, true)
+						and text:sub(-#"├─ ") == "├─ "
+						and text:gsub("│", ""):gsub("├─", ""):match("^ *$"),
+					"Connector span lost its branch or contains a broken Unicode glyph"
 				)
-				assert(vim.fn.strdisplaywidth(text) <= 18, "Shortened ancestry exceeds its guide width")
+				assert(vim.fn.strdisplaywidth(text) <= 18, "The gutter left no useful title width")
 			elseif span[4].hl_group == "BeadsGuide" then
 				structural = structural .. span_text(span)
 			end
 		end
 	end
 	assert(
-		rail_span and structural:find("…", 1, true) and structural:find("├─", 1, true),
-		"Truncation and branch markers lost their structural highlight"
+		rail_span and structural:find("…", 1, true) and not structural:find("├─", 1, true),
+		"Truncation lost its structural highlight or the branch kept a separate tone"
 	)
 	assert(
 		structural:find(require("dotfiles-theme").tokens()["symbol.ui.collapse"], 1, true),
@@ -230,27 +253,52 @@ do
 	local active = assert(selected_rail(), "Selected row did not adjust rail contrast")
 	assert(
 		active[2] == rail_span[2] and active[3] == rail_span[3] and active[4].end_col == rail_span[4].end_col,
-		"Selected rail style leaked into branch or disclosure markers"
+		"Selected connector style does not match the gutter boundaries"
 	)
 	assert(
 		vim.api.nvim_get_hl(0, { name = "BeadsRailSelected", link = false }).fg
 			== tonumber(colors["annotation.guide.selected"]:sub(2), 16)
 	)
+	-- The first inspection enables highlight-state tracking; redraw before reading a row.
+	vim.api.nvim__inspect_cell(1, 0, 0)
 	vim.cmd("redraw!")
 	local position = vim.fn.screenpos(guide_win, selected_row, rail_span[3] + 1)
-	local cell = vim.api.nvim__inspect_cell(1, position.row - 1, position.col - 1)
-	assert(cell[1] == "│", "Selected rail is not visible in the native grid")
-	assert(
-		cell[2].foreground == tonumber(colors["annotation.guide.selected"]:sub(2), 16)
-			and cell[2].background == tonumber(colors["selection.bg"]:sub(2), 16),
-		"Selected rail renders below its required contrast on the selected row"
-	)
+	for index, glyph in ipairs(vim.fn.split(span_text(rail_span), "\\zs")) do
+		if glyph ~= " " then
+			local cell = vim.api.nvim__inspect_cell(1, position.row - 1, position.col + index - 2)
+			assert(cell[1] == glyph, "Selected connector is not visible in the native grid")
+			assert(
+				cell[2].foreground == tonumber(colors["annotation.guide.selected"]:sub(2), 16)
+					and cell[2].background == tonumber(colors["selection.bg"]:sub(2), 16),
+				string.format(
+					"Selected %s connector at column %d has fg #%06X/bg #%06X; expected %s/%s",
+					glyph,
+					index,
+					cell[2].foreground or 0,
+					cell[2].background or 0,
+					colors["annotation.guide.selected"],
+					colors["selection.bg"]
+				)
+			)
+		end
+	end
 	vim.cmd.colorscheme("dotfiles")
 	assert(selected_rail(), "Colorscheme reload lost selected rail contrast")
+	project.settings.attention = function(task)
+		return task.id == "guide-10" and "Reconcile the task before closing" or nil
+	end
+	ui.render(project)
+	ui.select(project, guide_win)
+	assert(rendered("guide-10"):find("A level 10", 1, true), "An attention badge hid the selected title")
+	assert(
+		rendered("guide-10"):find(require("dotfiles-theme").tokens()["symbol.diagnostic.warning"], 1, true),
+		"Keeping the title visible removed the attention indicator"
+	)
 	local _, root_row = project.widget:get_node("task:guide-0")
 	vim.api.nvim_win_set_cursor(guide_win, { root_row, 0 })
 	ui.select(project, guide_win)
 	assert(not selected_rail(), "Moving selection retained the previous row's rail overlay")
+	assert(rendered("guide-0"):find("123456789界é tail", 1, true), "Selecting a clipped parent did not reveal it")
 	vim.api.nvim_win_close(guide_win, true)
 	vim.api.nvim_buf_delete(guide_buf, { force = true })
 	vim.api.nvim_set_current_win(tree_win)

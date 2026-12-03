@@ -12,15 +12,15 @@ fg = "@text"
 bg = "@surface.raised"
 
 [FloatBorder]
-fg = "@border"
+fg = "@border.passive"
 bg = "default"
 
 [WinSeparator]
-fg = "@border"
+fg = "@border.passive"
 bg = "default"
 
 [VertSplit]
-fg = "@border"
+fg = "@border.passive"
 bg = "default"
 
 [FloatTitle]
