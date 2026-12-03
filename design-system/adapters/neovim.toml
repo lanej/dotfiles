@@ -285,7 +285,7 @@ fg = "@accent"
 fg = "@border"
 
 [Whitespace]
-fg = "@border"
+fg = "@annotation.whitespace"
 
 [EndOfBuffer]
 fg = "@border"
