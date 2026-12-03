@@ -30,7 +30,7 @@ The [directory and worktree picker](docs/directory-picker.md) adds ranked paths,
 | --- | --- |
 | **Navigate projects** | `Ctrl-B` / `zz` searches directory history; `Alt-W` / `zw` searches worktrees, with README and Git previews. [Picker guide →](docs/directory-picker.md) |
 | **Manage terminal sessions** | Zellij and tmux share a `Ctrl-f` prefix. Zellij adds attention triage, a command palette, a shared popup, and status for local and SSH sessions. [Terminal workflows →](docs/terminal-workflows.mdx) |
-| **Edit and review code** | Lua-based Neovim configuration, language tooling, and a GitHub PR review queue with local review worktrees. [Review workflow →](docs/neovim-pr-reviews.md) |
+| **Edit and review code** | Lua-based Neovim configuration, language tooling, [Mermaid diagrams](docs/neovim-mermaid.md), and a GitHub PR review queue with local review worktrees. [Review workflow →](docs/neovim-pr-reviews.md) |
 | **Work with agents** | Studio connects specification, agent execution, isolated worktrees, Neovim editing, and GitHub delivery. [The Studio toolchain →](docs/studio-toolchain.mdx) · [Agent configuration →](docs/agent-configuration.md) · [Studio setup →](docs/pi.md#install) |
 | **Keep tools visually consistent** | Shared colors and styling across the editor, terminal, multiplexers, pickers, process monitors, diffs, and Markdown. [Design system →](docs/design-system.mdx) |
 | **Configure each machine** | Reusable tool sets, private overrides, pinned tool recipes, and an inspectable installation plan. [How it fits together →](docs/architecture.mdx) |
@@ -80,7 +80,7 @@ make
 | `development` | Language runtimes, Rust maintenance, and development caches. |
 | `ai` | Claude, Codex, the worktree manager, and agent status. |
 
-For example, add Mermaid tooling to your selected sets:
+Mermaid rendering is included in `editor`. To add it without the editor bundle:
 
 ```toml
 [tools]
