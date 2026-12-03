@@ -51,6 +51,9 @@ match = "$dusty_rose"
 "statusline.model.bg" = "$statusline_model"
 "tool.output.bg" = "$tool_output"
 "annotation.inlay" = "$inlay"
+# Optional whitespace guides target 2:1, with a 1.5–2.5:1 advisory review band.
+# Review on editor/cursor-line backgrounds; see docs/design-system/sage.mdx.
+"annotation.whitespace" = { mix = ["@surface", "@border"], amount = 0.5 }
 "status.success" = "$success"
 "status.warning" = "$amber"
 "status.error" = "$rose"
