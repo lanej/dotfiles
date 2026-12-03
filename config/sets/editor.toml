@@ -1,6 +1,7 @@
 [tools]
 neovim = true
 imagemagick = true
+mermaid = true
 stylua = true
 luacheck = true
 shfmt = true
