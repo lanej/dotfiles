@@ -109,6 +109,10 @@ focus = "$lavender"
 "selection.content.success" = "@selection.solid.fg"
 "selection.content.number" = "@selection.solid.fg"
 
+"markup.link" = "$blue"
+"markup.strong" = "$dusty_rose"
+"markup.quote" = "$comment"
+
 [presentation]
 "symbol.diagnostic.info" = ""
 "symbol.diagnostic.hint" = ""

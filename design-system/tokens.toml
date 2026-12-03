@@ -95,6 +95,14 @@ prompt = "@accent"
 "selection.content.success" = "@status.success"
 "selection.content.number" = "@syntax.number"
 
+# Prose roles are independent of application chrome and code syntax.
+"markup.heading" = "@heading"
+"markup.link" = "@link"
+"markup.strong" = "@text"
+"markup.code" = "@syntax.string"
+"markup.list" = "@syntax.special"
+"markup.quote" = "@text.muted"
+
 [presentation]
 "symbol.workspace.empty" = { type = "string", value = "○", ascii = "o" }
 "symbol.workspace.occupied" = { type = "string", value = "◉", ascii = "*" }
