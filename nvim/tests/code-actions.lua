@@ -146,9 +146,11 @@ local function open(columns, lines, entrypoint)
 	unchanged()
 end
 local function close(keys)
+	local win = window()
+	local main, preview_win = win.fzf_winid, win.preview_winid
 	send(keys)
 	wait(function()
-		return window() == nil
+		return not vim.api.nvim_win_is_valid(main) and (not preview_win or not vim.api.nvim_win_is_valid(preview_win))
 	end, "Code-action picker did not close")
 end
 local function workflow()
