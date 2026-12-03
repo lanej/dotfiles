@@ -664,28 +664,148 @@ return {
 ["link"] = "Delimiter",
 },
 ["@markup.heading"] = {
-["link"] = "Title",
+["fg"] = "#ACC8B7",
+["bold"] = true,
 },
 ["@markup.raw"] = {
-["link"] = "String",
+["fg"] = "#B7CB91",
 },
 ["@markup.link"] = {
-["link"] = "Underlined",
+["fg"] = "#95B5D3",
+["underline"] = true,
 },
 ["@markup.link.url"] = {
-["link"] = "Underlined",
+["link"] = "@markup.link",
 },
 ["@markup.list"] = {
-["link"] = "Special",
+["fg"] = "#E8C88B",
 },
 ["@markup.strong"] = {
-["link"] = "Bold",
+["fg"] = "#D89DAE",
+["bold"] = true,
 },
 ["@markup.italic"] = {
 ["link"] = "Italic",
 },
 ["@markup.strikethrough"] = {
 ["link"] = "Strikethrough",
+},
+["@markup.link.label"] = {
+["link"] = "@markup.link",
+},
+["@markup.raw.block"] = {
+["link"] = "Normal",
+},
+["@markup.quote"] = {
+["fg"] = "#9CAB9F",
+},
+["@markup.heading.1.markdown"] = {
+["link"] = "@markup.heading",
+},
+["@markup.heading.2.markdown"] = {
+["link"] = "@markup.heading",
+},
+["@markup.heading.3.markdown"] = {
+["link"] = "@markup.heading",
+},
+["@markup.heading.4.markdown"] = {
+["link"] = "@markup.heading",
+},
+["@markup.heading.5.markdown"] = {
+["link"] = "@markup.heading",
+},
+["@markup.heading.6.markdown"] = {
+["link"] = "@markup.heading",
+},
+["@markup.strong.markdown_inline"] = {
+["link"] = "@markup.strong",
+},
+["@markup.link.label.markdown_inline"] = {
+["link"] = "@markup.link",
+},
+["@markup.link.url.markdown_inline"] = {
+["link"] = "@markup.link",
+},
+["@markup.raw.markdown_inline"] = {
+["link"] = "@markup.raw",
+},
+["@markup.quote.markdown"] = {
+["link"] = "@markup.quote",
+},
+["@markup.list.markdown"] = {
+["link"] = "@markup.list",
+},
+["markdownH1"] = {
+["link"] = "@markup.heading",
+},
+["markdownH2"] = {
+["link"] = "@markup.heading",
+},
+["markdownH3"] = {
+["link"] = "@markup.heading",
+},
+["markdownH4"] = {
+["link"] = "@markup.heading",
+},
+["markdownH5"] = {
+["link"] = "@markup.heading",
+},
+["markdownH6"] = {
+["link"] = "@markup.heading",
+},
+["markdownBold"] = {
+["link"] = "@markup.strong",
+},
+["markdownBoldItalic"] = {
+["fg"] = "#D89DAE",
+["bold"] = true,
+["italic"] = true,
+},
+["markdownCode"] = {
+["link"] = "@markup.raw",
+},
+["markdownCodeBlock"] = {
+["link"] = "Normal",
+},
+["markdownLinkText"] = {
+["link"] = "@markup.link",
+},
+["markdownUrl"] = {
+["link"] = "@markup.link.url",
+},
+["markdownListMarker"] = {
+["link"] = "@markup.list",
+},
+["markdownOrderedListMarker"] = {
+["link"] = "@markup.list",
+},
+["markdownBlockquote"] = {
+["link"] = "@markup.quote",
+},
+["MarkviewHyperlink"] = {
+["link"] = "@markup.link",
+},
+["MarkviewImage"] = {
+["link"] = "@markup.link",
+},
+["MarkviewEmail"] = {
+["link"] = "@markup.link",
+},
+["MarkviewInlineCode"] = {
+["fg"] = "#B7CB91",
+["bg"] = "#26352D",
+},
+["MarkviewListItemMinus"] = {
+["link"] = "@markup.list",
+},
+["MarkviewListItemPlus"] = {
+["link"] = "@markup.list",
+},
+["MarkviewListItemStar"] = {
+["link"] = "@markup.list",
+},
+["MarkviewBlockQuoteDefault"] = {
+["link"] = "@markup.quote",
 },
 ["@error"] = {
 ["link"] = "Error",
@@ -955,37 +1075,37 @@ return {
 ["link"] = "Title",
 },
 ["RenderMarkdownH1"] = {
-["link"] = "Title",
+["link"] = "@markup.heading",
 },
 ["RenderMarkdownH2"] = {
-["link"] = "Title",
+["link"] = "@markup.heading",
 },
 ["RenderMarkdownH3"] = {
-["link"] = "Title",
+["link"] = "@markup.heading",
 },
 ["RenderMarkdownH4"] = {
-["link"] = "Title",
+["link"] = "@markup.heading",
 },
 ["RenderMarkdownH5"] = {
-["link"] = "Title",
+["link"] = "@markup.heading",
 },
 ["RenderMarkdownH6"] = {
-["link"] = "Title",
+["link"] = "@markup.heading",
 },
 ["RenderMarkdownCode"] = {
 ["link"] = "NormalFloat",
 },
 ["RenderMarkdownCodeInline"] = {
-["link"] = "String",
+["link"] = "@markup.raw",
 },
 ["RenderMarkdownBullet"] = {
-["link"] = "Special",
+["link"] = "@markup.list",
 },
 ["RenderMarkdownLink"] = {
-["link"] = "Underlined",
+["link"] = "@markup.link",
 },
 ["RenderMarkdownQuote"] = {
-["link"] = "Comment",
+["link"] = "@markup.quote",
 },
 ["TroubleNormal"] = {
 ["link"] = "NormalFloat",

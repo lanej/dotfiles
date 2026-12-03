@@ -6,6 +6,7 @@ color = "@text"
 indent = 2
 
 [block_quote]
+color = "@markup.quote"
 indent = 1
 indent_token = "│ "
 
@@ -16,14 +17,14 @@ level_indent = 2
 
 [heading]
 block_suffix = "\n"
-color = "@heading"
+color = "@markup.heading"
 bold = { token = "emphasis.heading" }
 
 [h1]
 prefix = " "
 suffix = " "
 color = "@text.inverse"
-background_color = "@heading"
+background_color = "@markup.heading"
 bold = { token = "emphasis.heading" }
 
 [h2]
@@ -40,7 +41,7 @@ prefix = "##### "
 
 [h6]
 prefix = "###### "
-color = "@heading"
+color = "@markup.heading"
 bold = false
 
 [text]
@@ -53,6 +54,7 @@ italic = true
 
 [strong]
 bold = true
+color = "@markup.strong"
 
 [hr]
 color = "@syntax.comment"
@@ -69,27 +71,27 @@ ticked = "[✓] "
 unticked = "[ ] "
 
 [link]
-color = "@link"
+color = "@markup.link"
 underline = true
 # Drop OSC 8 destinations from the display. Glamour also uses this style for bare autolinks.
 format = '{{if not (and (ge (len .text) 4) (eq (slice .text 0 4) "\x1b]8;"))}}{{.text}}{{end}}'
 
 [link_text]
-color = "@link"
+color = "@markup.link"
 bold = true
 
 [image]
-color = "@link"
+color = "@markup.link"
 underline = true
 
 [image_text]
-color = "@link"
+color = "@markup.link"
 format = "Image: {{.text}} →"
 
 [code]
 prefix = { token = "space.inline", as = "spaces" }
 suffix = { token = "space.inline", as = "spaces" }
-color = "@syntax.string"
+color = "@markup.code"
 background_color = "@surface.selected"
 
 [code_block]

@@ -6,6 +6,7 @@
     "indent": 2
   },
   "block_quote": {
+    "color": "#9CAB9F",
     "indent": 1,
     "indent_token": "│ "
   },
@@ -50,7 +51,8 @@
     "italic": true
   },
   "strong": {
-    "bold": true
+    "bold": true,
+    "color": "#D89DAE"
   },
   "hr": {
     "color": "#9CAB9F",
@@ -67,20 +69,20 @@
     "unticked": "[ ] "
   },
   "link": {
-    "color": "#ACC8B7",
+    "color": "#95B5D3",
     "underline": true,
     "format": "{{if not (and (ge (len .text) 4) (eq (slice .text 0 4) \"\\x1b]8;\"))}}{{.text}}{{end}}"
   },
   "link_text": {
-    "color": "#ACC8B7",
+    "color": "#95B5D3",
     "bold": true
   },
   "image": {
-    "color": "#ACC8B7",
+    "color": "#95B5D3",
     "underline": true
   },
   "image_text": {
-    "color": "#ACC8B7",
+    "color": "#95B5D3",
     "format": "Image: {{.text}} →"
   },
   "code": {
