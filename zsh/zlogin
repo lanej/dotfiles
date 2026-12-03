@@ -16,7 +16,8 @@ if command -v fzf >/dev/null; then
 	export FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --color=${DOTFILES_FZF_COLOR:-dark}"
 
 	unset FZF_CTRL_R_OPTS
-	export FZF_CTRL_R_OPTS=$FZF_DEFAULT_OPTS"
+	# Widgets inherit live defaults; copying them retains stale theme overrides.
+	export FZF_CTRL_R_OPTS="
 	--reverse
 	--preview-window right:60%:border-left:wrap:hidden
 	--bind 'ctrl-/:toggle-preview'
@@ -29,7 +30,7 @@ if command -v fzf >/dev/null; then
 
 	if command -v eza >/dev/null; then
 		unset FZF_ALT_C_OPTS
-		export FZF_ALT_C_OPTS=$FZF_DEFAULT_OPTS"
+		export FZF_ALT_C_OPTS="
 	  --reverse
 	  --preview '\"\$HOME/.files/bin/fzf-path-preview\" {}'
 	  --preview-window right:60%:border-left:wrap"
@@ -45,7 +46,7 @@ if command -v fzf >/dev/null; then
 
 	if command -v lumis >/dev/null || command -v bat >/dev/null; then
 		unset FZF_CTRL_T_OPTS
-		export FZF_CTRL_T_OPTS=$FZF_DEFAULT_OPTS"
+		export FZF_CTRL_T_OPTS="
 		--preview='dotfiles-view --plain --color=always --paging=never -- {}'
 		--preview-window right:60%:border-left:wrap"
 	fi

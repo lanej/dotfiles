@@ -157,6 +157,7 @@ if command -v fzf >/dev/null 2>&1 && command -v fd >/dev/null 2>&1 && \
 			FZF_DEFAULT_OPTS=$(__fzf_defaults "--reverse --scheme=path +m" "${FZF_ALT_C_OPTS-}") \
 			FZF_DEFAULT_OPTS_FILE='' \
 			fzf \
+				--color="${DOTFILES_FZF_COLOR:-dark}" \
 				--prompt="$DOTFILES_DIRECTORY_SYMBOL > " \
 				--preview '"$HOME/.files/bin/fzf-path-preview" {}' \
 				--preview-window="$preview_window" \
@@ -250,23 +251,17 @@ if command -v fzf >/dev/null 2>&1 && command -v fd >/dev/null 2>&1 && \
 		# Use fzf with toggle binding that switches back and forth
 		result=$(
 			FZF_DEFAULT_COMMAND="$cmd_normal" \
-			FZF_DEFAULT_OPTS="
-				--height=${FZF_TMUX_HEIGHT:-40%}
-				--min-height=20+
-				--bind=ctrl-z:ignore
-				--reverse
-				--color=${DOTFILES_FZF_COLOR:-dark}
-				--scheme=path
+			FZF_DEFAULT_OPTS=$(__fzf_defaults "--reverse --scheme=path" "
 				${FZF_CTRL_T_OPTS-}
 				--smart-case
 				--tiebreak=index
 				-m
-				--prompt="$DOTFILES_SEARCH_SYMBOL > "
+				--prompt='$DOTFILES_SEARCH_SYMBOL > '
 				--preview-window='$preview_window'
 				--bind=${(qqq)toggle_binding}
-			" \
+			") \
 			FZF_DEFAULT_OPTS_FILE='' \
-			fzf < /dev/tty | while read -r item; do
+			fzf --color="${DOTFILES_FZF_COLOR:-dark}" < /dev/tty | while read -r item; do
 				echo -n -E "${(q)item} "
 			done
 		)
