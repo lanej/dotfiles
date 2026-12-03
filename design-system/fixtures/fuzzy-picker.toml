@@ -1,0 +1,38 @@
+# Every native picker receives these exact candidates, query and terminal size.
+# The quoted command also exercises fzf-lua's command-history syntax renderer.
+heading = "Fuzzy matches"
+query = "git"
+empty_query = "zzzz-no-results-490"
+columns = 112
+lines = 25
+duration = "12ms"
+
+[[candidates]]
+command = "echo 'git status --short'"
+anchor = "echo 'git status --short'"
+atuin_unselected_role = "syntax.string"
+exit = 0
+
+[[candidates]]
+command = "git diff --stat"
+anchor = "git diff --stat"
+atuin_unselected_role = "syntax.function"
+exit = 0
+
+[[candidates]]
+command = "printf 'λ界' && git log --oneline"
+anchor = "printf 'λ界' && git log --oneline"
+atuin_unselected_role = "syntax.function"
+exit = 0
+
+[[candidates]]
+command = "git show --format=fuller --stat -- docs/design-system/native-terminal-pickers/selected-and-unselected-matches/long-command-with-a-visible-prefix-and-content-beyond-the-terminal-width.md"
+anchor = "git show --format=fuller"
+atuin_unselected_role = "syntax.function"
+exit = 0
+
+[[candidates]]
+command = "git push origin HEAD"
+anchor = "git push origin HEAD"
+atuin_unselected_role = "syntax.function"
+exit = 1

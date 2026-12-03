@@ -7,6 +7,10 @@ require("fzf-lua").setup({
 	-- NOTE: Forcing fzf instead of sk to avoid NVIM_LISTEN_ADDRESS issue (ibhagwan/fzf-lua#1812)
 	fzf_bin = "fzf",
 	fzf_colors = true,
+	-- These providers otherwise replace the shared match color with inverse text.
+	highlights = { fzf_colors = true },
+	command_history = { fzf_colors = true },
+	search_history = { fzf_colors = true },
 	files = {
 		cmd = "fd --type f --follow --hidden --exclude .git",
 		file_icons = true,
@@ -34,6 +38,8 @@ require("fzf-lua").setup({
 	},
 	winopts = {
 		border = "single",
+		-- Result syntax overlays hide fuzzy match colors; previews retain syntax.
+		treesitter = { enabled = false },
 		preview = {
 			layout = "flex",
 			-- WHY: Keep search results full-width until both panes have room.

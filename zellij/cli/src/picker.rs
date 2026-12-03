@@ -232,7 +232,6 @@ fn choose(rows: Vec<String>, heading: &str, preview: Option<&str>) -> Result<Opt
         "--delimiter=\t".into(),
         "--with-nth=2..".into(),
         format!("--header={heading}"),
-        fzf_theme()?,
     ];
     if let Some(preview) = preview {
         args.push(format!(

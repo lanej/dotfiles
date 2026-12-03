@@ -22,8 +22,10 @@ THEME = {
         "text": "#D7DFD9", "text.strong": "#EEF1EE", "text.inverse": "#0D1513",
         "text.muted": "#A3B1A7", "accent": "#ACC8B7", "focus": "#C4B2D9",
         "status.info": "#8CC5CC", "status.error": "#F18C96",
-        "status.attention": "#DDA783",
+        "status.attention": "#DDA783", "status.warning": "#E8C88B",
+        "match": "#D89DAE", "selection.bg": "#26352D", "selection.fg": "#EEF1EE",
         "syntax.member": "#8FB9A8", "syntax.string": "#B7CB91",
+        "syntax.function": "#8CC5CC",
         "syntax.variable": "#D7DFD9", "syntax.type": "#B7BDE3",
         "syntax.number": "#C4B2D9", "syntax.operator": "#95B5D3", "syntax.special": "#E8C88B",
         "syntax.keyword": "#95B5D3",
@@ -71,7 +73,79 @@ def failures(audit):
     return {c["id"] for c in audit["checks"] if not c["passed"]}
 
 
+def fuzzy_grid(theme, *, atuin=False):
+    fixture = tomllib.loads((review.ROOT / "design-system/fixtures/fuzzy-picker.toml").read_text())
+    roles = theme["roles"]
+    rows = [row("Search > " + fixture["query"], width=fixture["columns"])]
+    for index, entry in enumerate(fixture["candidates"]):
+        selected = index == 0
+        fill = roles["selection.bg"] if selected and not atuin else roles["surface"]
+        cells = row("  12ms " + entry["command"], roles["text"], fill, fixture["columns"])[:fixture["columns"]]
+        # A wide glyph occupies an empty continuation cell in a real PTY grid.
+        wide = next((i for i, cell in enumerate(cells) if cell["data"] == "界"), None)
+        if wide is not None:
+            cells.insert(wide + 1, {**cells[wide], "data": ""})
+            cells = cells[:fixture["columns"]]
+        if atuin:
+            paint(cells, entry["anchor"], roles["status.error"] if selected else roles["text"], fill)
+            paint(cells, "12ms", roles["status.error" if entry["exit"] else "status.info"], fill)
+            fg = roles["status.warning" if selected else entry["atuin_unselected_role"]]
+        else:
+            fg = roles["match"]
+        paint(cells, fixture["query"], fg, fill)
+        if atuin:
+            start, end = review.span(cells, fixture["query"])
+            for cell in cells[start:end]:
+                cell["bold"] = True
+        rows.append(cells)
+    rows.extend(row("", width=fixture["columns"]) for _ in range(fixture["lines"] - len(rows)))
+    return rows
+
+
 class NativeReviewContractTests(unittest.TestCase):
+    def test_fuzzy_roles_reject_selected_and_unselected_regressions_for_both_presets(self):
+        for preset in ("sage", "nord"):
+            theme = copy.deepcopy(THEME)
+            theme["theme"] = preset
+            if preset == "nord":
+                theme["roles"].update(match="#88C0D0", **{"selection.bg": "#434C5E"})
+            rows = fuzzy_grid(theme)
+            def audit(grid):
+                return review.audit_capture("fuzzy-fzf", grid, theme, POLICY)
+            with self.subTest(preset=preset):
+                self.assertEqual(audit(rows)["status"], "pass")
+                for index in (1, 2, 3):  # Selected, ordinary, and after a wide glyph.
+                    damaged = copy.deepcopy(rows)
+                    start, end = review.span(damaged[index], "git")
+                    for cell in damaged[index][start:end]:
+                        cell["fg"] = theme["roles"]["status.error"].lstrip("#")
+                    self.assertTrue(any(name.startswith("fuzzy.match.") for name in failures(audit(damaged))))
+                unqueried = copy.deepcopy(rows)
+                unqueried[0] = row("Search > ", width=len(rows[0]))
+                self.assertIn("fuzzy.query", failures(audit(unqueried)))
+
+    def test_fuzzy_empty_result_rejects_stale_candidates(self):
+        fixture = tomllib.loads((review.ROOT / "design-system/fixtures/fuzzy-picker.toml").read_text())
+        rows = [row("Search > " + fixture["empty_query"], width=fixture["columns"])]
+        rows.extend(row("", width=fixture["columns"]) for _ in range(fixture["lines"] - 1))
+        self.assertEqual(review.audit_capture("fuzzy-fzf-empty", rows, THEME, POLICY)["status"], "pass")
+        rows[2] = row(fixture["candidates"][1]["command"], width=fixture["columns"])
+        self.assertIn("fuzzy.empty", failures(review.audit_capture("fuzzy-fzf-empty", rows, THEME, POLICY)))
+
+    def test_atuin_exception_preserves_match_weight_and_failure_status(self):
+        rows = fuzzy_grid(THEME, atuin=True)
+        def audit(grid):
+            return review.audit_capture("fuzzy-atuin", grid, THEME, POLICY)
+        self.assertEqual(audit(rows)["status"], "pass")
+        damaged = copy.deepcopy(rows)
+        start, end = review.span(damaged[2], "git")
+        for cell in damaged[2][start:end]:
+            cell["bold"] = False
+        self.assertTrue(any(name.startswith("fuzzy.native-match.") for name in failures(audit(damaged))))
+        damaged = copy.deepcopy(rows)
+        paint(damaged[5], "12ms", THEME["roles"]["match"], THEME["roles"]["surface"])
+        self.assertTrue(any(name.startswith("fuzzy.native-status.") for name in failures(audit(damaged))))
+
     def test_dense_selection_rejects_both_excessive_and_invisible_fill(self):
         self.assertEqual(report("bottom", bottom())["status"], "pass")
         for fg, bg in (("#0D1513", "#ACC8B7"), ("#EEF1EE", "#26352D")):

@@ -71,6 +71,75 @@ def compact_grid(rows):
     return result
 
 
+def trim_capture(surface):
+    return surface not in ("zellij", "bottom", "tmux") and not surface.startswith("fuzzy-")
+
+
+def fuzzy_matches(rules, rows, theme, check):
+    """Compare visible semantic roles, independently of each tool's adapter."""
+    fixture = tomllib.loads((ROOT / "design-system/fixtures/fuzzy-picker.toml").read_text())
+    lines = ["".join(cell["data"] for cell in row) for row in rows]
+    roles = theme["roles"]
+    empty = rules["fuzzy"] == "empty"
+    query = fixture["empty_query" if empty else "query"]
+    anchors = [entry["anchor"] for entry in fixture["candidates"]]
+    check("fuzzy.geometry", (len(rows), len(rows[0])) == (fixture["lines"], fixture["columns"]),
+          [fixture["lines"], fixture["columns"]], [len(rows), len(rows[0])])
+    query_lines = [line for line in lines if not any(anchor in line for anchor in anchors)]
+    check("fuzzy.query", any(query in line for line in query_lines), query, query_lines)
+    check("fuzzy.unicode", not any("\ufffd" in line for line in lines), "no replacement characters", lines)
+    if empty:
+        visible = [item["anchor"] for item in fixture["candidates"]
+                   if any(item["anchor"] in line for line in lines)]
+        check("fuzzy.empty", not visible, "no candidate rows for a nonmatching query", visible)
+        return
+
+    selected, ordinary = [], []
+    exception = rules.get("match_exception") == "atuin-18.21"
+    for entry in fixture["candidates"]:
+        anchor = entry["anchor"]
+        locations = [y for y, line in enumerate(lines) if anchor in line]
+        check("fuzzy.candidate." + anchor, len(locations) == 1, "one visible candidate", locations)
+        if len(locations) != 1:
+            continue
+        y = locations[0]
+        bounds = span(rows[y], query, lines[y].find(anchor))
+        if bounds is None:
+            check("fuzzy.span." + anchor, False, "visible query in candidate", lines[y])
+            continue
+        matched = rows[y][bounds[0]:bounds[1]]
+        ink = [effective_ink(theme, cell) for cell in matched]
+        if exception:
+            # Atuin 18.21 uses warning ink on the current match; ordinary
+            # matches retain syntax ink and gain bold. Its palette has no
+            # dedicated match role. Keep this limitation explicit and tested.
+            current = any(fg == roles["status.warning"] for fg, _ in ink)
+            role = "status.warning" if current else entry["atuin_unselected_role"]
+            correct = all(fg == roles[role] and cell["bold"] for cell, (fg, _) in zip(matched, ink))
+            check("fuzzy.native-match." + anchor, correct,
+                  {"fg": roles[role], "bold": True, "exception": "atuin-18.21"},
+                  [{"fg": fg, "bold": cell["bold"]} for cell, (fg, _) in zip(matched, ink)])
+            duration = span(rows[y], fixture["duration"])
+            status_role = "status.error" if entry["exit"] else "status.info"
+            status_ink = [effective_ink(theme, cell)[0] for cell in rows[y][duration[0]:duration[1]]] if duration else []
+            check("fuzzy.native-status." + anchor, bool(status_ink) and set(status_ink) == {roles[status_role]},
+                  {"duration": fixture["duration"], "fg": roles[status_role]}, sorted(set(status_ink)))
+            if current:
+                start, end = span(rows[y], anchor)
+                rest = [effective_ink(theme, cell)[0] for x, cell in enumerate(rows[y][start:end], start)
+                        if cell["data"].strip() and not bounds[0] <= x < bounds[1]]
+                check("fuzzy.native-selection." + anchor, bool(rest) and set(rest) == {roles["status.error"]},
+                      {"fg": roles["status.error"], "exception": "atuin-18.21"}, sorted(set(rest)))
+        else:
+            current = any(bg == roles["selection.bg"] for _, bg in ink)
+            fill = roles["selection.bg" if current else "surface"]
+            check("fuzzy.match." + anchor, all(fg == roles["match"] and bg == fill for fg, bg in ink),
+                  {"fg": roles["match"], "bg": fill}, sorted(set(ink)))
+        (selected if current else ordinary).append(anchor)
+    check("fuzzy.selected-and-unselected", len(selected) == 1 and bool(ordinary),
+          "one selected match and at least one unselected match", {"selected": selected, "unselected": ordinary})
+
+
 def audit_capture(surface, rows, theme, policy, *, neovim_syntax="vim"):
     checks = []
     def check(name, passed, expected, observed):
@@ -87,6 +156,11 @@ def audit_capture(surface, rows, theme, policy, *, neovim_syntax="vim"):
     check("fixture.content", not missing, rules["anchors"], {"missing": missing})
     forbidden = [a for a in rules.get("forbidden", []) if any(a in line for line in lines)]
     check("fixture.no-startup-errors", not forbidden, "no forbidden startup/error messages", forbidden)
+    if "fuzzy" in rules:
+        # Shared fuzzy semantics apply to both presets. Sage's broader contrast
+        # contract remains separate from this focused cross-tool comparison.
+        fuzzy_matches(rules, rows, theme, check)
+        return finish()
     visual = theme["theme"] in policy["visual_presets"]
     # Nord is a legacy reference, not a claim of Sage-level visual compliance.
     if not visual:
@@ -387,7 +461,7 @@ def verify_review(directory, policy_path=CONTRACT, *, profile=None, commit=None,
             raise ValueError(surface + ": grid geometry mismatch")
         if json.loads((directory / (surface + ".json")).read_text()) != compact_grid(rows):
             raise ValueError(surface + ": compact cells do not match the observed grid")
-        rendered = render_svg(surface, rows, theme, trim=surface not in ("zellij", "bottom", "tmux"))
+        rendered = render_svg(surface, rows, theme, trim=trim_capture(surface))
         if (directory / (surface + ".svg")).read_text() != rendered:
             raise ValueError(surface + ": SVG does not replay from the observed grid")
         audit = audit_capture(surface, rows, theme, policy, neovim_syntax=neovim_syntax)
@@ -447,7 +521,7 @@ def write_summary(path, directory, verdict, errors):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify-dir", type=Path, required=True)
-    parser.add_argument("--profile", choices=("theme", "zellij"))
+    parser.add_argument("--profile", choices=("theme", "zellij", "fuzzy"))
     parser.add_argument("--commit", required=True)
     parser.add_argument("--preset", required=True)
     parser.add_argument("--colors", type=Path)

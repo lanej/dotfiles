@@ -146,12 +146,14 @@ def main():
         def header(title):
             rows = panel(title)
             return rows[0] if rows else ""
-        def underlines(label):
+        def matched_cells(label):
             for y, row in enumerate(screen.display):
                 x = row.find(label)
                 if x >= 0 and any(screen.buffer[y][x+i].underscore for i in range(len(label))):
-                    return "".join(c for i, c in enumerate(label) if screen.buffer[y][x+i].underscore)
-            return ""
+                    return [screen.buffer[y][x+i] for i in range(len(label)) if screen.buffer[y][x+i].underscore]
+            return []
+        def underlines(label):
+            return "".join(cell.data for cell in matched_cells(label))
         def capture(name, just_panel=False):
             # rationale: Drain asynchronous repaint output before recording terminal cells.
             quiet = time.monotonic() + .15
@@ -199,8 +201,10 @@ def main():
             until(lambda: "/pmt" in header("Worktrees") and "2/2" in header("Worktrees") and "return attempts" in text()
                   and "Codex" in text() and underlines("~/worktrees/payment-retries") == "/pmt")
             # The selection and the other result both show the actual fuzzy characters.
-            assert underlines("~/worktrees/payment-retries") == "/pmt"
-            assert underlines("~/src/payments") == "/pmt"
+            for label, background in (("~/worktrees/payment-retries", "selection.bg"), ("~/src/payments", "surface")):
+                assert underlines(label) == "/pmt"
+                assert all(effective_ink(cell._asdict()) == (roles["match"], roles[background])
+                           for cell in matched_cells(label)), label
             panes = next(row for row in panel("Worktrees") if "README.md" in row and "payment-retries" in row and " │ " in row)
             assert panes.index(" │ ") < panes.index("README.md") < panes.rindex(" │ ") < panes.rindex("payment-retries"), panes
             for phrase in ("1 staged", "1 unstaged", "1 untracked", "src/main.py", "Recent commits",
