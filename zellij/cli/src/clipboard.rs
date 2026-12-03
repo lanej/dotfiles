@@ -1,5 +1,7 @@
-use crate::util::*;
+use crate::{components::picker, util::*};
 use anyhow::{bail, ensure, Context, Result};
+use skim::prelude::{ItemPreview, PreviewContext, SkimItem};
+use std::borrow::Cow;
 use std::env;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
@@ -146,24 +148,40 @@ fn validate_paste(text: &str) -> Result<()> {
     Ok(())
 }
 
-fn preview(path: &Path, index: usize) -> Result<()> {
-    let data = read_private(path, MAX_FILE_BYTES)?.context("The yank picker has closed")?;
-    let entries = decode_history(&data)?;
-    let entry = entries.get(index).context("Invalid yank selection")?;
-    // Preview is presentation only: never allow stored terminal escape
-    // sequences to run, and never feed the preview text back into paste.
-    let display: String = entry
-        .chars()
-        .map(|c| {
-            if matches!(c, '\n' | '\t') || printable(c) {
-                c
-            } else {
-                ' '
-            }
-        })
-        .collect();
-    print!("{display}");
-    Ok(())
+#[derive(Clone)]
+struct Yank {
+    text: String,
+    search: String,
+}
+
+impl Yank {
+    fn new(text: String) -> Self {
+        let search = label(&text);
+        Self { text, search }
+    }
+}
+
+impl SkimItem for Yank {
+    fn text(&self) -> Cow<'_, str> {
+        Cow::Borrowed(&self.search)
+    }
+
+    fn preview(&self, _context: PreviewContext<'_>) -> ItemPreview {
+        // Preview is presentation only: terminal control characters never
+        // reach the renderer, and the preview is never used for paste.
+        ItemPreview::Text(
+            self.text
+                .chars()
+                .map(|c| {
+                    if matches!(c, '\n' | '\t') || printable(c) {
+                        c
+                    } else {
+                        ' '
+                    }
+                })
+                .collect(),
+        )
+    }
 }
 
 pub(crate) fn pick(session: &str) -> Result<Option<String>> {
@@ -175,47 +193,16 @@ pub(crate) fn pick(session: &str) -> Result<Option<String>> {
     if entries.is_empty() {
         bail!("The session buffer is empty; yank a selection first");
     }
-    // Freeze the candidates for this picker. A yank from another pane must
-    // not change the meaning of a row while the user is choosing it.
-    let mut snapshot =
-        tempfile::NamedTempFile::new_in(buffer.history.parent().context("No buffer directory")?)?;
-    snapshot.write_all(&serde_json::to_vec(&entries)?)?;
-    let rows = entries
-        .iter()
-        .enumerate()
-        .map(|(index, entry)| format!("{index}\t{}", label(entry)))
-        .collect::<Vec<_>>();
-    let args = vec![
-        "--height=100%".into(),
-        "--reverse".into(),
-        "--no-multi".into(),
-        "--no-sort".into(),
-        "--delimiter=\t".into(),
-        "--with-nth=2..".into(),
-        "--header=Yank history".into(),
-        fzf_theme()?,
-        format!(
-            "--preview={} --preview-yank {} {{1}}",
-            helper_command("clipboard")?,
-            quote(&snapshot.path().to_string_lossy())
-        ),
-        "--preview-window=right:60%".into(),
-    ];
-    let Some(selected) = fzf(&args, rows.join("\n") + "\n")? else {
+    // Skim owns an immutable in-memory snapshot of the candidates, including
+    // the original bytes, for the duration of this selection.
+    let Some(yank) = picker::choose("Yank history", entries.into_iter().map(Yank::new))? else {
         return Ok(None);
     };
-    let index: usize = selected.parse()?;
-    let entry = entries.get(index).context("Invalid yank selection")?;
-    validate_paste(entry)?;
-    Ok(Some(entry.clone()))
+    validate_paste(&yank.text)?;
+    Ok(Some(yank.text))
 }
 
 pub fn main(args: &[String]) -> Result<()> {
-    if let [mode, path, index] = args {
-        if mode == "--preview-yank" {
-            return preview(Path::new(path), index.parse()?);
-        }
-    }
     let (action, rest) = args.split_first().context(USAGE)?;
     let selected = match rest {
         [] => session()?,

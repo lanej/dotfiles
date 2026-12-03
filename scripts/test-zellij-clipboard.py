@@ -25,7 +25,7 @@ ROOT, Terminal, PROMPT = workflow.ROOT, workflow.Terminal, workflow.PROMPT
 
 
 def main():
-    for command in ("zellij", "nvim", "cargo", "git", "fzf"):
+    for command in ("zellij", "nvim", "cargo", "git"):
         assert shutil.which(command), f"Install {command} before testing clipboard support"
     with tempfile.TemporaryDirectory(prefix="zj-copy-", dir="/tmp") as directory:
         work = Path(directory).resolve()
@@ -87,6 +87,11 @@ if sys.argv[1] == "read":
 os.execv({str(installed)!r}, [{str(installed)!r}, *sys.argv[1:]])
 ''')
         wrapper.chmod(0o755)
+        # A regression to spawning fzf must fail rather than silently using
+        # the system installation. This fixture exercises only yank history.
+        forbidden_fzf = delayed / "fzf"
+        forbidden_fzf.write_text("#!/bin/sh\nexit 97\n")
+        forbidden_fzf.chmod(0o755)
         env["PATH"] = str(delayed) + os.pathsep + env["PATH"]
         name = "clipboard-" + work.name
         terminal = Terminal(shutil.which("zellij"), env, name)
