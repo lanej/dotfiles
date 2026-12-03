@@ -1,0 +1,54 @@
+# Mermaid in Neovim
+
+**Mermaid fences have syntax highlighting and dark diagram previews.** In a supported terminal such as direct Kitty, Snacks renders diagrams inside the Markdown buffer. Inside Zellij, use `:MermaidPreview` to open the diagram under the cursor in an image pane.
+
+Flowchart node and edge labels use the theme's string color, while identifiers, arrows, and structural keywords retain their existing semantic colors.
+
+The installed Tree-sitter grammar has incomplete Mermaid coverage: an edge label containing commas can be partially highlighted even when the diagram is valid. Previews use Mermaid CLI independently of those syntax-tree errors.
+
+## Preview the current diagram
+
+Place the cursor inside a fenced `mermaid` block, then run:
+
+```vim
+:MermaidPreview
+```
+
+The command renders the current buffer contents, including unsaved edits, without changing the document. It reuses Snacks' local conversion cache. In Zellij, the existing `zellij-pane image` helper opens the rendered PNG while retaining editor focus. In a supported direct terminal, the command opens Snacks' diagram preview; automatic inline rendering remains enabled.
+
+For example:
+
+````markdown
+```mermaid
+flowchart TD
+    Start[Prepare] --> Valid{Valid?}
+    Valid -->|Yes| Publish[Publish]
+    Valid -->|No| Hold[Keep previous version]
+```
+````
+
+## Install support
+
+**Select the `editor` set and run `make install`.** It includes Mermaid CLI and ImageMagick. Neovim's shared parser list installs `mermaid`, `markdown`, and `markdown_inline`; the legacy fenced-code syntax list also includes Mermaid. Both `editor` and the broader `workstation` set provide the rendering dependencies. A machine-level `tools.mermaid = false` override still disables CLI installation while keeping source highlighting.
+
+For an existing editor session, install the missing parser and reopen the buffer:
+
+```vim
+:TSInstall mermaid
+```
+
+Check rendering prerequisites with:
+
+```vim
+:checkhealth snacks
+```
+
+Mermaid uses `mmdc` and its Chromium runtime; Snacks also uses ImageMagick to inspect the output. Missing `gs` affects PDF rendering, and missing `norg` or `vue` parsers affect those document formats. They do not prevent Mermaid diagrams in Markdown.
+
+## Zellij compatibility
+
+**The current patched Zellij build supports image panes but lacks the Unicode-placeholder placement mode required by Snacks inline images.** Keep Snacks' terminal detection enabled. Forcing it to identify Zellij as Kitty does not add the missing protocol support.
+
+The `:checkhealth snacks` errors about Zellij and the graphics protocol therefore remain expected inside Zellij. `:MermaidPreview` uses ordinary image placements through `zellij-pane image` and does not change Snacks' support declaration. Direct Kitty supports the inline path.
+
+See [Snacks image support](https://github.com/folke/snacks.nvim/blob/882c996cf28183f4d63640de0b4c02ec886d01f2/docs/image.md) and [Zellij's Unicode-placeholder implementation proposal](https://github.com/zellij-org/zellij/pull/5531).

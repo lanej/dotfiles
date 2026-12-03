@@ -14,6 +14,7 @@ return {
 	"regex",
 	"markdown",
 	"markdown_inline",
+	"mermaid",
 	"go",
 	"javascript",
 	"typescript",

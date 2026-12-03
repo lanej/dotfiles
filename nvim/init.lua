@@ -1851,8 +1851,16 @@ require("lazy").setup({
 		"folke/snacks.nvim",
 		priority = 1000,
 		lazy = false,
+		init = function()
+			require("mermaid").setup()
+		end,
 		opts = {
-			image = { enabled = true },
+			image = {
+				enabled = true,
+				convert = {
+					mermaid = { "-i", "{src}", "-o", "{file}", "-b", "transparent", "-t", "dark", "-s", "{scale}" },
+				},
+			},
 		},
 	},
 	{
