@@ -799,7 +799,11 @@ fn pick_yank(session: &str) -> Result<()> {
     };
     // Same separate framing writes as the status plugin's latest-yank
     // paste. The source pane, not the currently focused pane, is authoritative.
-    for bytes in [b"\x1b[200~".as_slice(), text.as_bytes(), b"\x1b[201~".as_slice()] {
+    for bytes in [
+        b"\x1b[200~".as_slice(),
+        text.as_bytes(),
+        b"\x1b[201~".as_slice(),
+    ] {
         connection.action(
             ActionType::WriteToPaneId(WriteToPaneIdAction {
                 pane_id: Some(destination.clone()),

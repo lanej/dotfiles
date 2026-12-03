@@ -22,7 +22,10 @@ struct Buffer {
 
 impl Buffer {
     fn new(session: &str) -> Result<Self> {
-        ensure!(!session.is_empty(), "Run inside Zellij or specify --session");
+        ensure!(
+            !session.is_empty(),
+            "Run inside Zellij or specify --session"
+        );
         let base = env::var_os("XDG_RUNTIME_DIR")
             .filter(|s| !s.is_empty())
             .map(PathBuf::from)
@@ -100,7 +103,10 @@ fn read_private(path: &Path, limit: usize) -> Result<Option<Vec<u8>>> {
     );
     let mut data = Vec::new();
     file.take(limit as u64 + 1).read_to_end(&mut data)?;
-    ensure!(data.len() <= limit, "The copy buffer exceeds its size limit");
+    ensure!(
+        data.len() <= limit,
+        "The copy buffer exceeds its size limit"
+    );
     Ok(Some(data))
 }
 
