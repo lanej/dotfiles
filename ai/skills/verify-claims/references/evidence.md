@@ -35,6 +35,8 @@ Never call `TaskOutput` with `block=false` (or anything else that surfaces a run
 
 ## Verification-before-reporting family
 
+Before writing a production assertion, identify the authoritative field or response contract and the time window that supports the claim.
+
 Each of these is an instance of "run safe verification before you surface a result" for a specific recurring scenario:
 
 - **Aggregate counts**: verify the motivating case is actually in the population before surfacing N matches/rows. (detail: memory "feedback_aggregate_spotcheck")
