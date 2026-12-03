@@ -990,6 +990,49 @@ done
         self.assertEqual(full.get("width"), str(8 * 9 + 24))
         self.assertEqual(full.get("height"), str(2 * 20 + 24))
 
+    @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
+    def test_legacy_javascript_keeps_ambiguous_exit_words_structural(self):
+        lines = [
+            "const object = { return() { return 1; }, throw() { throw new Error(); } };",
+            "class Policy { return /* method */ () { return (1); } throw = () => {}; }",
+            "class Iterator { return; }",
+            "function end() { return; }",
+            "const record = { return: 1, throw: 2 };",
+            "object . return();",
+        ]
+        positions = [[row, match.start() + 1] for row, line in enumerate(lines, 1)
+                     for match in re.finditer(r"\b(?:return|throw)\b", line)]
+        with tempfile.TemporaryDirectory(prefix="theme-javascript-") as directory:
+            work = Path(directory)
+            source, observations, script = work / "scope.js", work / "styles.json", work / "scope.lua"
+            source.write_text("\n".join(lines) + "\n")
+            script.write_text('''
+local styles = {}
+for _, position in ipairs(vim.json.decode(vim.env.THEME_TEST_POSITIONS)) do
+  local group = vim.fn.synIDtrans(vim.fn.synID(position[1], position[2], 1))
+  table.insert(styles, vim.fn.synIDattr(group, "fg#"))
+end
+vim.fn.writefile({vim.json.encode(styles)}, vim.env.THEME_TEST_OBSERVATIONS)
+vim.cmd.qa()
+''')
+            command = ["nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n",
+                       "--cmd", "set rtp^=" + str(ROOT / "nvim"),
+                       "--cmd", "set rtp+=" + str(ROOT / "nvim/after"),
+                       "-c", "colorscheme dotfiles", "-c", "syntax on",
+                       "-c", "set filetype=javascript", str(source),
+                       "-c", "luafile " + str(script)]
+            result = subprocess.run(command, text=True, capture_output=True, timeout=15,
+                                    env={**os.environ, "DOTFILES_THEME_DIR": str(theme.SOURCE / "generated"),
+                                         "THEME_TEST_POSITIONS": json.dumps(positions),
+                                         "THEME_TEST_OBSERVATIONS": str(observations)})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            colors = json.loads((theme.SOURCE / "generated/colors.json").read_text())["roles"]
+            actual = json.loads(observations.read_text())
+            self.assertEqual(len(actual), len(positions))
+            for position, color in zip(positions, actual):
+                with self.subTest(line=lines[position[0] - 1], column=position[1]):
+                    self.assertEqual(color.lower(), colors["syntax.keyword"].lower())
+
     def test_terminal_color_queries_across_split_reads(self):
         from theme_review import TerminalColorQueries
         query = TerminalColorQueries({"roles": {"text": "#D7DFD9", "surface": "#0D1513"}})
