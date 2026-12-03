@@ -287,6 +287,15 @@
       </dict>
       <dict>
         <key>scope</key>
+        <string>punctuation.section.interpolation.begin.python, punctuation.section.interpolation.end.python</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#E8C88B</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
         <string>punctuation.definition.template-expression.begin.ts, punctuation.definition.template-expression.end.ts</string>
         <key>settings</key>
         <dict>
