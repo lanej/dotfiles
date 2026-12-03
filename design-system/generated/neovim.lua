@@ -193,7 +193,7 @@ return {
 ["fg"] = "#6B8575",
 },
 ["Whitespace"] = {
-["fg"] = "#6B8575",
+["fg"] = "#3C4D44",
 },
 ["EndOfBuffer"] = {
 ["fg"] = "#6B8575",
@@ -1313,6 +1313,7 @@ return {
 ["statusline.model.bg"] = "#2A4034",
 ["tool.output.bg"] = "#121D18",
 ["annotation.inlay"] = "#B1B1B1",
+["annotation.whitespace"] = "#3C4D44",
 ["status.success"] = "#A6CD82",
 ["status.warning"] = "#E8C88B",
 ["status.error"] = "#F18C96",
