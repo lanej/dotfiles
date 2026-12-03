@@ -30,7 +30,7 @@ source = "release"
 | `base` | Patched Git with worktree hooks and shared settings; always applied |
 | `shell` | Zsh, history, search, navigation, and command-line tools; selected by default |
 | `terminal` | Tmux, Zellij, terminal configuration, font, and monitoring; selected by default |
-| `editor` | Neovim, formatters, language servers, and parser tooling |
+| `editor` | Neovim, formatters, language servers, parser tooling, and [Mermaid rendering](neovim-mermaid.md) |
 | `development` | Language runtimes, Rust maintenance, and development cache configuration |
 | `ai` | Claude, Codex, worktree manager, and agent status |
 | `octo-manager` | Opt-in Octo service with Codex tracking and receipt hooks |
