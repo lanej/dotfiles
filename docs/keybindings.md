@@ -11,7 +11,9 @@ make check-keybindings
 
 Reports identify both actions and their source locations. Modifier order and aliases such as `super`/`cmd`, `opt`/`alt`, and `return`/`enter` normalize to the same chord. A `global-overlap` means skhd may intercept a Kitty shortcut; a `duplicate` means two bindings claim the same chord within an application. These are conflicts to inspect, even when an override was intentional. The tool does not automatically change keys or decide whether skhd is running.
 
-Every report states coverage. Includes, application defaults, macOS system shortcuts, tmux, Zellij, Neovim, and live runtime state are outside the initial scan. An empty query means no matching binding in this inventory; it does not establish that a shortcut is globally available. Unsupported binding syntax, including modes, process maps, forwarding, and key sequences, produces an error with a source location. Add an adapter with the relevant scope semantics before adding those forms to scanned files. Future tmux or editor adapters must retain prefix tables and modes rather than treating sibling application shortcuts as conflicts.
+The inventory also checks explicit bindings in the modern, legacy, and standalone popup Zellij configs. Each file has its own keymap. Two Zellij bindings conflict when their keys normalize to the same value and their modes overlap. Uppercase `P` and `Shift p` are equivalent. For `Ctrl-f P`, query `list --chord shift+p` and look in the Zellij `tmux` mode, which `Ctrl-f` enters.
+
+Coverage excludes includes, application defaults, macOS system shortcuts, tmux, Neovim, Zellij runtime overrides, and live runtime state. An empty query means there is no matching binding in the scanned sources. Unsupported syntax in a scanned binding produces an error.
 
 ## Own a binding
 

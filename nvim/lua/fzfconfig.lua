@@ -1,12 +1,28 @@
 local fzf_lua = require("fzf-lua")
 local actions = require("fzf-lua.actions")
 local files = require("file-picker")
+local history_pointer = "▌"
 files.setup()
 
 require("fzf-lua").setup({
 	-- NOTE: Forcing fzf instead of sk to avoid NVIM_LISTEN_ADDRESS issue (ibhagwan/fzf-lua#1812)
 	fzf_bin = "fzf",
 	fzf_colors = true,
+	-- Keep plain matches themed; syntax providers add underline emphasis below.
+	highlights = { fzf_colors = true },
+	command_history = {
+		fzf_colors = true,
+		-- Keep the pointer and parser coupled: Vim syntax cannot parse this gutter.
+		fzf_opts = { ["--pointer"] = history_pointer },
+		_treesitter = function(line)
+			local prefix = history_pointer .. " "
+			if line:sub(1, #prefix) == prefix then
+				return "foo.vim", nil, { text = line:sub(#prefix + 1), start_col = #prefix }
+			end
+			return "foo.vim", nil, line
+		end,
+	},
+	search_history = { fzf_colors = true },
 	files = {
 		cmd = "fd --type f --follow --hidden --exclude .git",
 		file_icons = true,
@@ -34,6 +50,14 @@ require("fzf-lua").setup({
 	},
 	winopts = {
 		border = "single",
+		-- Underlines survive syntax foregrounds without changing selection colors.
+		treesitter = {
+			enabled = true,
+			fzf_colors = {
+				["hl"] = "-1:regular:underline",
+				["hl+"] = "-1:regular:underline",
+			},
+		},
 		preview = {
 			layout = "flex",
 			-- WHY: Keep search results full-width until both panes have room.
@@ -43,6 +67,11 @@ require("fzf-lua").setup({
 		},
 	},
 	grep = {
+		-- Ripgrep underlines keep live matches visible through source syntax colors.
+		-- Leave grep's fallback at its native Tree-sitter auto-disable setting.
+		_treesitter = vim.fn.executable("rg") == 1 and true or 1,
+		rg_opts = "--colors=match:none --colors=match:style:underline "
+			.. require("fzf-lua.config").defaults.grep.rg_opts,
 		-- Shorten paths in grep results to save horizontal space for match text
 		-- Using 2 chars per directory as a compromise between readability and space
 		-- e.g., ~/.co/nv/lua/file.lua instead of ~/.config/nvim/lua/file.lua

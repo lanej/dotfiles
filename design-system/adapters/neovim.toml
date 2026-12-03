@@ -288,7 +288,7 @@ fg = "@border"
 fg = "@annotation.whitespace"
 
 [EndOfBuffer]
-fg = "@border"
+fg = "@annotation.whitespace"
 
 [SpecialKey]
 fg = "@status.off"
@@ -1176,7 +1176,8 @@ link = "NormalFloat"
 link = "Normal"
 
 [BlinkCmpLabelMatch]
-link = "Title"
+fg = "@match"
+bold = true
 
 [BlinkCmpLabelDeprecated]
 link = "Strikethrough"

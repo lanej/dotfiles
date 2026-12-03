@@ -54,14 +54,14 @@ function M.forest(graph)
 				local ids = children[entry.id] or {}
 				for index = #ids, 1, -1 do
 					local more = index < #ids
+					local guides = entry.guides
+						.. (entry.branch and (entry.branch == "├─ " and "│  " or "   ") or "")
 					stack[#stack + 1] = {
 						id = ids[index],
 						into = node.children,
 						depth = entry.depth + 1,
-						guides = (
-							entry.guides
-							.. (entry.branch and (entry.branch == "├─ " and "│  " or "   ") or "")
-						):sub(-21),
+						-- Keep seven ancestor levels without splitting a multibyte rail.
+						guides = vim.fn.strcharpart(guides, math.max(0, vim.fn.strchars(guides) - 21)),
 						branch = more and "├─ " or "└─ ",
 					}
 				end

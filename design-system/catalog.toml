@@ -74,9 +74,9 @@ implementations = { Neovim = "TabLine / TabLineSel", Zellij = "owned status plug
 id = "picker"
 level = "organism"
 composes = ["metadata-row", "keyhint"]
-sources = ["bin/zellij-picker", "nvim/lua/fzfconfig.lua"]
-description = "Search, results, selection, preview and cancellation."
-implementations = { Neovim = "fzf-lua and Telescope highlight mappings", Zellij = "existing tab/session picker", tmux = "existing window/session picker", CLI = "fzf wrapper" }
+sources = ["design-system/adapters/fuzzy.toml", "bin/dotfiles-fzf", "zellij/cli/src/util.rs", "zellij/cli/src/components/picker.rs", "tools/directory-picker/view.go", "nvim/lua/fzfconfig.lua", "docs/design-system/fuzzy-matching.md"]
+description = "Search results with shared match emphasis, selection, optional preview and cancellation."
+implementations = { Neovim = "FzfLua; Telescope compatibility mappings are inactive", Zellij = "embedded Skim and shared fzf subprocesses", tmux = "existing window/session fzf picker", CLI = "themed fzf, standalone sk, and Charmed directory picker; Atuin has native styling limits" }
 
 [[items]]
 id = "status-bar"

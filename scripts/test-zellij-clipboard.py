@@ -214,7 +214,7 @@ finally:
                 return terminal.action("dump-screen", "--pane-id", f"terminal_{pane['id']}") if pane else ""
 
             def open_history():
-                terminal.prefix(b"P")
+                terminal.prefix(b"Y")
                 until("clipboard history opens", lambda: "Clipboard history" in history_screen())
 
             def multiline_preview():

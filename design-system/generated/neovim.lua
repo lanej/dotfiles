@@ -287,7 +287,7 @@ return {
 ["fg"] = "#3C4D44",
 },
 ["EndOfBuffer"] = {
-["fg"] = "#6B8575",
+["fg"] = "#3C4D44",
 },
 ["SpecialKey"] = {
 ["fg"] = "#909F95",
@@ -1172,7 +1172,8 @@ return {
 ["link"] = "Normal",
 },
 ["BlinkCmpLabelMatch"] = {
-["link"] = "Title",
+["fg"] = "#D89DAE",
+["bold"] = true,
 },
 ["BlinkCmpLabelDeprecated"] = {
 ["link"] = "Strikethrough",
@@ -1429,6 +1430,9 @@ return {
 ["tool.output.bg"] = "#121D18",
 ["annotation.inlay"] = "#B1B1B1",
 ["annotation.whitespace"] = "#3C4D44",
+["annotation.guide"] = "#3C4D44",
+["selection.bg"] = "#26352D",
+["annotation.guide.selected"] = "#4F6558",
 ["status.success"] = "#A6CD82",
 ["status.warning"] = "#E8C88B",
 ["status.error"] = "#F18C96",
@@ -1514,7 +1518,6 @@ return {
 ["diff.add.bg"] = "#253225",
 ["diff.change.bg"] = "#303226",
 ["diff.delete.bg"] = "#312828",
-["selection.bg"] = "#26352D",
 ["selection.fg"] = "#EEF1EE",
 ["tab.active.bg"] = "#C4B2D9",
 ["tab.active.fg"] = "#0D1513",

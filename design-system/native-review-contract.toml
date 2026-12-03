@@ -26,8 +26,77 @@ max_base_contrast = 2
 [profiles]
 theme = ["neovim","neovim-frame","tmux","cli","fzf","bat","delta","glow","bottom","neovim-code-rust","bat-code-rust","neovim-code-go","bat-code-go","neovim-code-typescript","bat-code-typescript","neovim-code-python","bat-code-python","neovim-code-ruby","bat-code-ruby","neovim-code-lua","bat-code-lua","neovim-code-bash","bat-code-bash","neovim-code-json","bat-code-json","neovim-code-toml","bat-code-toml","neovim-code-markdown","bat-code-markdown","lumis-code-markdown","lumis-code-lua","lumis-code-python","lumis-code-typescript","neovim-markview","atuin"]
 zellij = ["zellij"]
+fuzzy = ["fuzzy-fzf", "fuzzy-fzf-empty", "fuzzy-sk", "fuzzy-sk-empty", "fuzzy-embedded", "fuzzy-embedded-empty", "fuzzy-neovim", "fuzzy-neovim-empty", "fuzzy-neovim-blines", "fuzzy-neovim-blines-empty", "fuzzy-neovim-grep", "fuzzy-neovim-grep-empty", "fuzzy-atuin", "fuzzy-atuin-empty"]
 
 [surfaces]
+
+[surfaces.fuzzy-fzf]
+anchors = []
+fuzzy = "matches"
+
+[surfaces.fuzzy-fzf-empty]
+anchors = []
+fuzzy = "empty"
+
+[surfaces.fuzzy-sk]
+anchors = []
+fuzzy = "matches"
+
+[surfaces.fuzzy-sk-empty]
+anchors = []
+fuzzy = "empty"
+
+[surfaces.fuzzy-embedded]
+anchors = []
+fuzzy = "matches"
+
+[surfaces.fuzzy-embedded-empty]
+anchors = []
+fuzzy = "empty"
+
+[surfaces.fuzzy-neovim]
+anchors = []
+forbidden = ["Error detected", "Press ENTER", "stack traceback", "E5108:", "Missing bundled"]
+fuzzy = "matches"
+syntax = "history_syntax"
+
+[surfaces.fuzzy-neovim-empty]
+anchors = []
+forbidden = ["Error detected", "Press ENTER", "stack traceback", "E5108:", "Missing bundled"]
+fuzzy = "empty"
+
+[surfaces.fuzzy-neovim-blines]
+anchors = []
+forbidden = ["Error detected", "Press ENTER", "stack traceback", "E5108:"]
+fuzzy = "matches"
+syntax = "source_syntax"
+
+[surfaces.fuzzy-neovim-blines-empty]
+anchors = []
+forbidden = ["Error detected", "Press ENTER", "stack traceback", "E5108:"]
+fuzzy = "empty"
+
+[surfaces.fuzzy-neovim-grep]
+anchors = []
+forbidden = ["Error detected", "Press ENTER", "stack traceback", "E5108:"]
+fuzzy = "matches"
+syntax = "source_syntax"
+
+[surfaces.fuzzy-neovim-grep-empty]
+anchors = []
+forbidden = ["Error detected", "Press ENTER", "stack traceback", "E5108:"]
+fuzzy = "empty"
+
+[surfaces.fuzzy-atuin]
+anchors = []
+forbidden = ["Failed to load theme", "panic"]
+fuzzy = "matches"
+match_exception = "atuin-18.21"
+
+[surfaces.fuzzy-atuin-empty]
+anchors = []
+forbidden = ["Failed to load theme", "panic"]
+fuzzy = "empty"
 
 [surfaces.neovim-frame]
 anchors = ["code.lua", "Review retry budget", "Fixture diagnostic", "print(greet"]
