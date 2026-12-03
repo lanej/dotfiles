@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Generate owned shortcuts and inventory explicit Kitty/skhd source bindings."""
+"""Generate owned shortcuts and inventory explicit Kitty, skhd, and Zellij source bindings."""
 
 import argparse
 from dataclasses import asdict, dataclass
@@ -16,11 +16,13 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {"kitty": "kitty/kittyconf", "skhd": "yabai/skhdrc"}
+ZELLIJ_SOURCES = ("zellij/config.kdl", "zellij/config-legacy.kdl", "zellij/popup.kdl")
 BEGIN = "# BEGIN generated keybindings (scripts/keybindings.py)"
 END = "# END generated keybindings"
 COVERAGE = {
-    "included": ["Kitty explicit root-mode maps", "skhd explicit default-mode hotkeys"],
-    "excluded": ["includes", "application defaults", "macOS system shortcuts", "tmux", "Zellij", "Neovim", "live runtime state"],
+    "included": ["Kitty explicit root-mode maps", "skhd explicit default-mode hotkeys",
+                 "Zellij explicit bindings by file and mode"],
+    "excluded": ["includes", "application defaults", "macOS system shortcuts", "tmux", "Zellij runtime overrides", "Neovim", "live runtime state"],
     "model": "desired registry bindings plus unmanaged source bindings; skhd may intercept Kitty",
 }
 ALIASES = {"super": "cmd", "command": "cmd", "opt": "alt", "option": "alt", "control": "ctrl"}
@@ -46,6 +48,7 @@ class Binding:
     line: int
     id: str = ""
     description: str = ""
+    modes: tuple[str, ...] = ()
 
 
 class Invalid(ValueError):
@@ -182,10 +185,110 @@ def native(text, app):
     return bindings
 
 
+# Tokenize the KDL forms used by the checked-in files. Strings and comments
+# must be opaque so plugin arguments and action bodies cannot create bindings.
+KDL_TOKEN = re.compile(
+    r'//[^\n]*|/\*|"(?:[^"\\\n]|\\[^\n])*"|\\[ \t]*\r?\n|'
+    r'[^\s{};"/\\]+|[{};\n]|[^\s]'
+)
+
+
+def kdl_tokens(text, source):
+    offset = 0
+    while match := KDL_TOKEN.search(text, offset):
+        offset = match.end()
+        if match[0] == "/*":
+            depth = 1
+            for delimiter in re.compile(r"/\*|\*/").finditer(text, offset):
+                depth += 1 if delimiter[0] == "/*" else -1
+                if depth == 0:
+                    offset = delimiter.end()
+                    break
+            else:
+                raise Invalid(f"{source}: unterminated KDL comment")
+        elif not match[0].startswith(("//", "\\")):
+            yield match
+
+
+def zellij_bindings(text, source):
+    stack, node, bindings = [], [], []
+    keybinds = None
+    for match in kdl_tokens(text, source):
+        token = match[0]
+        if token not in {"{", "}", ";", "\n"}:
+            node.append(match)
+            continue
+        if token == "{":
+            stack.append(node)
+            if len(stack) == 1 and node and node[0][0] == "keybinds":
+                keybinds = stack[0]
+            elif len(stack) == 3 and stack[0] is keybinds:
+                bindings.extend(zellij_bind_node(text, source, stack[1], node, match.end()))
+        elif node and len(stack) == 2 and stack[0] is keybinds:
+            line = text.count("\n", 0, node[0].start()) + 1
+            raise Invalid(f"{source}:{line}: expected Zellij bind with an action block")
+        if token == "}":
+            if not stack:
+                raise Invalid(f"{source}: unmatched KDL brace")
+            stack.pop()
+        node = []
+    if stack or keybinds is None:
+        raise Invalid(f"{source}: expected balanced KDL with a keybinds block")
+    return bindings
+
+
+def zellij_bind_node(text, source, scope, node, body_offset):
+    line = text.count("\n", 0, node[0].start()) + 1
+    if node[0][0] != "bind" or len(node) < 2:
+        raise Invalid(f"{source}:{line}: expected Zellij bind with at least one key")
+    group = scope[0][0].lower()
+    modes = tuple(json.loads(part[0]).lower() for part in scope[1:])
+    if group == "shared":
+        modes = ("*",)
+    elif group == "shared_except":
+        modes = ("*", *("!" + mode for mode in modes))
+    elif group != "shared_among":
+        modes = (group,)
+    action_token = next((part for part in kdl_tokens(text[body_offset:], source) if part[0] != "\n"), None)
+    action = ""
+    if action_token and action_token[0] != "}":
+        action_start = body_offset + action_token.start()
+        action_end = text.find("\n", action_start)
+        action = text[action_start:action_end if action_end != -1 else len(text)].rstrip()
+    bindings = []
+    for key in node[1:]:
+        *mods, name = json.loads(key[0]).split()
+        if len(name) == 1 and name.isascii() and name.isupper():
+            if "shift" not in [mod.lower() for mod in mods]:
+                mods.append("Shift")
+        if len(name) == 1 and not name.isalnum() and name not in "=-":
+            prefix = chord("+".join([*mods, "a"]))[:-1]
+            normalized = prefix + name
+        else:
+            normalized = chord("+".join([*mods, name]))
+        bindings.append(Binding("zellij", normalized, action, source, line, modes=modes))
+    return bindings
+
+
+def same_binding_scope(a, b):
+    if "zellij" not in {a.app, b.app}:
+        return True
+    if a.app != b.app or a.source != b.source:
+        return False
+    if "*" in a.modes and "*" in b.modes:
+        return True
+    if "*" in b.modes:
+        a, b = b, a
+    if "*" in a.modes:
+        return any("!" + mode not in a.modes for mode in b.modes)
+    return bool(set(a.modes) & set(b.modes))
+
+
 def conflicts(bindings):
     return [{"chord": a.chord, "kind": "duplicate" if a.app == b.app else "global-overlap",
              "bindings": [asdict(a), asdict(b)]}
-            for a, b in itertools.combinations(bindings, 2) if a.chord == b.chord]
+            for a, b in itertools.combinations(bindings, 2)
+            if a.chord == b.chord and same_binding_scope(a, b)]
 
 
 def extract(text, app):
@@ -215,6 +318,8 @@ def inspect(root):
         original = (root / path).read_text()
         outputs[path] = render(original, app, owned)
         bindings.extend(native(original, app))
+    for path in ZELLIJ_SOURCES:
+        bindings.extend(zellij_bindings((root / path).read_text(), path))
     drift = [path for path, output in outputs.items() if (root / path).read_text() != output]
     return bindings, outputs, drift
 
@@ -259,12 +364,14 @@ def main(argv=None):
         if args.json:
             print(json.dumps(report, indent=2, ensure_ascii=False))
         else:
-            print("Coverage: explicit Kitty/skhd source bindings (desired owned + unmanaged).")
+            print("Coverage: explicit Kitty, skhd, and Zellij source bindings.")
             print("Excluded: " + ", ".join(COVERAGE["excluded"]) + ".")
             for binding in bindings:
-                print(f"{binding.chord:24} {binding.app:6} {binding.source}:{binding.line}  {binding.action}")
+                mode = f" [{', '.join(binding.modes)}]" if binding.modes else ""
+                print(f"{binding.chord:24} {binding.app:6} {binding.source}:{binding.line}{mode}  {binding.action}")
             for overlap in overlaps:
-                print(f"CONFLICT {overlap['chord']}: {overlap['kind']}")
+                locations = ", ".join(f"{b['source']}:{b['line']}" for b in overlap["bindings"])
+                print(f"CONFLICT {overlap['chord']}: {overlap['kind']} ({locations})")
             for path in drift:
                 print(f"DRIFT {path}")
         return int(args.command == "check" and bool(overlaps or drift))
