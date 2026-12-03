@@ -59,7 +59,9 @@ The sidebar uses the pinned [Nui tree component](https://github.com/MunifTanjim/
 
 The sidebar inherits the editor’s `Normal` background, including transparency. Foreground highlights resolve through the shared dotfiles theme’s semantic roles and survive colorscheme reloads. Status and attention have separate colors. Icons use the terminal’s Nerd Font; the editor configuration uses Hack Nerd Font Mono. Markview renders the document’s ordinary Markdown headings, checkboxes, links and other content using the existing editor configuration. Beads adds only managed task/save context and hides its persistence boundary. The context shows saved, unsaved, failed or pending-creation state. Word-boundary wrapping and conceal settings are restored when the window returns to a different buffer.
 
-Continuing ancestor rails use `annotation.guide` and switch to `annotation.guide.selected` on the selected row, following the shared optional-guide contrast target on each background. Branch endings, disclosure arrows, and the omitted-ancestry marker retain readable structural emphasis. Deep trees preserve complete Unicode rails when shortening the ancestor path.
+Tree connectors use `annotation.guide` for their continuing rails, branch elbows, and horizontal strokes, and switch together to `annotation.guide.selected` on the selected row. This follows the shared optional-guide contrast target on each background. Split separators and floating frames use `border.passive`. Disclosure arrows and the omitted-ancestry marker retain readable structural emphasis.
+
+Deep trees use one horizontal viewport for the whole sidebar, keeping each visible ancestor in the same column. The viewport follows the selection to leave room for its title and any attention badge; selecting a clipped ancestor brings it back into view. An ellipsis gutter marks omitted content. Cropping preserves complete Unicode characters and applies consistently to connectors, controls, and labels.
 
 ## Editing and explicit saves
 

@@ -60,8 +60,7 @@ function M.forest(graph)
 						id = ids[index],
 						into = node.children,
 						depth = entry.depth + 1,
-						-- Keep seven ancestor levels without splitting a multibyte rail.
-						guides = vim.fn.strcharpart(guides, math.max(0, vim.fn.strchars(guides) - 21)),
+						guides = guides,
 						branch = more and "├─ " or "└─ ",
 					}
 				end
