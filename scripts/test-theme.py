@@ -705,7 +705,9 @@ class ThemeTests(unittest.TestCase):
             self.assertIn("\x1b[38;2;116;184;122m", colored)
             self.assertIn("\x1b[38;2;195;165;104m", colored)
             for artifact in output.iterdir():
-                self.assertNotIn("nord", artifact.read_text().lower())
+                # Native Markdown syntax has an unrelated group name containing "nOrd".
+                text = artifact.read_text().replace("markdownOrderedListMarker", "")
+                self.assertNotIn("nord", text.lower())
 
     def test_ascii_representation_and_validation_preserve_outputs(self):
         with tempfile.TemporaryDirectory(prefix="theme-ascii-") as directory:

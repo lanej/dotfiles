@@ -114,7 +114,7 @@ Body text remains off-white, italic emphasis retains its weight/style, and fence
 
 Neovim maps Tree-sitter, legacy Markdown, Markview and RenderMarkdown groups to these roles. Glow maps headings, links, strong text, quotes and inline code; its list item geometry remains renderer-owned rather than tinting an entire paragraph. Lumis and TextMate map the available source grammar scopes. Pi exposes heading, link, inline-code, list and quote colors but has no independent strong-emphasis foreground; its Markdown renderer retains bold weight. Studio must refresh the bundled Sage snapshot. Claude Code and Codex own their transcript rendering, so syntax theme mappings do not imply control over native prose formatting.
 
-The compiler tests assert mappings and contrast in both symbol modes. The Glow native review checks observed body, strong-emphasis, link and inline-code colors. Native renderer approval is separate from generated-config correctness; keep the checked-in baseline unchanged until the captures are reviewed.
+The compiler tests assert mappings and contrast in both symbol modes. The Glow native review checks observed body, strong-emphasis, link and inline-code colors. Dedicated Neovim and bat Markdown fixtures check headings, bold emphasis, links and inline code from the same source document; pass an installed Markdown and Markdown-inline parser when using the optional Tree-sitter mode. Native renderer approval is separate from generated-config correctness; keep the checked-in baseline unchanged until the captures are reviewed.
 
 ### Language syntax evidence
 

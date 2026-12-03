@@ -24,7 +24,7 @@ max_base_contrast = 4
 max_base_contrast = 2
 
 [profiles]
-theme = ["neovim","neovim-frame","tmux","cli","fzf","bat","delta","glow","bottom","neovim-code-rust","bat-code-rust","neovim-code-go","bat-code-go","neovim-code-typescript","bat-code-typescript","neovim-code-python","bat-code-python","neovim-code-ruby","bat-code-ruby","neovim-code-lua","bat-code-lua","neovim-code-bash","bat-code-bash","neovim-code-json","bat-code-json","neovim-code-toml","bat-code-toml","atuin"]
+theme = ["neovim","neovim-frame","tmux","cli","fzf","bat","delta","glow","bottom","neovim-code-rust","bat-code-rust","neovim-code-go","bat-code-go","neovim-code-typescript","bat-code-typescript","neovim-code-python","bat-code-python","neovim-code-ruby","bat-code-ruby","neovim-code-lua","bat-code-lua","neovim-code-bash","bat-code-bash","neovim-code-json","bat-code-json","neovim-code-toml","bat-code-toml","neovim-code-markdown","bat-code-markdown","atuin"]
 zellij = ["zellij"]
 
 [surfaces]
@@ -285,3 +285,27 @@ primitives = [{ kind = "syntax-diversity", anchors = ["[policy]","delays_ms = [1
 anchors = ["git status --short", "git diff --stat", "git log --oneline -10", "git fetch --prune", "git push origin HEAD"]
 forbidden = ["Error:", "Failed to load theme", "panic"]
 primitives = [{ kind = "history-selection", labels = ["git status --short", "git diff --stat", "git log --oneline -10", "git fetch --prune"], maximum_fill_contrast = 2.0 }]
+
+[languages.markdown]
+file = "design-system/fixtures/languages/review.md"
+filetype = "markdown"
+bat_language = "Markdown"
+
+[surfaces.neovim-code-markdown]
+anchors = ["review.md", "Service architecture", "Decision", "runbook", "retry_budget", "Review retry policy"]
+forbidden = ["E1568:", "Error detected while processing", "Press ENTER or type command"]
+primitives = [
+  { kind = "syntax-roles", name = "markdown-heading", anchor = "Service architecture", tokens = { "Service architecture" = "markup.heading" } },
+  { kind = "syntax-roles", name = "markdown-strong", anchor = "Decision", tokens = { Decision = "markup.strong" } },
+  { kind = "syntax-roles", name = "markdown-reference", anchor = "runbook", tokens = { runbook = "markup.link" } },
+  { kind = "syntax-roles", name = "markdown-inline-code", anchor = "retry_budget", tokens = { retry_budget = "markup.code" } },
+]
+
+[surfaces.bat-code-markdown]
+anchors = ["review.md", "Service architecture", "Decision", "runbook", "retry_budget"]
+primitives = [
+  { kind = "syntax-roles", name = "markdown-heading", anchor = "Service architecture", tokens = { "Service architecture" = "markup.heading" } },
+  { kind = "syntax-roles", name = "markdown-strong", anchor = "Decision", tokens = { Decision = "markup.strong" } },
+  { kind = "syntax-roles", name = "markdown-reference", anchor = "runbook", tokens = { runbook = "markup.link" } },
+  { kind = "syntax-roles", name = "markdown-inline-code", anchor = "retry_budget", tokens = { retry_budget = "markup.code" } },
+]
