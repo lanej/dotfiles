@@ -5,6 +5,7 @@ local history_pointer = "▌"
 files.setup()
 
 require("fzf-lua").setup({
+	ui_select = {},
 	-- NOTE: Forcing fzf instead of sk to avoid NVIM_LISTEN_ADDRESS issue (ibhagwan/fzf-lua#1812)
 	fzf_bin = "fzf",
 	fzf_colors = true,
