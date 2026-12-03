@@ -394,7 +394,7 @@ function _G.SourceEnvOnDirChange()
 	if vim.tbl_contains(vim.tbl_keys(vim.v.event), "cwd") then
 		local sources = _G.SourceEnv()
 		if sources then
-			print("reloaded env")
+			require("noice").notify("reloaded env", "info")
 		end
 	end
 end
