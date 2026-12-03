@@ -68,6 +68,8 @@ fi
 
 # Load integrations after .profile has added installed tools to PATH.
 [[ -r "${HOME}/.files/zsh/lazy-load.zsh" ]] && source "${HOME}/.files/zsh/lazy-load.zsh"
+# Shells opened inside a multiplexer need the same picker defaults as login shells.
+[[ -r "${HOME}/.files/zsh/fzf-options.zsh" ]] && source "${HOME}/.files/zsh/fzf-options.zsh"
 
 # Add custom completions and site-functions to fpath (must be before compinit)
 # ZSH_COMPLETIONS is set in zshenv

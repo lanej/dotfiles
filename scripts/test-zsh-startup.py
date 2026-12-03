@@ -21,18 +21,15 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_picker_options(env, executables):
-    # Optional preview tools enable the same login defaults as an installed shell.
-    for name in ("eza", "bat"):
-        executable = executables / name
-        executable.write_text("#!/bin/sh\nexit 0\n")
-        executable.chmod(0o755)
     script = '''
 # The picker is cancelled at the external fzf boundary; redraws need no live ZLE.
 zle() { :; }
+printf '%s\\0' "$FZF_ALT_C_OPTS" "$FZF_CTRL_T_OPTS" "$FZF_CTRL_R_OPTS" > "$TMPDIR/widget-defaults"
 capture_picker() {
     local -a binding
     binding=(${(z)$(bindkey "$1")})
     export FZF_OPTIONS_CAPTURE="$TMPDIR/$2"
+    rm -f "$FZF_OPTIONS_CAPTURE"
     "${binding[2]}"
     [[ -s $FZF_OPTIONS_CAPTURE ]] || exit 40
 }
@@ -46,22 +43,10 @@ export FZF_CTRL_T_OPTS="$FZF_CTRL_T_OPTS --color=dark,fg:#D8DEE9,bg:#2E3440"
 capture_picker '^U' directory-stale
 capture_picker '^O' file-stale
 '''
-    master, slave = pty.openpty()
 
     def controlling_terminal():
         os.setsid()
         fcntl.ioctl(0, termios.TIOCSCTTY, 0)
-
-    try:
-        result = subprocess.run(
-            [shutil.which("zsh"), "-d", "-i", "-l", "-c", script],
-            cwd=env["HOME"], env=env, stdin=slave, capture_output=True, text=True,
-            preexec_fn=controlling_terminal, timeout=15,
-        )
-    finally:
-        os.close(master)
-        os.close(slave)
-    assert result.returncode == 0 and result.stderr == "", result
 
     def values(options, flag):
         return [option.partition("=")[2] if option.startswith(flag + "=")
@@ -70,21 +55,46 @@ capture_picker '^O' file-stale
                 if option == flag or option.startswith(flag + "=")]
 
     active_color = (ROOT / "design-system/generated/fzf.txt").read_text().strip().removeprefix("--color=")
-    for name in ("directory-fresh", "file-fresh", "directory-stale", "file-stale"):
-        recorded = (Path(env["TMPDIR"]) / name).read_bytes().decode().split("\0")[:-1]
-        options = shlex.split(recorded[0]) + recorded[1:]
-        assert values(options, "--color")[-1] == active_color, (name, options)
-        assert values(options, "--height")[-1] == "47%", (name, options)
-        assert values(options, "--header")[-1] == "Live options", (name, options)
-        bindings = ",".join(values(options, "--bind"))
-        for binding in ("ctrl-j:preview-down", "ctrl-k:preview-up", "ctrl-/:toggle-preview"):
-            assert binding in bindings, (name, bindings)
-        assert values(options, "--preview"), (name, options)
-        if name.startswith("file-"):
-            assert values(options, "--tiebreak")[-1] == "index", (name, options)
-            assert "ctrl-o:transform:" in bindings, (name, bindings)
-        else:
-            assert "ctrl-u:transform:" in bindings, (name, bindings)
+    inherited = {variable: "--color=dark,fg:#D8DEE9,bg:#2E3440"
+                 for variable in ("FZF_DEFAULT_OPTS", "FZF_ALT_C_OPTS", "FZF_CTRL_T_OPTS", "FZF_CTRL_R_OPTS")}
+    for login, previews in ((True, True), (False, True), (False, False)):
+        for name in ("eza", "bat"):
+            executable = executables / name
+            if previews:
+                executable.write_text("#!/bin/sh\nexit 0\n")
+                executable.chmod(0o755)
+            else:
+                executable.unlink()
+        master, slave = pty.openpty()
+        try:
+            result = subprocess.run(
+                [shutil.which("zsh"), "-d", "-i", *(["-l"] if login else []), "-c", script],
+                cwd=env["HOME"], env={**env, **inherited}, stdin=slave, capture_output=True, text=True,
+                preexec_fn=controlling_terminal, timeout=15,
+            )
+        finally:
+            os.close(master)
+            os.close(slave)
+        assert result.returncode == 0 and result.stderr == "", (login, previews, result)
+        defaults = (Path(env["TMPDIR"]) / "widget-defaults").read_bytes().decode().split("\0")[:-1]
+        for options in defaults:
+            assert all(color == active_color for color in values(shlex.split(options), "--color")), options
+            assert bool(values(shlex.split(options), "--preview")) == previews, options
+        for name in ("directory-fresh", "file-fresh", "directory-stale", "file-stale"):
+            recorded = (Path(env["TMPDIR"]) / name).read_bytes().decode().split("\0")[:-1]
+            options = shlex.split(recorded[0]) + recorded[1:]
+            assert values(options, "--color")[-1] == active_color, (name, options)
+            assert values(options, "--height")[-1] == "47%", (name, options)
+            assert values(options, "--header")[-1] == "Live options", (name, options)
+            bindings = ",".join(values(options, "--bind"))
+            for binding in ("ctrl-j:preview-down", "ctrl-k:preview-up", "ctrl-/:toggle-preview"):
+                assert binding in bindings, (name, bindings)
+            assert bool(values(options, "--preview")) == (previews or name.startswith("directory-")), (name, options)
+            if name.startswith("file-"):
+                assert values(options, "--tiebreak")[-1] == "index", (name, options)
+                assert "ctrl-o:transform:" in bindings, (name, bindings)
+            else:
+                assert "ctrl-u:transform:" in bindings, (name, bindings)
 
 
 def test_transient_prompt(temporary, env, executables):
@@ -462,7 +472,8 @@ zzz
         test_transient_prompt(temporary, env, executables)
         print("PASS: noninteractive remote Zsh resolves installed Intent and its approval endpoint; "
               "partial zsh setup starts silently; installed fzf activates its widgets; "
-              "Ctrl-U/Ctrl-O preserve live defaults, previews and the active theme with stale widget colors "
+              "login/non-login Ctrl-U/Ctrl-O preserve live defaults and the active theme with stale widget colors; "
+              "optional preview tools can appear or disappear without retaining inherited widget colors "
               "(controlled fzf boundary); "
               "Ctrl-B updates automatic tmux titles after Vim and preserves manual names and cancellation "
               "(controlled tmux and ZLE boundaries); native Zsh collapses accepted prompts, shows failures, "

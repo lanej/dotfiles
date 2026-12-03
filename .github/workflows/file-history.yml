@@ -5,7 +5,7 @@ on:
     paths: &history-paths
       - 'scripts/file-history.py'
       - 'scripts/test-nvim-file-picker.py'
-      - 'zsh/zlogin'
+      - 'zsh/fzf-options.zsh'
       - '.github/scripts/install-file-selection-tools.sh'
       - '.github/workflows/file-history.yml'
   push:

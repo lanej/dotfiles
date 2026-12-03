@@ -61,7 +61,7 @@ local function shell_files(query)
 		"zsh",
 		"-f",
 		"-c",
-		'source "$HOME/.files/zsh/zlogin"; eval "$FZF_CTRL_T_COMMAND" | FZF_DEFAULT_OPTS="--scheme=path $FZF_DEFAULT_OPTS $FZF_CTRL_T_OPTS" fzf --filter="$1"',
+		'source "$HOME/.files/zsh/fzf-options.zsh"; eval "$FZF_CTRL_T_COMMAND" | FZF_DEFAULT_OPTS="--scheme=path $FZF_DEFAULT_OPTS $FZF_CTRL_T_OPTS" fzf --filter="$1"',
 		"zsh",
 		query,
 	}, { cwd = root, text = true }):wait()
