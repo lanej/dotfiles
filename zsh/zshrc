@@ -355,7 +355,9 @@ if command -v fzf >/dev/null 2>&1 && command -v fd >/dev/null 2>&1 && \
 	# own ${(Z+n+)}/${(Q)} reparsing on top of fzf's bind grammar.
 	__fzf_ctrl_g_opts() {
 		local icon=$1 typeflag=$2
-		printf '%s' "--prompt=\"$icon > \" --bind=\"ctrl-g:transform:$HOME/.files/bin/fzf-ctrl-g-toggle '$__fzf_ctrl_g_dirfile' '$icon' '$typeflag'\""
+		local prompt="$icon > " toggle="$HOME/.files/bin/fzf-ctrl-g-toggle"
+		local binding="ctrl-g:transform:${(q)toggle} ${(q)__fzf_ctrl_g_dirfile} ${(q)icon} ${(q)typeflag}"
+		printf '%s' "--prompt=${(qqq)prompt} --bind=${(qqq)binding}"
 	}
 
 	# _fzf_compgen_path / _fzf_compgen_dir are fzf's own documented override
@@ -374,6 +376,17 @@ if command -v fzf >/dev/null 2>&1 && command -v fd >/dev/null 2>&1 && \
 		setopt localoptions pipefail no_aliases 2> /dev/null
 		print -r -- "$1" > "$__fzf_ctrl_g_dirfile" 2>/dev/null
 		fd --type d --follow --exclude .git . "$1" 2>/dev/null | sed 's@^\./@@'
+	}
+
+	# fzf 0.59 omits per-mode options when custom generators are installed.
+	# Pass them through its existing completion engine, retaining native acceptance.
+	_fzf_path_completion() {
+		__fzf_generic_path_completion "$1" "$2" _fzf_compgen_path \
+			"-m ${FZF_COMPLETION_PATH_OPTS-}" "" " "
+	}
+	_fzf_dir_completion() {
+		__fzf_generic_path_completion "$1" "$2" _fzf_compgen_dir \
+			"${FZF_COMPLETION_DIR_OPTS-}" "/" ""
 	}
 
 	# Applies to both _fzf_path_completion and _fzf_dir_completion (both
