@@ -182,11 +182,13 @@ pub fn snapshot(session: &str, kind: &str) -> Result<Vec<Value>> {
     )?)?)
 }
 pub fn pipe(session: &str, name: &str, payload: &Value, deadline: Instant) -> Result<String> {
+    // URL pipes can create floating panes. Existing-only delivery also keeps
+    // unrelated plugins' pending permission prompts out of this request.
     zellij(
         session,
         &[
             "pipe",
-            "--plugin",
+            "--existing-plugin",
             PLUGIN,
             "--name",
             name,
