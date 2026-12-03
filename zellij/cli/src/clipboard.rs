@@ -205,12 +205,12 @@ pub(crate) fn pick(session: &str) -> Result<Option<String>> {
         buffer.load()?
     };
     if entries.is_empty() {
-        bail!("The session buffer is empty; yank a selection first");
+        bail!("The session buffer is empty; copy a selection first");
     }
     // Skim owns an immutable in-memory snapshot of the candidates, including
     // the original bytes, for the duration of this selection.
     let Some(yank) = picker::choose(
-        "Yank history",
+        "Clipboard history",
         entries.into_iter().map(Yank::new),
         "down:30%:wrap",
         Yank::needs_preview,
@@ -249,7 +249,7 @@ pub fn main(args: &[String]) -> Result<()> {
             let entries = buffer.load()?;
             let text = entries
                 .first()
-                .context("The session buffer is empty or unavailable; yank a selection first")?;
+                .context("The session buffer is empty or unavailable; copy a selection first")?;
             validate_paste(text)?;
             std::io::stdout().write_all(text.as_bytes())?;
         }

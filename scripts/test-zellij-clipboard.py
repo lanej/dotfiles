@@ -88,7 +88,7 @@ os.execv({str(installed)!r}, [{str(installed)!r}, *sys.argv[1:]])
 ''')
         wrapper.chmod(0o755)
         # A regression to spawning fzf must fail rather than silently using
-        # the system installation. This fixture exercises only yank history.
+        # the system installation. This fixture exercises only clipboard history.
         forbidden_fzf = delayed / "fzf"
         forbidden_fzf.write_text("#!/bin/sh\nexit 97\n")
         forbidden_fzf.chmod(0o755)
@@ -215,7 +215,7 @@ finally:
 
             def open_history():
                 terminal.prefix(b"P")
-                until("yank history opens", lambda: "Yank history" in history_screen())
+                until("clipboard history opens", lambda: "Clipboard history" in history_screen())
 
             def multiline_preview():
                 # The list flattens line breaks; only a separate preview
@@ -233,6 +233,11 @@ finally:
             terminal.send(b"\x1b[A")
             until("returning to short yank collapses preview", lambda:
                   not multiline_preview() and history_screen().count("latest yank") == 1)
+            terminal.send(b"two")
+            until("filtering to a multiline entry reveals preview", multiline_preview)
+            terminal.send(b"no-match")
+            until("empty results collapse preview", lambda:
+                  "0/2" in history_screen() and not multiline_preview())
             terminal.send(b"\x1b")
             until("cancel closes history", lambda: history_pane() is None)
             assert received.read_bytes() == expected

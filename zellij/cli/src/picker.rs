@@ -785,7 +785,7 @@ fn pick_yank(session: &str) -> Result<()> {
                     && !flag(pane, "is_suppressed")
             })
         {
-            bail!("The original paste destination changed; reopen yank history");
+            bail!("The original paste destination changed; reopen clipboard history");
         }
         Ok(tab)
     };

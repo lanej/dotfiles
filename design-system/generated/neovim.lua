@@ -1045,7 +1045,7 @@ return {
 ["link"] = "FzfLuaCursorLine",
 },
 ["FzfLuaFzfMatch"] = {
-["fg"] = "#A6CD82",
+["fg"] = "#D89DAE",
 ["bold"] = true,
 },
 ["FzfLuaSymbolName"] = {
@@ -1097,7 +1097,7 @@ return {
 ["fg"] = "#ACC8B7",
 },
 ["FzfLuaLiveSym"] = {
-["fg"] = "#A6CD82",
+["fg"] = "#D89DAE",
 },
 ["GitSignsUntracked"] = {
 ["fg"] = "#A6CD82",
@@ -1128,6 +1128,7 @@ return {
 ["accent"] = "#ACC8B7",
 ["accent.secondary"] = "#8FB9A8",
 ["focus"] = "#C4B2D9",
+["match"] = "#D89DAE",
 ["statusline.active.fg"] = "#ACC8B7",
 ["statusline.active.bg"] = "#17231E",
 ["statusline.bg"] = "#1C2B23",
@@ -1211,7 +1212,6 @@ return {
 ["diff.delete.bg"] = "#312828",
 ["selection.bg"] = "#26352D",
 ["selection.fg"] = "#EEF1EE",
-["match"] = "#A6CD82",
 ["tab.active.bg"] = "#C4B2D9",
 ["tab.active.fg"] = "#0D1513",
 ["tab.inactive.bg"] = "#0D1513",

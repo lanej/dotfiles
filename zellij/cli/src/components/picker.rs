@@ -113,17 +113,14 @@ pub(crate) fn choose<T: SkimItem + Clone>(
             let width = usize::from(app.layout.list_area.width).saturating_sub(2);
             let visible = width > 0
                 && app.item_list.count() > 0
-                && app
-                    .item_list
-                    .selected()
-                    .is_some_and(|selected| {
-                        selected
-                            .item
-                            .as_ref()
-                            .as_any()
-                            .downcast_ref::<T>()
-                            .is_some_and(|item| needs_preview(item, width))
-                    });
+                && app.item_list.selected().is_some_and(|selected| {
+                    selected
+                        .item
+                        .as_ref()
+                        .as_any()
+                        .downcast_ref::<T>()
+                        .is_some_and(|item| needs_preview(item, width))
+                });
             if app.options.preview_window.hidden == visible {
                 app.options.preview_window.hidden = !visible;
                 app.layout_template =
