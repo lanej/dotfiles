@@ -400,7 +400,8 @@ end)
                     capture_lines=fixture["lines"], raw_path=raw_path, **input_options)
 
 
-def run(surface, work, env, plugins, *, raw_path=None, treesitter_site=None, markview_plugin=None):
+def run(surface, work, env, plugins, *, raw_path=None, treesitter_site=None, markview_plugin=None,
+        language_fixture=None):
     review = raw_path is not None
 
     def observed_ansi(text, *, columns=76, lines=10):
@@ -428,7 +429,7 @@ def run(surface, work, env, plugins, *, raw_path=None, treesitter_site=None, mar
             raise ValueError("language captures require --review-dir")
         app, language = ("neovim", "markdown") if surface == "neovim-markview" else surface.split("-code-", 1)
         policy = tomllib.loads(review_contract.CONTRACT.read_text())
-        fixture = policy["languages"][language]
+        fixture = language_fixture or policy["languages"][language]
         source = ROOT / fixture["file"]
         if app == "neovim":
             script = work / "language-review.lua"
@@ -457,7 +458,7 @@ vim.opt.tabstop = 4
 local ns = vim.api.nvim_create_namespace("language-review")
 vim.diagnostic.config({virtual_text = {current_line = false, prefix = "·"},
   signs = {text = {[vim.diagnostic.severity.WARN] = "!"}}})
-if vim.bo.filetype == "markdown" then
+if vim.env.THEME_DATA_AUDIT or vim.bo.filetype == "markdown" then
   -- Keep the common document visible without unrelated diagnostic overlays.
   vim.opt.cursorline = false
   vim.api.nvim_win_set_cursor(0, {1, 0})
@@ -474,10 +475,14 @@ end
                        "-c", "colorscheme dotfiles", "-c", "syntax on",
                        "-c", "set filetype=" + fixture["filetype"],
                        str(source), "-c", "luafile " + str(script)]
-            anchors = policy["surfaces"][surface]["anchors"]
+            anchors = fixture["anchors"] if language_fixture else policy["surfaces"][surface]["anchors"]
             if treesitter_site is not None:
                 env = {**env, "THEME_TREESITTER_SITE": str(treesitter_site)}
+            if language_fixture:
+                env = {**env, "THEME_DATA_AUDIT": "1"}
             columns, lines = (88, 30) if language == "markdown" else (112, 24)
+            if language_fixture:
+                lines = max(lines, len(source.read_text().splitlines()) + 4)
             markview_ready = None
             if surface == "neovim-markview":
                 markview_ready = work / "markview-ready"
@@ -497,14 +502,14 @@ end
             command = ["bat", "--theme=Dotfiles", "--color=always", "--paging=never",
                        "--italic-text=always", "--style=numbers,header,grid", f"--terminal-width={columns}",
                        "--language=" + fixture["bat_language"], "--file-name=" + source.name, str(source)]
-            output = subprocess.check_output(command, env=env, text=True)
+            output = subprocess.check_output(command, env=env, text=True, timeout=30)
             return observed_ansi(output, columns=columns, lines=max(30 if language == "markdown" else 24, len(output.splitlines()) + 1))
         if app == "lumis":
             # Invoke Lumis directly: the shell viewer can legitimately fall back
             # to bat, which must not be mistaken for a native Lumis capture.
             command = ["lumis", "highlight", "--theme", str(GENERATED / "lumis.json"),
                        "--language", language, "--line-numbers", str(source)]
-            output = subprocess.check_output(command, env=env, text=True)
+            output = subprocess.check_output(command, env=env, text=True, timeout=30)
             return observed_ansi(output, columns=88, lines=max(30, len(output.splitlines()) + 1))
         raise ValueError(surface)
 
@@ -746,12 +751,36 @@ print(json.dumps({name: str(getattr(opts, name)) for name in ("foreground", "bac
     raise ValueError(surface)
 
 
+def native_environment(work, surfaces):
+    """Prepare the same isolated configuration for native reviews and audits."""
+    home = work / "home"
+    runtime = work / "run"
+    runtime.mkdir(mode=0o700)
+    for name in (".config/bat/themes", ".config/dotfiles", ".cache", ".local/share"):
+        (home / name).mkdir(parents=True, exist_ok=True)
+    (home / ".config/dotfiles/theme").symlink_to(GENERATED)
+    shutil.copyfile(GENERATED / "Dotfiles.tmTheme", home / ".config/bat/themes/Dotfiles.tmTheme")
+    if any(surface in ("bat", "delta") or surface.startswith("bat-code-") for surface in surfaces):
+        shutil.copytree(ROOT / "bat/syntaxes", home / ".config/bat/syntaxes")
+    (home / ".gitconfig").write_text('[include]\npath = ' + str(GENERATED / 'delta.gitconfig') + '\n[delta]\nfeatures = dotfiles\n')
+    locale = "C.UTF-8" if sys.platform.startswith("linux") else "en_US.UTF-8"
+    env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"), "XDG_CACHE_HOME": str(home / ".cache"), "XDG_DATA_HOME": str(home / ".local/share"), "XDG_STATE_HOME": str(home / ".local/state"), "XDG_RUNTIME_DIR": str(runtime), "BAT_CONFIG_DIR": str(home / ".config/bat"), "BAT_CACHE_PATH": str(home / ".cache/bat"), "TERM": "xterm-256color", "COLORTERM": "truecolor", "CLICOLOR_FORCE": "1", "DOTFILES_THEME_DIR": str(GENERATED), "LANG": locale, "LC_ALL": locale}
+    for name in ("TMUX", "TMUX_PANE", "NVIM", "NVIM_LISTEN_ADDRESS", "NO_COLOR", "FZF_DEFAULT_OPTS", "FZF_DEFAULT_OPTS_FILE", "SKIM_DEFAULT_OPTIONS", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "BAT_THEME", "DELTA_FEATURES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "THEME_TREESITTER_SITE", "THEME_MARKVIEW_PLUGIN", "THEME_MARKVIEW_READY", "THEME_DATA_AUDIT"):
+        env.pop(name, None)
+    # Delta reads Git configuration via Git; isolate it from the checkout and host.
+    env["GIT_CONFIG_GLOBAL"] = str(home / ".gitconfig")
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    return env
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     base_surfaces = ["kitty", "neovim", "neovim-frame", "zellij", "tmux", "cli", "fzf", "bat", "delta", "glow", "bottom"]
     parser.add_argument("--surface", action="append")
-    parser.add_argument("--profile", choices=("theme", "zellij", "fuzzy"),
+    parser.add_argument("--profile", choices=("theme", "zellij", "fuzzy", "data"),
                         help="Capture every required surface in a native review profile")
+    parser.add_argument("--report-only", action="store_true",
+                        help="Publish data-profile findings without enforcing semantic conformance")
     parser.add_argument("--plugins-dir", type=Path, default=Path.home() / ".local/share/nvim/lazy")
     parser.add_argument("--treesitter-site", type=Path,
                         help="Use installed parsers and queries from this runtime directory in Neovim language captures")
@@ -762,6 +791,17 @@ def main():
     mode.add_argument("--review-dir", type=Path, help="Write unapproved native review evidence outside regression baselines")
     args = parser.parse_args()
     metadata = json.loads((GENERATED / "colors.json").read_text())
+    if args.report_only and args.profile != "data":
+        parser.error("--report-only requires --profile data")
+    if args.profile == "data":
+        if not args.review_dir or args.surface or args.record:
+            parser.error("--profile data requires --review-dir and cannot use --surface or --record")
+        from theme_syntax_review import run_audit
+        report = run_audit(args, metadata, root=ROOT, generated=GENERATED,
+                           capture=run, environment=native_environment, render=svg)
+        if report["status"] != "pass" and not args.report_only:
+            raise SystemExit(1)
+        return
     preset = metadata["theme"]
     if not re.fullmatch(r"[a-z][a-z0-9-]*", preset):
         parser.error("invalid generated theme name")
@@ -812,23 +852,7 @@ def main():
         )
     with tempfile.TemporaryDirectory(prefix="theme-native-", dir="/tmp") as temporary:
         work = Path(temporary).resolve()
-        home = work / "home"
-        runtime = work / "run"
-        runtime.mkdir(mode=0o700)
-        for name in (".config/bat/themes", ".config/dotfiles", ".cache", ".local/share"):
-            (home / name).mkdir(parents=True, exist_ok=True)
-        (home / ".config/dotfiles/theme").symlink_to(GENERATED)
-        shutil.copyfile(GENERATED / "Dotfiles.tmTheme", home / ".config/bat/themes/Dotfiles.tmTheme")
-        if any(surface in ("bat", "delta") or surface.startswith("bat-code-") for surface in surfaces):
-            shutil.copytree(ROOT / "bat/syntaxes", home / ".config/bat/syntaxes")
-        (home / ".gitconfig").write_text('[include]\npath = ' + str(GENERATED / 'delta.gitconfig') + '\n[delta]\nfeatures = dotfiles\n')
-        locale = "C.UTF-8" if sys.platform.startswith("linux") else "en_US.UTF-8"
-        env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"), "XDG_CACHE_HOME": str(home / ".cache"), "XDG_DATA_HOME": str(home / ".local/share"), "XDG_STATE_HOME": str(home / ".local/state"), "XDG_RUNTIME_DIR": str(runtime), "BAT_CONFIG_DIR": str(home / ".config/bat"), "BAT_CACHE_PATH": str(home / ".cache/bat"), "TERM": "xterm-256color", "COLORTERM": "truecolor", "CLICOLOR_FORCE": "1", "DOTFILES_THEME_DIR": str(GENERATED), "LANG": locale, "LC_ALL": locale}
-        for name in ("TMUX", "TMUX_PANE", "NVIM", "NVIM_LISTEN_ADDRESS", "NO_COLOR", "FZF_DEFAULT_OPTS", "FZF_DEFAULT_OPTS_FILE", "SKIM_DEFAULT_OPTIONS", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "BAT_THEME", "DELTA_FEATURES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "THEME_TREESITTER_SITE", "THEME_MARKVIEW_PLUGIN", "THEME_MARKVIEW_READY"):
-            env.pop(name, None)
-        # Delta reads Git configuration via Git; isolate it from the checkout and host.
-        env["GIT_CONFIG_GLOBAL"] = str(home / ".gitconfig")
-        env["GIT_CONFIG_NOSYSTEM"] = "1"
+        env = native_environment(work, surfaces)
         for surface in surfaces:
             raw_path = args.review_dir / (surface + ".ansi") if args.review_dir else None
             incomplete = None

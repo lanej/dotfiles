@@ -13,6 +13,7 @@ on:
       - 'bootstrap/tools.toml'
       - 'scripts/theme_review.py'
       - 'scripts/theme_review_contract.py'
+      - 'scripts/theme_syntax_*.py'
       - 'scripts/test-theme*.py'
       - 'yabai/bordersrc'
       - 'yabai/yabairc'
@@ -103,6 +104,26 @@ jobs:
           lumis_version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["lumis"]["version"])')
           install_lumis_from_release "$lumis_version" "$RUNNER_TEMP/theme-tools/bin"
           PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/lumis-queries.py --data-dir "$RUNNER_TEMP/lumis" --download
+      - name: Audit shared data-format semantics
+        if: ${{ !cancelled() && steps.fixture_tools.outcome == 'success' && steps.markdown_tools.outcome == 'success' }}
+        shell: bash
+        run: |
+          export PATH="$RUNNER_TEMP/theme-tools/bin:$PATH"
+          export LUMIS_DATA_DIR="$RUNNER_TEMP/lumis"
+          if ! lumis languages download json toml yaml; then
+            echo "::warning::Some data parsers are unavailable; the semantic audit will report them as unverified"
+          fi
+          review="$RUNNER_TEMP/theme-syntax-review"
+          uv run --script scripts/test-theme-native.py --profile data --review-dir "$review" --treesitter-site "$RUNNER_TEMP/theme-nvim-tools/site" --report-only
+          cat "$review/syntax-audit.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload semantic findings and native evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: theme-syntax-conformance
+          path: ${{ runner.temp }}/theme-syntax-review
+          if-no-files-found: warn
+          retention-days: 14
       - name: Exercise native fixtures
         shell: bash
         run: |

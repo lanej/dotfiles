@@ -77,6 +77,7 @@ claude/workflows/
 !.claude/mcp-servers.json
 
 # Generated output: eval runs, skill-creator workspaces, packaged skills.
+.theme-syntax-review/
 claude/evals/*/results/
 *-workspace/
 *.skill

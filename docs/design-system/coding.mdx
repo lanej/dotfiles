@@ -62,6 +62,8 @@ Neovim, bat/Delta, Lumis, Studio/Pi, Charmed, and Codex CLI consume shared roles
 
 ## Verification and revision
 
+The [syntax conformance audit](syntax-conformance.md) runs shared JSON, TOML, and YAML role expectations across native consumers. Run `make theme-audit` for explicit pass, fail, unsupported, and unverified results; its report preserves missing coverage and the observed source excerpts.
+
 The [native review contract](../../design-system/native-review-contract.toml) checks independently stated role and typography expectations against actual output. The shared language fixtures contain statement/property counterexamples, ordinary and chained exception handling, builtin/user-defined types, escapes, interpolation, lifetimes, and symbols. Palette tests protect accent exclusivity and semantic aliases. Consumer tests verify their own native paths; a generated theme file alone is insufficient evidence.
 
 Run `make theme-check test-theme` and capture the affected native language surfaces with `scripts/test-theme-native.py`. Inspect the resulting cells and images before accepting a baseline. Existing tests must reject a wrong role even when contrast still passes. Keep native screenshots in the review description with the source revision and raw evidence available.
