@@ -59,7 +59,8 @@ color = "@syntax.comment"
 format = "\n--------\n"
 
 [item]
-block_prefix = "• "
+prefix = "• "
+color = "@markup.list"
 
 [enumeration]
 block_prefix = ". "

@@ -8,6 +8,7 @@ See the [runbook](https://example.com/docs).
 
 ## Release checklist
 
+- Verify the release inputs.
 - [x] Configure `retry_budget` before deployment.
 - [ ] Retain *context* when reporting failures.
 

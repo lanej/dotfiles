@@ -57,7 +57,8 @@
     "format": "\n--------\n"
   },
   "item": {
-    "block_prefix": "• "
+    "prefix": "• ",
+    "color": "#E8C88B"
   },
   "enumeration": {
     "block_prefix": ". "

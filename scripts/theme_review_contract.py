@@ -262,6 +262,32 @@ def audit_capture(surface, rows, theme, policy, *, neovim_syntax="vim"):
         check(surface + ".syntax-roles." + primitive["name"], passed,
               {"anchor": anchor, "tokens": expected, "distinct": distinct}, evidence)
 
+    def text_style(primitive):
+        anchor = primitive["anchor"]
+        token = primitive.get("token", anchor)
+        if not token.strip() or anchor.count(token) != 1:
+            raise ValueError(f"{surface}: text-style token must occur once in its anchor")
+        fields = {"bold": "bold", "italic": "italics", "underline": "underscore"}
+        expected = {field: roles[primitive[field]] for field in ("fg", "bg") if field in primitive}
+        expected.update({field: primitive[field] for field in fields if field in primitive})
+        if not expected:
+            raise ValueError(f"{surface}: text-style needs a foreground, background or typography expectation")
+        matches = [(y, m.start()) for y, line in enumerate(lines)
+                   for m in re.finditer(re.escape(anchor), line)]
+        cells = []
+        if len(matches) == 1:
+            y, offset = matches[0]
+            start, end = span(rows[y], token, offset + anchor.index(token))
+            for x in range(start, end):
+                if not rows[y][x]["data"].strip():
+                    continue
+                fg, bg = inks[y][x]
+                cells.append({"row": y+1, "column": x+1, "fg": fg, "bg": bg,
+                              **{field: bool(rows[y][x].get(key, False)) for field, key in fields.items()}})
+        passed = bool(cells) and all(all(cell[key] == value for key, value in expected.items()) for cell in cells)
+        check(surface + ".text-style." + primitive["name"], passed,
+              {"anchor": anchor, "token": token, **expected}, {"anchor_matches": len(matches), "cells": cells})
+
     def history_selection(primitive):
         # Selection geometry is native to Atuin, not invented by our adapter.
         signatures = []
@@ -293,7 +319,7 @@ def audit_capture(surface, rows, theme, policy, *, neovim_syntax="vim"):
     handlers = {"history-selection": history_selection, "syntax-diversity": syntax_diversity, "syntax-roles": syntax_roles,
                 "dense-selection": dense_selection, "tab-strip": tab_strip,
                 "marked-selection": marked_selection, "change-markers": change_markers,
-                "plain-heading": plain_heading}
+                "plain-heading": plain_heading, "text-style": text_style}
     for primitive in rules.get("primitives", []):
         kind = primitive["kind"]
         if kind not in handlers:

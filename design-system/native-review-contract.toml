@@ -53,13 +53,18 @@ anchors = ["service.lua", "local retries = 2", "local retries = 3"]
 primitives = [{ kind = "change-markers", patterns = ["-\\s*local retries = 2", "\\+\\s*local retries = 3"] }]
 
 [surfaces.glow]
-anchors = ["Service architecture","Separate policy from mechanism.","Decision","Keep the runtime independent.","runbook","Release checklist","retry_budget","Retain","context","Evidence","Current","Implementation details may change.","local retries = 3","return retries"]
+anchors = ["Service architecture","Separate policy from mechanism.","Decision","Keep the runtime independent.","runbook","Release checklist","Verify the release inputs.","retry_budget","Retain","context","Evidence","Current","Implementation details may change.","local retries = 3","return retries"]
 primitives = [
   { kind = "syntax-roles", name = "markdown-emphasis", anchor = "Decision", tokens = { Decision = "markup.strong" } },
   { kind = "syntax-roles", name = "markdown-body", anchor = "Separate policy from mechanism.", tokens = { "Separate policy from mechanism." = "text" } },
   { kind = "syntax-roles", name = "markdown-heading", anchor = "Release checklist", tokens = { "Release checklist" = "markup.heading" } },
   { kind = "syntax-roles", name = "markdown-reference", anchor = "runbook", tokens = { runbook = "markup.link" } },
   { kind = "syntax-roles", name = "markdown-inline-code", anchor = "retry_budget", tokens = { retry_budget = "markup.code" } },
+  { kind = "text-style", name = "h1", anchor = "Service architecture", fg = "markup.heading", bg = "surface", bold = true },
+  { kind = "text-style", name = "strong-weight", anchor = "Decision", fg = "markup.strong", bold = true },
+  { kind = "text-style", name = "reference-underline", anchor = "runbook", fg = "markup.link", underline = true },
+  { kind = "text-style", name = "italic-weight", anchor = "context", italic = true },
+  { kind = "syntax-roles", name = "list-marker", anchor = "• Verify the release inputs.", tokens = { "•" = "markup.list" } },
 ]
 
 [surfaces.bottom]
@@ -294,20 +299,34 @@ filetype = "markdown"
 bat_language = "Markdown"
 
 [surfaces.neovim-code-markdown]
-anchors = ["review.md","Service architecture","Separate policy from mechanism.","Decision","Keep the runtime independent.","runbook","Release checklist","retry_budget","Retain","context","Evidence","Current","Implementation details may change.","local retries = 3","return retries"]
+anchors = ["review.md","Service architecture","Separate policy from mechanism.","Decision","Keep the runtime independent.","runbook","Release checklist","Verify the release inputs.","retry_budget","Retain","context","Evidence","Current","Implementation details may change.","local retries = 3","return retries"]
 forbidden = ["E1568:", "Error detected while processing", "Press ENTER or type command"]
 primitives = [
   { kind = "syntax-roles", name = "markdown-heading", anchor = "Service architecture", tokens = { "Service architecture" = "markup.heading" } },
   { kind = "syntax-roles", name = "markdown-strong", anchor = "Decision", tokens = { Decision = "markup.strong" } },
   { kind = "syntax-roles", name = "markdown-reference", anchor = "runbook", tokens = { runbook = "markup.link" } },
   { kind = "syntax-roles", name = "markdown-inline-code", anchor = "retry_budget", tokens = { retry_budget = "markup.code" } },
+  { kind = "text-style", name = "h1", anchor = "Service architecture", fg = "markup.heading", bg = "surface", bold = true },
+  { kind = "text-style", name = "strong-weight", anchor = "Decision", fg = "markup.strong", bold = true },
+  { kind = "text-style", name = "reference-underline", anchor = "runbook", fg = "markup.link", underline = true },
+  { kind = "text-style", name = "italic-weight", anchor = "context", italic = true },
+  { kind = "text-style", name = "link-destination", anchor = "https://example.com/docs", fg = "markup.link.destination", underline = false },
+  { kind = "syntax-roles", name = "list-marker", anchor = "- Verify the release inputs.", tokens = { "-" = "markup.list" } },
+  { kind = "syntax-roles", name = "fenced-lua", anchor = "local retries = 3", tokens = { local = "syntax.keyword", retries = "syntax.variable", "3" = "syntax.number" }, distinct = true },
 ]
 
 [surfaces.bat-code-markdown]
-anchors = ["review.md","Service architecture","Separate policy from mechanism.","Decision","Keep the runtime independent.","runbook","Release checklist","retry_budget","Retain","context","Evidence","Current","Implementation details may change.","local retries = 3","return retries"]
+anchors = ["review.md","Service architecture","Separate policy from mechanism.","Decision","Keep the runtime independent.","runbook","Release checklist","Verify the release inputs.","retry_budget","Retain","context","Evidence","Current","Implementation details may change.","local retries = 3","return retries"]
 primitives = [
   { kind = "syntax-roles", name = "markdown-heading", anchor = "Service architecture", tokens = { "Service architecture" = "markup.heading" } },
   { kind = "syntax-roles", name = "markdown-strong", anchor = "Decision", tokens = { Decision = "markup.strong" } },
   { kind = "syntax-roles", name = "markdown-reference", anchor = "runbook", tokens = { runbook = "markup.link" } },
   { kind = "syntax-roles", name = "markdown-inline-code", anchor = "retry_budget", tokens = { retry_budget = "markup.code" } },
+  { kind = "text-style", name = "h1", anchor = "Service architecture", fg = "markup.heading", bg = "surface", bold = true },
+  { kind = "text-style", name = "strong-weight", anchor = "Decision", fg = "markup.strong", bold = true },
+  { kind = "text-style", name = "reference-underline", anchor = "runbook", fg = "markup.link", underline = true },
+  { kind = "text-style", name = "italic-weight", anchor = "context", italic = true },
+  { kind = "text-style", name = "link-destination", anchor = "https://example.com/docs", fg = "markup.link.destination", underline = false },
+  { kind = "syntax-roles", name = "list-marker", anchor = "- Verify the release inputs.", tokens = { "-" = "markup.list" } },
+  { kind = "syntax-roles", name = "fenced-lua", anchor = "local retries = 3", tokens = { local = "syntax.keyword", retries = "syntax.variable", "3" = "syntax.number" }, distinct = true },
 ]

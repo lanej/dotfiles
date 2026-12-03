@@ -27,6 +27,7 @@ THEME = {
         "syntax.variable": "#D7DFD9", "syntax.type": "#B7BDE3",
         "syntax.number": "#C4B2D9", "syntax.operator": "#95B5D3", "syntax.special": "#E8C88B",
         "syntax.keyword": "#95B5D3",
+        "markup.heading": "#ACC8B7", "markup.strong": "#D89DAE",
     },
     "ansi": ["#17231E", "#F18C96", "#A6CD82", "#E8C88B", "#95B5D3", "#C4B2D9", "#8CC5CC", "#D7DFD9",
              "#9CAB9F", "#F18C96", "#A6CD82", "#E8C88B", "#95B5D3", "#C4B2D9", "#8FB9A8", "#EEF1EE"],
@@ -163,6 +164,21 @@ class NativeReviewContractTests(unittest.TestCase):
             self.assertEqual(source - {Path(fixture).name}, anchors)
         for anchor in anchors:
             self.assertIn(anchor, content)
+
+    def test_text_style_rejects_correct_color_without_typography(self):
+        policy = copy.deepcopy(POLICY)
+        policy["surfaces"]["markup-test"] = {"anchors": ["Decision"], "primitives": [{
+            "kind": "text-style", "name": "strong", "anchor": "Decision",
+            "fg": "markup.strong", "bg": "surface", "bold": True,
+        }]}
+        cells = [row("Decision", "#D89DAE", "#0D1513")]
+        key = "markup-test.text-style.strong"
+        self.assertIn(key, failures(review.audit_capture("markup-test", cells, THEME, policy)))
+        for cell in cells[0][:8]:
+            cell["bold"] = True
+        self.assertEqual(review.audit_capture("markup-test", cells, THEME, policy)["status"], "pass")
+        paint(cells[0], "Decision", "#0D1513", "#D89DAE")
+        self.assertIn(key, failures(review.audit_capture("markup-test", cells, THEME, policy)))
 
     def test_primitives_are_reusable_and_fail_closed(self):
         policy = copy.deepcopy(POLICY)
