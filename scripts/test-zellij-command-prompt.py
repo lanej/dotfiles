@@ -45,7 +45,7 @@ def configuration(session_keys=False):
     source = (ROOT / "zellij/config.kdl").read_text()
     bindings = block(source, r"keybinds\b")
     tmux = block(bindings, r"\btmux\s*\{")
-    selected = ("C", "w", "P", "k", "j", "c") if session_keys else (":", "c", "v", "h", "l")
+    selected = ("C", "w", "O", "k", "j", "c") if session_keys else (":", "c", "v", "h", "l")
     keys = [block(tmux, rf'bind "{re.escape(key)}"') for key in selected]
     alias = re.search(r'^\s*command-prompt location=.*$', block(source, r"\bplugins\s*\{"), re.M).group().strip()
     load = re.search(r'^\s*command-prompt\s*$', block(source, r"\bload_plugins\s*\{"), re.M).group().strip()
