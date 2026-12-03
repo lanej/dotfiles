@@ -19,6 +19,7 @@ on:
       - 'nvim/after/syntax/lua.vim'
       - 'nvim/after/syntax/markdown.vim'
       - 'nvim/lua/dotfiles-theme.lua'
+      - 'nvim/lua/fzfconfig.lua'
       - 'nvim/lua/markdown-fenced-languages.lua'
       - 'nvim/lua/markview-config.lua'
       - 'nvim/queries/**'
@@ -31,6 +32,11 @@ on:
       - 'bin/dotfiles-*'
       - 'bin/fzf-path-preview'
       - 'sh/atuin.toml'
+      - 'zellij/Cargo.toml'
+      - 'zellij/Cargo.lock'
+      - 'zellij/cli/Cargo.toml'
+      - 'zellij/cli/src/components/picker.rs'
+      - 'zellij/cli/src/components/picker/**'
       - 'scripts/make/config.sh'
       - 'scripts/make/claude-theme.py'
       - '.claude/settings.json'
@@ -53,7 +59,7 @@ jobs:
         os:
           - ubuntu-latest
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -68,6 +74,23 @@ jobs:
       - name: Install pinned fixture tools and locked Neovim plugins
         id: fixture_tools
         run: python3 scripts/theme-ci-tools.py "$RUNNER_TEMP/theme-tools"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: zellij
+      - name: Build the embedded picker fixture
+        shell: bash
+        run: |
+          cargo test --locked --manifest-path zellij/Cargo.toml -p lane-zellij --bin lane-zellij --no-run --message-format=json > "$RUNNER_TEMP/fuzzy-test-build.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          artifacts = [json.loads(line) for line in (Path(os.environ["RUNNER_TEMP"]) / "fuzzy-test-build.json").read_text().splitlines()]
+          binaries = [item["executable"] for item in artifacts if item.get("reason") == "compiler-artifact" and item.get("profile", {}).get("test") and item.get("executable") and item["target"]["name"] == "lane-zellij"]
+          assert len(binaries) == 1, binaries
+          with open(os.environ["GITHUB_ENV"], "a") as output:
+              output.write("THEME_SKIM_FIXTURE_BIN=" + binaries[0] + "\n")
+          PY
       - name: Install locked Tree-sitter grammars and Markview
         id: markdown_tools
         run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/theme-nvim-tools.py "$RUNNER_TEMP/theme-nvim-tools"
@@ -92,6 +115,19 @@ jobs:
             DOTFILES_THEME_DIR="$theme" uv run --script scripts/test-theme-native.py --plugins-dir "$RUNNER_TEMP/theme-tools/plugins" --surface neovim --surface neovim-frame --surface tmux --surface cli --surface fzf --surface bat --surface delta --surface glow --surface bottom
           done
           uv run --script scripts/test-theme-presentation.py --plugins-dir "$RUNNER_TEMP/theme-tools/plugins"
+      - name: Compare native fuzzy matching in both presets
+        shell: bash
+        run: |
+          export PATH="$RUNNER_TEMP/theme-tools/bin:$PATH"
+          failed=0
+          for preset in sage nord; do
+            output="$RUNNER_TEMP/theme-fuzzy-$preset"
+            review="$RUNNER_TEMP/theme-review/$preset-fuzzy"
+            python3 scripts/theme.py --theme "$preset" --output-dir "$output"
+            DOTFILES_THEME_DIR="$output" uv run --script scripts/test-theme-native.py --review-dir "$review" --plugins-dir "$RUNNER_TEMP/theme-tools/plugins" --treesitter-site "$RUNNER_TEMP/theme-nvim-tools/site" --profile fuzzy || failed=1
+            python3 scripts/theme_review_contract.py --verify-dir "$review" --profile fuzzy --commit "$(git rev-parse HEAD)" --preset "$preset" --colors "$output/colors.json" --summary "$GITHUB_STEP_SUMMARY" || failed=1
+          done
+          exit "$failed"
       - name: Capture both presets for native visual review
         if: ${{ !cancelled() && github.event_name == 'pull_request' && runner.os == 'Linux' && steps.fixture_tools.outcome == 'success' && steps.markdown_tools.outcome == 'success' }}
         shell: bash

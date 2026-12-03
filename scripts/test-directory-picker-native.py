@@ -36,7 +36,8 @@ spec.loader.exec_module(native)
 def main():
     destination = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/images/directory-picker"
     destination.mkdir(parents=True, exist_ok=True)
-    palette = json.loads((ROOT / "design-system/generated/colors.json").read_text())
+    theme_dir = Path(os.environ.get("DOTFILES_THEME_DIR", ROOT / "design-system/generated")).resolve()
+    palette = json.loads((theme_dir / "colors.json").read_text())
     roles = palette["roles"]
     surface = roles["surface"]
     effective_ink, _ = palette_lookup(palette)
@@ -80,13 +81,13 @@ def main():
         (home / binary_path).parent.mkdir(parents=True)
         (home / binary_path).symlink_to(installed)
         result = home / "result"
-        env = {**os.environ, "HOME": str(home), "TERM": "xterm-256color", "COLORTERM": "truecolor", "FZF_DEFAULT_OPTS": "", "FZF_DEFAULT_OPTS_FILE": "", "DOTFILES_THEME_DIR": str(ROOT / "design-system/generated"), "PATH": str(tools) + os.pathsep + os.environ["PATH"]}
+        env = {**os.environ, "HOME": str(home), "TERM": "xterm-256color", "COLORTERM": "truecolor", "FZF_DEFAULT_OPTS": "", "FZF_DEFAULT_OPTS_FILE": "", "DOTFILES_THEME_DIR": str(theme_dir), "PATH": str(tools) + os.pathsep + os.environ["PATH"]}
         for key in ("DOTFILES_ZSH_PROMPT", "NO_COLOR", "TMUX", "TMUX_PANE", "ZELLIJ", "ZELLIJ_SESSION_NAME"):
             env.pop(key, None)
         if shutil.which('bat'):
             themes = home / '.config/bat/themes'
             themes.mkdir(parents=True)
-            shutil.copyfile(ROOT / 'design-system/generated/Dotfiles.tmTheme', themes / 'Dotfiles.tmTheme')
+            shutil.copyfile(theme_dir / 'Dotfiles.tmTheme', themes / 'Dotfiles.tmTheme')
             env.update(BAT_CONFIG_DIR=str(themes.parent), BAT_CACHE_PATH=str(home / '.cache/bat'))
             subprocess.run(['bat', 'cache', '--build'], env=env, check=True, capture_output=True)
         domains = ("address", "billing", "carrier", "claims", "delivery", "events", "fraud",
@@ -146,12 +147,14 @@ def main():
         def header(title):
             rows = panel(title)
             return rows[0] if rows else ""
-        def underlines(label):
+        def matched_cells(label):
             for y, row in enumerate(screen.display):
                 x = row.find(label)
                 if x >= 0 and any(screen.buffer[y][x+i].underscore for i in range(len(label))):
-                    return "".join(c for i, c in enumerate(label) if screen.buffer[y][x+i].underscore)
-            return ""
+                    return [screen.buffer[y][x+i] for i in range(len(label)) if screen.buffer[y][x+i].underscore]
+            return []
+        def underlines(label):
+            return "".join(cell.data for cell in matched_cells(label))
         def capture(name, just_panel=False):
             # rationale: Drain asynchronous repaint output before recording terminal cells.
             quiet = time.monotonic() + .15
@@ -199,8 +202,10 @@ def main():
             until(lambda: "/pmt" in header("Worktrees") and "2/2" in header("Worktrees") and "return attempts" in text()
                   and "Codex" in text() and underlines("~/worktrees/payment-retries") == "/pmt")
             # The selection and the other result both show the actual fuzzy characters.
-            assert underlines("~/worktrees/payment-retries") == "/pmt"
-            assert underlines("~/src/payments") == "/pmt"
+            for label, background in (("~/worktrees/payment-retries", "selection.bg"), ("~/src/payments", "surface")):
+                assert underlines(label) == "/pmt"
+                assert all(effective_ink(cell._asdict()) == (roles["match"], roles[background])
+                           for cell in matched_cells(label)), label
             panes = next(row for row in panel("Worktrees") if "README.md" in row and "payment-retries" in row and " │ " in row)
             assert panes.index(" │ ") < panes.index("README.md") < panes.rindex(" │ ") < panes.rindex("payment-retries"), panes
             for phrase in ("1 staged", "1 unstaged", "1 untracked", "src/main.py", "Recent commits",

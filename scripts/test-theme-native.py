@@ -157,7 +157,8 @@ class IncompleteCapture(AssertionError):
         self.rows = rows
 
 
-def terminal(command, env, ready, *, columns=76, lines=24, capture_lines=10, raw_path=None):
+def terminal(command, env, ready, *, columns=76, lines=24, capture_lines=10, raw_path=None,
+             input_when=None, input_bytes=b""):
     pid, fd = pty.fork()
     if pid == 0:
         fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", lines, columns, 0, 0))
@@ -170,6 +171,7 @@ def terminal(command, env, ready, *, columns=76, lines=24, capture_lines=10, raw
     queries = TerminalColorQueries(json.loads((GENERATED / "colors.json").read_text())) if raw_path or command[0] == "nvim" else None
     deadline = time.monotonic() + 15
     ready_since = None
+    pending_input = input_when is not None
     try:
         while time.monotonic() < deadline:
             if select.select([fd], [], [], 0.01)[0]:
@@ -184,7 +186,12 @@ def terminal(command, env, ready, *, columns=76, lines=24, capture_lines=10, raw
                     for reply in queries.feed(chunk):
                         os.write(fd, reply)
                 stream.feed(decoder.decode(chunk))
-            if ready(screen):
+            if pending_input and input_when(screen):
+                os.write(fd, input_bytes)
+                pending_input = False
+                ready_since = None
+                continue
+            if not pending_input and ready(screen):
                 if not raw_path:
                     return cells(screen, capture_lines)
                 # Give asynchronous preview/status widgets time to finish.
@@ -261,6 +268,138 @@ vim.fn.writefile({vim.json.encode(before)}, vim.env.THEME_OBSERVATIONS)
     return json.loads(path.read_text())
 
 
+def atuin_history(work, env, entries, *, preview=True):
+    """Seed a disposable native database, never executing or syncing commands."""
+    config, data = work / "atuin-config", work / "atuin-data"
+    themes = config / "themes"
+    themes.mkdir(parents=True)
+    data.mkdir()
+    shutil.copyfile(GENERATED / "atuin.toml", themes / "dotfiles.toml")
+    (config / "config.toml").write_text(
+        'auto_sync = false\nupdate_check = false\nstyle = "compact"\n'
+        'inline_height = 0\ninvert = true\nshow_preview = ' + str(preview).lower() + '\n'
+        'show_help = false\nprefers_reduced_motion = true\n'
+        'filter_mode = "global"\nsearch_mode = "fuzzy"\n'
+        'keymap_mode = "emacs"\nstore_failed = true\n'
+        'db_path = ' + json.dumps(str(data / "history.db")) + '\n'
+        'key_path = ' + json.dumps(str(data / "key")) + '\n'
+        'record_store_path = ' + json.dumps(str(data / "records.db")) + '\n'
+        '[theme]\nname = "dotfiles"\n')
+    isolated = {**env, "ATUIN_CONFIG_DIR": str(config), "ATUIN_THEME_DIR": str(themes),
+                "ATUIN_SESSION": "00000000000000000000000000000001"}
+    for entry in entries:
+        history_id = subprocess.check_output(
+            ["atuin", "history", "start", "--", entry["command"]],
+            env=isolated, cwd=env["HOME"], text=True).strip()
+        subprocess.run(["atuin", "history", "end", "--exit", str(entry["exit"]),
+                        "--duration", str(entry.get("duration_ns", 12000000)), "--", history_id],
+                       env=isolated, cwd=env["HOME"], check=True, capture_output=True)
+    return isolated
+
+
+def fuzzy_picker(surface, work, env, plugins, raw_path, treesitter_site):
+    """Capture the actual consumers with one candidate set and terminal size."""
+    fixture_path = ROOT / "design-system/fixtures/fuzzy-picker.toml"
+    fixture = tomllib.loads(fixture_path.read_text())
+    empty = surface.endswith("-empty")
+    consumer = surface.removeprefix("fuzzy-").removesuffix("-empty")
+    query = fixture["empty_query" if empty else "query"]
+    work = work / surface
+    work.mkdir()
+    candidates = work / "candidates.txt"
+    candidates.write_text("".join(item["command"] + "\n" for item in fixture["candidates"]))
+    anchors = [item["anchor"] for item in fixture["candidates"]]
+
+    def populated(screen):
+        text = "\n".join(screen.display)
+        return all(anchor in text for anchor in anchors)
+
+    def ready(screen):
+        lines = screen.display
+        text = "\n".join(lines)
+        query_visible = any(query in line and not any(anchor in line for anchor in anchors) for line in lines)
+        return query_visible and (not any(anchor in text for anchor in anchors) if empty else populated(screen))
+
+    isolated = {**env, "DOTFILES_FUZZY_FIXTURE": str(fixture_path)}
+    input_options = {}
+    if consumer in ("fzf", "sk"):
+        # Source the actual shell adapter for standalone Skim; fzf uses its wrapper.
+        launch = ('source "$DOTFILES_THEME_DIR/shell.sh"\n' if consumer == "sk" else "")
+        launch += 'cat "$1" | "$2" --no-sort --no-multi --reverse --query="$3" --header="$4"'
+        binary = str(ROOT / "bin/dotfiles-fzf") if consumer == "fzf" else "sk"
+        command = ["bash", "--noprofile", "--norc", "-c", launch,
+                   "fuzzy-fixture", str(candidates), binary, query, fixture["heading"]]
+    elif consumer == "embedded":
+        binary = env.get("THEME_SKIM_FIXTURE_BIN")
+        if not binary or not Path(binary).is_file():
+            raise ValueError("Set THEME_SKIM_FIXTURE_BIN to the lane-zellij cargo test executable")
+        command = [binary, "components::picker::native_fixture::render", "--ignored", "--exact", "--nocapture"]
+        input_options = {"input_when": populated, "input_bytes": query.encode()}
+    elif consumer == "atuin":
+        isolated = atuin_history(work, isolated, reversed(fixture["candidates"]), preview=False)
+        command = ["atuin", "search", "--interactive", "--", query]
+    elif consumer in ("neovim", "neovim-blines", "neovim-grep"):
+        provider = {"neovim": "command_history", "neovim-blines": "blines", "neovim-grep": "live_grep"}[consumer]
+        commands = work / "commands.json"
+        commands.write_text(json.dumps([item["command"] for item in fixture["candidates"]]))
+        source_dir = work / "source"
+        source_dir.mkdir()
+        source = source_dir / "commands.sh"
+        source.write_text(candidates.read_text())
+        script = work / "fuzzy.lua"
+        script.write_text('''
+vim.opt.runtimepath:prepend(vim.env.THEME_ROOT .. "/nvim")
+vim.opt.runtimepath:append(vim.env.THEME_PLUGINS .. "/fzf-lua")
+if vim.env.THEME_TREESITTER_SITE then
+  vim.opt.runtimepath:prepend(vim.env.THEME_TREESITTER_SITE)
+  vim.treesitter.language.register("bash", "sh")
+end
+vim.opt.swapfile = false
+vim.opt.shadafile = "NONE"
+vim.opt.showmode = false
+require("dotfiles-theme").setup()
+require("fzfconfig")
+local commands = vim.json.decode(table.concat(vim.fn.readfile(vim.env.THEME_FUZZY_COMMANDS), "\\n"))
+local provider = vim.env.THEME_FUZZY_PROVIDER
+if provider == "command_history" then
+  assert(vim.treesitter.language.add("vim"), "Missing Vim parser")
+  vim.fn.histdel("cmd")
+  for index = #commands, 1, -1 do vim.fn.histadd("cmd", commands[index]) end
+else
+  assert(vim.env.THEME_TREESITTER_SITE, "Source picker capture requires --treesitter-site")
+  vim.cmd.edit(vim.fn.fnameescape(vim.env.THEME_FUZZY_SOURCE))
+  vim.bo.filetype = "sh"
+  vim.treesitter.start(0, "bash")
+  vim.api.nvim_win_set_cursor(0, {1, 0})
+end
+vim.schedule(function()
+  local options = {
+    query = vim.env.THEME_FUZZY_QUERY,
+    fzf_opts = {["--no-sort"] = true, ["--header"] = "Fuzzy matches"},
+    winopts = {width = 1, height = 1, row = 0, col = 0, border = "none", preview = {hidden = "hidden"}},
+  }
+  if provider == "live_grep" then
+    assert(vim.fn.executable("rg") == 1, "Live grep capture requires ripgrep")
+    options.query = nil
+    options.search = vim.env.THEME_FUZZY_QUERY
+    options.cwd = vim.env.THEME_FUZZY_SOURCE_DIR
+  end
+  require("fzf-lua")[provider](options)
+end)
+''')
+        isolated.update(THEME_ROOT=str(ROOT), THEME_PLUGINS=str(plugins.resolve()),
+                        THEME_FUZZY_COMMANDS=str(commands), THEME_FUZZY_QUERY=query,
+                        THEME_FUZZY_PROVIDER=provider, THEME_FUZZY_SOURCE=str(source),
+                        THEME_FUZZY_SOURCE_DIR=str(source_dir))
+        if treesitter_site:
+            isolated["THEME_TREESITTER_SITE"] = str(treesitter_site)
+        command = ["nvim", "--clean", "-n", "-i", "NONE", "-S", str(script)]
+    else:
+        raise ValueError("Unknown fuzzy consumer: " + consumer)
+    return terminal(command, isolated, ready, columns=fixture["columns"], lines=fixture["lines"],
+                    capture_lines=fixture["lines"], raw_path=raw_path, **input_options)
+
+
 def run(surface, work, env, plugins, *, raw_path=None, treesitter_site=None, markview_plugin=None):
     review = raw_path is not None
 
@@ -269,37 +408,16 @@ def run(surface, work, env, plugins, *, raw_path=None, treesitter_site=None, mar
             raw_path.write_text(text)
         return ansi_cells(text, columns, lines, review=review)
 
+    if surface.startswith("fuzzy-"):
+        if not review:
+            raise ValueError("Fuzzy picker captures require --review-dir")
+        return fuzzy_picker(surface, work, env, plugins, raw_path, treesitter_site)
+
     if surface == "atuin":
         if not review:
             raise ValueError("Atuin capture requires --review-dir")
-        # Use only a disposable history database; never sync or execute commands.
-        config = work / "home/.config/atuin"
-        themes = config / "themes"
-        themes.mkdir(parents=True)
-        shutil.copyfile(GENERATED / "atuin.toml", themes / "dotfiles.toml")
-        data = work / "atuin-data"
-        data.mkdir()
-        (config / "config.toml").write_text(
-            'auto_sync = false\nupdate_check = false\nstyle = "compact"\n'
-            'inline_height = 0\ninvert = true\nshow_preview = true\n'
-            'show_help = false\nprefers_reduced_motion = true\n'
-            'filter_mode = "global"\nsearch_mode = "fuzzy"\n'
-            'keymap_mode = "emacs"\nstore_failed = true\n'
-            'db_path = ' + json.dumps(str(data / "history.db")) + '\n'
-            'key_path = ' + json.dumps(str(data / "key")) + '\n'
-            'record_store_path = ' + json.dumps(str(data / "records.db")) + '\n'
-            '[theme]\nname = "dotfiles"\n')
-        isolated = {**env, "ATUIN_CONFIG_DIR": str(config),
-                    "ATUIN_THEME_DIR": str(themes),
-                    "ATUIN_SESSION": "00000000000000000000000000000001"}
         fixture = tomllib.loads((ROOT / "design-system/fixtures/atuin.toml").read_text())
-        for entry in fixture["history"]:
-            history_id = subprocess.check_output(
-                ["atuin", "history", "start", "--", entry["command"]],
-                env=isolated, cwd=env["HOME"], text=True).strip()
-            subprocess.run(["atuin", "history", "end", "--exit", str(entry["exit"]),
-                            "--duration", str(entry["duration_ns"]), "--", history_id],
-                           env=isolated, cwd=env["HOME"], check=True, capture_output=True)
+        isolated = atuin_history(work, env, fixture["history"])
         anchors = ("git status --short", "git diff --stat", "git log --oneline -10", "git fetch --prune")
         return terminal(["atuin", "search", "--interactive", "--", "git"],
                         isolated, lambda screen: all(a in "\n".join(screen.display) for a in anchors),
@@ -632,7 +750,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     base_surfaces = ["kitty", "neovim", "neovim-frame", "zellij", "tmux", "cli", "fzf", "bat", "delta", "glow", "bottom"]
     parser.add_argument("--surface", action="append")
-    parser.add_argument("--profile", choices=("theme", "zellij"),
+    parser.add_argument("--profile", choices=("theme", "zellij", "fuzzy"),
                         help="Capture every required surface in a native review profile")
     parser.add_argument("--plugins-dir", type=Path, default=Path.home() / ".local/share/nvim/lazy")
     parser.add_argument("--treesitter-site", type=Path,
@@ -671,8 +789,8 @@ def main():
         parser.error("unknown surface or language capture outside review mode")
     treesitter_site = args.treesitter_site.resolve() if args.treesitter_site else None
     if treesitter_site is not None:
-        if not args.review_dir or not any(surface.startswith("neovim-code-") or surface == "neovim-markview" for surface in surfaces):
-            parser.error("--treesitter-site requires a Neovim language review capture")
+        if not args.review_dir or not any(surface.startswith(("neovim-code-", "fuzzy-neovim")) or surface == "neovim-markview" for surface in surfaces):
+            parser.error("--treesitter-site requires a Neovim language or fuzzy syntax review capture")
         if not treesitter_site.is_dir():
             parser.error("--treesitter-site must be an existing directory")
     markview_plugin = args.markview_plugin.resolve() if args.markview_plugin else None
@@ -695,6 +813,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="theme-native-", dir="/tmp") as temporary:
         work = Path(temporary).resolve()
         home = work / "home"
+        runtime = work / "run"
+        runtime.mkdir(mode=0o700)
         for name in (".config/bat/themes", ".config/dotfiles", ".cache", ".local/share"):
             (home / name).mkdir(parents=True, exist_ok=True)
         (home / ".config/dotfiles/theme").symlink_to(GENERATED)
@@ -703,8 +823,8 @@ def main():
             shutil.copytree(ROOT / "bat/syntaxes", home / ".config/bat/syntaxes")
         (home / ".gitconfig").write_text('[include]\npath = ' + str(GENERATED / 'delta.gitconfig') + '\n[delta]\nfeatures = dotfiles\n')
         locale = "C.UTF-8" if sys.platform.startswith("linux") else "en_US.UTF-8"
-        env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"), "XDG_CACHE_HOME": str(home / ".cache"), "XDG_DATA_HOME": str(home / ".local/share"), "BAT_CONFIG_DIR": str(home / ".config/bat"), "BAT_CACHE_PATH": str(home / ".cache/bat"), "TERM": "xterm-256color", "COLORTERM": "truecolor", "CLICOLOR_FORCE": "1", "DOTFILES_THEME_DIR": str(GENERATED), "LANG": locale, "LC_ALL": locale}
-        for name in ("TMUX", "TMUX_PANE", "NO_COLOR", "FZF_DEFAULT_OPTS", "FZF_DEFAULT_OPTS_FILE", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "BAT_THEME", "DELTA_FEATURES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "THEME_TREESITTER_SITE", "THEME_MARKVIEW_PLUGIN", "THEME_MARKVIEW_READY"):
+        env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"), "XDG_CACHE_HOME": str(home / ".cache"), "XDG_DATA_HOME": str(home / ".local/share"), "XDG_STATE_HOME": str(home / ".local/state"), "XDG_RUNTIME_DIR": str(runtime), "BAT_CONFIG_DIR": str(home / ".config/bat"), "BAT_CACHE_PATH": str(home / ".cache/bat"), "TERM": "xterm-256color", "COLORTERM": "truecolor", "CLICOLOR_FORCE": "1", "DOTFILES_THEME_DIR": str(GENERATED), "LANG": locale, "LC_ALL": locale}
+        for name in ("TMUX", "TMUX_PANE", "NVIM", "NVIM_LISTEN_ADDRESS", "NO_COLOR", "FZF_DEFAULT_OPTS", "FZF_DEFAULT_OPTS_FILE", "SKIM_DEFAULT_OPTIONS", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "BAT_THEME", "DELTA_FEATURES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "THEME_TREESITTER_SITE", "THEME_MARKVIEW_PLUGIN", "THEME_MARKVIEW_READY"):
             env.pop(name, None)
         # Delta reads Git configuration via Git; isolate it from the checkout and host.
         env["GIT_CONFIG_GLOBAL"] = str(home / ".gitconfig")
@@ -758,7 +878,7 @@ def main():
                         if audit["status"] != "pass":
                             failures.append(surface)
                         # Preserve the failed image for diagnosis, rather than dropping it.
-                        capture.write_text(svg(surface, observed, trim=surface not in ("zellij", "bottom", "tmux")))
+                        capture.write_text(svg(surface, observed, trim=review_contract.trim_capture(surface)))
                         detail["svg"] = capture.name
                     except Exception as error:
                         failures.append(surface)

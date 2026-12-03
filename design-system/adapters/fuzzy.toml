@@ -1,0 +1,46 @@
+# Shared picker styles. scripts/theme.py translates these into each native
+# parser's color keys; match backgrounds must follow the row's selection state.
+[result]
+fg = "@text"
+bg = "@surface"
+
+[selection]
+fg = "@selection.fg"
+bg = "@selection.bg"
+bold = true
+
+[match]
+fg = "@match"
+bg = "@surface"
+
+[selection_match]
+fg = "@match"
+bg = "@selection.bg"
+bold = true
+
+[query]
+fg = "@text"
+bg = "@surface"
+bold = true
+
+[pointer]
+fg = "@accent"
+bg = "@selection.bg"
+
+[marker]
+fg = "@status.success"
+
+[header]
+fg = "@heading"
+
+[prompt]
+fg = "@prompt"
+
+[info]
+fg = "@text.muted"
+
+[border]
+fg = "@border"
+
+[spinner]
+fg = "@status.info"

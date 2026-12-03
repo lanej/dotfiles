@@ -15,7 +15,7 @@ import (
 )
 
 // Match positions refer to the original runes, before clipping or spacing the columns.
-func matchedField(value string, matched []int, offset, limit int, style lipgloss.Style) string {
+func matchedField(value string, matched []int, offset, limit int, style, matchStyle lipgloss.Style) string {
 	if limit <= 0 {
 		return ""
 	}
@@ -44,13 +44,20 @@ func matchedField(value string, matched []int, offset, limit int, style lipgloss
 	}
 	var out strings.Builder
 	out.WriteString(prefix)
+	render := func(value string, matched bool) string {
+		current := style
+		if matched {
+			current = matchStyle
+		}
+		return current.Underline(matched).UnderlineSpaces(matched).Render(value)
+	}
 	at, _ := slices.BinarySearch(matched, offset)
 	start := 0
 	underlined := false
 	for i := range value {
 		match := at < len(matched) && matched[at] == offset
 		if match != underlined {
-			out.WriteString(style.Underline(underlined).UnderlineSpaces(underlined).Render(value[start:i]))
+			out.WriteString(render(value[start:i], underlined))
 			start, underlined = i, match
 		}
 		if match {
@@ -58,7 +65,7 @@ func matchedField(value string, matched []int, offset, limit int, style lipgloss
 		}
 		offset++
 	}
-	out.WriteString(style.Underline(underlined).UnderlineSpaces(underlined).Render(value[start:]))
+	out.WriteString(render(value[start:], underlined))
 	out.WriteString(suffix)
 	return out.String()
 }
@@ -82,8 +89,9 @@ func (m *picker) cell(e entry, width int, selected bool) string {
 		}
 		return base.Foreground(fg)
 	}
+	matchStyle := styleFor(lipgloss.Color(m.config.Theme.Roles["match"]))
 	field := func(value string, offset, width int, fg color.Color) string {
-		return matchedField(value, e.matched, offset, width, styleFor(fg))
+		return matchedField(value, e.matched, offset, width, styleFor(fg), matchStyle)
 	}
 	pathColor := m.palette.Foreground
 	if selected {

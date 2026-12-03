@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,13 +21,20 @@ def main():
     system, machine = platform.system(), platform.machine()
     targets = {("Linux", "x86_64"): ("x86_64-unknown-linux-gnu", "linux_amd64", "Linux_x86_64", "linux-x86_64"), ("Darwin", "arm64"): ("aarch64-apple-darwin", "darwin_arm64", "Darwin_arm64", "macos-arm64"), ("Darwin", "x86_64"): ("x86_64-apple-darwin", "darwin_amd64", "Darwin_x86_64", "macos-x86_64")}
     triple, fzf_platform, glow_platform, nvim_platform = targets[system, machine]
+    catalog = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())["tools"]
+    atuin_version = catalog["atuin"]["version"]
+    skim_version = catalog["skim"]["version"]
+    ripgrep_version = catalog["ripgrep"]["version"]
+    musl_triple = triple.replace("-gnu", "-musl")
     releases = [
-        ("atuinsh/atuin", "v18.24.8", f"atuin-{triple}.tar.gz", "atuin"),
+        ("atuinsh/atuin", f"v{atuin_version}", f"atuin-{triple}.tar.gz", "atuin"),
         ("sharkdp/bat", "v0.26.1", f"bat-v0.26.1-{triple}.tar.gz", "bat"),
         ("dandavison/delta", "0.20.1", f"delta-0.20.1-{triple}.tar.gz", "delta"),
         ("ClementTsang/bottom", "0.15.0", f"bottom_{triple}.tar.gz", "btm"),
         ("charmbracelet/glow", "v3.0.0", f"glow_3.0.0_{glow_platform}.tar.gz", "glow"),
         ("junegunn/fzf", "v0.59.0", f"fzf-0.59.0-{fzf_platform}.tar.gz", "fzf"),
+        ("BurntSushi/ripgrep", ripgrep_version, f"ripgrep-{ripgrep_version}-{musl_triple}.tar.gz", "rg"),
+        ("skim-rs/skim", f"v{skim_version}", f"skim-{musl_triple}.tgz", "sk"),
         ("neovim/neovim", "v0.12.6", f"nvim-{nvim_platform}.tar.gz", "nvim"),
         ("starship/starship", "v1.27.0", f"starship-{triple}.tar.gz", "starship"),
     ]
