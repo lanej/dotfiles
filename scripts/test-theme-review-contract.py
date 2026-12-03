@@ -27,6 +27,7 @@ THEME = {
         "syntax.variable": "#D7DFD9", "syntax.type": "#B7BDE3",
         "syntax.number": "#C4B2D9", "syntax.operator": "#95B5D3", "syntax.special": "#E8C88B",
         "syntax.keyword": "#95B5D3",
+        "syntax.exit": "#DDA783",
         "markup.heading": "#ACC8B7", "markup.strong": "#D89DAE",
     },
     "ansi": ["#17231E", "#F18C96", "#A6CD82", "#E8C88B", "#95B5D3", "#C4B2D9", "#8CC5CC", "#D7DFD9",
@@ -152,6 +153,9 @@ class NativeReviewContractTests(unittest.TestCase):
         declaration = row("let retry = match outcome")
         paint(declaration, "let", "#95B5D3", "#0D1513")
         specimen.append(declaration)
+        exit_statement = row("return retry;")
+        paint(exit_statement, "return", "#DDA783", "#0D1513")
+        specimen.append(exit_statement)
         self.assertEqual(report(surface, specimen)["status"], "pass")
 
     def test_markdown_comparison_shares_content_anchors(self):

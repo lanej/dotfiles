@@ -24,7 +24,7 @@ max_base_contrast = 4
 max_base_contrast = 2
 
 [profiles]
-theme = ["neovim","neovim-frame","tmux","cli","fzf","bat","delta","glow","bottom","neovim-code-rust","bat-code-rust","neovim-code-go","bat-code-go","neovim-code-typescript","bat-code-typescript","neovim-code-python","bat-code-python","neovim-code-ruby","bat-code-ruby","neovim-code-lua","bat-code-lua","neovim-code-bash","bat-code-bash","neovim-code-json","bat-code-json","neovim-code-toml","bat-code-toml","neovim-code-markdown","bat-code-markdown","lumis-code-markdown","neovim-markview","atuin"]
+theme = ["neovim","neovim-frame","tmux","cli","fzf","bat","delta","glow","bottom","neovim-code-rust","bat-code-rust","neovim-code-go","bat-code-go","neovim-code-typescript","bat-code-typescript","neovim-code-python","bat-code-python","neovim-code-ruby","bat-code-ruby","neovim-code-lua","bat-code-lua","neovim-code-bash","bat-code-bash","neovim-code-json","bat-code-json","neovim-code-toml","bat-code-toml","neovim-code-markdown","bat-code-markdown","lumis-code-markdown","lumis-code-lua","lumis-code-python","lumis-code-typescript","neovim-markview","atuin"]
 zellij = ["zellij"]
 
 [surfaces]
@@ -87,6 +87,8 @@ bat_language = "Rust"
 anchors = ["retry.rs","trait Policy","enum Outcome","match p.delay(n)","budget exhausted","Review retry policy"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "return-exit", anchor = "return retry;", tokens = { "return" = "syntax.exit" } },
+
   { kind = "syntax-roles", name = "signature", anchor = 'attempt: u32) -> Option<u64>', tokens = { attempt = "syntax.variable", u32 = "syntax.type", Option = "syntax.type", u64 = "syntax.type" } },
   { kind = "syntax-roles", name = "impl-trait", anchor = '&impl Policy, n: u32', tokens = { impl = "syntax.keyword", Policy = "syntax.type", "n:" = "syntax.variable" }, distinct = true, treesitter_only = true },
   { kind = "syntax-roles", name = "let-keyword", anchor = 'let retry = match outcome', tokens = { let = "syntax.keyword", retry = "syntax.variable" }, distinct = true },
@@ -101,6 +103,8 @@ primitives = [
 anchors = ["retry.rs","trait Policy","enum Outcome","match p.delay(n)","budget exhausted"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "return-exit", anchor = "return retry;", tokens = { "return" = "syntax.exit" } },
+
   { kind = "syntax-roles", name = "signature", anchor = 'attempt: u32) -> Option<u64>', tokens = { attempt = "syntax.variable", u32 = "syntax.type", Option = "syntax.type", u64 = "syntax.type" } },
   { kind = "syntax-roles", name = "impl-trait", anchor = '&impl Policy, n: u32', tokens = { impl = "syntax.keyword", Policy = "syntax.type", "n:" = "syntax.variable" }, distinct = true },
   { kind = "syntax-roles", name = "let-keyword", anchor = 'let retry = match outcome', tokens = { let = "syntax.keyword", retry = "syntax.variable" }, distinct = true },
@@ -118,6 +122,8 @@ bat_language = "Go"
 anchors = ["retry.go","type Policy interface","type Decision struct","if err != nil","fmt.Errorf","Review retry policy"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "return-exit", anchor = "return Decision{DelayMS: ms, Retry: true}, nil", tokens = { "return" = "syntax.exit" } },
+
   { kind = "syntax-roles", name = "false-literal", anchor = 'Decision{Retry: false}', tokens = { false = "syntax.boolean.false" }, treesitter_only = true },
   { kind = "syntax-roles", name = "true-and-nil", anchor = 'Decision{DelayMS: ms, Retry: true}, nil', tokens = { true = "syntax.boolean.true", nil = "syntax.null" }, distinct = true, treesitter_only = true },
   { kind = "syntax-diversity", anchors = ["type Policy interface","type Decision struct","if err != nil","fmt.Errorf(\"retry: %w\", err)","import \"fmt\""], minimum_colors = 3 },
@@ -126,7 +132,9 @@ primitives = [
 [surfaces.bat-code-go]
 anchors = ["retry.go","type Policy interface","type Decision struct","if err != nil","fmt.Errorf"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
-primitives = [{ kind = "syntax-diversity", anchors = ["type Policy interface","type Decision struct","if err != nil","fmt.Errorf(\"retry: %w\", err)","import \"fmt\""], minimum_colors = 3 }]
+primitives = [
+  { kind = "syntax-roles", name = "return-exit", anchor = "return Decision{DelayMS: ms, Retry: true}, nil", tokens = { "return" = "syntax.exit" } },
+{ kind = "syntax-diversity", anchors = ["type Policy interface","type Decision struct","if err != nil","fmt.Errorf(\"retry: %w\", err)","import \"fmt\""], minimum_colors = 3 }]
 
 [languages.typescript]
 file = "design-system/fixtures/languages/retry.ts"
@@ -137,6 +145,15 @@ bat_language = "TypeScript"
 anchors = ["retry.ts","type Result<T>","interface Policy","async function decide","await p.delay(n)","Review retry policy"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "throw-only", anchor = "try { if (n < 0) throw new Error(", tokens = { "try" = "syntax.keyword", "if" = "syntax.keyword", "throw" = "syntax.exit" } },
+  { kind = "syntax-roles", name = "return-and-handler", anchor = "catch (error) { return { ok: false, reason: null }; }", tokens = { "catch" = "syntax.keyword", "return" = "syntax.exit" } },
+  { kind = "syntax-roles", name = "finally-structure", anchor = "finally { n += 0; }", tokens = { "finally" = "syntax.keyword", "+=" = "syntax.operator" } },
+  { kind = "syntax-roles", name = "yield-is-structure", anchor = "function* pause() { yield ", tokens = { "function" = "syntax.keyword", "yield" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "loop-control", anchor = "if (i) break; else continue;", tokens = { "if" = "syntax.keyword", "break" = "syntax.keyword", "else" = "syntax.keyword", "continue" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "exit-words-in-string", anchor = "new Error(\"return throw raise\")", tokens = { "return throw raise" = "syntax.string" } },
+  { kind = "syntax-roles", name = "exit-words-in-comment", anchor = "// The words return, throw, and raise are comments here.", tokens = { "return, throw, and raise" = "syntax.comment" } },
+  { kind = "text-style", name = "throw-normal-weight", anchor = "try { if (n < 0) throw new Error(", token = "throw", fg = "syntax.exit", bold = false, italic = false },
+
   { kind = "syntax-roles", name = "true-literal", anchor = '{ ok: true, value: ms }', tokens = { true = "syntax.boolean.true" }, treesitter_only = true },
   { kind = "syntax-roles", name = "false-and-null", anchor = '{ ok: false, reason: null }', tokens = { false = "syntax.boolean.false", null = "syntax.null" }, distinct = true, treesitter_only = true },
   { kind = "syntax-roles", name = "boolean-type", anchor = '{ ok: true; value: T }', tokens = { true = "syntax.boolean.true" }, treesitter_only = true },
@@ -147,6 +164,15 @@ primitives = [
 anchors = ["retry.ts","type Result<T>","interface Policy","async function decide","await p.delay(n)"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "throw-only", anchor = "try { if (n < 0) throw new Error(", tokens = { "try" = "syntax.keyword", "if" = "syntax.keyword", "throw" = "syntax.exit" } },
+  { kind = "syntax-roles", name = "return-and-handler", anchor = "catch (error) { return { ok: false, reason: null }; }", tokens = { "catch" = "syntax.keyword", "return" = "syntax.exit" } },
+  { kind = "syntax-roles", name = "finally-structure", anchor = "finally { n += 0; }", tokens = { "finally" = "syntax.keyword", "+=" = "syntax.operator" } },
+  { kind = "syntax-roles", name = "yield-is-structure", anchor = "function* pause() { yield ", tokens = { "function" = "syntax.keyword", "yield" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "loop-control", anchor = "if (i) break; else continue;", tokens = { "if" = "syntax.keyword", "break" = "syntax.keyword", "else" = "syntax.keyword", "continue" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "exit-words-in-string", anchor = "new Error(\"return throw raise\")", tokens = { "return throw raise" = "syntax.string" } },
+  { kind = "syntax-roles", name = "exit-words-in-comment", anchor = "// The words return, throw, and raise are comments here.", tokens = { "return, throw, and raise" = "syntax.comment" } },
+  { kind = "text-style", name = "throw-normal-weight", anchor = "try { if (n < 0) throw new Error(", token = "throw", fg = "syntax.exit", bold = false, italic = false },
+
   { kind = "syntax-roles", name = "true-literal", anchor = '{ ok: true, value: ms }', tokens = { true = "syntax.boolean.true" } },
   { kind = "syntax-roles", name = "false-and-null", anchor = '{ ok: false, reason: null }', tokens = { false = "syntax.boolean.false", null = "syntax.null" }, distinct = true },
   { kind = "syntax-diversity", anchors = ["type Result<T>","interface Policy","async function decide","await p.delay(n)"], minimum_colors = 3 },
@@ -161,6 +187,14 @@ bat_language = "Python"
 anchors = ["retry.py","@dataclass","class Policy","def remaining","retry budget:","Review retry policy"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "raise-only", anchor = "if not policy.delays: raise ValueError(", tokens = { "if" = "syntax.keyword", "raise" = "syntax.exit" } },
+  { kind = "syntax-roles", name = "raise-chain", anchor = "raise ValueError(\"return throw raise\") from None", tokens = { "from" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "except-structure", anchor = "except ValueError:", tokens = { "except" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "finally-structure", anchor = "finally:", tokens = { "finally" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "exit-words-in-string", anchor = "ValueError(\"return throw raise\")", tokens = { "return throw raise" = "syntax.string" } },
+  { kind = "syntax-roles", name = "return-exit", anchor = "return f\"retry budget:", tokens = { "return" = "syntax.exit" } },
+  { kind = "text-style", name = "raise-normal-weight", anchor = "if not policy.delays: raise ValueError(", token = "raise", fg = "syntax.exit", bold = false, italic = false },
+
   { kind = "syntax-roles", name = "boolean-arguments", anchor = '@dataclass(frozen=True, repr=False)', tokens = { True = "syntax.boolean.true", False = "syntax.boolean.false" }, distinct = true, treesitter_only = true },
   { kind = "syntax-roles", name = "none-literal", anchor = 'next(iter(self.remaining(attempt)), None)', tokens = { None = "syntax.null" }, treesitter_only = true },
   { kind = "syntax-roles", name = "receiver", anchor = "enumerate(self.delays)", tokens = { self = "syntax.receiver", delays = "syntax.variable" }, distinct = true },
@@ -171,6 +205,14 @@ primitives = [
 anchors = ["retry.py","@dataclass","class Policy","def remaining","retry budget:"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "raise-only", anchor = "if not policy.delays: raise ValueError(", tokens = { "if" = "syntax.keyword", "raise" = "syntax.exit" } },
+  { kind = "syntax-roles", name = "raise-chain", anchor = "raise ValueError(\"return throw raise\") from None", tokens = { "from" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "except-structure", anchor = "except ValueError:", tokens = { "except" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "finally-structure", anchor = "finally:", tokens = { "finally" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "exit-words-in-string", anchor = "ValueError(\"return throw raise\")", tokens = { "return throw raise" = "syntax.string" } },
+  { kind = "syntax-roles", name = "return-exit", anchor = "return f\"retry budget:", tokens = { "return" = "syntax.exit" } },
+  { kind = "text-style", name = "raise-normal-weight", anchor = "if not policy.delays: raise ValueError(", token = "raise", fg = "syntax.exit", bold = false, italic = false },
+
   { kind = "syntax-diversity", anchors = ["@dataclass","class Policy","def remaining","retry budget:"], minimum_colors = 3 },
   { kind = "syntax-roles", name = "receiver", anchor = "enumerate(self.delays)", tokens = { self = "syntax.receiver", delays = "syntax.variable" }, distinct = true },
 ]
@@ -184,6 +226,8 @@ bat_language = "Ruby"
 anchors = ["retry.rb","class RetryPolicy","def remaining","state: :queued","retry budget:","Review retry policy"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "return-exit", anchor = "return nil unless enabled", tokens = { "return" = "syntax.exit", "unless" = "syntax.keyword" } },
+
   { kind = "syntax-roles", name = "true-literal", anchor = 'next_delay(attempt, enabled: true)', tokens = { true = "syntax.boolean.true" }, treesitter_only = true },
   { kind = "syntax-roles", name = "false-literal", anchor = 'state: :queued, ready: false', tokens = { false = "syntax.boolean.false" }, treesitter_only = true },
   { kind = "syntax-roles", name = "nil-literal", anchor = 'return nil unless enabled', tokens = { nil = "syntax.null" }, treesitter_only = true },
@@ -195,6 +239,8 @@ primitives = [
 anchors = ["retry.rb","class RetryPolicy","def remaining","state: :queued","retry budget:"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "return-exit", anchor = "return nil unless enabled", tokens = { "return" = "syntax.exit", "unless" = "syntax.keyword" } },
+
   { kind = "syntax-diversity", anchors = ["class RetryPolicy","def remaining","state: :queued","retry budget:"], minimum_colors = 3 },
   { kind = "syntax-roles", name = "instance-variable", anchor = "@delays.drop(attempt)", tokens = { "@delays" = "syntax.member", attempt = "syntax.variable" }, distinct = true },
 ]
@@ -208,6 +254,9 @@ bat_language = "Lua"
 anchors = ["retry.lua","__index = Policy","setmetatable","function Policy:delay","retry budget exhausted","policy:delay(attempt)","Review retry policy"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "return-exit", anchor = "return delay", tokens = { "return" = "syntax.exit" } },
+  { kind = "text-style", name = "return-normal-weight", anchor = "return delay", token = "return", fg = "syntax.exit", bold = false, italic = false },
+
   { kind = "syntax-roles", name = "nil-literal", anchor = 'if delay == nil then', tokens = { nil = "syntax.null" } },
   { kind = "syntax-roles", name = "true-literal", anchor = 'Policy.new({ 100, 200, 400 }, true)', tokens = { true = "syntax.boolean.true" }, treesitter_only = true },
   { kind = "syntax-roles", name = "false-literal", anchor = 'enabled ~= false', tokens = { false = "syntax.boolean.false" }, treesitter_only = true },
@@ -220,6 +269,9 @@ primitives = [
 anchors = ["retry.lua","__index = Policy","setmetatable","function Policy:delay","retry budget exhausted","policy:delay(attempt)"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "return-exit", anchor = "return delay", tokens = { "return" = "syntax.exit" } },
+  { kind = "text-style", name = "return-normal-weight", anchor = "return delay", token = "return", fg = "syntax.exit", bold = false, italic = false },
+
   { kind = "syntax-roles", name = "nil-literal", anchor = 'if delay == nil then', tokens = { nil = "syntax.null" } },
   { kind = "syntax-diversity", anchors = ["__index = Policy","setmetatable","function Policy:delay","return nil, \"retry budget exhausted\""], minimum_colors = 4 },
   { kind = "syntax-roles", name = "metatable-key", anchor = "__index = Policy", tokens = { __index = "syntax.member", Policy = "syntax.variable" }, distinct = true },
@@ -377,4 +429,39 @@ primitives = [
   { kind = "text-style", name = "italic-prose", anchor = "context", fg = "text", italic = true },
   { kind = "text-style", name = "quoted-prose", anchor = "Implementation details may change.", fg = "markup.quote" },
   { kind = "text-style", name = "fence-surface", anchor = "local retries = 3", bg = "surface.raised" },
+]
+
+[surfaces.lumis-code-typescript]
+anchors = ["async function decide", "throw new Error", "function* pause"]
+forbidden = ["failed to load parser", "panicked at"]
+primitives = [
+  { kind = "syntax-roles", name = "throw-only", anchor = "try { if (n < 0) throw new Error(", tokens = { "try" = "syntax.keyword", "if" = "syntax.keyword", "throw" = "syntax.exit" } },
+  { kind = "syntax-roles", name = "return-and-handler", anchor = "catch (error) { return { ok: false, reason: null }; }", tokens = { "catch" = "syntax.keyword", "return" = "syntax.exit" } },
+  { kind = "syntax-roles", name = "finally-structure", anchor = "finally { n += 0; }", tokens = { "finally" = "syntax.keyword", "+=" = "syntax.operator" } },
+  { kind = "syntax-roles", name = "yield-is-structure", anchor = "function* pause() { yield ", tokens = { "function" = "syntax.keyword", "yield" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "loop-control", anchor = "if (i) break; else continue;", tokens = { "if" = "syntax.keyword", "break" = "syntax.keyword", "else" = "syntax.keyword", "continue" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "exit-words-in-string", anchor = "new Error(\"return throw raise\")", tokens = { "return throw raise" = "syntax.string" } },
+  { kind = "syntax-roles", name = "exit-words-in-comment", anchor = "// The words return, throw, and raise are comments here.", tokens = { "return, throw, and raise" = "syntax.comment" } },
+  { kind = "text-style", name = "throw-normal-weight", anchor = "try { if (n < 0) throw new Error(", token = "throw", fg = "syntax.exit", bold = false, italic = false },
+]
+
+[surfaces.lumis-code-python]
+anchors = ["def remaining", "raise ValueError", "except ValueError"]
+forbidden = ["failed to load parser", "panicked at"]
+primitives = [
+  { kind = "syntax-roles", name = "raise-only", anchor = "if not policy.delays: raise ValueError(", tokens = { "if" = "syntax.keyword", "raise" = "syntax.exit" } },
+  { kind = "syntax-roles", name = "raise-chain", anchor = "raise ValueError(\"return throw raise\") from None", tokens = { "from" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "except-structure", anchor = "except ValueError:", tokens = { "except" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "finally-structure", anchor = "finally:", tokens = { "finally" = "syntax.keyword" } },
+  { kind = "syntax-roles", name = "exit-words-in-string", anchor = "ValueError(\"return throw raise\")", tokens = { "return throw raise" = "syntax.string" } },
+  { kind = "syntax-roles", name = "return-exit", anchor = "return f\"retry budget:", tokens = { "return" = "syntax.exit" } },
+  { kind = "text-style", name = "raise-normal-weight", anchor = "if not policy.delays: raise ValueError(", token = "raise", fg = "syntax.exit", bold = false, italic = false },
+]
+
+[surfaces.lumis-code-lua]
+anchors = ["function Policy.new", "if delay == nil then", "return delay"]
+forbidden = ["failed to load parser", "panicked at"]
+primitives = [
+  { kind = "syntax-roles", name = "return-exit", anchor = "return delay", tokens = { "return" = "syntax.exit" } },
+  { kind = "text-style", name = "return-normal-weight", anchor = "return delay", token = "return", fg = "syntax.exit", bold = false, italic = false },
 ]

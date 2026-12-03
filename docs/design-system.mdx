@@ -99,6 +99,7 @@ make theme-generate  # compile committed native artifacts
 make theme-check    # validate sources and detect stale artifacts without writes
 make shell kitty tmux-config vim-config zellij
 make theme-cache    # refresh bat's cache, also consumed by delta
+make lumis-queries  # refine already cached native Lumis queries, without downloads
 ```
 
 For the initial Zellij migration, build the changed status plugin with `make zellij-status zellij`. Palette changes use native KDL theme styles in the status plugin. Rebuild the plugin and notification helper after changing generated Zellij symbols. Runtime installation remains explicit and separate from theme generation.
@@ -146,9 +147,11 @@ The [macOS border adapter](../design-system/adapters/macos-window-colors.toml) g
 
 Eza consumes the [generated native adapter](../design-system/adapters/eza.toml) through `~/.config/eza/theme.yml`, installed by `make shell`. File kinds use shared `file.*` roles; native Git metadata uses shared `git.file.*` roles. `ll` and `la` retain exact byte sizes, and `lt` and fzf directory previews retain bounded trees and native index/worktree indicators. The shell login defaults reuse the generated fzf palette instead of resetting it to literal Nord colors.
 
-Interactive login shells and fzf file previews use Lumis through `dotfiles-view`. It reads the current preset's generated `lumis.json`, so switching between Sage and Nord uses the same workflow as the other adapters. The shell tool set installs Lumis, which caches parsers on first use. The system bat command remains available through `command bat`, and the viewer uses it for unsupported options, multi-file views, and uncolored output. Delta reads the separate Bat theme cache.
+Interactive login shells and fzf file previews use Lumis through `dotfiles-view`. It reads the current preset's generated `lumis.json`, so switching between Sage and Nord uses the same workflow as the other adapters. The shell tool set installs Lumis and prefetches the supported syntax-review languages. Other parsers are cached on first use. The system bat command remains available through `command bat`, and the viewer uses it for unsupported options, multi-file views, and uncolored output. Delta reads the separate Bat theme cache.
 
 Lumis uses its bundled Tree-sitter queries to classify tokens. Its Lua and Rust queries group `true` and `false`. The Lua query gives `nil` and `_VERSION` the same builtin-constant scope, which Sage styles in dusty rose.
+
+The [Lumis query adapter](../design-system/adapters/lumis-queries.toml) refines native exit scopes so Sage can distinguish `return`, `throw`, and `raise` from handlers and `yield`. Setup preserves upstream and custom query text, parser digests, and package metadata. Normal `make configure` applies the refinements to cached languages without network access. For an existing installation, run `python3 scripts/lumis-queries.py --download` to fetch and configure the supported languages; `LUMIS_DATA_DIR` selects an alternate native store. Run `make lumis-queries` after a forced parser refresh or after adding optional C++/TSX parsers. These refinements affect direct Lumis, the shell viewer, and fzf previews through the same native language store.
 
 The opt-in [Studio daily-driver integration](https://github.com/lanej/studio#readme) bundles a theme generated from the [semantic TOML adapter](../design-system/adapters/pi.toml). Run `bun run configure` from `~/src/studio` to register the package and its bundled theme; existing theme choices and startup settings are preserved. The native task picker and compact footer use the selected Pi theme while the terminal retains its background and opacity. Narrow/wide task selection, details, keyboard recovery and actual color output are exercised through Pi 1.4.0; authenticated provider behavior is separate.
 

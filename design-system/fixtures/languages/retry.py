@@ -13,7 +13,7 @@ class Policy:
 
 def describe(policy: Policy) -> str:
     try:
-        if not policy.delays: raise ValueError("return throw raise")
+        if not policy.delays: raise ValueError("return throw raise") from None
         return f"retry budget: {len(policy.delays)}"
     except ValueError:
         raise

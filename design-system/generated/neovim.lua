@@ -121,6 +121,9 @@ return {
 ["Keyword"] = {
 ["fg"] = "#ACC8B7",
 },
+["luaFunction"] = {
+["link"] = "Keyword",
+},
 ["DotfilesSyntaxExit"] = {
 ["fg"] = "#DDA783",
 ["bold"] = false,

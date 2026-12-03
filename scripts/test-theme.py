@@ -50,6 +50,7 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(colors["diff.add.bg"], "#414A4C")
         self.assertEqual(colors["git.file.modified"], "#EBCB8B")
         self.assertEqual(colors["git.file.stashed"], "#E5E9F0")
+        self.assertEqual(colors["syntax.exit"], colors["syntax.keyword"])
 
     def test_sage_preset_contrast_and_native_outputs(self):
         def linear_srgb(color):
@@ -88,6 +89,9 @@ class ThemeTests(unittest.TestCase):
                 self.assertEqual(colors["surface.raised"], "#17231E")
                 self.assertEqual(colors["surface.selected"], "#26352D")
                 self.assertEqual(colors["accent"], "#ACC8B7")
+                self.assertEqual(colors["syntax.keyword"], colors["accent"])
+                self.assertEqual(colors["syntax.exit"], "#DDA783")
+                self.assertEqual(colors["syntax.operator"], colors["text"])
                 self.assertEqual(colors["focus"], "#C4B2D9")
                 self.assertEqual(colors["status.error"], "#F18C96")
                 self.assertEqual(colors["text.subtle"], "#909F95")
@@ -412,6 +416,8 @@ class ThemeTests(unittest.TestCase):
                                          ("directory", "directory"), ("contextUsage", "model.context_usage")):
                     self.assertEqual(statusline[field], components[f"statusline.{component}"]["symbol"])
                 self.assertEqual(pi["vars"]["syntaxNull"], roles["syntax.null"])
+                self.assertEqual(pi["vars"]["syntaxExit"], roles["syntax.exit"])
+                self.assertNotIn("syntaxExit", pi["colors"])
                 self.assertEqual(pi["vars"]["footerBg"], "#1C2B23")
                 self.assertEqual(pi["vars"]["footerDirectoryBg"], "#35493E")
                 self.assertEqual(pi["vars"]["footerModelBg"], "#2A4034")

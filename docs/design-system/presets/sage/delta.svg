@@ -88,11 +88,11 @@
 <path d="M0 10H9" transform="translate(21 92)" stroke="#95B5D3" stroke-width="1.35" fill="none"/>
 <path d="M0 10H9" transform="translate(30 92)" stroke="#95B5D3" stroke-width="1.35" fill="none"/>
 <path d="M0 10H4.5V0" transform="translate(39 92)" stroke="#95B5D3" stroke-width="1.35" fill="none"/>
-<text x="25.5" y="127" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">l</text>
-<text x="34.5" y="127" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">o</text>
-<text x="43.5" y="127" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">c</text>
-<text x="52.5" y="127" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">a</text>
-<text x="61.5" y="127" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">l</text>
+<text x="25.5" y="127" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">l</text>
+<text x="34.5" y="127" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">o</text>
+<text x="43.5" y="127" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">c</text>
+<text x="52.5" y="127" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">a</text>
+<text x="61.5" y="127" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">l</text>
 <text x="79.5" y="127" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">s</text>
 <text x="88.5" y="127" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">e</text>
 <text x="97.5" y="127" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">r</text>
@@ -100,7 +100,7 @@
 <text x="115.5" y="127" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">i</text>
 <text x="124.5" y="127" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">c</text>
 <text x="133.5" y="127" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">e</text>
-<text x="151.5" y="127" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">=</text>
+<text x="151.5" y="127" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">=</text>
 <text x="169.5" y="127" text-anchor="middle" fill="#B7CB91" font-weight="normal" font-style="normal">&quot;</text>
 <text x="178.5" y="127" text-anchor="middle" fill="#B7CB91" font-weight="normal" font-style="normal">a</text>
 <text x="187.5" y="127" text-anchor="middle" fill="#B7CB91" font-weight="normal" font-style="normal">p</text>
@@ -110,11 +110,11 @@
 <rect x="165" y="132" width="9" height="20" fill="#3B2D2D"/>
 <rect x="174" y="132" width="522" height="20" fill="#312828"/>
 <text x="16.5" y="147" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">-</text>
-<text x="25.5" y="147" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">l</text>
-<text x="34.5" y="147" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">o</text>
-<text x="43.5" y="147" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">c</text>
-<text x="52.5" y="147" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">a</text>
-<text x="61.5" y="147" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">l</text>
+<text x="25.5" y="147" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">l</text>
+<text x="34.5" y="147" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">o</text>
+<text x="43.5" y="147" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">c</text>
+<text x="52.5" y="147" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">a</text>
+<text x="61.5" y="147" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">l</text>
 <text x="79.5" y="147" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">r</text>
 <text x="88.5" y="147" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">e</text>
 <text x="97.5" y="147" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">t</text>
@@ -122,17 +122,17 @@
 <text x="115.5" y="147" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">i</text>
 <text x="124.5" y="147" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">e</text>
 <text x="133.5" y="147" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">s</text>
-<text x="151.5" y="147" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">=</text>
+<text x="151.5" y="147" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">=</text>
 <text x="169.5" y="147" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">2</text>
 <rect x="12" y="152" width="153" height="20" fill="#253225"/>
 <rect x="165" y="152" width="9" height="20" fill="#2C3A29"/>
 <rect x="174" y="152" width="522" height="20" fill="#253225"/>
 <text x="16.5" y="167" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">+</text>
-<text x="25.5" y="167" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">l</text>
-<text x="34.5" y="167" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">o</text>
-<text x="43.5" y="167" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">c</text>
-<text x="52.5" y="167" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">a</text>
-<text x="61.5" y="167" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">l</text>
+<text x="25.5" y="167" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">l</text>
+<text x="34.5" y="167" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">o</text>
+<text x="43.5" y="167" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">c</text>
+<text x="52.5" y="167" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">a</text>
+<text x="61.5" y="167" text-anchor="middle" fill="#ACC8B7" font-weight="normal" font-style="normal">l</text>
 <text x="79.5" y="167" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">r</text>
 <text x="88.5" y="167" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">e</text>
 <text x="97.5" y="167" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">t</text>
@@ -140,14 +140,14 @@
 <text x="115.5" y="167" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">i</text>
 <text x="124.5" y="167" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">e</text>
 <text x="133.5" y="167" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">s</text>
-<text x="151.5" y="167" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">=</text>
+<text x="151.5" y="167" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">=</text>
 <text x="169.5" y="167" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">3</text>
-<text x="25.5" y="187" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">r</text>
-<text x="34.5" y="187" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">e</text>
-<text x="43.5" y="187" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">t</text>
-<text x="52.5" y="187" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">u</text>
-<text x="61.5" y="187" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">r</text>
-<text x="70.5" y="187" text-anchor="middle" fill="#95B5D3" font-weight="normal" font-style="normal">n</text>
+<text x="25.5" y="187" text-anchor="middle" fill="#DDA783" font-weight="normal" font-style="normal">r</text>
+<text x="34.5" y="187" text-anchor="middle" fill="#DDA783" font-weight="normal" font-style="normal">e</text>
+<text x="43.5" y="187" text-anchor="middle" fill="#DDA783" font-weight="normal" font-style="normal">t</text>
+<text x="52.5" y="187" text-anchor="middle" fill="#DDA783" font-weight="normal" font-style="normal">u</text>
+<text x="61.5" y="187" text-anchor="middle" fill="#DDA783" font-weight="normal" font-style="normal">r</text>
+<text x="70.5" y="187" text-anchor="middle" fill="#DDA783" font-weight="normal" font-style="normal">n</text>
 <text x="88.5" y="187" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">s</text>
 <text x="97.5" y="187" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">e</text>
 <text x="106.5" y="187" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">r</text>

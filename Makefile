@@ -130,6 +130,9 @@ theme-check:
 theme-cache:
 	$(call require-command,bat)
 	@bat cache --build
+.PHONY: lumis-queries
+lumis-queries:
+	@python3 "$(DOTFILES)/scripts/lumis-queries.py"
 test-theme:
 	@python3 "$(DOTFILES)/scripts/test-theme.py"
 	@python3 "$(DOTFILES)/scripts/test-theme-review-contract.py"

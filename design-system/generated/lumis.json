@@ -44,6 +44,42 @@
     "keyword": {
       "fg": "#ACC8B7"
     },
+    "keyword.operator": {
+      "fg": "#D7DFD9"
+    },
+    "keyword.return.bash": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.c": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.cpp": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.go": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.javascript": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.lua": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.python": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.ruby": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.rust": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.typescript": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.tsx": {
+      "fg": "#DDA783"
+    },
     "operator": {
       "fg": "#D7DFD9"
     },

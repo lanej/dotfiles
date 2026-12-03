@@ -94,6 +94,28 @@
       </dict>
       <dict>
         <key>scope</key>
+        <string>keyword.control.flow.return, keyword.control.return, keyword.control.flow.throw, keyword.control.flow.raise</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#DDA783</string>
+          <key>fontStyle</key>
+          <string />
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>keyword.control.flow.raise.from.python</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#ACC8B7</string>
+          <key>fontStyle</key>
+          <string />
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
         <string>entity.name.function, support.function</string>
         <key>settings</key>
         <dict>

@@ -118,6 +118,10 @@ fg = "@syntax.operator"
 [Keyword]
 fg = "@syntax.keyword"
 
+# Native Vim uses this group for function/end, not function identifiers.
+[luaFunction]
+link = "Keyword"
+
 [DotfilesSyntaxExit]
 fg = "@syntax.exit"
 bold = false

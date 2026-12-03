@@ -6,6 +6,10 @@ string = "syntax.string"
 "constant.language.boolean.false.json, constant.language.boolean.false.ts, constant.language.boolean.false.rust" = "syntax.boolean.false"
 "constant.language.null.json, constant.language.null.lua, constant.language.null.ts" = "syntax.null"
 "keyword, storage" = "syntax.keyword"
+# Scope native exit tokens only; handler and loop-control keywords stay structural.
+"keyword.control.flow.return, keyword.control.return, keyword.control.flow.throw, keyword.control.flow.raise" = { role = "syntax.exit", font_style = "" }
+# Python gives exception chaining `from` a child of the raise scope.
+"keyword.control.flow.raise.from.python" = { role = "syntax.keyword", font_style = "" }
 "entity.name.function, support.function" = "syntax.function"
 "variable.function.go, variable.function.lua" = "syntax.function"
 "entity.name.type, support.type, support.class" = "syntax.type"
