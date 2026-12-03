@@ -1,0 +1,1 @@
+dark,normal:#D7DFD9,normal_bg:#0D1513,current:#EEF1EE:bold,current_bg:#26352D,matched:#D89DAE,matched_bg:#0D1513,current_match:#D89DAE:bold,current_match_bg:#26352D,query:#D7DFD9:bold,query_bg:#0D1513,cursor:#ACC8B7,cursor_bg:#26352D,selected:#A6CD82,header:#ACC8B7,prompt:#ACC8B7,info:#A3B1A7,border:#6B8575,separator:#6B8575,spinner:#8CC5CC

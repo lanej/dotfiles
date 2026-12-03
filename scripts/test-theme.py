@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import shlex
 from pathlib import Path
 import shutil
 import subprocess
@@ -907,6 +908,32 @@ class ThemeTests(unittest.TestCase):
             self.assertEqual(result.returncode, 130)
             self.assertEqual(result.stdout.splitlines()[-2:], ["--header=A name", "--no-multi"])
             self.assertTrue(result.stdout.startswith("--color=dark,"))
+
+    def test_picker_shell_defaults_preserve_options_and_follow_preset_changes(self):
+        with tempfile.TemporaryDirectory(prefix="theme-picker-shell-") as directory:
+            work = Path(directory)
+            generated = {preset: theme.compile_theme(theme.SOURCE, preset) for preset in ("sage", "nord")}
+            for preset, outputs in generated.items():
+                (work / f"{preset}.sh").write_text(outputs["shell.sh"])
+            initial = "--reverse --prompt='Find a command > '"
+            script = '''
+for preset in sage sage nord sage; do
+    . "$1/$preset.sh"
+    printf '%s\n' "$FZF_DEFAULT_OPTS" "$SKIM_DEFAULT_OPTIONS"
+done
+'''
+            output = subprocess.check_output(
+                ["sh", "-c", script, "fixture", str(work)], text=True,
+                env={**os.environ, "FZF_DEFAULT_OPTS": initial, "SKIM_DEFAULT_OPTIONS": initial})
+            observations = output.splitlines()
+            for step, preset in enumerate(("sage", "sage", "nord", "sage")):
+                for consumer, offset in (("fzf", 0), ("skim", 1)):
+                    options = shlex.split(observations[step * 2 + offset])
+                    self.assertEqual(options[:2], shlex.split(initial))
+                    self.assertEqual(options[-1], generated[preset][consumer + ".txt"].strip())
+            # Re-sourcing a preset is idempotent; returning to a preset must
+            # still make it the last color option, even if it appeared earlier.
+            self.assertEqual(observations[:2], observations[2:4])
 
     def test_native_review_uses_observed_cell_geometry(self):
         from theme_review import render_svg

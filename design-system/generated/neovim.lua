@@ -1057,7 +1057,8 @@ return {
 ["link"] = "Normal",
 },
 ["BlinkCmpLabelMatch"] = {
-["link"] = "Title",
+["fg"] = "#D89DAE",
+["bold"] = true,
 },
 ["BlinkCmpLabelDeprecated"] = {
 ["link"] = "Strikethrough",
