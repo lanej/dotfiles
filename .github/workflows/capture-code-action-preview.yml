@@ -1,0 +1,57 @@
+name: Capture code-action preview evidence
+
+on:
+  push:
+    branches: [review-assets/nvim-code-action-preview]
+    paths:
+      - 'review-assets/nvim-code-action-preview/*.py'
+      - 'review-assets/nvim-code-action-preview/*.lua'
+      - '.github/workflows/capture-code-action-preview.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10.2.0
+      - name: Install pinned capture tools and font
+        shell: bash
+        run: |
+          set -euo pipefail
+          capture_tools="$RUNNER_TEMP/code-action-tools"
+          mkdir -p "$capture_tools/bin" "$capture_tools/fonts"
+          curl --fail --location --retry 3 https://github.com/neovim/neovim/releases/download/v0.12.5/nvim-linux-x86_64.tar.gz | tar -xz -C "$capture_tools"
+          curl --fail --location --retry 3 https://github.com/junegunn/fzf/releases/download/v0.59.0/fzf-0.59.0-linux_amd64.tar.gz | tar -xz -C "$capture_tools/bin"
+          curl --fail --location --retry 3 https://github.com/dandavison/delta/releases/download/0.20.1/delta-0.20.1-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$capture_tools"
+          curl --fail --location --retry 3 https://github.com/sharkdp/bat/releases/download/v0.26.1/bat-v0.26.1-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$capture_tools"
+          curl --fail --location --retry 3 https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/Hack.tar.xz | tar -xJ -C "$capture_tools/fonts"
+          ln -s "$capture_tools/delta-0.20.1-x86_64-unknown-linux-gnu/delta" "$capture_tools/bin/delta"
+          ln -s "$capture_tools/bat-v0.26.1-x86_64-unknown-linux-gnu/bat" "$capture_tools/bin/bat"
+          echo "$capture_tools/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+          echo "$capture_tools/bin" >> "$GITHUB_PATH"
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess
+          revision = json.loads(pathlib.Path('nvim/lazy-lock.json').read_text())['fzf-lua']['commit']
+          plugin = pathlib.Path(os.environ['RUNNER_TEMP']) / 'code-action-plugins/fzf-lua'
+          subprocess.run(['git', 'init', '-q', str(plugin)], check=True)
+          subprocess.run(['git', '-C', str(plugin), 'fetch', '-q', '--depth=1', 'https://github.com/ibhagwan/fzf-lua.git', revision], check=True)
+          subprocess.run(['git', '-C', str(plugin), 'checkout', '-q', '--detach', 'FETCH_HEAD'], check=True)
+          PY
+      - name: Capture before and after and verify regression sensitivity
+        shell: bash
+        run: |
+          timeout 240s uv run --no-project review-assets/nvim-code-action-preview/capture.py \
+            --fonts "$RUNNER_TEMP/code-action-tools/fonts" \
+            --plugins "$RUNNER_TEMP/code-action-plugins" \
+            --output-dir review-assets/nvim-code-action-preview/images \
+            --sensitivity
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nvim-code-action-preview
+          path: review-assets/nvim-code-action-preview/images
+          if-no-files-found: error
