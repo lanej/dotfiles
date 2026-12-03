@@ -57,3 +57,8 @@ fi
 
 # EPF shell completion
 [ -r "${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/epf" ] && source "${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/epf"
+
+# Refresh generated colors in non-login shells as well as login shells.
+if [ -r "${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/shell.sh" ]; then
+    . "${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/shell.sh"
+fi

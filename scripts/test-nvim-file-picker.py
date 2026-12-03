@@ -106,7 +106,7 @@ def history_check(env, temporary):
     run(env, "record", "--", str(special))
     assert os.fsencode(str(special)) in run(env, "files", "--global", "--print0").stdout.split(b"\0")
     # Real Ctrl-T enter binding records a shell selection into the same store.
-    shell = '''source "$HOME/.files/zsh/zlogin"
+    shell = '''source "$HOME/.files/zsh/fzf-options.zsh"
 eval "$FZF_CTRL_T_COMMAND" | FZF_DEFAULT_OPTS="--scheme=path $FZF_DEFAULT_OPTS $FZF_CTRL_T_OPTS" fzf --sync --height=100% --no-preview --query=picked-file > "$1"
 '''
     selected = temporary / "selection"

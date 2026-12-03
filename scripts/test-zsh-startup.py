@@ -20,6 +20,83 @@ import time
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def test_picker_options(env, executables):
+    script = '''
+# The picker is cancelled at the external fzf boundary; redraws need no live ZLE.
+zle() { :; }
+printf '%s\\0' "$FZF_ALT_C_OPTS" "$FZF_CTRL_T_OPTS" "$FZF_CTRL_R_OPTS" > "$TMPDIR/widget-defaults"
+capture_picker() {
+    local -a binding
+    binding=(${(z)$(bindkey "$1")})
+    export FZF_OPTIONS_CAPTURE="$TMPDIR/$2"
+    rm -f "$FZF_OPTIONS_CAPTURE"
+    "${binding[2]}"
+    [[ -s $FZF_OPTIONS_CAPTURE ]] || exit 40
+}
+# Common options can change after login, including a theme reload.
+export FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --height=47% --header='Live options'"
+capture_picker '^U' directory-fresh
+capture_picker '^O' file-fresh
+# Old exported widget options survive into non-login child shells.
+export FZF_ALT_C_OPTS="$FZF_ALT_C_OPTS --color=dark,fg:#D8DEE9,bg:#2E3440"
+export FZF_CTRL_T_OPTS="$FZF_CTRL_T_OPTS --color=dark,fg:#D8DEE9,bg:#2E3440"
+capture_picker '^U' directory-stale
+capture_picker '^O' file-stale
+'''
+
+    def controlling_terminal():
+        os.setsid()
+        fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+    def values(options, flag):
+        return [option.partition("=")[2] if option.startswith(flag + "=")
+                else options[index + 1]
+                for index, option in enumerate(options)
+                if option == flag or option.startswith(flag + "=")]
+
+    active_color = (ROOT / "design-system/generated/fzf.txt").read_text().strip().removeprefix("--color=")
+    inherited = {variable: "--color=dark,fg:#D8DEE9,bg:#2E3440"
+                 for variable in ("FZF_DEFAULT_OPTS", "FZF_ALT_C_OPTS", "FZF_CTRL_T_OPTS", "FZF_CTRL_R_OPTS")}
+    for login, previews in ((True, True), (False, True), (False, False)):
+        for name in ("eza", "bat"):
+            executable = executables / name
+            if previews:
+                executable.write_text("#!/bin/sh\nexit 0\n")
+                executable.chmod(0o755)
+            else:
+                executable.unlink()
+        master, slave = pty.openpty()
+        try:
+            result = subprocess.run(
+                [shutil.which("zsh"), "-d", "-i", *(["-l"] if login else []), "-c", script],
+                cwd=env["HOME"], env={**env, **inherited}, stdin=slave, capture_output=True, text=True,
+                preexec_fn=controlling_terminal, timeout=15,
+            )
+        finally:
+            os.close(master)
+            os.close(slave)
+        assert result.returncode == 0 and result.stderr == "", (login, previews, result)
+        defaults = (Path(env["TMPDIR"]) / "widget-defaults").read_bytes().decode().split("\0")[:-1]
+        for options in defaults:
+            assert all(color == active_color for color in values(shlex.split(options), "--color")), options
+            assert bool(values(shlex.split(options), "--preview")) == previews, options
+        for name in ("directory-fresh", "file-fresh", "directory-stale", "file-stale"):
+            recorded = (Path(env["TMPDIR"]) / name).read_bytes().decode().split("\0")[:-1]
+            options = shlex.split(recorded[0]) + recorded[1:]
+            assert values(options, "--color")[-1] == active_color, (name, options)
+            assert values(options, "--height")[-1] == "47%", (name, options)
+            assert values(options, "--header")[-1] == "Live options", (name, options)
+            bindings = ",".join(values(options, "--bind"))
+            for binding in ("ctrl-j:preview-down", "ctrl-k:preview-up", "ctrl-/:toggle-preview"):
+                assert binding in bindings, (name, bindings)
+            assert bool(values(options, "--preview")) == (previews or name.startswith("directory-")), (name, options)
+            if name.startswith("file-"):
+                assert values(options, "--tiebreak")[-1] == "index", (name, options)
+                assert "ctrl-o:transform:" in bindings, (name, bindings)
+            else:
+                assert "ctrl-u:transform:" in bindings, (name, bindings)
+
+
 def test_transient_prompt(temporary, env, executables):
     home = temporary / "prompt-home"
     project = home / "projects" / "field-notes"
@@ -341,9 +418,14 @@ print -r -- READY
         # Once fzf and fd become available, startup should activate the widgets
         # rather than suppressing output by disabling all optional integrations.
         fzf = executables / "fzf"
-        fzf.write_text('''#!/bin/sh
-[ "$*" = --zsh ] || exit 1
-printf '%s\n' 'fzf-completion() { :; }' 'zle -N fzf-completion' 'fzf-cd-widget() { :; }' 'zle -N fzf-cd-widget' '__fzf_defaults() { print -r -- "$*"; }'
+        fzf.write_text(r'''#!/bin/sh
+if [ "$*" = --zsh ]; then
+    printf '%s\n' 'fzf-completion() { :; }' 'zle -N fzf-completion' 'fzf-cd-widget() { :; }' 'zle -N fzf-cd-widget' '__fzf_defaults() { print -r -- "$1 ${FZF_DEFAULT_OPTS-} $2"; }'
+    exit 0
+fi
+[ -n "${FZF_OPTIONS_CAPTURE-}" ] || exit 1
+printf '%s\0' "$FZF_DEFAULT_OPTS" "$@" > "$FZF_OPTIONS_CAPTURE"
+exit 130
 ''')
         fzf.chmod(0o755)
         fd = executables / "fd"
@@ -386,9 +468,13 @@ zzz
         assert enabled.returncode == 0, enabled.stderr
         assert enabled.stdout == "READY\n" and enabled.stderr == "", enabled
         assert (home / ".zsh/cache/fzf-init.zsh").is_file()
+        test_picker_options(env, executables)
         test_transient_prompt(temporary, env, executables)
         print("PASS: noninteractive remote Zsh resolves installed Intent and its approval endpoint; "
               "partial zsh setup starts silently; installed fzf activates its widgets; "
+              "login/non-login Ctrl-U/Ctrl-O preserve live defaults and the active theme with stale widget colors; "
+              "optional preview tools can appear or disappear without retaining inherited widget colors "
+              "(controlled fzf boundary); "
               "Ctrl-B updates automatic tmux titles after Vim and preserves manual names and cancellation "
               "(controlled tmux and ZLE boundaries); native Zsh collapses accepted prompts, shows failures, "
               "and refreshes Git status and operation labels without blocking input or showing results "

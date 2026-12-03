@@ -47,13 +47,13 @@ Syntax needs a declared source type. A buffer's filetype, a source file, or an e
 | Active path | Available source information | Current syntax behavior and extension boundary |
 | --- | --- | --- |
 | FzfLua buffer lines, grep/live grep, and source-location providers | Buffer filetype or source path and line | Native result syntax uses that metadata; matches remain underlined. Live grep requires ripgrep; all source syntax requires its grammar. |
-| Shell fzf command history | The configured shell-history provider is Zsh | `zsh/zlogin` already supplies a Zsh preview through `dotfiles-view`. Inline syntax would need to preserve history identity, query matching, and selection output. |
+| Shell fzf command history | The configured shell-history provider is Zsh | `zsh/fzf-options.zsh` supplies a Zsh preview through `dotfiles-view` in every interactive shell. Inline syntax would need to preserve history identity, query matching, and selection output. |
 | Shell file pickers and completion | The selected filesystem path | `bin/fzf-path-preview` and `dotfiles-view` provide typed file previews. Result labels remain paths, not source-code snippets. |
 | Standalone Skim | Caller-provided standard input | The shared adapter supplies colors. A caller must provide real source metadata or preformatted content before adding syntax. |
 | Embedded Skim clipboard history | Stored strings, without language or source-file metadata | Results and previews remain text. Do not assign a grammar by guessing what a copied string resembles. A future source-aware caller can supply a typed display separately from its selectable identity. |
 | Go/Charmed directory picker | Paths, branches, status, agent labels, and a selected README file | Result fields retain their semantic roles outside matches. README previews use Glow/Bat. These fields are not treated as code; a future code-result provider would need source metadata. |
 
-The [shell setup](../../zsh/zlogin), [clipboard item](../../zellij/cli/src/clipboard.rs), and [directory preview renderer](../../scripts/directory_preview.py) define these boundaries. A colored preview does not establish syntax highlighting in the searchable result list.
+The [shell setup](../../zsh/fzf-options.zsh), [clipboard item](../../zellij/cli/src/clipboard.rs), and [directory preview renderer](../../scripts/directory_preview.py) define these boundaries. A colored preview does not establish syntax highlighting in the searchable result list.
 
 For a producer that already supplies ANSI syntax spans, [fzf 0.59's native color composition](https://github.com/junegunn/fzf/blob/v0.59.0/src/result.go) can preserve surrounding syntax while applying `hl`/`hl+` to the actual matched positions. A `match` foreground replaces the syntax foreground on those matched characters; attribute-only `hl:-1:underline,hl+:-1:underline` retains their original foreground instead. This is a supported path for typed ANSI producers, not an automatic language classifier. Neovim's later Tree-sitter decorations are a separate rendering layer, which is why those providers use underlines.
 

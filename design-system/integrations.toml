@@ -58,9 +58,9 @@ sources = ["design-system/adapters/tmux.conf.in", "bin/tmux-claude-state", "desi
 id = "fzf"
 owner = "Standalone fzf and fzf subprocesses launched by owned pickers"
 mechanism = "generated fzf.txt through shell.sh, dotfiles-fzf, or the Rust CLI utility"
-reload = "Open a new picker; source the generated shell.sh for an existing shell"
-coverage = "Both hl and hl+ use match for plain results; selection foreground/background, pointer, marker, and status retain separate roles. Shell history has an explicit Zsh preview and file pickers have source-path previews; the shared color adapter does not assign a grammar to arbitrary input. The fuzzy-fzf and fuzzy-fzf-empty surfaces exercise populated and empty result sets. Caller-supplied --color or later FZF_DEFAULT_OPTS can deliberately override the theme."
-sources = ["design-system/adapters/fuzzy.toml", "scripts/theme.py", "design-system/generated/fzf.txt", "design-system/generated/shell.sh", "bin/dotfiles-fzf", "zellij/cli/src/util.rs", "zsh/zlogin", "bin/fzf-path-preview"]
+reload = "Open a new picker after sourcing the generated shell.sh; run exec zsh -l after updating shell widget definitions or startup options"
+coverage = "Both hl and hl+ use match for plain results; selection foreground/background, pointer, marker, and status retain separate roles. Shell history has an explicit Zsh preview and file pickers have source-path previews; the shared color adapter does not assign a grammar to arbitrary input. The fuzzy-fzf and fuzzy-fzf-empty surfaces exercise populated and empty result sets. Interactive Zsh refreshes managed options in login and non-login shells, and custom directory/file widgets apply the current generated palette at launch. Generic callers can deliberately override colors with later options."
+sources = ["design-system/adapters/fuzzy.toml", "scripts/theme.py", "design-system/generated/fzf.txt", "design-system/generated/shell.sh", "bin/dotfiles-fzf", "bin/zellij-picker", "zellij/cli/src/util.rs", "zsh/fzf-options.zsh", "zsh/zshrc", "bin/fzf-path-preview"]
 
 [[items]]
 id = "skim"
@@ -127,6 +127,30 @@ coverage = "Configuration accepted by bottom 0.15.0; CPU0 label styling captured
 sources = ["design-system/adapters/bottom.toml.in"]
 
 [[items]]
+id = "btop"
+owner = "Native dashboard, selection, graph and process-state colors"
+mechanism = "generated native theme linked as ~/.config/btop/themes/dotfiles.theme"
+reload = "Run make shell once to install the theme link, then restart btop"
+coverage = "Btop 1.4.7 loads the named theme through its native discovery path. CPU, memory and selected-process colors are captured; network rendering is unverified because the isolated runtime cannot enumerate network interfaces."
+sources = ["design-system/adapters/btop.toml", "btop/btop.conf"]
+
+[[items]]
+id = "xresources"
+owner = "X11 foreground, background, cursor, selection and ANSI colors"
+mechanism = "generated Xresources linked by the existing X11 configuration target"
+reload = "Run xrdb -merge ~/.Xresources, then restart consumers such as Polybar"
+coverage = "Native libX11 resource parsing and lookup accept both presets through the installed resource link. Live X server and desktop rendering remain unverified."
+sources = ["design-system/adapters/xresources.toml", "rc/Xresources"]
+
+[[items]]
+id = "bspwm"
+owner = "Desktop background, window borders, preselection feedback and lock dim color"
+mechanism = "generated shell palette sourced by bspwmrc without a startup generator"
+reload = "Run make bspwm once to install the theme link, then restart the bspwm session"
+coverage = "The real launcher passes both presets to controlled xsetroot, bspc and xss-lock boundaries, preserving layout and locker settings. Explicit overrides, XDG lookup, repository fallback and a missing palette are exercised. Live window-manager rendering remains unverified."
+sources = ["design-system/adapters/bspwm.toml", "bspwm/bspwmrc"]
+
+[[items]]
 id = "shell-cli"
 owner = "ANSI slots, named styles and owned CLI sample"
 mechanism = "terminal inheritance and generated shell settings"
@@ -179,8 +203,8 @@ id = "external-color-owners"
 owner = "Filetype icons, literal-color previews, other plugins and optional tools"
 mechanism = "explicit gaps"
 reload = "Application specific"
-coverage = "Devicons may assign filetype colors; nvim-highlight-colors intentionally displays data colors; Snacks, Noice, Octo and other enabled plugin surfaces need interactive audits. Optional presenterm, btop, Xresources, NeoMutt and graphical apps are outside this daily-theme migration."
-sources = ["nvim/init.lua", "presenterm/themes/nord.yaml", "btop/btop.conf", "wezterm.lua", "rc/Xresources", "mail/neomuttrc"]
+coverage = "Devicons may assign filetype colors; nvim-highlight-colors intentionally displays data colors; Snacks, Noice, Octo and other enabled plugin surfaces need interactive audits. Optional presenterm themes, NeoMutt and other graphical apps remain outside this migration."
+sources = ["nvim/init.lua", "presenterm/themes/nord.yaml", "mail/neomuttrc"]
 
 
 [[items]]
@@ -193,19 +217,19 @@ sources = ["design-system/generated/terminal-ui.json"]
 
 [[items]]
 id = "wezterm"
-owner = "WezTerm palette and tab, SSH and battery symbols"
+owner = "WezTerm palette, workspace and tab colors, SSH and battery symbols"
 mechanism = "generated Lua data read by the owned config"
 reload = "Reload the WezTerm configuration"
-coverage = "The configuration reads shared palette and glyph data with a native fallback for a standalone installation."
+coverage = "The configuration reads shared palette and glyph data with a native fallback for a standalone installation. Workspace badges use the active-tab roles. Lua syntax is checked; a live GUI session remains unverified."
 sources = ["wezterm.lua", "design-system/generated/terminal-ui.lua"]
 
 [[items]]
 id = "polybar"
-owner = "Polybar workspace, battery and network glyphs"
-mechanism = "generated modules include"
-reload = "Restart Polybar"
+owner = "Polybar inherited palette and workspace, battery and network glyphs"
+mechanism = "Xresources palette and generated modules include"
+reload = "Reload Xresources and restart Polybar"
 coverage = "Workspace occupancy, battery level and network glyphs are mapped. Hardware-dependent rendering requires a Linux session."
-sources = ["polybar/modules.ini", "design-system/adapters/polybar-modules.ini.in"]
+sources = ["polybar/colors.ini", "polybar/modules.ini", "design-system/adapters/polybar-modules.ini.in", "design-system/adapters/xresources.toml"]
 
 [[items]]
 id = "atuin"

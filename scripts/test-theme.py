@@ -821,10 +821,22 @@ class ThemeTests(unittest.TestCase):
                 subprocess.run(["bash", str(ROOT / "scripts/make/config.sh"), target, str(ROOT), str(home), "uv", "Darwin"], check=True, capture_output=True)
             self.assertEqual((home / ".config/dotfiles/theme").resolve(), theme.SOURCE / "generated")
             self.assertEqual((home / ".config/bottom/bottom.toml").resolve(), theme.SOURCE / "generated/bottom.toml")
+            self.assertEqual((home / ".config/btop/btop.conf").resolve(), ROOT / "btop/btop.conf")
+            self.assertEqual((home / ".config/btop/themes/dotfiles.theme").resolve(), theme.SOURCE / "generated/btop.theme")
             self.assertEqual((home / ".config/atuin/themes/dotfiles.toml").resolve(), theme.SOURCE / "generated/atuin.toml")
             self.assertEqual((home / ".config/eza/theme.yml").resolve(), theme.SOURCE / "generated/eza.yml")
             self.assertTrue((home / ".config/bat/themes/Dotfiles.tmTheme").is_file())
             self.assertEqual((home / ".config/glow/theme.json").resolve(), theme.SOURCE / "generated/glow.json")
+
+    def test_linux_theme_links_without_generator_or_applications(self):
+        with tempfile.TemporaryDirectory(prefix="theme-linux-config-") as directory:
+            home = Path(directory)
+            for target in ("X", "bspwm"):
+                subprocess.run(["bash", str(ROOT / "scripts/make/config.sh"), target, str(ROOT), str(home), "uv", "Linux"], check=True, capture_output=True)
+            for name in (".Xresources", ".Xdefaults"):
+                self.assertEqual((home / name).resolve(), theme.SOURCE / "generated/Xresources")
+            self.assertEqual((home / ".config/bspwm/bspwmrc").resolve(), ROOT / "bspwm/bspwmrc")
+            self.assertEqual((home / ".config/dotfiles/theme/bspwm-colors.sh").resolve(), theme.SOURCE / "generated/bspwm-colors.sh")
 
     def test_claude_theme_selection_preserves_alternate_profile_settings(self):
         with tempfile.TemporaryDirectory() as directory:
