@@ -24,11 +24,13 @@ fn theme() -> Result<String> {
         ("query", "text"),
         ("query_bg", "surface"),
         ("cursor", "accent"),
+        ("cursor_bg", "selection.bg"),
         ("selected", "status.success"),
         ("header", "heading"),
         ("prompt", "prompt"),
         ("info", "text.muted"),
         ("border", "border"),
+        ("separator", "border"),
         ("spinner", "status.info"),
     ];
     let mut colors = vec!["dark".to_owned()];
@@ -36,7 +38,12 @@ fn theme() -> Result<String> {
         let value = palette["roles"][role]
             .as_str()
             .with_context(|| format!("Missing picker theme role {role}"))?;
-        colors.push(format!("{key}:{value}"));
+        let weight = if matches!(key, "query" | "current" | "current_match") {
+            ":bold"
+        } else {
+            ""
+        };
+        colors.push(format!("{key}:{value}{weight}"));
     }
     Ok(colors.join(","))
 }
@@ -53,11 +60,17 @@ pub(crate) fn choose<T: SkimItem + Clone>(
         .multi(false)
         .no_sort(true)
         .no_mouse(true)
+        // Match the configured fzf picker instead of relying on Skim defaults.
+        .selector_icon("▌")
+        .multi_select_icon("┃")
+        .highlight_line(true)
+        .ellipsis("··")
+        .separator("─")
         .header(heading)
         .color(theme()?)
         // Enable the preview pane. Each item provides its preview directly.
         .preview("")
-        .preview_window("right:60%:wrap")
+        .preview_window("right:60%")
         .build()
         .map_err(|error| anyhow::anyhow!("Invalid picker options: {error}"))?;
     let output =
