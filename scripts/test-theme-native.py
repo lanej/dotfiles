@@ -352,7 +352,7 @@ end
             command = ["nvim", "-u", "NONE", "-i", "NONE", "-n",
                        "--cmd", "set rtp^=" + str(ROOT / "nvim"),
                        "--cmd", "set rtp+=" + str(ROOT / "nvim/after"),
-                       "--cmd", "let g:markdown_fenced_languages = [\'lua\', \'python\', \'go\', \'rust\', \'ruby\', \'bash=sh\', \'javascript\', \'typescript\', \'json\', \'toml\']",
+                       "--cmd", "lua vim.g.markdown_fenced_languages = require('markdown-fenced-languages')",
                        "-c", "colorscheme dotfiles", "-c", "syntax on",
                        "-c", "set filetype=" + fixture["filetype"],
                        str(source), "-c", "luafile " + str(script)]
@@ -370,7 +370,7 @@ end
                 marker.touch()
             columns = 88 if language == "markdown" else 112
             command = ["bat", "--theme=Dotfiles", "--color=always", "--paging=never",
-                       "--style=numbers,header,grid", f"--terminal-width={columns}",
+                       "--italic-text=always", "--style=numbers,header,grid", f"--terminal-width={columns}",
                        "--language=" + fixture["bat_language"], "--file-name=" + source.name, str(source)]
             output = subprocess.check_output(command, env=env, text=True)
             return observed_ansi(output, columns=columns, lines=max(30 if language == "markdown" else 24, len(output.splitlines()) + 1))

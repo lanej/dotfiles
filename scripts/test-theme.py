@@ -148,7 +148,7 @@ class ThemeTests(unittest.TestCase):
             "markup.code": "#B7CB91",
             "markup.list": "#E8C88B",
             "markup.quote": "#9CAB9F",
-            "markup.link.destination": "#909F95",
+            "markup.link.destination": "#A3B1A7",
         }
         for preset in ("sage", "nord"):
             with self.subTest(preset=preset):
