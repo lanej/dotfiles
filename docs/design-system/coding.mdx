@@ -1,0 +1,67 @@
+---
+title: Semantic attention in code
+description: "A falsifiable coding stylesheet: named reading tasks, precise accents, and explicit native-renderer limits."
+---
+
+## Principle
+
+**Visual prominence should be proportional to semantic significance. Every accent must support a named reading task and cover the smallest span that answers it.**
+
+Significance depends on the task. A syntax highlighter can identify a return statement or a type annotation; it cannot know whether a number is a dangerous threshold, a function has side effects, or a comment contains the most important information in the file. The stylesheet makes useful distinctions available without claiming to rank the program's business importance.
+
+The operational rule is: **name the distinction, define its scope, and state an observable counterexample before giving it emphasis.** A grammar category by itself is insufficient justification for a new accent. The [Sage preset](sage.mdx) applies this rule to the shared [syntax roles](../../design-system/tokens.toml).
+
+## Reading tasks and treatments
+
+| Reading task | Semantic role | Sage treatment |
+| --- | --- | --- |
+| Find declarations, branches, loops, and handlers | `syntax.keyword` | Sage `#ACC8B7` |
+| Find explicit returns and throw/raise sites | `syntax.exit` | Copper `#DDA783`, normal weight |
+| See encoded characters and embedded-expression boundaries | `syntax.escape`, `syntax.interpolation` | Amber `#E8C88B`, confined to the escape or delimiter |
+| Find callable names and annotations | `syntax.function`, `syntax.annotation` | Cyan `#8CC5CC` |
+| Read types and lifetime relationships | `syntax.type`, `syntax.lifetime` | Periwinkle `#B7BDE3` |
+| Separate literal text and symbols from executable syntax | `syntax.string`, `syntax.symbol` | Lichen `#B7CB91` |
+| Read numeric values and distinguish boolean/null values | `syntax.number`, `syntax.boolean.*`, `syntax.null` | Lavender numbers/false, blue true, dusty-rose null |
+| Follow members and variable references | `syntax.member`, `syntax.variable.reference` | Teal `#8FB9A8`; receiver names use sage |
+| Read ordinary operands, operators, and punctuation | `syntax.variable`, `syntax.operator`, general punctuation | Neutral `#D7DFD9` |
+| Read explanatory context | `syntax.comment` | Muted `#9CAB9F`, regular roman text |
+
+Copper means a native `return`, `throw`, or `raise` construct. It does not mean every control-flow transfer: `break`, `continue`, and `yield` remain structural. Locally handled `throw`/`raise` need not leave the current function; Ruby's [`throw`](https://docs.ruby-lang.org/en/master/Kernel.html#method-i-throw) targets an active `catch` rather than raising an exception. The words inside a string, comment, property key, or method name do not acquire the statement's role.
+
+Amber is reserved within code for escapes and precise embedded-expression delimiters. It does not spread across the interpolated expression, a whole string, or a statement. Named shell expansions such as `$name` and `${name}` use the reference role. Decorators, Rust lifetimes, and Ruby symbols have their own roles instead of inheriting an amber catch-all. Unclassified `syntax.special` content is neutral. Markdown list markers, table headers, diagnostics, and status indicators have separate namespaces and meanings.
+
+## Falsifiable rules
+
+These are contracts for the owned Sage coding styles, not claims of universal aesthetic superiority.
+
+| Rule | Observable violation | Evidence |
+| --- | --- | --- |
+| Structural identity | An ordinary supported declaration, branch, loop, or handler uses an exit accent instead of sage | Native token-role assertions |
+| Accent precision | Copper appears on a property named `return`, or amber appears on an annotation, lifetime, or symbol | Positive examples and nearby negative controls |
+| Minimal scope | Coloring `throw` also colors its exception value, or interpolation coloring covers its expression | Observed terminal cells around the marked token |
+| Semantic consistency | A builtin type such as TypeScript `number` uses the numeric-literal role while a user-defined type uses the type role | Both constructs in the same native fixture |
+| Restrained typography | A source keyword, type, or comment becomes bold, italic, underlined, or filled merely because of its grammatical category | Native foreground, background, and typography assertions |
+| Readable text | A supported source-text role falls below the existing 4.5:1 contrast floor on an owned solid code surface | Palette checks and observed native cells |
+| Honest fallback | A renderer claims an exact role when its native grammar combines materially different constructs | Native scope inspection, a counterexample, and an explicit capability limit |
+
+Selection, search, diagnostics, and diff context are separate interaction layers. Their documented emphasis may override ordinary source presentation. Caller-supplied native styles remain authoritative. Color supplements the source's actual words and syntax; it never removes them.
+
+Sage must be the color of recurring structure. This is a mapping requirement, not a quota for green pixels. A JSON document, a numeric table, and a file dominated by comments have different content. A color-count target would reward changing the fixture or hiding useful distinctions. The existing Oklab separation guard protects selected distinctions against palette collapse; it does not measure reading speed or visual importance.
+
+## Native boundaries
+
+Neovim, bat/Delta, Lumis, Studio/Pi, and Charmed consume shared roles through their native grammar capabilities. Equivalent supported constructs use the same role; capability gaps retain an ordinary native or neutral fallback and are documented rather than disguised as parity.
+
+- Neovim Tree-sitter and legacy Vim syntax have different scope detail. Legacy JavaScript shares keyword groups between exit statements and reserved method or field names, so those groups retain ordinary sage styling; precise exit accents require Tree-sitter. Legacy shell substitution delimiters share coarse groups, and Rust attribute groups cover whole regions; precise distinctions depend on Tree-sitter. Coarse Rust attributes and shell command/parenthesis regions use neutral fallback. Legacy TypeScript identifies builtin types but can leave generic return types such as `Promise` neutral.
+- Lumis applies native cached-query refinements. Forced parser refreshes and newly added optional grammars require `make lumis-queries` again.
+- Studio uses native Highlight.js spans. Its grammar does not isolate string escapes, interpolation spans can cover entire expressions, and Rust symbol scopes combine lifetimes with labels. Those cases retain string or neutral styling. Python decorator and Rust attribute scopes cover whole regions, so they stay neutral; TypeScript isolates annotation names. Class-title ancestry and exact boolean literals can be distinguished without reparsing the source; generic titles in function return annotations can remain callable-colored when the grammar does not identify them as types. Its `built_in` scope also combines builtin functions and types, retaining the native type treatment. Broad function/class containers are neutral so their color does not leak onto signature punctuation.
+- Charmed preserves caller styles and refines exit keywords only for its verified Go, Lua, Python, Ruby, and Rust lexers. Other lexers retain ordinary keyword styling: JavaScript/TypeScript combine exit statements with reserved method or field names, shell keywords can include unquoted arguments, and mixed-language lexers can discard embedded-language identity. Refinement follows the resolved native lexer, including aliases and filename selectors. Rust attribute scopes cover whole regions, and Rust name-attribute scopes combine named lifetimes with loop labels; those cases keep a neutral fallback. Coarse interpolation spans, including Rust format fields, Python format-like string content, and Ruby shorthand references, retain string styling. Exact native decorators, escapes, and builtin lifetimes retain their dedicated roles.
+- Glow exposes decorator and escape styles, but not independent interpolation or symbol fields or a precise return-keyword slot. Its broader native categories retain their ordinary colors.
+
+## Verification and revision
+
+The [native review contract](../../design-system/native-review-contract.toml) checks independently stated role and typography expectations against actual output. The shared language fixtures contain statement/property counterexamples, ordinary and chained exception handling, builtin/user-defined types, escapes, interpolation, lifetimes, and symbols. Palette tests protect accent exclusivity and semantic aliases. Consumer tests verify their own native paths; a generated theme file alone is insufficient evidence.
+
+Run `make theme-check test-theme` and capture the affected native language surfaces with `scripts/test-theme-native.py`. Inspect the resulting cells and images before accepting a baseline. Existing tests must reject a wrong role even when contrast still passes. Keep native screenshots in the review description with the source revision and raw evidence available.
+
+The readability hypothesis remains separate: this hierarchy should make the named reading tasks easier without increasing comprehension errors. Test it using equivalent unfamiliar snippets, counterbalanced old/new presentation, and fixed questions such as finding return/throw/raise sites, distinguishing literal from interpolated text, and tracing the normal path. Record completion time and errors. A failure to improve the intended task, or a regression in tracing accuracy, is evidence to revise the design. Passing color and scope checks does not establish that benefit, and no usability improvement is claimed without that observation.

@@ -1,10 +1,27 @@
 #! /bin/sh
 
-source ~/.xsession
-xsetroot -solid "#2e3440"
+if [ -r "$HOME/.xsession" ]; then
+	# shellcheck source=/dev/null
+	. "$HOME/.xsession"
+fi
 
-sxhkd 2>&1 > ~/.config/sxhkd/sxhkd.log &
-~/.config/polybar/launch.sh 2>&1 1>~/.config/polybar/polybar.log &
+# Use committed native colors, including before development runtimes exist.
+theme_dir=${DOTFILES_THEME_DIR:-"${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme"}
+if [ ! -r "$theme_dir/bspwm-colors.sh" ] && [ -z "${DOTFILES_THEME_DIR:-}" ]; then
+	config_path=$(realpath "$0") && theme_dir="${config_path%/*}/../design-system/generated"
+fi
+theme_loaded=false
+if [ -r "$theme_dir/bspwm-colors.sh" ]; then
+	# shellcheck source=design-system/generated/bspwm-colors.sh
+	. "$theme_dir/bspwm-colors.sh"
+	theme_loaded=true
+	xsetroot -solid "$bspwm_desktop_color"
+else
+	printf 'bspwm: theme palette unavailable: %s\n' "$theme_dir/bspwm-colors.sh" >&2
+fi
+
+sxhkd > "$HOME/.config/sxhkd/sxhkd.log" 2>&1 &
+"$HOME/.config/polybar/launch.sh" > "$HOME/.config/polybar/polybar.log" 2>&1 &
 
 bspc monitor eDP1 -d a b c d
 bspc monitor DP1 -d a b c d
@@ -15,18 +32,21 @@ bspc config window_gap           15
 bspc config split_ratio          0.52 # ( 1 + sqrt(5) / 6 ) - 0.11
 bspc config borderless_monocle   true
 bspc config gapless_monocle      false
-bspc config normal_border_color  "#2e3440"
-bspc config focused_border_color "#7aa2f7"
-bspc config urgent_border_color  "#e0af68"
-bspc config presel_border_color  "#ad8ee6"
-bspc config active_border_color  "#449dab"
+if [ "$theme_loaded" = true ]; then
+	bspc config normal_border_color  "$bspwm_normal_border_color"
+	bspc config focused_border_color "$bspwm_focused_border_color"
+	bspc config presel_feedback_color "$bspwm_presel_feedback_color"
+	bspc config active_border_color  "$bspwm_active_border_color"
+fi
 
 bspc monitor DP1 --rectangle 3840x2160+0+0
 bspc monitor DP2 --rectangle 3840x2160+0+0
 bspc config merge_overlapping_monitors false
 
-XSECURELOCK_DIM_COLOR="#1a1b26" \
-	XSECURELOCK_PASSWORD_PROMPT=emoticon \
+if [ "$theme_loaded" = true ]; then
+	export XSECURELOCK_DIM_COLOR="$bspwm_lock_dim_color"
+fi
+XSECURELOCK_PASSWORD_PROMPT=emoticon \
 	XSECURELOCK_SHOW_HOSTNAME=0 \
 	XSECURELOCK_SHOW_USERNAME=0 \
 	XSECURELOCK_FONT="Hack Nerd Font Mono" \

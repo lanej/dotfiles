@@ -1,0 +1,65 @@
+# Lumis 0.8 exposes packaged queries through its native language store, but has
+# no CLI query-directory option. Setup applies these small native refinements.
+# C++/TSX are refined when cached; do not make optional grammars install gates.
+download = ["bash", "c", "go", "javascript", "lua", "markdown", "markdown_inline", "python", "ruby", "rust", "typescript"]
+
+[queries]
+bash = '''
+((command_name (word) @keyword.return)
+  (#eq? @keyword.return "return"))
+((command_name (word) @keyword.repeat)
+  (#any-of? @keyword.repeat "break" "continue"))
+(simple_expansion "$" @variable.builtin)
+(expansion ["${" "}"] @variable.builtin)
+(expansion operator: _ @operator)
+(process_substitution ["<(" ">(" ")"] @operator)
+(arithmetic_expansion ["$((" "((" "))"] @operator)
+"``" @operator
+'''
+c = '''
+"return" @keyword.return
+'''
+cpp = '''
+["return" "throw"] @keyword.return
+'''
+go = '''
+"return" @keyword.return
+'''
+javascript = '''
+["return" "throw"] @keyword.return
+"yield" @keyword.coroutine
+'''
+lua = '''
+"return" @keyword.return
+'''
+python = '''
+["return" "raise"] @keyword.return
+"yield" @keyword.coroutine
+(escape_sequence) @string.escape
+(decorator "@" @attribute)
+(decorator (identifier) @attribute)
+(decorator (attribute attribute: (identifier) @attribute))
+(decorator (call function: (identifier) @attribute))
+(decorator (call function: (attribute attribute: (identifier) @attribute)))
+'''
+ruby = '''
+"return" @keyword.return
+"yield" @keyword.coroutine
+((call !receiver method: (identifier) @keyword.return)
+  (#any-of? @keyword.return "raise" "throw"))
+'''
+rust = '''
+"return" @keyword.return
+"yield" @keyword.coroutine
+(lifetime) @attribute
+'''
+typescript = '''
+["return" "throw"] @keyword.return
+"yield" @keyword.coroutine
+["?" "!" ":"] @operator
+'''
+tsx = '''
+["return" "throw"] @keyword.return
+"yield" @keyword.coroutine
+["?" "!" ":"] @operator
+'''

@@ -68,6 +68,8 @@ fi
 
 # Load integrations after .profile has added installed tools to PATH.
 [[ -r "${HOME}/.files/zsh/lazy-load.zsh" ]] && source "${HOME}/.files/zsh/lazy-load.zsh"
+# Shells opened inside a multiplexer need the same picker defaults as login shells.
+[[ -r "${HOME}/.files/zsh/fzf-options.zsh" ]] && source "${HOME}/.files/zsh/fzf-options.zsh"
 
 # Add custom completions and site-functions to fpath (must be before compinit)
 # ZSH_COMPLETIONS is set in zshenv
@@ -157,6 +159,7 @@ if command -v fzf >/dev/null 2>&1 && command -v fd >/dev/null 2>&1 && \
 			FZF_DEFAULT_OPTS=$(__fzf_defaults "--reverse --scheme=path +m" "${FZF_ALT_C_OPTS-}") \
 			FZF_DEFAULT_OPTS_FILE='' \
 			fzf \
+				--color="${DOTFILES_FZF_COLOR:-dark}" \
 				--prompt="$DOTFILES_DIRECTORY_SYMBOL > " \
 				--preview '"$HOME/.files/bin/fzf-path-preview" {}' \
 				--preview-window="$preview_window" \
@@ -250,23 +253,17 @@ if command -v fzf >/dev/null 2>&1 && command -v fd >/dev/null 2>&1 && \
 		# Use fzf with toggle binding that switches back and forth
 		result=$(
 			FZF_DEFAULT_COMMAND="$cmd_normal" \
-			FZF_DEFAULT_OPTS="
-				--height=${FZF_TMUX_HEIGHT:-40%}
-				--min-height=20+
-				--bind=ctrl-z:ignore
-				--reverse
-				--color=${DOTFILES_FZF_COLOR:-dark}
-				--scheme=path
+			FZF_DEFAULT_OPTS=$(__fzf_defaults "--reverse --scheme=path" "
 				${FZF_CTRL_T_OPTS-}
 				--smart-case
 				--tiebreak=index
 				-m
-				--prompt="$DOTFILES_SEARCH_SYMBOL > "
+				--prompt='$DOTFILES_SEARCH_SYMBOL > '
 				--preview-window='$preview_window'
 				--bind=${(qqq)toggle_binding}
-			" \
+			") \
 			FZF_DEFAULT_OPTS_FILE='' \
-			fzf < /dev/tty | while read -r item; do
+			fzf --color="${DOTFILES_FZF_COLOR:-dark}" < /dev/tty | while read -r item; do
 				echo -n -E "${(q)item} "
 			done
 		)
@@ -358,7 +355,9 @@ if command -v fzf >/dev/null 2>&1 && command -v fd >/dev/null 2>&1 && \
 	# own ${(Z+n+)}/${(Q)} reparsing on top of fzf's bind grammar.
 	__fzf_ctrl_g_opts() {
 		local icon=$1 typeflag=$2
-		printf '%s' "--prompt=\"$icon > \" --bind=\"ctrl-g:transform:$HOME/.files/bin/fzf-ctrl-g-toggle '$__fzf_ctrl_g_dirfile' '$icon' '$typeflag'\""
+		local prompt="$icon > " toggle="$HOME/.files/bin/fzf-ctrl-g-toggle"
+		local binding="ctrl-g:transform:${(q)toggle} ${(q)__fzf_ctrl_g_dirfile} ${(q)icon} ${(q)typeflag}"
+		printf '%s' "--prompt=${(qqq)prompt} --bind=${(qqq)binding}"
 	}
 
 	# _fzf_compgen_path / _fzf_compgen_dir are fzf's own documented override
@@ -377,6 +376,17 @@ if command -v fzf >/dev/null 2>&1 && command -v fd >/dev/null 2>&1 && \
 		setopt localoptions pipefail no_aliases 2> /dev/null
 		print -r -- "$1" > "$__fzf_ctrl_g_dirfile" 2>/dev/null
 		fd --type d --follow --exclude .git . "$1" 2>/dev/null | sed 's@^\./@@'
+	}
+
+	# fzf 0.59 omits per-mode options when custom generators are installed.
+	# Pass them through its existing completion engine, retaining native acceptance.
+	_fzf_path_completion() {
+		__fzf_generic_path_completion "$1" "$2" _fzf_compgen_path \
+			"-m ${FZF_COMPLETION_PATH_OPTS-}" "" " "
+	}
+	_fzf_dir_completion() {
+		__fzf_generic_path_completion "$1" "$2" _fzf_compgen_dir \
+			"${FZF_COMPLETION_DIR_OPTS-}" "/" ""
 	}
 
 	# Applies to both _fzf_path_completion and _fzf_dir_completion (both

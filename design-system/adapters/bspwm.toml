@@ -1,0 +1,6 @@
+bspwm_desktop_color = "@surface"
+bspwm_normal_border_color = "@border"
+bspwm_active_border_color = "@accent.secondary"
+bspwm_focused_border_color = "@focus"
+bspwm_presel_feedback_color = "@accent"
+bspwm_lock_dim_color = "@surface"

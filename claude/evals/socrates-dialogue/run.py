@@ -58,6 +58,7 @@ def bundle(ref, entry):
         paths.extend(sorted(p for p in tracked if p in {
             f"ai/skills/{entry}/SKILL.md", "ai/skills/socrates/SKILL.md",
             "ai/skills/socrates/references/dialogue.txt",
+            "ai/skills/socrates/references/documents.md",
             "ai/skills/socrates/references/spec-scaffold.tpl",
             *(["ai/skills/socrates/references/phases-2-3.txt"] if entry == "socrates" else []),
         }))

@@ -726,6 +726,10 @@ def main():
         shutil.copyfile(root / "scripts/dotfiles-config.py", checkout / "scripts/dotfiles-config.py")
         shutil.copyfile(root / "scripts/dotfiles_project_config.py", checkout / "scripts/dotfiles_project_config.py")
         shutil.copyfile(root / "scripts/runtime_requirements.py", checkout / "scripts/runtime_requirements.py")
+        shutil.copyfile(root / "scripts/lumis-queries.py", checkout / "scripts/lumis-queries.py")
+        (checkout / "design-system/adapters").mkdir(parents=True)
+        shutil.copyfile(root / "design-system/adapters/lumis-queries.toml",
+                        checkout / "design-system/adapters/lumis-queries.toml")
         (checkout / "scripts/prepare-project-runtimes.py").write_text(
             'import json, pathlib, sys\n'
             'pathlib.Path(sys.argv[sys.argv.index("--output")+1]).write_text(json.dumps({"projects": {}}))\n')
@@ -1164,6 +1168,13 @@ elif name == "glow":
 elif name == "gopls":
     assert args == ["version"], args
     print("golang.org/x/tools/gopls v0.23.0")
+elif name == "lumis":
+    if args == ["--version"]:
+        print("lumis-cli 99.0.0")
+    else:
+        assert args[:4] == ["--data-dir", str(home / ".local/share/lumis"), "languages", "download"], args
+        assert {"python", "typescript", "lua"} <= set(args[4:]), args
+        record("lumis queries")
 elif name == "treehouse":
     print("dev")
 elif name == "gh" and args == ["auth", "status"]:
@@ -1440,7 +1451,7 @@ else:
 
         # Disabling tools skips their installers and hooks without removing
         # the system editor or the previously installed Kitty helper.
-        machine_config.write_text(machine_config.read_text() + "neovim = false\nstudio = false\nkitty = false\n")
+        machine_config.write_text(machine_config.read_text() + "neovim = false\nstudio = false\nkitty = false\nlumis = false\n")
         (home / ".local/bin/nvim").unlink()
         (home / "pi-version").write_text("1.5.0")
         previous_events = len((home / "events").read_text().splitlines())
@@ -1450,6 +1461,8 @@ else:
         new_events = (home / "events").read_text().splitlines()[previous_events:]
         assert "neovim build" not in new_events and "neovim setup" not in new_events
         assert "studio install" not in new_events
+        assert "lumis queries" in (home / "events").read_text().splitlines()[:previous_events]
+        assert "lumis queries" not in new_events
         assert "kitty hints build" not in new_events and os.access(hint_helper, os.X_OK)
         assert "pi" not in new_events
         assert "mergiraf" not in new_events

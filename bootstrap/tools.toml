@@ -142,6 +142,8 @@ version = "0.25.0"
 
 [tools.lumis]
 description = "Tree-sitter source viewer for the interactive shell and file previews."
+setup = ["lumis-queries"]
+post = ["lumis-queries"]
 version = "0.8.10"
 
 [tools.fd]

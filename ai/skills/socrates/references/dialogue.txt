@@ -2,6 +2,8 @@
 
 Canonical procedure for the shared socrates and specify skills and their Claude command wrappers. The invoking entrypoint chooses the endpoint: specify returns a validated specification; socrates then plans. Shape owns orchestration, not a separate definition of readiness.
 
+Read [the document contract](documents.md) when creating or revising session artifacts. It defines named records, linked files, canonical ownership, structural checks, and complete-set snapshots. On resume, read every document declared by the selected spec and plan; preserve legacy layouts and approvals unless a genuine revision is needed.
+
 ## Purpose
 
 Develop an executable understanding of the user's intent through deep, open-ended
@@ -37,7 +39,7 @@ Initialization (a task title was supplied):
 Continuation (no task title):
 
 1. Use the explicit or conversation-bound path, then the native Claude pointer if applicable and its target exists. Otherwise list sessions newest first for display only. Use the sole session; if several exist, let the user choose by title and timestamp. If none exist, explain how to initialize. Activity without a reliable host signal remains unknown.
-2. Read `spec.md`, the decision record, and any critique/reconciliation artifacts.
+2. Read `spec.md`, all its declared supporting documents, the decision record, and any critique/reconciliation artifacts. When a plan exists, read its linked task and design set before interpreting progress or authority.
    Refresh a native Claude pointer only when its actual identity values are available; in Codex retain the selected path in context.
 3. Apply Legacy Sessions below when needed. Inspect critique dispositions before
    changing status: a critique file's existence alone never means new work.
@@ -66,7 +68,7 @@ For Make it good and Optimize, cite existing evidence that the same path works o
 
 Maintain `progress.md` beside the spec throughout an active session when writes are permitted. Record the current stage, specification version, plan revision when available, last completed milestone with its evidence, and the next concrete action or blocker. Add a short checkpoint when a stage changes, a consequential decision is settled, or a blocker appears or clears. Save the checkpoint before yielding for input or starting dependent work.
 
-Once there is a plan, keep a compact table with task ID, state, and evidence or blocker. Use `pending`, `in progress`, `checked`, `failed`, `blocked`, or `skipped`. Before an action that could duplicate an effect on retry, record `in progress` and the target or operation reference already known. Record what was actually checked and the observed outcome before marking a task `checked`. Record the reason and next action for a failed or blocked task. Use `skipped` only when the plan permits it. The session owner updates the shared file using evidence from the work and any delegated checks.
+Once there is a plan, use a compact list or headed entries with each task's canonical named link, state, and evidence or blocker. Use `pending`, `in progress`, `checked`, `failed`, `blocked`, or `skipped`. Before an action that could duplicate an effect on retry, record `in progress` and the target or operation reference already known. Record what was actually checked and the observed outcome before marking a task `checked`. Keep a consequential gate result separate: a checked investigation can report failed validation or insufficient evidence, leaving release work blocked. Record the reason and next action for a failed or blocked task. Use `skipped` only when the plan permits it. The session owner updates this single current-state record using evidence from the work and any delegated checks.
 
 On resume, read `progress.md` if present and check it against the current spec, plan, and actual evidence. Inspect the actual state before repeating an action whose checkpoint is interrupted, stale, or missing. When the action's outcome is uncertain and a retry could duplicate an effect, keep it blocked until reconciliation establishes a safe next action. A recorded task result applies to the stated revision and deliverable. Initialize a missing record from evidence available in the session. When replacing a spec version or plan revision, archive its progress under a unique timestamped `history/` path and carry forward results only when they still apply and can be confirmed. Progress records observed work. The spec, plan approval, and verification report remain authoritative for lifecycle, authority, and acceptance.
 
@@ -84,12 +86,7 @@ Observed facts are not assumptions. A plausible inference about priorities, risk
 scope, or authority is not a user decision. Cite external claims inline; label
 unsupported inferences rather than presenting them as settled facts.
 
-Maintain one compact `## Decision Record` table:
-
-| ID | Decision | Basis / evidence | Remaining uncertainty, consequence, and check | Disposition |
-|---|---|---|---|---|
-
-Use stable D1, D2, ... IDs. Dispositions are `resolved`, `accepted-uncertainty`,
+Maintain `## Decision Record` as named sections, each with a stable ID and descriptive title, the decision, basis/evidence, remaining uncertainty and its consequence/check, and disposition. Follow the document contract's readable-link convention for every reference. Dispositions are `resolved`, `accepted-uncertainty`,
 `open`, or `superseded`. Record meaningful choices, not every sentence or checklist
 item. Link open decisions to `Ambiguities → Blocking` or `Non-Blocking`; an open
 non-blocking detail must say why it cannot change the goal, scope, approach,
@@ -193,9 +190,7 @@ When software work changes a data structure or interface, read [the data and int
 
 ## Critique reconciliation
 
-Each critique identifies its reviewed specification version and stable finding IDs.
-In `## Critique Reconciliation`, record finding ID, source/version, disposition,
-and reason or incorporated change. Read a legacy `reconciliation.md` too if present.
+Each critique identifies its reviewed specification version and complete reviewed document set, with stable, descriptively headed findings. In `## Critique Reconciliation`, use the canonical named finding link, source/version, disposition, resolution link, and reason or incorporated change. Distinguish a correction incorporated in the design from behavior demonstrated by execution. Read a legacy `reconciliation.md` too if present.
 Use `pending`, `accepted`, `rejected`, or `deferred`; accepted means the change was
 actually incorporated, not merely agreed to. Reject with a reason; defer with a
 reason and scope/risk treatment. Deferring a blocking finding does not make it safe
@@ -218,8 +213,7 @@ A spec is ready only when all of the following hold:
 
 - Intent, scope, constraints, and authority are clear and supported by the request,
   decisions, or evidence. Necessary inputs, outputs, and dependencies are named.
-- Every requirement has a stable R1, R2, ... ID and an observable acceptance
-  criterion. Match verification to the task: a document or analysis need not invent
+- Every requirement has a stable ID, descriptive heading, direct named links, and an observable acceptance criterion in its canonical document. Match verification to the task: a document or analysis need not invent
   a software test suite. Define regression boundaries, failure signals, the cheapest
   useful in-progress check/cadence, and known blind spots where relevant.
   Name the behavior a test actually exercises; "core functionality works" alone
@@ -252,8 +246,7 @@ companion. A later lifecycle state that still satisfies the gate stays later.
 
 ## Reopen semantics
 
-Before substantively changing a frozen spec, preserve an exact copy in a new,
-non-overwriting `history/spec-vN-<timestamp>.md` inside its session directory.
+Before substantively changing a frozen spec, preserve its complete specification document set in a new, non-overwriting `history/spec-vN-<timestamp>/` directory, retaining relative layout as defined by the document contract. Preserve the existing `history/spec-vN-<timestamp>.md` convention for single-file legacy sessions.
 Increment the specification version once, set `Frozen: false`, and move to
 `Interrogating` or `Reconciling`. Record the trigger and affected decisions. Preserve
 prior plans, critiques, and verification reports; they remain evidence about their

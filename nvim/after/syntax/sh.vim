@@ -1,0 +1,5 @@
+syntax keyword DotfilesSyntaxExit return
+syntax cluster shCommandSubList add=DotfilesSyntaxExit
+syntax cluster shArithParenList add=DotfilesSyntaxExit
+syntax cluster shPPSLeftList add=DotfilesSyntaxExit
+highlight default link DotfilesSyntaxExit Statement

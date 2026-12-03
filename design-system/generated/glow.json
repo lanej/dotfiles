@@ -106,22 +106,22 @@
         "color": "#9CAB9F"
       },
       "comment_preproc": {
-        "color": "#95B5D3"
+        "color": "#ACC8B7"
       },
       "keyword": {
-        "color": "#95B5D3"
+        "color": "#ACC8B7"
       },
       "keyword_reserved": {
-        "color": "#95B5D3"
+        "color": "#ACC8B7"
       },
       "keyword_namespace": {
-        "color": "#95B5D3"
+        "color": "#ACC8B7"
       },
       "keyword_type": {
         "color": "#B7BDE3"
       },
       "operator": {
-        "color": "#95B5D3"
+        "color": "#D7DFD9"
       },
       "punctuation": {
         "color": "#D7DFD9"
@@ -133,19 +133,19 @@
         "color": "#D7DFD9"
       },
       "name_tag": {
-        "color": "#95B5D3"
+        "color": "#ACC8B7"
       },
       "name_attribute": {
         "color": "#D7DFD9"
       },
       "name_class": {
         "color": "#B7BDE3",
-        "underline": true,
-        "bold": true
+        "underline": false,
+        "bold": false
       },
       "name_constant": {},
       "name_decorator": {
-        "color": "#E8C88B"
+        "color": "#8CC5CC"
       },
       "name_exception": {},
       "name_function": {

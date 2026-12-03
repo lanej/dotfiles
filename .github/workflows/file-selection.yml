@@ -10,7 +10,7 @@ on:
       - 'nvim/lua/navigation-ui.lua'
       - 'nvim/tests/file-picker.lua'
       - 'nvim/lazy-lock.json'
-      - 'zsh/zlogin'
+      - 'zsh/fzf-options.zsh'
       - '.github/scripts/install-file-selection-tools.sh'
       - '.github/scripts/prepare-file-selection-plugins.py'
       - '.github/workflows/file-selection.yml'
