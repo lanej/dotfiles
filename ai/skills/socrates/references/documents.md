@@ -26,6 +26,12 @@ Use descriptive filenames with stable ID prefixes. Keep paths stable when a shor
 
 Write prose for explanation, lists for parallel criteria, and headings for addressable records. Use tables only for short, uniform comparisons, such as scores with units or compact schema fields. Requirements, task procedures, decisions, and review dispositions belong in named records; do not lay their narrative fields out as table columns. Remove optional fields that carry no task-specific information.
 
+## F-pattern scanning
+
+Write generated artifacts for an F-pattern scan. Lead with the outcome, conclusion, or requested decision, then order descriptive headings by what the reader needs next. Put the distinguishing action or outcome immediately after a heading's required ID. Start paragraphs and list items with their key point before evidence or explanation; preserve complete canonical `ID - Title` links.
+
+Keep related reasoning in short connected paragraphs. Use lists for parallel material and bold for a few consequential phrases. Avoid repeated boilerplate lead-ins, decorative emphasis, and fragmenting one point across several headings. A scan of headings and opening phrases should reveal the decisions, blockers, and next actions without reading every detail.
+
 ## Decision-facing overview
 
 Start `plan.md` with the outcome and construction target, followed by **Decisions and blockers** before detailed design or task procedures. Make the overview sufficient to assess the proposal without opening every file. Surface:
