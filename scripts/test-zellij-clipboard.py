@@ -25,7 +25,7 @@ ROOT, Terminal, PROMPT = workflow.ROOT, workflow.Terminal, workflow.PROMPT
 
 
 def main():
-    for command in ("zellij", "nvim", "cargo", "git"):
+    for command in ("zellij", "nvim", "cargo", "git", "fzf"):
         assert shutil.which(command), f"Install {command} before testing clipboard support"
     with tempfile.TemporaryDirectory(prefix="zj-copy-", dir="/tmp") as directory:
         work = Path(directory).resolve()
@@ -194,12 +194,49 @@ finally:
             assert received.read_bytes() == expected, received.read_bytes()
             assert client_panes() == [f"terminal_{original_pane}"] * 2
 
+            terminal.prefix(b"1")
+            until("return to paste destination", lambda:
+                  f"terminal_{destination}" in client_panes())
+            subprocess.run([str(installed), "copy", "--session", name],
+                           input=b"latest yank", env=env, check=True)
+            assert buffer() == b"latest yank"
+
+            def history_pane():
+                return next((p for p in terminal.terminals() if p["is_floating"]), None)
+
+            def history_screen():
+                pane = history_pane()
+                return terminal.action("dump-screen", "--pane-id", f"terminal_{pane['id']}") if pane else ""
+
+            def open_history():
+                terminal.prefix(b"P")
+                until("yank history opens", lambda: "Yank history" in history_screen())
+
+            open_history()
+            terminal.send(b"\x1b")
+            until("cancel closes history", lambda: history_pane() is None)
+            assert received.read_bytes() == expected
+
+            open_history()
+            terminal.send(b"two")
+            until("search finds text on the second line of the older yank", lambda:
+                  "1/2" in history_screen() and "two" in history_screen())
+            # A concurrent yank must not change the meaning of the chosen row.
+            subprocess.run([str(installed), "copy", "--session", name],
+                           input=b"concurrent yank", env=env, check=True)
+            terminal.send(b"\r")
+            until("history pastes the selected snapshot into its originating pane", lambda:
+                  received.read_bytes() == expected + expected)
+            until("selection closes history", lambda: history_pane() is None)
+            assert buffer() == b"concurrent yank"
+            assert other_received.read_bytes() == b"\x04"
+
             terminal.action("write", "--pane-id", f"terminal_{destination}", "4")
             until("destination finished reading", lambda: received.read_bytes().endswith(b"\x04"))
-            assert received.read_bytes() == expected + b"\x04", received.read_bytes()
+            assert received.read_bytes() == expected + expected + b"\x04", received.read_bytes()
             print("Rendered scrollback copies Unicode and whitespace via OSC 52 and the session buffer; "
                   "one bracketed paste reaches the captured pane after focus changes, "
-                  "leaving the other client's pane untouched.")
+                  "leaving the other client's pane untouched; history searches and pastes an immutable older yank.")
         finally:
             subprocess.run([shutil.which("zellij"), "kill-session", name], env=env, capture_output=True)
             if other is not None:

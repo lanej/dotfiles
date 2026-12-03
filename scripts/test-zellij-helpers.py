@@ -401,7 +401,7 @@ Path(os.environ["FIXTURE"]).joinpath("popup-env").write_text(json.dumps(dict(os.
         data = "hello\n界\tthere\n".encode()
         self.run_helper("zellij-clipboard", "copy", "--session", selected, data=data)
         self.assertEqual(self.run_helper("zellij-clipboard", "read", "--session", selected).stdout, data)
-        path = self.home / f"zellij-clipboard-{os.getuid()}" / hashlib.sha256(selected.encode()).hexdigest()
+        path = self.home / f"zellij-clipboard-{os.getuid()}" / (hashlib.sha256(selected.encode()).hexdigest() + ".history.json")
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         for data in (b"\x1b[201~malicious", b"hello\x07"):
             self.run_helper("zellij-clipboard", "copy", "--session", selected, data=data)

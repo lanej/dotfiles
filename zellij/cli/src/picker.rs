@@ -2,8 +2,8 @@ use crate::{context::Session, ipc, titles, util::*};
 use anyhow::{bail, Context, Result};
 use base64::{engine::general_purpose::URL_SAFE, Engine};
 use ipc::contract::{
-    action::ActionType, Direction, GoToTabByIdAction, ListPanesAction, ListTabsAction,
-    MoveTabByTabIdAction, SwitchSessionAction,
+    action::ActionType, pane_id::PaneType, Direction, GoToTabByIdAction, ListPanesAction,
+    ListTabsAction, MoveTabByTabIdAction, PaneId, SwitchSessionAction, WriteToPaneIdAction,
 };
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -768,13 +768,56 @@ pub fn preview_session(session: &str) -> Result<()> {
     }
     Ok(())
 }
+fn pick_yank(session: &str) -> Result<()> {
+    let connection = PickerSession::resolve(session)?;
+    let source = origin_id()?;
+    let picker = pane_id()?;
+    if source == picker {
+        bail!("The original paste destination is unavailable");
+    }
+    let check = |expected_tab| -> Result<u64> {
+        let (panes, tab) = connection.picker_context(source, picker)?;
+        if expected_tab.is_some_and(|expected| expected != tab)
+            || !panes.iter().any(|pane| {
+                pane["id"] == source
+                    && !flag(pane, "is_plugin")
+                    && !flag(pane, "exited")
+                    && !flag(pane, "is_suppressed")
+            })
+        {
+            bail!("The original paste destination changed; reopen yank history");
+        }
+        Ok(tab)
+    };
+    let tab = check(None::<u64>)?;
+    let Some(text) = crate::clipboard::pick(session)? else {
+        return Ok(());
+    };
+    check(Some(tab))?;
+    let destination = PaneId {
+        pane_type: Some(PaneType::Terminal(u32::try_from(source)?)),
+    };
+    // Same separate framing writes as the status plugin's latest-yank
+    // paste. The source pane, not the currently focused pane, is authoritative.
+    for bytes in [b"\x1b[200~".as_slice(), text.as_bytes(), b"\x1b[201~".as_slice()] {
+        connection.action(
+            ActionType::WriteToPaneId(WriteToPaneIdAction {
+                pane_id: Some(destination.clone()),
+                bytes: bytes.iter().copied().map(u32::from).collect(),
+            }),
+            false,
+        )?;
+    }
+    Ok(())
+}
+
 pub fn main(args: &[String]) -> Result<()> {
     let session = session()?;
     match args {
-        [mode]=>match mode.as_str(){"tabs"=>pick_tab(&session),"sessions"=>pick_session(&session),"clients"=>pick_client(&session),"swap-tab"=>swap_tab(&session),"move-pane"=>move_pane(&session,false),"move-all-panes"=>move_pane(&session,true),"client-snapshot"=>{println!("{}",serde_json::to_string(&client_choices(&session)?)?);Ok(())},_=>bail!("Unknown picker mode")},
+        [mode]=>match mode.as_str(){"tabs"=>pick_tab(&session),"yanks"=>pick_yank(&session),"sessions"=>pick_session(&session),"clients"=>pick_client(&session),"swap-tab"=>swap_tab(&session),"move-pane"=>move_pane(&session,false),"move-all-panes"=>move_pane(&session,true),"client-snapshot"=>{println!("{}",serde_json::to_string(&client_choices(&session)?)?);Ok(())},_=>bail!("Unknown picker mode")},
         [mode,id] if mode=="--preview-move"&&id=="new"=>{println!("Move the original live pane to a new tab.");Ok(())},
         [mode,id] if matches!(mode.as_str(),"--preview-tab"|"--preview-move")=>crate::preview::tab(&session,id.parse()?),
         [mode,token] if mode=="--preview-session"=>preview_session(&String::from_utf8(URL_SAFE.decode(token)?)?),
-        _=>bail!("Usage: zellij-picker tabs|swap-tab|move-pane|move-all-panes|sessions|clients (inside Zellij)"),
+        _=>bail!("Usage: zellij-picker tabs|yanks|swap-tab|move-pane|move-all-panes|sessions|clients (inside Zellij)"),
     }
 }

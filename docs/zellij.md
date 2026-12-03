@@ -25,7 +25,7 @@ Press **Ctrl-f**, release it, then press the next key. While Zellij waits for th
 
 ![Normal focus, the orange window outline after Ctrl-f, and the orange pane border in copy mode](images/zellij-mode-frames.png)
 
-The [keybinding map](zellij-keybinds.mdx) lists shortcuts, aliases, and keys inside modes. **Ctrl-f p** pastes copied session text; **Ctrl-f Ctrl-p** switches tabs.
+The [keybinding map](zellij-keybinds.mdx) lists shortcuts, aliases, and keys inside modes. **Ctrl-f p** pastes copied session text; **Ctrl-f P** searches earlier yanks; **Ctrl-f Ctrl-p** switches tabs. The shared popup uses **Ctrl-f O**.
 
 <span id="smart-pane-navigation"></span>
 

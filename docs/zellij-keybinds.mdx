@@ -19,9 +19,10 @@ The orange window outline means **Ctrl-f** is waiting for a key. The tab bar sta
 | Return to the last-focused tab | **Ctrl-f Ctrl-p** |
 | [Move this pane to a tab](zellij/move-pane.mdx) | **Ctrl-f m** |
 | [Gather this tab's panes](zellij/gather-panes.mdx) | **Ctrl-f M** |
-| [Open or hide the shared popup](zellij/shared-popup.mdx) | **Ctrl-f P** |
+| [Open or hide the shared popup](zellij/shared-popup.mdx) | **Ctrl-f O** |
 | [Copy text from scrollback](zellij/copy-paste.mdx) | **Ctrl-f e** |
 | Paste the session's last Neovim yank | **Ctrl-f p** |
+| [Search and paste an earlier yank](zellij/copy-paste.mdx) | **Ctrl-f P** |
 | [Jump to the highest-ranked activity tab](zellij/attention.mdx) | **Ctrl-f a** |
 | [Open attention and notifications](zellij/notifications.mdx) | **Ctrl-f B** |
 | Detach, leaving programs running | **Ctrl-f d** |
@@ -91,7 +92,7 @@ Layout cycling offers columns, rows, stacked, and equalize. The [equalize layout
 | `d` | Detach this view, leaving its programs running |
 | `D` | [Choose one attached view to detach](zellij/detach-client.mdx) |
 | `Ctrl-q` | [Confirm shutdown of this session](zellij/shutdown.mdx) |
-| `P` | [Open or hide the shared popup](zellij/shared-popup.mdx) |
+| `O` | [Open or hide the shared popup](zellij/shared-popup.mdx) |
 | `F` | Show or hide other floating panes |
 | `E` (Shift-e) | Move the focused pane between floating and tiled in the same tab |
 | `u` | Focus the containing Zellij session |
@@ -99,7 +100,7 @@ Layout cycling offers columns, rows, stacked, and equalize. The [equalize layout
 | `I` | Open or close the session manager/card |
 | `:` | [Open the command prompt](zellij/command-prompt.mdx) |
 
-The popup uses the same keys as a regular session. Inside it, **Ctrl-f P** hides the view. See [shared popup keys](#shared-popup-keys) and [remote sessions](zellij/ssh-agent.mdx).
+The popup uses the same keys as a regular session. Inside it, **Ctrl-f O** hides the view. See [shared popup keys](#shared-popup-keys) and [remote sessions](zellij/ssh-agent.mdx).
 
 To tile the shared popup's outer pane, first press **Ctrl-f u** to focus the containing session, then **Ctrl-f Shift-e**.
 
@@ -109,6 +110,7 @@ To tile the shared popup's outer pane, first press **Ctrl-f u** to focus the con
 | --- | --- |
 | `e` | [Enter native keyboard copy mode](zellij/copy-paste.mdx) |
 | `p` | Paste the session's last Neovim yank |
+| `P` | Search previous session yanks with multiline previews |
 | `[` | Enter native keyboard copy mode |
 | `/` | Enter a scrollback search query |
 | `a` | [Jump to the highest-ranked local activity tab](zellij/attention.mdx) |
@@ -120,7 +122,7 @@ To tile the shared popup's outer pane, first press **Ctrl-f u** to focus the con
 | `f` | Send a literal Ctrl-f to the application |
 | `Esc` / `Enter` / `Ctrl-c` | Cancel the prefix |
 
-**Ctrl-f p** uses the session buffer. The terminal's normal paste shortcut uses the system clipboard. See [copy and paste](zellij/copy-paste.mdx) for selecting text and choosing the paste source.
+**Ctrl-f p** pastes the latest session yank; **Ctrl-f P** searches its history. The terminal's normal paste shortcut uses the system clipboard. See [copy and paste](zellij/copy-paste.mdx) for selecting text and choosing the paste source.
 
 ## Keys inside modes
 
@@ -193,7 +195,7 @@ Move and Tab modes have no direct prefix shortcut. To enter them deliberately, r
 
 ## Shared popup keys
 
-The [shared popup](zellij/shared-popup.mdx) uses the same keymap, including navigation, splits, tabs, copying, and search. Inside the popup, **Ctrl-f P**, **Ctrl-f d**, and **Ctrl-f D** hide the view without stopping its shells.
+The [shared popup](zellij/shared-popup.mdx) uses the same keymap, including navigation, splits, tabs, copying, and search. Inside the popup, **Ctrl-f O**, **Ctrl-f d**, and **Ctrl-f D** hide the view without stopping its shells.
 
 ## Legacy configuration
 
@@ -208,7 +210,7 @@ If your installed keys differ, you may be using the older configuration. Modern-
 | Inbox / history / watch / mute: `b` / `B` / `A` / `U` | Available | Unbound |
 | Session card: `I` | Available | Unbound |
 | Client chooser: `D` | Available | Unbound |
-| Session paste: `p` | Available | Unbound |
+| Session paste and yank history: `p` / `P` | Available | Unbound |
 | Gather panes: `M` | Available | Unbound |
 | Scrollback selection: `e` | Native keyboard copy mode | Opens a plain-text editor |
 | Mouse interaction | Disabled | Enabled |
