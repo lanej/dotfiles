@@ -18,14 +18,18 @@ check_os() {
 }
 
 # WHY: Native consumers share committed artifacts without a startup generator.
+link_theme() {
+    mkdir -p "$setup_home/.config/dotfiles"
+    if [[ -e "$setup_home/.config/dotfiles/theme" && ! -L "$setup_home/.config/dotfiles/theme" ]]; then
+        printf '%s\n' "Theme path is not a managed link: $setup_home/.config/dotfiles/theme" >&2
+        exit 1
+    fi
+    ln -fns "$dotfiles/design-system/generated" "$setup_home/.config/dotfiles/theme"
+}
+
 case "$target" in
     shell|tmux-config|zellij-config|vim-config|kitty-config|git|wezterm|claude-config)
-        mkdir -p "$setup_home/.config/dotfiles"
-        if [[ -e "$setup_home/.config/dotfiles/theme" && ! -L "$setup_home/.config/dotfiles/theme" ]]; then
-            printf '%s\n' "Theme path is not a managed link: $setup_home/.config/dotfiles/theme" >&2
-            exit 1
-        fi
-        ln -fns "$dotfiles/design-system/generated" "$setup_home/.config/dotfiles/theme"
+        link_theme
         ;;
 esac
 
@@ -71,8 +75,9 @@ case "$target" in
         ln -fs "${dotfiles}/sh/htoprc" "${setup_home}/.config/htop/htoprc"
         mkdir -p "${setup_home}/.config/bottom"
         ln -fs "${dotfiles}/design-system/generated/bottom.toml" "${setup_home}/.config/bottom/bottom.toml"
-        mkdir -p "${setup_home}/.config/btop"
+        mkdir -p "${setup_home}/.config/btop/themes"
         ln -fs "${dotfiles}/btop/btop.conf" "${setup_home}/.config/btop/btop.conf"
+        ln -fs "${dotfiles}/design-system/generated/btop.theme" "${setup_home}/.config/btop/themes/dotfiles.theme"
         mkdir -p "${setup_home}/.local/share/z"
         touch "${setup_home}/.z"
         ln -fs "${dotfiles}/share/z.sh" "${setup_home}/.local/share/z/z.sh"
@@ -279,6 +284,7 @@ case "$target" in
         ;;
     bspwm)
         check_os "Linux"
+        link_theme
         mkdir -p "${setup_home}/.config/bspwm"
         mkdir -p "${setup_home}/.config/sxhkd"
         mkdir -p "${setup_home}/.config/rofi"

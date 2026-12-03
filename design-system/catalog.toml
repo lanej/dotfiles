@@ -140,5 +140,5 @@ level = "interface"
 composes = ["code-and-diff", "git-state", "file-listing"]
 sources = ["sh/alias", "git/gitconfig"]
 description = "Pagers, Markdown rendering and ordinary command output."
-implementations = { CLI = "bat, delta, Glow, bottom and shell inheritance; Starship Git modules; eza native file metadata and Git status" }
+implementations = { CLI = "bat, delta, Glow, bottom, btop and shell inheritance; Starship Git modules; eza native file metadata and Git status" }
 

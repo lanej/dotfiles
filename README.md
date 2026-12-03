@@ -14,7 +14,7 @@
   <a href="docs/radar.md">Tech radar</a>
 </p>
 
-My daily environment for editing code, navigating repositories, and working with terminal agents. Machine-local TOML selects the tools; Make and symlinks apply their configuration. A shared Nord theme ties the workspace together.
+My daily environment for editing code, navigating repositories, and working with terminal agents. Machine-local TOML selects the tools; Make and symlinks apply their configuration. The shared Sage theme ties the workspace together, with Nord available as an alternate preset.
 
 [![Customized Zellij tabs with interlocking chevrons, numbered sessions, SSH and battery indicators](docs/images/zellij-status.png)](docs/zellij/status-bar.mdx)
 
@@ -32,7 +32,7 @@ The [directory and worktree picker](docs/directory-picker.md) adds ranked paths,
 | **Manage terminal sessions** | Zellij and tmux share a `Ctrl-f` prefix. Zellij adds attention triage, a command palette, a shared popup, and status for local and SSH sessions. [Terminal workflows →](docs/terminal-workflows.mdx) |
 | **Edit and review code** | Lua-based Neovim configuration, language tooling, and a GitHub PR review queue with local review worktrees. [Review workflow →](docs/neovim-pr-reviews.md) |
 | **Work with agents** | Studio connects specification, agent execution, isolated worktrees, Neovim editing, and GitHub delivery. [The Studio toolchain →](docs/studio-toolchain.mdx) · [Agent configuration →](docs/agent-configuration.md) · [Studio setup →](docs/pi.md#install) |
-| **Keep tools visually consistent** | Nord colors and shared styling across the editor, terminal, multiplexers, pickers, diffs, and Markdown. [Design system →](docs/design-system.mdx) |
+| **Keep tools visually consistent** | Shared colors and styling across the editor, terminal, multiplexers, pickers, process monitors, diffs, and Markdown. [Design system →](docs/design-system.mdx) |
 | **Configure each machine** | Reusable tool sets, private overrides, pinned tool recipes, and an inspectable installation plan. [How it fits together →](docs/architecture.mdx) |
 
 ## Installation
