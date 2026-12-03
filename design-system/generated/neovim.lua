@@ -675,7 +675,7 @@ return {
 ["underline"] = true,
 },
 ["@markup.link.url"] = {
-["fg"] = "#909F95",
+["fg"] = "#A3B1A7",
 },
 ["@markup.list"] = {
 ["fg"] = "#E8C88B",
@@ -1364,7 +1364,7 @@ return {
 ["markup.heading"] = "#ACC8B7",
 ["markup.code"] = "#B7CB91",
 ["markup.list"] = "#E8C88B",
-["markup.link.destination"] = "#909F95",
+["markup.link.destination"] = "#A3B1A7",
 },
 ["tokens"] = {
 ["symbol.workspace.empty"] = "○",
