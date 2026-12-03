@@ -42,6 +42,8 @@ text = "$text"
 accent = "$sage"
 "accent.secondary" = "$teal"
 focus = "$lavender"
+# Search matches are distinct from successful status and diagnostic colors.
+match = "$dusty_rose"
 "statusline.active.fg" = "@accent"
 "statusline.active.bg" = "@surface.raised"
 "statusline.bg" = "$statusline"

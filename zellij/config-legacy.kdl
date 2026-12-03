@@ -103,7 +103,7 @@ keybinds clear-defaults=true {
         bind "Ctrl r" { SwitchToMode "Resize"; }
         bind "Space" { NextSwapLayout; SwitchToMode "Locked"; }
         bind "Ctrl o" { PreviousSwapLayout; SwitchToMode "Locked"; }
-        bind "P" {
+        bind "O" {
             Run "zellij-popup" {
                 floating true
                 borderless true
