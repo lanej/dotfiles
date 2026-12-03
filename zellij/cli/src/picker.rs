@@ -775,7 +775,7 @@ fn pick_yank(session: &str) -> Result<()> {
     if source == picker {
         bail!("The original paste destination is unavailable");
     }
-    let check = |expected_tab| -> Result<u64> {
+    let check = |expected_tab: Option<u64>| -> Result<u64> {
         let (panes, tab) = connection.picker_context(source, picker)?;
         if expected_tab.is_some_and(|expected| expected != tab)
             || !panes.iter().any(|pane| {
@@ -789,7 +789,7 @@ fn pick_yank(session: &str) -> Result<()> {
         }
         Ok(tab)
     };
-    let tab = check(None::<u64>)?;
+    let tab = check(None)?;
     let Some(text) = crate::clipboard::pick(session)? else {
         return Ok(());
     };
