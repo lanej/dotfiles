@@ -96,6 +96,26 @@ Keep unsuccessful runs when revising the instructions. Any fixture or driver
 change requires a new paired comparison, not relabeling old outputs. Record the
 reason for changes so a narrower test cannot masquerade as a workflow improvement.
 
+## Linked-plan acceptance
+
+The dialogue replay stops at readiness and does not establish that a plan's files were written or linked correctly. For document-generation changes, install the candidate into an isolated home through the real installer:
+
+```sh
+python3 bin/sync-codex-skills --source "$PWD/ai/skills" --home "$TRIAL_HOME" --only socrates
+```
+
+Give a fresh agent only the installed Socrates entrypoint, [the fictional forecast brief](fixtures/linked-plan-brief.md), and a temporary working directory. Ask it to carry out the request in the brief. Do not supply expected output, earlier findings, or this evaluator guidance. The trial permits planning files only and reserves independent review for after the draft.
+
+Inspect the resulting entrypoint and linked files. Check whether the consequential evidence delay is visible near the top, a completed investigation can retain a blocked release gate, the supplied requirements and authority survive, and readable links lead directly to canonical definitions. Pending independent review must remain pending; structural success is not approval or runtime verification.
+
+Run the installed checker on the emitted session:
+
+```sh
+python3 "$TRIAL_HOME/.agents/skills/dotfiles/socrates/scripts/check-documents.py" "$SESSION_DIR"
+```
+
+The deterministic suite also exercises this CLI on small document sets and deliberately breaks navigation or changes approved child content to prove that the detector rejects those defects. Its snapshot cases preserve evidence updates while checking the planning contract. A separate restricted-artifact trial can permit only one output file to check the `headed-v1` fallback; that simulates a write boundary and does not establish native host approval UI behavior.
+
 ## Deterministic checks and limits
 
 ```sh
