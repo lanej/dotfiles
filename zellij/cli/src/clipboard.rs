@@ -8,6 +8,7 @@ use std::io::{Read, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use unicode_width::UnicodeWidthStr;
 
 const MAX_BYTES: usize = 1024 * 1024;
 const MAX_HISTORY_BYTES: usize = 4 * MAX_BYTES;
@@ -152,12 +153,25 @@ fn validate_paste(text: &str) -> Result<()> {
 struct Yank {
     text: String,
     search: String,
+    search_width: usize,
+    multiline: bool,
 }
 
 impl Yank {
     fn new(text: String) -> Self {
         let search = label(&text);
-        Self { text, search }
+        let search_width = UnicodeWidthStr::width(search.as_str());
+        let multiline = text.lines().nth(1).is_some();
+        Self {
+            text,
+            search,
+            search_width,
+            multiline,
+        }
+    }
+
+    fn needs_preview(&self, width: usize) -> bool {
+        self.multiline || self.search_width > width
     }
 }
 
@@ -195,7 +209,13 @@ pub(crate) fn pick(session: &str) -> Result<Option<String>> {
     }
     // Skim owns an immutable in-memory snapshot of the candidates, including
     // the original bytes, for the duration of this selection.
-    let Some(yank) = picker::choose("Yank history", entries.into_iter().map(Yank::new))? else {
+    let Some(yank) = picker::choose(
+        "Yank history",
+        entries.into_iter().map(Yank::new),
+        "down:30%:wrap",
+        Yank::needs_preview,
+    )?
+    else {
         return Ok(None);
     };
     validate_paste(&yank.text)?;
@@ -272,6 +292,16 @@ mod tests {
         }
         assert_eq!(entries.len(), 4);
         assert!(entries[0].starts_with('e') && entries[3].starts_with('b'));
+    }
+
+    #[test]
+    fn preview_is_reserved_for_multiline_or_truncated_yanks() {
+        assert!(!Yank::new("short".into()).needs_preview(5));
+        assert!(!Yank::new("short\n".into()).needs_preview(6));
+        assert!(Yank::new("short".into()).needs_preview(4));
+        assert!(Yank::new("one\ntwo".into()).needs_preview(80));
+        assert!(Yank::new("界界界".into()).needs_preview(5));
+        assert!(!Yank::new("界界界".into()).needs_preview(6));
     }
 
     #[test]

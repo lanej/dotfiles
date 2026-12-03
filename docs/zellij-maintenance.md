@@ -37,7 +37,7 @@ The [routing table](../zellij/file-routes.toml) is installed on the Zellij host,
 | [image_hints](../zellij/cli/src/image_hints.rs), [file_routes](../zellij/cli/src/file_routes.rs), [editor](../zellij/cli/src/editor.rs) | Kitty file selections, host-side extension routing, and Neovim registration and reuse |
 | [balance](../zellij/cli/src/balance.rs) | Bounded native boundary resizing and layout revalidation |
 | [clipboard](../zellij/cli/src/clipboard.rs), [notify](../zellij/cli/src/notify.rs) | Private copy buffers and bounded notification history |
-| [components/picker](../zellij/cli/src/components/picker.rs) | Embedded Skim selection, theme roles and typed candidate return; callers own matching text, previews and actions |
+| [components/picker](../zellij/cli/src/components/picker.rs) | Embedded Skim selection, shared theme roles, adaptive preview placement and typed candidate return; callers own matching text, preview policy and actions |
 | [status](../zellij/cli/src/status.rs), [protocol](../zellij/protocol/src/lib.rs) | Status/config/reload commands and shared host/plugin contracts |
 
 Notification and title files retain their existing formats. Automatic title ownership still includes the live socket incarnation. Notification writes, title updates and pane balancing use file locks released by the OS when a process exits; replacing a helper does not transfer ownership to a new server lifetime. Pane transfers and resizes remain single-shot, with inspection after mutations and no retry on uncertain results.

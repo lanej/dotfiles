@@ -217,7 +217,22 @@ finally:
                 terminal.prefix(b"P")
                 until("yank history opens", lambda: "Yank history" in history_screen())
 
+            def multiline_preview():
+                # The list flattens line breaks; only a separate preview
+                # can show the second line by itself.
+                return any(line.lstrip("│ ").startswith("β two")
+                           for line in history_screen().splitlines())
+
             open_history()
+            until("short yank is listed without duplicated preview", lambda:
+                  "2/2" in history_screen()
+                  and history_screen().count("latest yank") == 1
+                  and not multiline_preview())
+            terminal.send(b"\x1b[B")
+            until("multiline focus reveals bottom preview", multiline_preview)
+            terminal.send(b"\x1b[A")
+            until("returning to short yank collapses preview", lambda:
+                  not multiline_preview() and history_screen().count("latest yank") == 1)
             terminal.send(b"\x1b")
             until("cancel closes history", lambda: history_pane() is None)
             assert received.read_bytes() == expected
@@ -225,7 +240,7 @@ finally:
             open_history()
             terminal.send(b"two")
             until("search finds text on the second line of the older yank", lambda:
-                  "1/2" in history_screen() and "two" in history_screen())
+                  "1/2" in history_screen() and multiline_preview())
             # A concurrent yank must not change the meaning of the chosen row.
             subprocess.run([str(installed), "copy", "--session", name],
                            input=b"concurrent yank", env=env, check=True)

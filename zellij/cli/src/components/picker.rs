@@ -1,9 +1,9 @@
 use anyhow::{Context, Result};
 use serde_json::Value;
 use skim::prelude::{
-    unbounded, Arc, Skim, SkimItem, SkimItemReceiver, SkimItemSender, SkimOptionsBuilder,
+    unbounded, Arc, Event, Skim, SkimItem, SkimItemReceiver, SkimItemSender, SkimOptionsBuilder,
 };
-use skim::tui::BorderType;
+use skim::tui::{layout::LayoutTemplate, BorderType};
 use std::{env, fs, path::PathBuf};
 
 fn theme() -> Result<String> {
@@ -56,8 +56,10 @@ fn theme() -> Result<String> {
 pub(crate) fn choose<T: SkimItem + Clone>(
     heading: &str,
     items: impl IntoIterator<Item = T>,
+    preview_window: &str,
+    needs_preview: impl Fn(&T, usize) -> bool,
 ) -> Result<Option<T>> {
-    let options = SkimOptionsBuilder::default()
+    let mut options = SkimOptionsBuilder::default()
         .height("100%")
         .reverse(true)
         .multi(false)
@@ -73,9 +75,11 @@ pub(crate) fn choose<T: SkimItem + Clone>(
         .color(theme()?)
         // Enable the preview pane. Each item provides its preview directly.
         .preview("")
-        .preview_window("right:60%")
+        .preview_window(preview_window)
         .build()
         .map_err(|error| anyhow::anyhow!("Invalid picker options: {error}"))?;
+    // Give the list all available space until the focused item needs a preview.
+    options.preview_window.hidden = true;
     let (sender, receiver): (SkimItemSender, SkimItemReceiver) = unbounded();
     sender
         .send(
@@ -94,12 +98,45 @@ pub(crate) fn choose<T: SkimItem + Clone>(
     skim.start();
     skim.init_tui()
         .map_err(|error| anyhow::anyhow!("Picker: {error}"))?;
-    tokio::runtime::Runtime::new()?
-        .block_on(async {
-            skim.enter().await?;
-            skim.run().await
-        })
-        .map_err(|error| anyhow::anyhow!("Picker: {error}"))?;
+    tokio::runtime::Runtime::new()?.block_on(async {
+        skim.enter()
+            .await
+            .map_err(|error| anyhow::anyhow!("Picker: {error}"))?;
+        // Observe focus and available width after Skim processes each event,
+        // including terminal resizes and asynchronous filtering.
+        while !skim
+            .tick()
+            .await
+            .map_err(|error| anyhow::anyhow!("Picker: {error}"))?
+        {
+            let app = skim.app_mut();
+            let width = usize::from(app.layout.list_area.width).saturating_sub(2);
+            let visible = width > 0
+                && app.item_list.count() > 0
+                && app
+                    .item_list
+                    .selected()
+                    .is_some_and(|selected| {
+                        selected
+                            .item
+                            .as_ref()
+                            .as_any()
+                            .downcast_ref::<T>()
+                            .is_some_and(|item| needs_preview(item, width))
+                    });
+            if app.options.preview_window.hidden == visible {
+                app.options.preview_window.hidden = !visible;
+                app.layout_template =
+                    LayoutTemplate::from_options(&app.options, app.header.height());
+                let events = skim.event_sender();
+                if visible {
+                    events.try_send(Event::RunPreview)?;
+                }
+                events.try_send(Event::Render)?;
+            }
+        }
+        Ok::<(), anyhow::Error>(())
+    })?;
     let output = skim.output();
     if output.is_abort {
         return Ok(None);
