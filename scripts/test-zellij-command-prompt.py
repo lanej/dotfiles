@@ -45,7 +45,7 @@ def configuration(session_keys=False):
     source = (ROOT / "zellij/config.kdl").read_text()
     bindings = block(source, r"keybinds\b")
     tmux = block(bindings, r"\btmux\s*\{")
-    selected = ("C", "w", "P", "k", "j", "c") if session_keys else (":", "c", "v", "h", "l")
+    selected = ("C", "w", "O", "k", "j", "c") if session_keys else (":", "c", "v", "h", "l")
     keys = [block(tmux, rf'bind "{re.escape(key)}"') for key in selected]
     alias = re.search(r'^\s*command-prompt location=.*$', block(source, r"\bplugins\s*\{"), re.M).group().strip()
     load = re.search(r'^\s*command-prompt\s*$', block(source, r"\bload_plugins\s*\{"), re.M).group().strip()
@@ -738,7 +738,7 @@ def exercise_session_keys(first, second, home, clients):
     # real containing session that supplies the native ancestry handshake.
     log = Path(first.env['TMPDIR']) / f'zellij-{os.getuid()}/zellij-log/zellij.log'
     log_offset = log.stat().st_size if log.exists() else 0
-    first.prefix(b'P')
+    first.prefix(b'O')
     first.until('popup shell starts', lambda:
                 client_count('pop-up') == 1 and PROMPT.decode().strip() in
                 first.action('dump-screen', session='pop-up'))
@@ -762,20 +762,20 @@ def exercise_session_keys(first, second, home, clients):
     popup_name, regular_pid, _ = create(popup, second, 'created-from-popup', ordinary=False)
     assert client_count('pop-up') == 0
     os.kill(popup_pid, 0)
-    popup.prefix(b'P')
-    popup.until('new session uses regular P launcher, not popup detach override', lambda:
+    popup.prefix(b'O')
+    popup.until('new session uses regular O launcher, not popup detach override', lambda:
                 any(p['is_floating'] for p in popup.terminals()) and client_count('pop-up') == 1)
     # Native list-clients lists visible-pane focus, not every attachment: a
     # descended host can have no rows. Check the actual requesting PTY and its
     # original regular shell instead of treating guest focus as a detach.
     print('Host focused-client rows while descended:\n' + popup.action('list-clients'), flush=True)
-    assert os.waitpid(popup.pid, os.WNOHANG) == (0, 0), 'Requesting client exited after P'
+    assert os.waitpid(popup.pid, os.WNOHANG) == (0, 0), 'Requesting client exited after O'
     os.kill(regular_pid, 0)
     assert client_count(original) == 1
     os.kill(old_pid, 0)
     os.kill(popup_pid, 0)
     print('PASS: direct C with two clients, preserved shells/cwd, native rename commit/cancel/'
-          'validation, and regular layout/P binding after creating from popup.')
+          'validation, and regular layout/O binding after creating from popup.')
 
 
 def main():

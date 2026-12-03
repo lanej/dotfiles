@@ -87,6 +87,11 @@ if sys.argv[1] == "read":
 os.execv({str(installed)!r}, [{str(installed)!r}, *sys.argv[1:]])
 ''')
         wrapper.chmod(0o755)
+        # A regression to spawning fzf must fail rather than silently using
+        # the system installation. This fixture exercises only clipboard history.
+        forbidden_fzf = delayed / "fzf"
+        forbidden_fzf.write_text("#!/bin/sh\nexit 97\n")
+        forbidden_fzf.chmod(0o755)
         env["PATH"] = str(delayed) + os.pathsep + env["PATH"]
         name = "clipboard-" + work.name
         terminal = Terminal(shutil.which("zellij"), env, name)
@@ -194,12 +199,69 @@ finally:
             assert received.read_bytes() == expected, received.read_bytes()
             assert client_panes() == [f"terminal_{original_pane}"] * 2
 
+            terminal.prefix(b"1")
+            until("return to paste destination", lambda:
+                  f"terminal_{destination}" in client_panes())
+            subprocess.run([str(installed), "copy", "--session", name],
+                           input=b"latest yank", env=env, check=True)
+            assert buffer() == b"latest yank"
+
+            def history_pane():
+                return next((p for p in terminal.terminals() if p["is_floating"]), None)
+
+            def history_screen():
+                pane = history_pane()
+                return terminal.action("dump-screen", "--pane-id", f"terminal_{pane['id']}") if pane else ""
+
+            def open_history():
+                terminal.prefix(b"P")
+                until("clipboard history opens", lambda: "Clipboard history" in history_screen())
+
+            def multiline_preview():
+                # The list flattens line breaks; only a separate preview
+                # can show the second line by itself.
+                return any(line.lstrip("│ ").startswith("β two")
+                           for line in history_screen().splitlines())
+
+            open_history()
+            until("short yank is listed without duplicated preview", lambda:
+                  "2/2" in history_screen()
+                  and history_screen().count("latest yank") == 1
+                  and not multiline_preview())
+            terminal.send(b"\x1b[B")
+            until("multiline focus reveals bottom preview", multiline_preview)
+            terminal.send(b"\x1b[A")
+            until("returning to short yank collapses preview", lambda:
+                  not multiline_preview() and history_screen().count("latest yank") == 1)
+            terminal.send(b"two")
+            until("filtering to a multiline entry reveals preview", multiline_preview)
+            terminal.send(b"no-match")
+            until("empty results collapse preview", lambda:
+                  "0/2" in history_screen() and not multiline_preview())
+            terminal.send(b"\x1b")
+            until("cancel closes history", lambda: history_pane() is None)
+            assert received.read_bytes() == expected
+
+            open_history()
+            terminal.send(b"two")
+            until("search finds text on the second line of the older yank", lambda:
+                  "1/2" in history_screen() and multiline_preview())
+            # A concurrent yank must not change the meaning of the chosen row.
+            subprocess.run([str(installed), "copy", "--session", name],
+                           input=b"concurrent yank", env=env, check=True)
+            terminal.send(b"\r")
+            until("history pastes the selected snapshot into its originating pane", lambda:
+                  received.read_bytes() == expected + expected)
+            until("selection closes history", lambda: history_pane() is None)
+            assert buffer() == b"concurrent yank"
+            assert other_received.read_bytes() == b"\x04"
+
             terminal.action("write", "--pane-id", f"terminal_{destination}", "4")
             until("destination finished reading", lambda: received.read_bytes().endswith(b"\x04"))
-            assert received.read_bytes() == expected + b"\x04", received.read_bytes()
+            assert received.read_bytes() == expected + expected + b"\x04", received.read_bytes()
             print("Rendered scrollback copies Unicode and whitespace via OSC 52 and the session buffer; "
                   "one bracketed paste reaches the captured pane after focus changes, "
-                  "leaving the other client's pane untouched.")
+                  "leaving the other client's pane untouched; history searches and pastes an immutable older yank.")
         finally:
             subprocess.run([shutil.which("zellij"), "kill-session", name], env=env, capture_output=True)
             if other is not None:

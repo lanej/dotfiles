@@ -260,7 +260,7 @@ pub fn popup() -> Result<()> {
         .unwrap_or(default);
     let layout = fs::read_to_string(config.join("layouts/tmux.kdl"))
         .context("The installed tmux layout is missing; run make zellij")?;
-    let layout=layout+"\n// Scratch processes survive detaching, but are never resurrected after exit.\nsession_serialization false\nkeybinds {\n    tmux {\n        bind \"P\" \"d\" \"D\" { SwitchToMode \"Locked\"; Detach; }\n    }\n}\n";
+    let layout=layout+"\n// Scratch processes survive detaching, but are never resurrected after exit.\nsession_serialization false\nkeybinds {\n    tmux {\n        bind \"O\" \"d\" \"D\" { SwitchToMode \"Locked\"; Detach; }\n    }\n}\n";
     let mut command = attach_command();
     command.env_remove("DOTFILES_SSH_INCOMING_SOCK");
     if let Some(path) = crate::agent::select()? {

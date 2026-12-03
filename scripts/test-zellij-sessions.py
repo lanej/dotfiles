@@ -101,7 +101,7 @@ def open_popup(terminal):
     rendered = len(terminal.output)
     log = Path(terminal.env["TMPDIR"]) / f"zellij-{os.getuid()}" / "zellij-log" / "zellij.log"
     offset = log.stat().st_size if log.exists() else 0
-    terminal.prefix(b"P")
+    terminal.prefix(b"O")
     # Observe this guest's ready shell before querying its session metadata.
     terminal.until("popup renders its ready shell", lambda:
                    f"{POPUP}:zellij-ready> ".encode() in terminal.output[rendered:])
@@ -153,7 +153,7 @@ def open_popup(terminal):
         "The shared popup must have no outer frame or title row"
 
 
-def hide_popup(terminal, key=b"P"):
+def hide_popup(terminal, key=b"O"):
     terminal.prefix(key)
     terminal.until("popup client closes while its shell stays alive", lambda:
                    not any(p["is_floating"] for p in terminal.terminals())
