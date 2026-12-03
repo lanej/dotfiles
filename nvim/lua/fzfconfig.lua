@@ -1,6 +1,7 @@
 local fzf_lua = require("fzf-lua")
 local actions = require("fzf-lua.actions")
 local files = require("file-picker")
+local history_pointer = "▌"
 files.setup()
 
 require("fzf-lua").setup({
@@ -9,7 +10,18 @@ require("fzf-lua").setup({
 	fzf_colors = true,
 	-- Keep plain matches themed; syntax providers add underline emphasis below.
 	highlights = { fzf_colors = true },
-	command_history = { fzf_colors = true },
+	command_history = {
+		fzf_colors = true,
+		-- Keep the pointer and parser coupled: Vim syntax cannot parse this gutter.
+		fzf_opts = { ["--pointer"] = history_pointer },
+		_treesitter = function(line)
+			local prefix = history_pointer .. " "
+			if line:sub(1, #prefix) == prefix then
+				return "foo.vim", nil, { text = line:sub(#prefix + 1), start_col = #prefix }
+			end
+			return "foo.vim", nil, line
+		end,
+	},
 	search_history = { fzf_colors = true },
 	files = {
 		cmd = "fd --type f --follow --hidden --exclude .git",

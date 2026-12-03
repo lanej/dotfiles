@@ -2,7 +2,7 @@
 # The quoted command also exercises fzf-lua's command-history syntax renderer.
 heading = "Fuzzy matches"
 query = "git"
-empty_query = "zzzz-no-results-490"
+empty_query = "zzzznoresults490"
 columns = 112
 lines = 25
 duration = "12ms"
