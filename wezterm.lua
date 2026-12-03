@@ -182,12 +182,12 @@ wezterm.on("update-status", function(window, _pane)
 	local workspace = window:active_workspace()
 
 	window:set_left_status(wezterm.format({
-		{ Background = { Color = "#81A1C1" } }, -- Nord blue
-		{ Foreground = { Color = "#2E3440" } },
+		{ Background = { Color = tab_active_bg } },
+		{ Foreground = { Color = tab_active_fg } },
 		{ Attribute = { Intensity = "Bold" } },
 		{ Text = " " .. workspace .. " " },
-		{ Background = { Color = "#2E3440" } },
-		{ Foreground = { Color = "#81A1C1" } },
+		{ Background = { Color = surface } },
+		{ Foreground = { Color = tab_active_bg } },
 		{ Text = SOLID_RIGHT_ARROW },
 	}))
 end)
