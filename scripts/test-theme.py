@@ -116,7 +116,7 @@ class ThemeTests(unittest.TestCase):
                                        "accent.secondary", "focus", "status.success",
                                        "status.warning", "status.error", "status.info",
                                        "status.attention", "status.idle",
-                                       *(r for r in colors if r.startswith("syntax."))):
+                                       *(r for r in colors if r.startswith(("syntax.", "markup.")))):
                         with self.subTest(background=background, foreground=foreground):
                             self.assertGreaterEqual(contrast(colors[background], colors[foreground]), 4.5)
                 self.assertGreaterEqual(contrast(colors["tab.active.bg"], colors["tab.active.fg"]), 4.5)
@@ -128,7 +128,7 @@ class ThemeTests(unittest.TestCase):
                     self.assertGreaterEqual(contrast(colors["border"], colors[background]), 3)
                 for background in ("diff.add.bg", "diff.delete.bg", "diff.change.bg",
                                    "diff.add.emph.bg", "diff.delete.emph.bg"):
-                    for foreground in ("text", "status.error", *(r for r in colors if r.startswith("syntax."))):
+                    for foreground in ("text", "status.error", *(r for r in colors if r.startswith(("syntax.", "markup.")))):
                         with self.subTest(diff_background=background, foreground=foreground):
                             self.assertGreaterEqual(contrast(colors[background], colors[foreground]), 4.5)
                 for group in theme.read(theme.SOURCE / "semantic-states.toml"):
@@ -136,6 +136,66 @@ class ThemeTests(unittest.TestCase):
                         for background in ("surface", "surface.raised", "surface.selected"):
                             with self.subTest(state=state["id"], background=background):
                                 self.assertGreaterEqual(contrast(colors[state["role"]], colors[background]), 4.5)
+
+    def test_markdown_roles_and_native_adapter_exports(self):
+        import plistlib
+
+        source = theme.SOURCE
+        expected = {
+            "markup.heading": "#ACC8B7",
+            "markup.link": "#95B5D3",
+            "markup.strong": "#D89DAE",
+            "markup.code": "#B7CB91",
+            "markup.list": "#E8C88B",
+            "markup.quote": "#9CAB9F",
+        }
+        for preset in ("sage", "nord"):
+            with self.subTest(preset=preset):
+                outputs = theme.compile_theme(source, preset)
+                colors = json.loads(outputs["colors.json"])["roles"]
+                if preset == "sage":
+                    self.assertEqual({role: colors[role] for role in expected}, expected)
+                    self.assertEqual(len({colors[role] for role in expected}), len(expected))
+                    self.assertNotEqual(colors["markup.link"], colors["link"])
+                    self.assertNotEqual(colors["markup.strong"], colors["status.error"])
+                    self.assertNotEqual(colors["markup.strong"], colors["text"])
+                self.assertEqual(colors["link"], colors["accent"])
+                glow = json.loads(outputs["glow.json"])
+                for group, role in (("heading", "markup.heading"), ("strong", "markup.strong"),
+                                    ("link", "markup.link"), ("link_text", "markup.link"),
+                                    ("code", "markup.code"), ("block_quote", "markup.quote")):
+                    self.assertEqual(glow[group]["color"], colors[role])
+                self.assertTrue(glow["strong"]["bold"])
+                self.assertTrue(glow["link"]["underline"])
+                pi = json.loads(outputs["pi.json"])["colors"]
+                for token, role in (("mdHeading", "markup.heading"), ("mdLink", "markup.link"),
+                                    ("mdCode", "markup.code"), ("mdListBullet", "markup.list"),
+                                    ("mdQuote", "markup.quote")):
+                    self.assertEqual(pi[token], colors[role])
+                lumis = json.loads(outputs["lumis.json"])["highlights"]
+                for scope, role in theme.read(source / "adapters/lumis.toml").items():
+                    if role.startswith("markup."):
+                        self.assertEqual(lumis[scope]["fg"], colors[role])
+                for name in ("Dotfiles.tmTheme", "sage-midnight.tmTheme"):
+                    palette = expected if name == "sage-midnight.tmTheme" else colors
+                    scopes = {item.get("scope"): item["settings"] for item in
+                              plistlib.loads(outputs[name].encode())["settings"]}
+                    for scope, role in theme.read(source / "adapters/syntax.toml").items():
+                        if role.startswith("markup."):
+                            self.assertEqual(scopes[scope]["foreground"], palette[role])
+                # Resolve actual generated Neovim groups, including links used by Markview.
+                native = outputs["neovim.lua"]
+                for group, role in (("@markup.heading", "markup.heading"),
+                                    ("@markup.strong", "markup.strong"),
+                                    ("@markup.link", "markup.link"),
+                                    ("@markup.raw", "markup.code"),
+                                    ("@markup.list", "markup.list"),
+                                    ("@markup.quote", "markup.quote"),
+                                    ("MarkviewInlineCode", "markup.code")):
+                    self.assertIn(f'["{group}"] = {{\n["fg"] = "{colors[role]}",', native)
+                self.assertIn('["MarkviewHyperlink"] = {\n["link"] = "@markup.link",', native)
+                self.assertIn('["markdownBold"] = {\n["link"] = "@markup.strong",', native)
+                self.assertIn('["@markup.link.label.markdown_inline"] = {\n["link"] = "@markup.link",', native)
 
     def test_named_agent_themes_keep_sage_colors_across_preset_changes(self):
         import plistlib

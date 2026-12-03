@@ -54,6 +54,11 @@ primitives = [{ kind = "change-markers", patterns = ["-\\s*local retries = 2", "
 
 [surfaces.glow]
 anchors = ["Service inspection", "Release checklist", "runbook", "Approval pending", "Evidence", "Missing data remains unknown.", "return retries"]
+primitives = [
+  { kind = "syntax-roles", name = "markdown-emphasis", anchor = "Review api", tokens = { Review = "text", api = "markup.strong" }, distinct = true },
+  { kind = "syntax-roles", name = "markdown-reference", anchor = "runbook", tokens = { runbook = "markup.link" } },
+  { kind = "syntax-roles", name = "markdown-inline-code", anchor = "retry_budget", tokens = { retry_budget = "markup.code" } },
+]
 
 [surfaces.bottom]
 anchors = ["Name(n)", "CPU%", "Mem%", "PID(p)"]

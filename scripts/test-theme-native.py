@@ -522,7 +522,7 @@ Review **api** and its [runbook](https://example.com/runbook) before publishing.
 
 > Missing data remains unknown.
 
-Inspect the value of `retries`:
+Inspect the value of `retry_budget`:
 
 ```lua
 -- Retry only when the connection is transient.

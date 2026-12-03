@@ -97,6 +97,25 @@ Add `--gallery-dir docs/design-system/review/sage/native` to require all publish
 
 Passing the contract does **not** approve the design. The evidence is reconstructed from terminal cells, not an OS-level screenshot; font rasterization, opacity, real terminal behavior and subjective composition still require an independent visual sign-off. A structured observation without pixels is marked not-visual. Approval remains pending even when all automated checks pass.
 
+### Markdown and prose
+
+Markdown uses a separate semantic namespace. General UI headings and navigation retain sage; prose does not reuse generic link, diagnostic, or programming-language roles directly. The Sage preset uses the existing palette, with no additional colors.
+
+| Role | Sage foreground | Meaning |
+| --- | --- | --- |
+| `markup.heading` | `#ACC8B7` | Document structure |
+| `markup.link` | `#95B5D3` | References, links and their labels |
+| `markup.strong` | `#D89DAE` | Strong emphasis, with bold weight where supported |
+| `markup.code` | `#B7CB91` | Inline technical expressions |
+| `markup.list` | `#E8C88B` | List markers, not list content |
+| `markup.quote` | `#9CAB9F` | Quoted context |
+
+Body text remains off-white, italic emphasis retains its weight/style, and fenced source uses its language grammar rather than inheriting inline-code color. Saturated error rose remains a status color, not a prose accent. The role schema provides defaults for other presets and permits independent overrides.
+
+Neovim maps Tree-sitter, legacy Markdown, Markview and RenderMarkdown groups to these roles. Glow maps headings, links, strong text, quotes and inline code; its list item geometry remains renderer-owned rather than tinting an entire paragraph. Lumis and TextMate map the available source grammar scopes. Pi exposes heading, link, inline-code, list and quote colors but has no independent strong-emphasis foreground; its Markdown renderer retains bold weight. Studio must refresh the bundled Sage snapshot. Claude Code and Codex own their transcript rendering, so syntax theme mappings do not imply control over native prose formatting.
+
+The compiler tests assert mappings and contrast in both symbol modes. The Glow native review checks observed body, strong-emphasis, link and inline-code colors. Native renderer approval is separate from generated-config correctness; keep the checked-in baseline unchanged until the captures are reviewed.
+
 ### Language syntax evidence
 
 Sage gives booleans, null, and strings separate syntax roles. `true` uses the muted blue so it stands apart from lichen strings, `false` uses lavender, and `null` uses dusty rose. Native adapters map the grammar’s token scopes to those roles wherever the grammar distinguishes them. Diagnostics use their own status roles.
