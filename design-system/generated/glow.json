@@ -140,12 +140,12 @@
       },
       "name_class": {
         "color": "#B7BDE3",
-        "underline": true,
-        "bold": true
+        "underline": false,
+        "bold": false
       },
       "name_constant": {},
       "name_decorator": {
-        "color": "#E8C88B"
+        "color": "#8CC5CC"
       },
       "name_exception": {},
       "name_function": {

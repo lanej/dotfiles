@@ -160,10 +160,93 @@ return {
 ["fg"] = "#B7BDE3",
 },
 ["Special"] = {
-["fg"] = "#E8C88B",
+["fg"] = "#D7DFD9",
 },
 ["SpecialChar"] = {
 ["fg"] = "#E8C88B",
+},
+["DotfilesSyntaxInterpolation"] = {
+["fg"] = "#E8C88B",
+["bold"] = false,
+["italic"] = false,
+},
+["DotfilesSyntaxAnnotation"] = {
+["fg"] = "#8CC5CC",
+["bold"] = false,
+["italic"] = false,
+},
+["DotfilesSyntaxLifetime"] = {
+["fg"] = "#B7BDE3",
+["bold"] = false,
+["italic"] = false,
+},
+["DotfilesSyntaxSymbol"] = {
+["fg"] = "#B7CB91",
+["bold"] = false,
+["italic"] = false,
+},
+["pythonEscape"] = {
+["link"] = "SpecialChar",
+},
+["pythonFStringDelimiter"] = {
+["link"] = "DotfilesSyntaxInterpolation",
+},
+["pythonDecorator"] = {
+["link"] = "DotfilesSyntaxAnnotation",
+},
+["pythonDecoratorName"] = {
+["link"] = "DotfilesSyntaxAnnotation",
+},
+["rustEscape"] = {
+["link"] = "SpecialChar",
+},
+["rustStringContinuation"] = {
+["link"] = "SpecialChar",
+},
+["rustLifetime"] = {
+["link"] = "DotfilesSyntaxLifetime",
+},
+["rustMacro"] = {
+["link"] = "Function",
+},
+["rustAttribute"] = {
+["link"] = "Special",
+},
+["rustDerive"] = {
+["link"] = "Special",
+},
+["rubyStringEscape"] = {
+["link"] = "SpecialChar",
+},
+["rubyInterpolationDelimiter"] = {
+["link"] = "DotfilesSyntaxInterpolation",
+},
+["rubySymbol"] = {
+["link"] = "DotfilesSyntaxSymbol",
+},
+["javaScriptSpecial"] = {
+["link"] = "SpecialChar",
+},
+["typescriptSpecial"] = {
+["link"] = "SpecialChar",
+},
+["typescriptASCII"] = {
+["link"] = "SpecialChar",
+},
+["typescriptTemplateSB"] = {
+["link"] = "DotfilesSyntaxInterpolation",
+},
+["typescriptDecorator"] = {
+["link"] = "DotfilesSyntaxAnnotation",
+},
+["goSpecialString"] = {
+["link"] = "SpecialChar",
+},
+["goFormatSpecifier"] = {
+["link"] = "String",
+},
+["cFormat"] = {
+["link"] = "String",
 },
 ["Delimiter"] = {
 ["fg"] = "#D7DFD9",
@@ -172,7 +255,7 @@ return {
 ["fg"] = "#9CAB9F",
 },
 ["Debug"] = {
-["fg"] = "#E8C88B",
+["fg"] = "#D7DFD9",
 },
 ["Todo"] = {
 ["fg"] = "#E8C88B",
@@ -470,6 +553,12 @@ return {
 ["@string.special"] = {
 ["link"] = "Special",
 },
+["@string.special.symbol"] = {
+["link"] = "DotfilesSyntaxSymbol",
+},
+["@character.special"] = {
+["link"] = "Special",
+},
 ["@character"] = {
 ["link"] = "Character",
 },
@@ -569,6 +658,12 @@ return {
 ["shDerefVar"] = {
 ["fg"] = "#8FB9A8",
 },
+["shCmdSubRegion"] = {
+["link"] = "Delimiter",
+},
+["shArithRegion"] = {
+["link"] = "Delimiter",
+},
 ["@markup.heading.toml"] = {
 ["fg"] = "#ACC8B7",
 },
@@ -641,6 +736,9 @@ return {
 ["@type.definition"] = {
 ["link"] = "Typedef",
 },
+["@type.lifetime"] = {
+["link"] = "DotfilesSyntaxLifetime",
+},
 ["@module"] = {
 ["link"] = "Type",
 },
@@ -654,7 +752,7 @@ return {
 ["link"] = "Label",
 },
 ["@attribute"] = {
-["link"] = "Special",
+["link"] = "DotfilesSyntaxAnnotation",
 },
 ["@punctuation.delimiter"] = {
 ["link"] = "Delimiter",
@@ -664,6 +762,12 @@ return {
 },
 ["@punctuation.special"] = {
 ["link"] = "Special",
+},
+["@punctuation.interpolation"] = {
+["link"] = "DotfilesSyntaxInterpolation",
+},
+["@punctuation.reference"] = {
+["fg"] = "#8FB9A8",
 },
 ["@tag"] = {
 ["link"] = "Keyword",
@@ -1342,7 +1446,12 @@ return {
 ["syntax.null"] = "#D89DAE",
 ["syntax.constant"] = "#D7DFD9",
 ["syntax.operator"] = "#D7DFD9",
-["syntax.special"] = "#E8C88B",
+["syntax.special"] = "#D7DFD9",
+["syntax.escape"] = "#E8C88B",
+["syntax.interpolation"] = "#E8C88B",
+["syntax.annotation"] = "#8CC5CC",
+["syntax.lifetime"] = "#B7BDE3",
+["syntax.symbol"] = "#B7CB91",
 ["syntax.variable"] = "#D7DFD9",
 ["syntax.member"] = "#8FB9A8",
 ["syntax.receiver"] = "#ACC8B7",
@@ -1396,6 +1505,7 @@ return {
 ["selection.content.success"] = "#0D1513",
 ["selection.content.number"] = "#0D1513",
 ["markup.link"] = "#95B5D3",
+["markup.list"] = "#E8C88B",
 ["markup.table.header"] = "#DDA783",
 ["markup.strong"] = "#D89DAE",
 ["markup.quote"] = "#9CAB9F",
@@ -1430,7 +1540,6 @@ return {
 ["file.project"] = "#E8C88B",
 ["markup.heading"] = "#ACC8B7",
 ["markup.code"] = "#B7CB91",
-["markup.list"] = "#E8C88B",
 ["markup.link.destination"] = "#A3B1A7",
 },
 ["tokens"] = {

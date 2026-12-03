@@ -62,6 +62,11 @@
   "vars": {
     "syntaxNull": "#D89DAE",
     "syntaxExit": "#DDA783",
+    "syntaxBooleanTrue": "#95B5D3",
+    "syntaxBooleanFalse": "#C4B2D9",
+    "syntaxAnnotation": "#8CC5CC",
+    "syntaxSymbol": "#B7CB91",
+    "syntaxSpecial": "#D7DFD9",
     "mdTableHeader": "#DDA783",
     "footerBg": "#1C2B23",
     "footerDirectoryBg": "#35493E",

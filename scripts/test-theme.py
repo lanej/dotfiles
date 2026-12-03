@@ -91,7 +91,21 @@ class ThemeTests(unittest.TestCase):
                 self.assertEqual(colors["accent"], "#ACC8B7")
                 self.assertEqual(colors["syntax.keyword"], colors["accent"])
                 self.assertEqual(colors["syntax.exit"], "#DDA783")
-                self.assertEqual(colors["syntax.operator"], colors["text"])
+                for role in ("syntax.variable", "syntax.operator", "syntax.special"):
+                    self.assertEqual(colors[role], colors["text"])
+                for role, semantic_peer in (("syntax.annotation", "syntax.function"),
+                                            ("syntax.lifetime", "syntax.type"),
+                                            ("syntax.symbol", "syntax.string"),
+                                            ("syntax.interpolation", "syntax.escape")):
+                    self.assertEqual(colors[role], colors[semantic_peer])
+                # These accents have narrow code meanings; other UI namespaces
+                # may legitimately reuse their colors for unrelated reading tasks.
+                for accent, expected_roles in (
+                    ("syntax.exit", {"syntax.exit"}),
+                    ("syntax.escape", {"syntax.escape", "syntax.interpolation"}),
+                ):
+                    self.assertEqual({role for role in colors if role.startswith("syntax.")
+                                      and colors[role] == colors[accent]}, expected_roles)
                 self.assertEqual(colors["focus"], "#C4B2D9")
                 self.assertEqual(colors["status.error"], "#F18C96")
                 self.assertEqual(colors["text.subtle"], "#909F95")
@@ -183,6 +197,12 @@ class ThemeTests(unittest.TestCase):
                     self.assertEqual(pi[token], colors[role])
                 self.assertEqual(json.loads(outputs["pi.json"])["vars"]["mdTableHeader"],
                                  colors["markup.table.header"])
+                for token, role in (("syntaxBooleanTrue", "syntax.boolean.true"),
+                                    ("syntaxBooleanFalse", "syntax.boolean.false"),
+                                    ("syntaxAnnotation", "syntax.annotation"),
+                                    ("syntaxSymbol", "syntax.symbol"),
+                                    ("syntaxSpecial", "syntax.special")):
+                    self.assertEqual(json.loads(outputs["pi.json"])["vars"][token], colors[role])
                 lumis = json.loads(outputs["lumis.json"])["highlights"]
                 for scope, style in {
                     "markup.heading": {"fg": colors["markup.heading"], "bold": True},

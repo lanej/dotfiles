@@ -9,6 +9,12 @@ bash = '''
   (#eq? @keyword.return "return"))
 ((command_name (word) @keyword.repeat)
   (#any-of? @keyword.repeat "break" "continue"))
+(simple_expansion "$" @variable.builtin)
+(expansion ["${" "}"] @variable.builtin)
+(expansion operator: _ @operator)
+(process_substitution ["<(" ">(" ")"] @operator)
+(arithmetic_expansion ["$((" "((" "))"] @operator)
+"``" @operator
 '''
 c = '''
 "return" @keyword.return
@@ -29,6 +35,12 @@ lua = '''
 python = '''
 ["return" "raise"] @keyword.return
 "yield" @keyword.coroutine
+(escape_sequence) @string.escape
+(decorator "@" @attribute)
+(decorator (identifier) @attribute)
+(decorator (attribute attribute: (identifier) @attribute))
+(decorator (call function: (identifier) @attribute))
+(decorator (call function: (attribute attribute: (identifier) @attribute)))
 '''
 ruby = '''
 "return" @keyword.return
@@ -39,12 +51,15 @@ ruby = '''
 rust = '''
 "return" @keyword.return
 "yield" @keyword.coroutine
+(lifetime) @attribute
 '''
 typescript = '''
 ["return" "throw"] @keyword.return
 "yield" @keyword.coroutine
+["?" "!" ":"] @operator
 '''
 tsx = '''
 ["return" "throw"] @keyword.return
 "yield" @keyword.coroutine
+["?" "!" ":"] @operator
 '''

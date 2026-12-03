@@ -13,8 +13,8 @@
   (#any-of? @constructor "Some" "Ok" "Err")
   (#set! priority 105))
 
-(lifetime "'" @attribute
-  (#set! priority 105))
+((lifetime) @type.lifetime
+  (#set! priority 130))
 
 [
   "=>"

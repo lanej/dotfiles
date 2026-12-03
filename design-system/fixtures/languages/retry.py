@@ -3,6 +3,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True, repr=False)
 class Policy:
     delays: tuple[int, ...] = (100, 200, 400)
+    label = "retry\n"
 
     def remaining(self, attempt: int) -> list[int]:
         return [ms for i, ms in enumerate(self.delays)

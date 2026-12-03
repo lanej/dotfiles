@@ -17,6 +17,9 @@
     "string.escape": {
       "fg": "#E8C88B"
     },
+    "string.special.symbol": {
+      "fg": "#B7CB91"
+    },
     "character": {
       "fg": "#B7CB91"
     },
@@ -98,6 +101,9 @@
     "variable.builtin": {
       "fg": "#ACC8B7"
     },
+    "variable.builtin.bash": {
+      "fg": "#8FB9A8"
+    },
     "variable.member": {
       "fg": "#8FB9A8"
     },
@@ -111,6 +117,33 @@
       "fg": "#ACC8B7"
     },
     "attribute": {
+      "fg": "#8CC5CC"
+    },
+    "attribute.rust": {
+      "fg": "#B7BDE3"
+    },
+    "character.special": {
+      "fg": "#D7DFD9"
+    },
+    "punctuation.special": {
+      "fg": "#D7DFD9"
+    },
+    "punctuation.special.javascript": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.typescript": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.tsx": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.python": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.ruby": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.bash": {
       "fg": "#E8C88B"
     },
     "markup.heading": {

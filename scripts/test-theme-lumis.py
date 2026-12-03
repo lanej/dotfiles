@@ -47,7 +47,7 @@ def assert_emphasis(output, token, expected_color):
 
 
 def assert_syntax(output, source, expectations, roles):
-    """Check native cells and reject orange outside the specified exit tokens."""
+    """Check native semantic roles, ordinary typography, and exit precision."""
     assert SGR.sub(b"", output).decode() == source
     lines = source.splitlines()
     screen = pyte.Screen(max(map(len, lines)) + 2, len(lines) + 1)
@@ -63,8 +63,8 @@ def assert_syntax(output, source, expectations, roles):
                 cell = screen.buffer[row][column + offset]
                 color = roles["text"][1:].lower() if cell.fg == "default" else cell.fg
                 assert color == roles[role][1:].lower(), (anchor, token, role, cell)
+                assert not cell.bold and not cell.italics and not cell.underscore, (anchor, cell)
                 if role == "syntax.exit":
-                    assert not cell.bold and not cell.italics, (anchor, cell)
                     exits.add((row, column + offset))
     if roles["syntax.exit"] != roles["syntax.keyword"]:
         for row, line in enumerate(lines):
@@ -75,13 +75,17 @@ def assert_syntax(output, source, expectations, roles):
 
 
 def syntax_cases():
-    return {
+    cases = {
         "python": (
-            'def decide(value):\n    try:\n        if value < 0: raise ValueError("return throw raise")\n'
+            '@annotate(flag=True)\ndef decide(value):\n    label = f"label {value}\\n"\n'
+            '    try:\n        if value < 0: raise ValueError("return throw raise")\n'
             '        return value\n    except ValueError:\n        raise\n    finally:\n        value = 0\n'
             '    for item in []:\n        if item: break\n        continue\n    yield value\n'
-            '# return throw raise\nsentinel\n',
-            [("raise ValueError", {"raise": "syntax.exit"}),
+            '# return throw raise\nraw = r"literal \\n"\nsentinel\n',
+            [("@annotate", {"@": "syntax.annotation", "annotate": "syntax.annotation"}),
+             ('f"label {value}\\n"', {"label ": "syntax.string", "\\n": "syntax.escape"}),
+             ("{value}", {"{": "syntax.interpolation", "value": "syntax.variable", "}": "syntax.interpolation"}),
+             ("raise ValueError", {"raise": "syntax.exit"}),
              ("return value", {"return": "syntax.exit"}),
              ("        raise", {"raise": "syntax.exit"}),
              ("try:", {"try": "syntax.keyword"}),
@@ -92,13 +96,15 @@ def syntax_cases():
              ("yield value", {"yield": "syntax.keyword"}),
              ('"return throw raise"', {"return throw raise": "syntax.string"}),
              ("# return throw raise", {"return throw raise": "syntax.comment"}),
+             ('r"literal \\n"', {"\\n": "syntax.string"}),
              ("sentinel", {"sentinel": "syntax.string"})]),
         "typescript": (
             'function decide(value) {\n  try { if (value < 0) throw new Error("return throw raise"); }\n'
             '  catch (error) { return value; }\n  finally { value++; }\n'
             '  for (;;) { if (value) break; continue; }\n'
             '  const object = { return: "raise", throw: "return" };\n  object.throw; object.return;\n}\n'
-            '// return throw raise\nfunction* pause() { yield 1; }\n',
+            '// return throw raise\nfunction* pause() { yield 1; }\n'
+            'const result = `label ${value}\\n`;\n',
             [("throw new Error", {"throw": "syntax.exit", "new": "syntax.operator"}),
              ("return value", {"return": "syntax.exit"}),
              ("try {", {"try": "syntax.keyword"}),
@@ -107,7 +113,9 @@ def syntax_cases():
              ("break; continue", {"break": "syntax.keyword", "continue": "syntax.keyword"}),
              ("yield 1", {"yield": "syntax.keyword"}),
              ('"return throw raise"', {"return throw raise": "syntax.string"}),
-             ("// return throw raise", {"return throw raise": "syntax.comment"})]),
+             ("// return throw raise", {"return throw raise": "syntax.comment"}),
+             ('`label ${value}\\n`', {"label ": "syntax.string", "\\n": "syntax.escape"}),
+             ("${value}", {"${": "syntax.interpolation", "value": "syntax.variable", "}": "syntax.interpolation"})]),
         "lua": (
             'local function decide(value)\n  if not value then return "return throw raise" end\n'
             '  while value do break end\n  -- return throw raise\nend\n',
@@ -117,9 +125,13 @@ def syntax_cases():
              ('"return throw raise"', {"return throw raise": "syntax.string"}),
              ("-- return throw raise", {"return throw raise": "syntax.comment"})]),
         "ruby": (
-            'def decide(value)\n  raise "return throw raise" if value\n  throw :stop if value\n'
+            'def decide(value)\n  symbol = :status\n  label = "label #{value}\\n"\n'
+            '  raise "return throw raise" if value\n  throw :stop if value\n'
             '  object.raise; object.throw\n  raise = 1\n  return nil\n  yield value\nend\n',
-            [('raise "return', {"raise": "syntax.exit"}),
+            [(":status", {":status": "syntax.symbol"}),
+             ('"label #{value}\\n"', {"label ": "syntax.string", "\\n": "syntax.escape"}),
+             ("#{value}", {"#{": "syntax.interpolation", "value": "syntax.variable", "}": "syntax.interpolation"}),
+             ('raise "return', {"raise": "syntax.exit"}),
              ("throw :stop", {"throw": "syntax.exit"}),
              ("return nil", {"return": "syntax.exit"}),
              ("yield value", {"yield": "syntax.keyword"}),
@@ -127,16 +139,28 @@ def syntax_cases():
         "bash": (
             'decide() {\n  if true; then return 0; fi\n'
             '  while true; do break; continue; done\n  echo return throw raise\n'
-            '  printf "%s" "return throw raise"\n}\n# return throw raise\n',
+            '  printf "%s" "return throw raise"\n'
+            '  printf "%s" "$name ${name} $(echo ok) $((1 + 2))"\n'
+            '  cat <(echo ok)\n}\n# return throw raise\n',
             [("then return 0", {"return": "syntax.exit", "then": "syntax.keyword"}),
              ("break; continue", {"break": "syntax.keyword", "continue": "syntax.keyword"}),
              ('"return throw raise"', {"return throw raise": "syntax.string"}),
+             ("$name", {"$": "syntax.variable.reference"}),
+             ("${name}", {"${": "syntax.variable.reference", "}": "syntax.variable.reference"}),
+             ("$(echo ok)", {"$(": "syntax.interpolation", ")": "syntax.interpolation"}),
+             ("$((1 + 2))", {"$((": "syntax.operator", "))": "syntax.operator"}),
+             ("<(echo ok)", {"<(": "syntax.operator", ")": "syntax.operator"}),
              ("# return throw raise", {"return throw raise": "syntax.comment"})]),
         "rust": (
             'fn decide(value: u32) -> u32 {\n  if value > 0 { return value; }\n'
-            '  loop { break; }\n  0\n}\n',
+            '  loop { break; }\n  0\n}\n'
+            "fn borrow<'a>(value: &'a str) -> &'a str { value }\n"
+            "fn walk() { 'scan: loop { break 'scan; } }\n",
             [("return value", {"return": "syntax.exit"}),
-             ("loop { break", {"loop": "syntax.keyword", "break": "syntax.keyword"})]),
+             ("loop { break;", {"loop": "syntax.keyword", "break": "syntax.keyword"}),
+             ("borrow<'a>", {"'a": "syntax.lifetime"}),
+             ("'scan:", {"'scan": "syntax.section"}),
+             ("break 'scan", {"break": "syntax.keyword", "'scan": "syntax.section"})]),
         "go": (
             'func decide(value int) int {\n  if value < 0 { return 0 }\n  return value\n}\n',
             [("return 0", {"return": "syntax.exit"}),
@@ -148,6 +172,17 @@ def syntax_cases():
              ("return 0", {"return": "syntax.exit"}),
              ("if (value)", {"if": "syntax.keyword"})]),
     }
+    # Share valid ECMAScript cases; native builtin type scopes are TS-only.
+    cases["javascript"] = cases["typescript"]
+    source, expectations = cases["typescript"]
+    cases["typescript"] = (
+        source + 'type Policy = { retries?: number };\nconst typed: Policy = { retries: 1 };\n',
+        [*expectations,
+         ("retries?: number", {"?:": "syntax.operator", "number": "syntax.type"}),
+         ("typed: Policy", {"Policy": "syntax.type"}),
+         ("retries: 1", {"1": "syntax.number"})],
+    )
+    return cases
 
 
 def main():
@@ -188,7 +223,6 @@ def main():
         package = json.loads(python_package.read_text())
         assert package["parser"] == original_parser and package["userMetadata"] == {"preserve": True}
         cases = syntax_cases()
-        cases["javascript"] = cases["typescript"]
         for language, (source, expectations) in cases.items():
             native = rendered(env, "lumis", "highlight", "--theme", str(generated / "lumis.json"),
                               "--language", language, data=source.encode())

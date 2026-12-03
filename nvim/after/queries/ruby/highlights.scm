@@ -12,3 +12,7 @@
   method: (identifier) @keyword.exit)
   (#any-of? @keyword.exit "raise" "throw")
   (#set! priority 130))
+
+(interpolation
+  ["#{" "}"] @punctuation.interpolation
+  (#set! priority 130))
