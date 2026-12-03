@@ -315,6 +315,8 @@
         <dict>
           <key>foreground</key>
           <string>#ACC8B7</string>
+          <key>fontStyle</key>
+          <string>bold</string>
         </dict>
       </dict>
       <dict>
@@ -324,15 +326,52 @@
         <dict>
           <key>foreground</key>
           <string>#D89DAE</string>
+          <key>fontStyle</key>
+          <string>bold</string>
         </dict>
       </dict>
       <dict>
         <key>scope</key>
-        <string>markup.underline.link.markdown, meta.link.inline.description.markdown, meta.link.reference.description.markdown, string.other.link.title.markdown</string>
+        <string>markup.italic.markdown</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#D7DFD9</string>
+          <key>fontStyle</key>
+          <string>italic</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>markup.bold.markdown markup.italic.markdown, markup.italic.markdown markup.bold.markdown</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#D89DAE</string>
+          <key>fontStyle</key>
+          <string>bold italic</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>markup.underline.link.markdown, meta.link.inline.description.markdown, meta.link.reference.description.markdown, meta.link.reference.literal.description.markdown</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
           <string>#95B5D3</string>
+          <key>fontStyle</key>
+          <string>underline</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>meta.link.inline.markdown markup.underline.link.markdown, meta.link.reference.def.markdown markup.underline.link.markdown, string.other.link.title.markdown, string.other.link.description.title.markdown</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#909F95</string>
+          <key>fontStyle</key>
+          <string />
         </dict>
       </dict>
       <dict>
@@ -355,7 +394,7 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>punctuation.definition.list.begin.markdown, punctuation.definition.list.markdown</string>
+        <string>markup.list.unnumbered.bullet.markdown, markup.list.numbered.bullet.markdown, punctuation.definition.list_item.markdown, punctuation.definition.list.begin.markdown, punctuation.definition.list.markdown</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>

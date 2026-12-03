@@ -148,6 +148,7 @@ class ThemeTests(unittest.TestCase):
             "markup.code": "#B7CB91",
             "markup.list": "#E8C88B",
             "markup.quote": "#9CAB9F",
+            "markup.link.destination": "#909F95",
         }
         for preset in ("sage", "nord"):
             with self.subTest(preset=preset):
@@ -167,10 +168,13 @@ class ThemeTests(unittest.TestCase):
                     self.assertEqual(glow[group]["color"], colors[role])
                 self.assertTrue(glow["strong"]["bold"])
                 self.assertTrue(glow["link"]["underline"])
+                self.assertTrue(glow["link_text"]["underline"])
+                self.assertEqual(glow["h1"]["color"], colors["markup.heading"])
+                self.assertNotIn("background_color", glow["h1"])
                 pi = json.loads(outputs["pi.json"])["colors"]
                 for token, role in (("mdHeading", "markup.heading"), ("mdLink", "markup.link"),
                                     ("mdCode", "markup.code"), ("mdListBullet", "markup.list"),
-                                    ("mdQuote", "markup.quote")):
+                                    ("mdQuote", "markup.quote"), ("mdLinkUrl", "markup.link.destination")):
                     self.assertEqual(pi[token], colors[role])
                 lumis = json.loads(outputs["lumis.json"])["highlights"]
                 for scope, role in theme.read(source / "adapters/lumis.toml").items():
@@ -180,9 +184,12 @@ class ThemeTests(unittest.TestCase):
                     palette = expected if name == "sage-midnight.tmTheme" else colors
                     scopes = {item.get("scope"): item["settings"] for item in
                               plistlib.loads(outputs[name].encode())["settings"]}
-                    for scope, role in theme.read(source / "adapters/syntax.toml").items():
+                    for scope, definition in theme.read(source / "adapters/syntax.toml").items():
+                        role = definition if isinstance(definition, str) else definition["role"]
                         if role.startswith("markup."):
                             self.assertEqual(scopes[scope]["foreground"], palette[role])
+                        if isinstance(definition, dict) and "font_style" in definition:
+                            self.assertEqual(scopes[scope]["fontStyle"], definition["font_style"])
                 # Resolve actual generated Neovim groups, including links used by Markview.
                 native = outputs["neovim.lua"]
                 for group, role in (("@markup.heading", "markup.heading"),
@@ -294,7 +301,7 @@ class ThemeTests(unittest.TestCase):
         glow = json.loads(outputs["glow.json"])
         for label, style in (("Glow h1", glow["h1"]), ("Glow inline code", glow["code"]),
                              ("Glow error", glow["code_block"]["chroma"]["error"])):
-            check(label, style["color"], style["background_color"])
+            check(label, style["color"], style.get("background_color", c["surface"]))
 
         kitty = dict(line.split() for line in outputs["kitty.conf"].splitlines() if not line.startswith("#"))
         check("Kitty selection ink", kitty["selection_foreground"], kitty["selection_background"])

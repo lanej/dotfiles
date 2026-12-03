@@ -20,10 +20,8 @@
     "bold": true
   },
   "h1": {
-    "prefix": " ",
-    "suffix": " ",
-    "color": "#0D1513",
-    "background_color": "#ACC8B7",
+    "prefix": "# ",
+    "color": "#ACC8B7",
     "bold": true
   },
   "h2": {
@@ -75,7 +73,8 @@
   },
   "link_text": {
     "color": "#95B5D3",
-    "bold": true
+    "underline": true,
+    "bold": false
   },
   "image": {
     "color": "#95B5D3",

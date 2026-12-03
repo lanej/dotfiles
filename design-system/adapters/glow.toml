@@ -21,10 +21,8 @@ color = "@markup.heading"
 bold = { token = "emphasis.heading" }
 
 [h1]
-prefix = " "
-suffix = " "
-color = "@text.inverse"
-background_color = "@markup.heading"
+prefix = "# "
+color = "@markup.heading"
 bold = { token = "emphasis.heading" }
 
 [h2]
@@ -78,7 +76,8 @@ format = '{{if not (and (ge (len .text) 4) (eq (slice .text 0 4) "\x1b]8;"))}}{{
 
 [link_text]
 color = "@markup.link"
-bold = true
+underline = true
+bold = false
 
 [image]
 color = "@markup.link"

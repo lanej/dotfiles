@@ -30,12 +30,15 @@ string = "syntax.string"
 variable = "syntax.variable"
 "keyword.operator" = "syntax.operator"
 "constant.character.escape" = "syntax.special"
-"markup.heading" = "markup.heading"
-"markup.bold.markdown" = "markup.strong"
-"markup.underline.link.markdown, meta.link.inline.description.markdown, meta.link.reference.description.markdown, string.other.link.title.markdown" = "markup.link"
-"markup.raw.inline.markdown" = "markup.code"
-"markup.quote.markdown" = "markup.quote"
-"punctuation.definition.list.begin.markdown, punctuation.definition.list.markdown" = "markup.list"
+"markup.heading" = { role = "markup.heading", font_style = "bold" }
+"markup.bold.markdown" = { role = "markup.strong", font_style = "bold" }
+"markup.italic.markdown" = { role = "text", font_style = "italic" }
+"markup.bold.markdown markup.italic.markdown, markup.italic.markdown markup.bold.markdown" = { role = "markup.strong", font_style = "bold italic" }
+"markup.underline.link.markdown, meta.link.inline.description.markdown, meta.link.reference.description.markdown, meta.link.reference.literal.description.markdown" = { role = "markup.link", font_style = "underline" }
+"meta.link.inline.markdown markup.underline.link.markdown, meta.link.reference.def.markdown markup.underline.link.markdown, string.other.link.title.markdown, string.other.link.description.title.markdown" = { role = "markup.link.destination", font_style = "" }
+"markup.raw.inline.markdown" = { role = "markup.code" }
+"markup.quote.markdown" = { role = "markup.quote" }
+"markup.list.unnumbered.bullet.markdown, markup.list.numbered.bullet.markdown, punctuation.definition.list_item.markdown, punctuation.definition.list.begin.markdown, punctuation.definition.list.markdown" = { role = "markup.list" }
 "markup.inserted" = "diff.add"
 "markup.deleted" = "diff.delete"
 invalid = "status.error"
