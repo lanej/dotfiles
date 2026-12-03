@@ -111,6 +111,11 @@ match = "$dusty_rose"
 "selection.content.success" = "@selection.solid.fg"
 "selection.content.number" = "@selection.solid.fg"
 
+"markup.link" = "$blue"
+"markup.table.header" = "$copper"
+"markup.strong" = "$dusty_rose"
+"markup.quote" = "$comment"
+
 [presentation]
 "symbol.diagnostic.info" = ""
 "symbol.diagnostic.hint" = ""

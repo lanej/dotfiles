@@ -481,6 +481,9 @@ vim.api.nvim_create_autocmd("FileType", {
 })
 
 -- Markdown settings
+-- Legacy Markdown syntax uses the same language grammars inside fences.
+vim.g.markdown_fenced_languages = require("markdown-fenced-languages")
+
 vim.api.nvim_create_augroup("filetype_markdown", { clear = true })
 vim.api.nvim_create_autocmd("FileType", {
 	group = "filetype_markdown",
@@ -1703,7 +1706,9 @@ require("lazy").setup({
 			"nvim-treesitter/nvim-treesitter",
 			"nvim-tree/nvim-web-devicons",
 		},
-		opts = require("markview-config"),
+		opts = function()
+			return require("markview-config")
+		end,
 	},
 	{
 		"stevearc/conform.nvim",

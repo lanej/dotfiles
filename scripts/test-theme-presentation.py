@@ -207,7 +207,8 @@ assert(vim.trim(vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {details = true})[1]
         self.generate({"emphasis.heading": False, "space.inline": 3, "symbol.separator.section.left": ">", "symbol.git.hunk.change": "~", "symbol.git.staged_hunk.change": ":", "symbol.git.branch_hunk.change": "+"}, roles={"diff.change": "@status.error", "diff.change.dim": "@status.success"})
         glow = subprocess.check_output(["glow", "--style", str(self.output / "glow.json"), "--width=70", str(ROOT / "design-system/fixtures/document.md")], env=self.env, stdin=subprocess.DEVNULL, text=True)
         rows = native.ansi_cells(glow, lines=14)
-        heading = [cell for row in rows for cell in row if cell["bg"] == "88c0d0" and cell["data"].strip()]
+        heading = [cell for row in rows for cell in row if cell["fg"] == "88c0d0" and cell["data"].strip()]
+        self.assertTrue(all(cell["bg"] == "default" for cell in heading))
         self.assertTrue(heading)
         self.assertTrue(all(not cell["bold"] for cell in heading))
         self.assertIn("   dotfiles-theme   ", ANSI.sub("", subprocess.check_output(["glow", "--style", str(self.output / "glow.json"), "--width=70", "-"], input="`dotfiles-theme`", env=self.env, text=True)))

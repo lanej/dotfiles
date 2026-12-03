@@ -116,7 +116,7 @@ class ThemeTests(unittest.TestCase):
                                        "accent.secondary", "focus", "status.success",
                                        "status.warning", "status.error", "status.info",
                                        "status.attention", "status.idle",
-                                       *(r for r in colors if r.startswith("syntax."))):
+                                       *(r for r in colors if r.startswith(("syntax.", "markup.")))):
                         with self.subTest(background=background, foreground=foreground):
                             self.assertGreaterEqual(contrast(colors[background], colors[foreground]), 4.5)
                 self.assertGreaterEqual(contrast(colors["tab.active.bg"], colors["tab.active.fg"]), 4.5)
@@ -128,7 +128,7 @@ class ThemeTests(unittest.TestCase):
                     self.assertGreaterEqual(contrast(colors["border"], colors[background]), 3)
                 for background in ("diff.add.bg", "diff.delete.bg", "diff.change.bg",
                                    "diff.add.emph.bg", "diff.delete.emph.bg"):
-                    for foreground in ("text", "status.error", *(r for r in colors if r.startswith("syntax."))):
+                    for foreground in ("text", "status.error", *(r for r in colors if r.startswith(("syntax.", "markup.")))):
                         with self.subTest(diff_background=background, foreground=foreground):
                             self.assertGreaterEqual(contrast(colors[background], colors[foreground]), 4.5)
                 for group in theme.read(theme.SOURCE / "semantic-states.toml"):
@@ -136,6 +136,86 @@ class ThemeTests(unittest.TestCase):
                         for background in ("surface", "surface.raised", "surface.selected"):
                             with self.subTest(state=state["id"], background=background):
                                 self.assertGreaterEqual(contrast(colors[state["role"]], colors[background]), 4.5)
+
+    def test_markdown_roles_and_native_adapter_exports(self):
+        import plistlib
+
+        source = theme.SOURCE
+        expected = {
+            "markup.heading": "#ACC8B7",
+            "markup.table.header": "#DDA783",
+            "markup.link": "#95B5D3",
+            "markup.strong": "#D89DAE",
+            "markup.code": "#B7CB91",
+            "markup.list": "#E8C88B",
+            "markup.quote": "#9CAB9F",
+            "markup.link.destination": "#A3B1A7",
+        }
+        for preset in ("sage", "nord"):
+            with self.subTest(preset=preset):
+                outputs = theme.compile_theme(source, preset)
+                colors = json.loads(outputs["colors.json"])["roles"]
+                if preset == "sage":
+                    self.assertEqual({role: colors[role] for role in expected}, expected)
+                    self.assertEqual(len({colors[role] for role in expected}), len(expected))
+                    self.assertNotEqual(colors["markup.link"], colors["link"])
+                    self.assertNotEqual(colors["markup.strong"], colors["status.error"])
+                    self.assertNotEqual(colors["markup.strong"], colors["text"])
+                self.assertEqual(colors["link"], colors["accent"])
+                glow = json.loads(outputs["glow.json"])
+                for group, role in (("heading", "markup.heading"), ("strong", "markup.strong"),
+                                    ("link", "markup.link"), ("link_text", "markup.link"),
+                                    ("code", "markup.code"), ("block_quote", "markup.quote")):
+                    self.assertEqual(glow[group]["color"], colors[role])
+                self.assertTrue(glow["strong"]["bold"])
+                self.assertTrue(glow["link"]["underline"])
+                self.assertTrue(glow["link_text"]["underline"])
+                self.assertEqual(glow["h1"]["color"], colors["markup.heading"])
+                self.assertNotIn("background_color", glow["h1"])
+                pi = json.loads(outputs["pi.json"])["colors"]
+                for token, role in (("mdHeading", "markup.heading"), ("mdLink", "markup.link"),
+                                    ("mdCode", "markup.code"), ("mdListBullet", "markup.list"),
+                                    ("mdQuote", "markup.quote"), ("mdLinkUrl", "markup.link.destination")):
+                    self.assertEqual(pi[token], colors[role])
+                self.assertEqual(json.loads(outputs["pi.json"])["vars"]["mdTableHeader"],
+                                 colors["markup.table.header"])
+                lumis = json.loads(outputs["lumis.json"])["highlights"]
+                for scope, style in {
+                    "markup.heading": {"fg": colors["markup.heading"], "bold": True},
+                    "markup.heading.markdown": {"fg": colors["markup.table.header"], "bold": True},
+                    "markup.link": {"fg": colors["markup.link"]},
+                    "markup.link.label": {"fg": colors["markup.link"], "underline": True},
+                    "markup.link.url": {"fg": colors["markup.link.destination"], "underline": "none"},
+                    "markup.strong": {"fg": colors["markup.strong"], "bold": True},
+                    "markup.italic": {"italic": True},
+                    "markup.raw": {"fg": colors["markup.code"]},
+                    "markup.list": {"fg": colors["markup.list"]},
+                    "markup.quote": {"fg": colors["markup.quote"]},
+                }.items():
+                    self.assertEqual(lumis[scope], style)
+                for name in ("Dotfiles.tmTheme", "sage-midnight.tmTheme"):
+                    palette = expected if name == "sage-midnight.tmTheme" else colors
+                    scopes = {item.get("scope"): item["settings"] for item in
+                              plistlib.loads(outputs[name].encode())["settings"]}
+                    for scope, definition in theme.read(source / "adapters/syntax.toml").items():
+                        role = definition if isinstance(definition, str) else definition["role"]
+                        if role.startswith("markup."):
+                            self.assertEqual(scopes[scope]["foreground"], palette[role])
+                        if isinstance(definition, dict) and "font_style" in definition:
+                            self.assertEqual(scopes[scope]["fontStyle"], definition["font_style"])
+                # Resolve actual generated Neovim groups, including links used by Markview.
+                native = outputs["neovim.lua"]
+                for group, role in (("@markup.heading", "markup.heading"),
+                                    ("@markup.strong", "markup.strong"),
+                                    ("@markup.link", "markup.link"),
+                                    ("@markup.raw", "markup.code"),
+                                    ("@markup.list", "markup.list"),
+                                    ("@markup.quote", "markup.quote"),
+                                    ("MarkviewInlineCode", "markup.code")):
+                    self.assertIn(f'["{group}"] = {{\n["fg"] = "{colors[role]}",', native)
+                self.assertIn('["MarkviewHyperlink"] = {\n["link"] = "@markup.link",', native)
+                self.assertIn('["markdownBold"] = {\n["link"] = "@markup.strong",', native)
+                self.assertIn('["@markup.link.label.markdown_inline"] = {\n["link"] = "@markup.link",', native)
 
     def test_named_agent_themes_keep_sage_colors_across_preset_changes(self):
         import plistlib
@@ -234,7 +314,7 @@ class ThemeTests(unittest.TestCase):
         glow = json.loads(outputs["glow.json"])
         for label, style in (("Glow h1", glow["h1"]), ("Glow inline code", glow["code"]),
                              ("Glow error", glow["code_block"]["chroma"]["error"])):
-            check(label, style["color"], style["background_color"])
+            check(label, style["color"], style.get("background_color", c["surface"]))
 
         kitty = dict(line.split() for line in outputs["kitty.conf"].splitlines() if not line.startswith("#"))
         check("Kitty selection ink", kitty["selection_foreground"], kitty["selection_background"])
@@ -645,7 +725,9 @@ class ThemeTests(unittest.TestCase):
             self.assertIn("\x1b[38;2;116;184;122m", colored)
             self.assertIn("\x1b[38;2;195;165;104m", colored)
             for artifact in output.iterdir():
-                self.assertNotIn("nord", artifact.read_text().lower())
+                # Native Markdown syntax has an unrelated group name containing "nOrd".
+                text = artifact.read_text().replace("markdownOrderedListMarker", "")
+                self.assertNotIn("nord", text.lower())
 
     def test_ascii_representation_and_validation_preserve_outputs(self):
         with tempfile.TemporaryDirectory(prefix="theme-ascii-") as directory:
