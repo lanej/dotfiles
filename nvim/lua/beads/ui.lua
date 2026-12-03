@@ -33,6 +33,8 @@ local function highlights()
 		BeadsRoot = { fg = colors.accent, bold = true },
 		BeadsSummary = { fg = colors["text.muted"] },
 		BeadsGuide = { fg = colors["text.muted"] },
+		BeadsRail = { fg = colors["annotation.guide"] },
+		BeadsRailSelected = { fg = colors["annotation.guide.selected"] },
 		BeadsParent = { fg = colors["text.strong"], bold = true },
 		BeadsTask = { fg = colors.text },
 		BeadsOpen = { fg = colors["text.muted"], bold = true },
@@ -146,10 +148,18 @@ local function prepare(p, node)
 		return { line, hint }
 	end
 	local guides = node.guides
+	append(line, "  ", "BeadsGuide")
 	if node.depth > 8 then
-		guides = "… " .. guides:sub(-18)
+		append(line, "… ", "BeadsGuide")
+		guides = vim.fn.strcharpart(guides, math.max(0, vim.fn.strchars(guides) - 18))
 	end
-	append(line, "  " .. guides .. (node.branch or ""), "BeadsGuide")
+	node.rail_col = #line:content()
+	if guides ~= "" then
+		-- Nui otherwise inherits Neovim's user-highlight priority above the selection overlay.
+		line:append(guides, { hl_group = "BeadsRail", hl_mode = "combine", priority = 100 })
+	end
+	node.rail_end = #line:content()
+	append(line, node.branch or "", "BeadsGuide")
 	append(
 		line,
 		node:has_children()
@@ -273,6 +283,14 @@ function M.select(p, win)
 			virt_text_pos = "overlay",
 			priority = 220,
 		})
+		if node.rail_end > node.rail_col then
+			vim.api.nvim_buf_set_extmark(p.tree_buf, ns, vim.api.nvim_win_get_cursor(win)[1] - 1, node.rail_col, {
+				end_col = node.rail_end,
+				hl_group = "BeadsRailSelected",
+				hl_mode = "combine",
+				priority = 200,
+			})
+		end
 		vim.api.nvim_buf_set_extmark(p.tree_buf, ns, vim.api.nvim_win_get_cursor(win)[1] - 1, node.title_col, {
 			end_col = node.title_end,
 			hl_group = "BeadsSelected",
