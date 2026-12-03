@@ -134,6 +134,128 @@ vim.cmd("doautocmd WinResized")
 vim.cmd.colorscheme("default")
 assert(vim.api.nvim_get_hl(0, { name = "BeadsBlocked", link = false }).fg, "Colorscheme reload removed Beads colors")
 vim.cmd.colorscheme("dotfiles")
+
+-- Exercise real Nui guide spans, including a selected row with shortened ancestry.
+do
+	local ui = require("beads.ui")
+	local guide_buf = vim.api.nvim_create_buf(false, true)
+	local guide_win = vim.api.nvim_open_win(guide_buf, true, { split = "below", height = 12 })
+	ui.window(guide_win)
+	local project = {
+		name = "Guide review",
+		tree_buf = guide_buf,
+		settings = {},
+		expanded = {},
+		graph = { items = {}, edges = {} },
+	}
+	for depth = 0, 11 do
+		local id = "guide-" .. depth
+		project.graph.items[#project.graph.items + 1] = { id = id, title = "A level " .. depth, status = "open" }
+		project.expanded[id] = true
+		if depth > 0 then
+			local sibling = "guide-sibling-" .. depth
+			project.graph.items[#project.graph.items + 1] =
+				{ id = sibling, title = "Z sibling " .. depth, status = "open" }
+			for _, child_id in ipairs({ id, sibling }) do
+				project.graph.edges[#project.graph.edges + 1] =
+					{ issue_id = child_id, depends_on_id = "guide-" .. (depth - 1), type = "parent-child" }
+			end
+		end
+	end
+	project.selection = "guide-10"
+	ui.render(project)
+	ui.select(project, guide_win)
+	local _, selected_row = project.widget:get_node("task:guide-10")
+	local rail_span, structural = nil, ""
+	local function span_text(span)
+		return vim.api.nvim_buf_get_text(guide_buf, span[2], span[3], span[2], span[4].end_col, {})[1]
+	end
+	for _, span in
+		ipairs(
+			vim.api.nvim_buf_get_extmarks(
+				guide_buf,
+				vim.api.nvim_get_namespaces()["beads-sidebar"],
+				0,
+				-1,
+				{ details = true }
+			)
+		)
+	do
+		if span[2] == selected_row - 1 then
+			if span[4].hl_group == "BeadsRail" then
+				rail_span = span
+				local text = span_text(span)
+				assert(
+					text:find("│", 1, true) and text:gsub("│", ""):match("^ *$"),
+					"Rail span contains a broken Unicode glyph or meaningful structure"
+				)
+				assert(vim.fn.strdisplaywidth(text) <= 18, "Shortened ancestry exceeds its guide width")
+			elseif span[4].hl_group == "BeadsGuide" then
+				structural = structural .. span_text(span)
+			end
+		end
+	end
+	assert(
+		rail_span and structural:find("…", 1, true) and structural:find("├─", 1, true),
+		"Truncation and branch markers lost their structural highlight"
+	)
+	assert(
+		structural:find(require("dotfiles-theme").tokens()["symbol.ui.collapse"], 1, true),
+		"Disclosure control inherited the passive rail style"
+	)
+	assert(
+		vim.api.nvim_get_hl(0, { name = "BeadsRail", link = false }).fg
+			== tonumber(colors["annotation.guide"]:sub(2), 16)
+	)
+	assert(
+		vim.api.nvim_get_hl(0, { name = "BeadsGuide", link = false }).fg == tonumber(colors["text.muted"]:sub(2), 16)
+	)
+	local function selected_rail()
+		for _, span in
+			ipairs(
+				vim.api.nvim_buf_get_extmarks(
+					guide_buf,
+					vim.api.nvim_get_namespaces()["beads-selection"],
+					0,
+					-1,
+					{ details = true }
+				)
+			)
+		do
+			if span[4].hl_group == "BeadsRailSelected" then
+				return span
+			end
+		end
+	end
+	local active = assert(selected_rail(), "Selected row did not adjust rail contrast")
+	assert(
+		active[2] == rail_span[2] and active[3] == rail_span[3] and active[4].end_col == rail_span[4].end_col,
+		"Selected rail style leaked into branch or disclosure markers"
+	)
+	assert(
+		vim.api.nvim_get_hl(0, { name = "BeadsRailSelected", link = false }).fg
+			== tonumber(colors["annotation.guide.selected"]:sub(2), 16)
+	)
+	vim.cmd("redraw!")
+	local position = vim.fn.screenpos(guide_win, selected_row, rail_span[3] + 1)
+	local cell = vim.api.nvim__inspect_cell(1, position.row - 1, position.col - 1)
+	assert(cell[1] == "│", "Selected rail is not visible in the native grid")
+	assert(
+		cell[2].foreground == tonumber(colors["annotation.guide.selected"]:sub(2), 16)
+			and cell[2].background == tonumber(colors["selection.bg"]:sub(2), 16),
+		"Selected rail renders below its required contrast on the selected row"
+	)
+	vim.cmd.colorscheme("dotfiles")
+	assert(selected_rail(), "Colorscheme reload lost selected rail contrast")
+	local _, root_row = project.widget:get_node("task:guide-0")
+	vim.api.nvim_win_set_cursor(guide_win, { root_row, 0 })
+	ui.select(project, guide_win)
+	assert(not selected_rail(), "Moving selection retained the previous row's rail overlay")
+	vim.api.nvim_win_close(guide_win, true)
+	vim.api.nvim_buf_delete(guide_buf, { force = true })
+	vim.api.nvim_set_current_win(tree_win)
+end
+
 -- A task arriving after graph load is absent from completion, but explicit IDs
 -- must still reach HTTP and remain valid parent arguments.
 control({ add_task = "trial-uncached" })
