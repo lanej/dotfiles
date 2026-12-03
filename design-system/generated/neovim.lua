@@ -676,6 +676,7 @@ return {
 },
 ["@markup.link.url"] = {
 ["fg"] = "#A3B1A7",
+["underline"] = false,
 },
 ["@markup.list"] = {
 ["fg"] = "#E8C88B",
@@ -722,6 +723,9 @@ return {
 },
 ["@markup.link.label.markdown_inline"] = {
 ["link"] = "@markup.link",
+},
+["@markup.link.markdown_inline"] = {
+["link"] = "@markup.link.url",
 },
 ["@markup.link.url.markdown_inline"] = {
 ["link"] = "@markup.link.url",
@@ -787,6 +791,43 @@ return {
 },
 ["MarkviewHyperlink"] = {
 ["link"] = "@markup.link",
+},
+["MarkviewHeading1"] = {
+["link"] = "@markup.heading",
+},
+["MarkviewHeading2"] = {
+["link"] = "@markup.heading",
+},
+["MarkviewHeading3"] = {
+["link"] = "@markup.heading",
+},
+["MarkviewHeading4"] = {
+["link"] = "@markup.heading",
+},
+["MarkviewHeading5"] = {
+["link"] = "@markup.heading",
+},
+["MarkviewHeading6"] = {
+["link"] = "@markup.heading",
+},
+["MarkviewCode"] = {
+["bg"] = "#17231E",
+},
+["MarkviewCodeInfo"] = {
+["fg"] = "#A3B1A7",
+["bg"] = "#17231E",
+},
+["MarkviewCodeFg"] = {
+["fg"] = "#17231E",
+},
+["MarkviewTableBorder"] = {
+["fg"] = "#6B8575",
+},
+["MarkviewCheckboxChecked"] = {
+["fg"] = "#A6CD82",
+},
+["MarkviewCheckboxUnchecked"] = {
+["fg"] = "#A3B1A7",
 },
 ["MarkviewImage"] = {
 ["link"] = "@markup.link",

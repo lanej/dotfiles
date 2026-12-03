@@ -177,9 +177,18 @@ class ThemeTests(unittest.TestCase):
                                     ("mdQuote", "markup.quote"), ("mdLinkUrl", "markup.link.destination")):
                     self.assertEqual(pi[token], colors[role])
                 lumis = json.loads(outputs["lumis.json"])["highlights"]
-                for scope, role in theme.read(source / "adapters/lumis.toml").items():
-                    if role.startswith("markup."):
-                        self.assertEqual(lumis[scope]["fg"], colors[role])
+                for scope, style in {
+                    "markup.heading": {"fg": colors["markup.heading"], "bold": True},
+                    "markup.link": {"fg": colors["markup.link"]},
+                    "markup.link.label": {"fg": colors["markup.link"], "underline": True},
+                    "markup.link.url": {"fg": colors["markup.link.destination"], "underline": "none"},
+                    "markup.strong": {"fg": colors["markup.strong"], "bold": True},
+                    "markup.italic": {"italic": True},
+                    "markup.raw": {"fg": colors["markup.code"]},
+                    "markup.list": {"fg": colors["markup.list"]},
+                    "markup.quote": {"fg": colors["markup.quote"]},
+                }.items():
+                    self.assertEqual(lumis[scope], style)
                 for name in ("Dotfiles.tmTheme", "sage-midnight.tmTheme"):
                     palette = expected if name == "sage-midnight.tmTheme" else colors
                     scopes = {item.get("scope"): item["settings"] for item in

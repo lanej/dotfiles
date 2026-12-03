@@ -107,7 +107,7 @@ def audit_capture(surface, rows, theme, policy, *, neovim_syntax="vim"):
             if any(ch == "\ufffd" or (unicodedata.category(ch) == "Co" and ch not in DECORATIVE_JOINS and ch not in GLYPH_PATHS) for ch in data):
                 glyphs.append({"row": y+1, "column": x+1, "glyph": data})
             # These transitions and Neovim's empty-line tildes convey no state.
-            if data in DECORATIVE_JOINS or ((surface == "neovim-frame" or surface.startswith("neovim-code-")) and lines[y].strip() == "~"):
+            if data in DECORATIVE_JOINS or ((surface in ("neovim-frame", "neovim-markview") or surface.startswith("neovim-code-")) and lines[y].strip() == "~"):
                 counts["decorative"] += 1
                 continue
             kind = "indicator" if all(0x2500 <= ord(ch) <= 0x259f or 0x2800 <= ord(ch) <= 0x28ff or ch == "⋮" for ch in data) else "text"

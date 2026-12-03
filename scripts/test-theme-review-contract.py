@@ -159,8 +159,8 @@ class NativeReviewContractTests(unittest.TestCase):
         content = (review.ROOT / fixture).read_text()
         anchors = set(POLICY["surfaces"]["glow"]["anchors"])
         self.assertTrue(anchors)
-        for app in ("neovim", "bat"):
-            source = set(POLICY["surfaces"][f"{app}-code-markdown"]["anchors"])
+        for surface in ("neovim-code-markdown", "bat-code-markdown", "lumis-code-markdown", "neovim-markview"):
+            source = set(POLICY["surfaces"][surface]["anchors"])
             self.assertEqual(source - {Path(fixture).name}, anchors)
         for anchor in anchors:
             self.assertIn(anchor, content)

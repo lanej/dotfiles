@@ -21,9 +21,12 @@ property = "syntax.member"
 module = "syntax.type"
 label = "syntax.section"
 attribute = "syntax.special"
-"markup.heading" = "markup.heading"
+"markup.heading" = { fg = "@markup.heading", bold = true }
 "markup.link" = "markup.link"
-"markup.strong" = "markup.strong"
+"markup.link.label" = { fg = "@markup.link", underline = true }
+"markup.link.url" = { fg = "@markup.link.destination", underline = "none" }
+"markup.strong" = { fg = "@markup.strong", bold = true }
+"markup.italic" = { italic = true }
 "markup.raw" = "markup.code"
 "markup.list" = "markup.list"
 "markup.quote" = "markup.quote"

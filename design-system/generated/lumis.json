@@ -78,13 +78,26 @@
       "fg": "#E8C88B"
     },
     "markup.heading": {
-      "fg": "#ACC8B7"
+      "fg": "#ACC8B7",
+      "bold": true
     },
     "markup.link": {
       "fg": "#95B5D3"
     },
+    "markup.link.label": {
+      "fg": "#95B5D3",
+      "underline": true
+    },
+    "markup.link.url": {
+      "fg": "#A3B1A7",
+      "underline": "none"
+    },
     "markup.strong": {
-      "fg": "#D89DAE"
+      "fg": "#D89DAE",
+      "bold": true
+    },
+    "markup.italic": {
+      "italic": true
     },
     "markup.raw": {
       "fg": "#B7CB91"

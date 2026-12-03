@@ -6,6 +6,8 @@ on:
       - 'design-system/**'
       - 'scripts/theme.py'
       - 'scripts/theme-ci-tools.py'
+      - 'scripts/theme-nvim-tools.py'
+      - 'scripts/theme-markview-review.lua'
       - 'bootstrap.sh'
       - 'bootstrap/tools.toml'
       - 'scripts/theme_review.py'
@@ -16,6 +18,10 @@ on:
       - 'nvim/colors/dotfiles.lua'
       - 'nvim/after/syntax/lua.vim'
       - 'nvim/lua/dotfiles-theme.lua'
+      - 'nvim/lua/markdown-fenced-languages.lua'
+      - 'nvim/lua/markview-config.lua'
+      - 'nvim/queries/**'
+      - 'nvim/after/queries/**'
       - 'nvim/lua/gitsignsconfig.lua'
       - 'nvim/lua/git-branch-signs.lua'
       - 'nvim/init.lua'
@@ -61,15 +67,18 @@ jobs:
       - name: Install pinned fixture tools and locked Neovim plugins
         id: fixture_tools
         run: python3 scripts/theme-ci-tools.py "$RUNNER_TEMP/theme-tools"
+      - name: Install locked Tree-sitter grammars and Markview
+        id: markdown_tools
+        run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/theme-nvim-tools.py "$RUNNER_TEMP/theme-nvim-tools"
       - name: Validate compiler and configuration wiring
         run: make theme-check test-theme
-      - name: Install pinned Lumis and prefetch its Lua parser
+      - name: Install pinned Lumis and prefetch Markdown and Lua parsers
         shell: bash
         run: |
           source ./bootstrap.sh
           lumis_version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["lumis"]["version"])')
           install_lumis_from_release "$lumis_version" "$RUNNER_TEMP/theme-tools/bin"
-          "$RUNNER_TEMP/theme-tools/bin/lumis" --data-dir "$RUNNER_TEMP/lumis" languages download lua
+          "$RUNNER_TEMP/theme-tools/bin/lumis" --data-dir "$RUNNER_TEMP/lumis" languages download markdown markdown_inline lua
       - name: Exercise native fixtures
         shell: bash
         run: |
@@ -78,24 +87,29 @@ jobs:
           nord="$RUNNER_TEMP/theme-nord-baselines"
           python3 scripts/theme.py --theme nord --output-dir "$nord"
           for theme in "$PWD/design-system/generated" "$nord"; do
-            DOTFILES_THEME_DIR="$theme" python3 scripts/test-theme-lumis.py
+            DOTFILES_THEME_DIR="$theme" uv run --script scripts/test-theme-lumis.py
             DOTFILES_THEME_DIR="$theme" uv run --script scripts/test-theme-native.py --plugins-dir "$RUNNER_TEMP/theme-tools/plugins" --surface neovim --surface neovim-frame --surface tmux --surface cli --surface fzf --surface bat --surface delta --surface glow --surface bottom
           done
           uv run --script scripts/test-theme-presentation.py --plugins-dir "$RUNNER_TEMP/theme-tools/plugins"
       - name: Capture both presets for native visual review
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && runner.os == 'Linux' && steps.fixture_tools.outcome == 'success' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && runner.os == 'Linux' && steps.fixture_tools.outcome == 'success' && steps.markdown_tools.outcome == 'success' }}
         shell: bash
         run: |
           export PATH="$RUNNER_TEMP/theme-tools/bin:$PATH"
+          export LUMIS_DATA_DIR="$RUNNER_TEMP/lumis"
           failed=0
           for definition in design-system/themes/*.toml; do
             preset=$(basename "$definition" .toml)
             output="$RUNNER_TEMP/theme-$preset"
             review="$RUNNER_TEMP/theme-review/$preset"
             python3 scripts/theme.py --theme "$preset" --output-dir "$output"
-            DOTFILES_THEME_DIR="$output" uv run --script scripts/test-theme-native.py --review-dir "$review" --plugins-dir "$RUNNER_TEMP/theme-tools/plugins" --profile theme || failed=1
-            python3 scripts/theme_review_contract.py --verify-dir "$review" --profile theme --commit "$(git rev-parse HEAD)" --preset "$preset" --colors "$output/colors.json" --summary "$GITHUB_STEP_SUMMARY" || failed=1
+            DOTFILES_THEME_DIR="$output" uv run --script scripts/test-theme-native.py --review-dir "$review" --plugins-dir "$RUNNER_TEMP/theme-tools/plugins" --treesitter-site "$RUNNER_TEMP/theme-nvim-tools/site" --markview-plugin "$RUNNER_TEMP/theme-nvim-tools/plugins/markview.nvim" --profile theme || failed=1
+            python3 scripts/theme_review_contract.py --verify-dir "$review" --profile theme --require-treesitter --commit "$(git rev-parse HEAD)" --preset "$preset" --colors "$output/colors.json" --summary "$GITHUB_STEP_SUMMARY" || failed=1
+            vim_review="$RUNNER_TEMP/theme-review/$preset-vim-markdown"
+            DOTFILES_THEME_DIR="$output" uv run --script scripts/test-theme-native.py --review-dir "$vim_review" --surface neovim-code-markdown || failed=1
+            python3 scripts/theme_review_contract.py --verify-dir "$vim_review" --commit "$(git rev-parse HEAD)" --preset "$preset" --colors "$output/colors.json" --summary "$GITHUB_STEP_SUMMARY" || failed=1
           done
+          cp "$RUNNER_TEMP/theme-nvim-tools/site/theme-parser-lock.json" "$RUNNER_TEMP/theme-review/"
           exit "$failed"
       - name: Upload unapproved native visual review
         if: ${{ !cancelled() && github.event_name == 'pull_request' && runner.os == 'Linux' && steps.fixture_tools.outcome == 'success' }}

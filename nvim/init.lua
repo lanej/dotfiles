@@ -1706,7 +1706,9 @@ require("lazy").setup({
 			"nvim-treesitter/nvim-treesitter",
 			"nvim-tree/nvim-web-devicons",
 		},
-		opts = require("markview-config"),
+		opts = function()
+			return require("markview-config")
+		end,
 	},
 	{
 		"stevearc/conform.nvim",

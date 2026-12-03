@@ -24,7 +24,7 @@ max_base_contrast = 4
 max_base_contrast = 2
 
 [profiles]
-theme = ["neovim","neovim-frame","tmux","cli","fzf","bat","delta","glow","bottom","neovim-code-rust","bat-code-rust","neovim-code-go","bat-code-go","neovim-code-typescript","bat-code-typescript","neovim-code-python","bat-code-python","neovim-code-ruby","bat-code-ruby","neovim-code-lua","bat-code-lua","neovim-code-bash","bat-code-bash","neovim-code-json","bat-code-json","neovim-code-toml","bat-code-toml","neovim-code-markdown","bat-code-markdown","atuin"]
+theme = ["neovim","neovim-frame","tmux","cli","fzf","bat","delta","glow","bottom","neovim-code-rust","bat-code-rust","neovim-code-go","bat-code-go","neovim-code-typescript","bat-code-typescript","neovim-code-python","bat-code-python","neovim-code-ruby","bat-code-ruby","neovim-code-lua","bat-code-lua","neovim-code-bash","bat-code-bash","neovim-code-json","bat-code-json","neovim-code-toml","bat-code-toml","neovim-code-markdown","bat-code-markdown","lumis-code-markdown","neovim-markview","atuin"]
 zellij = ["zellij"]
 
 [surfaces]
@@ -329,4 +329,42 @@ primitives = [
   { kind = "text-style", name = "link-destination", anchor = "https://example.com/docs", fg = "markup.link.destination", underline = false },
   { kind = "syntax-roles", name = "list-marker", anchor = "- Verify the release inputs.", tokens = { "-" = "markup.list" } },
   { kind = "syntax-roles", name = "fenced-lua", anchor = "local retries = 3", tokens = { local = "syntax.keyword", retries = "syntax.variable", "3" = "syntax.number" }, distinct = true },
+]
+
+[surfaces.lumis-code-markdown]
+anchors = ["Service architecture","Separate policy from mechanism.","Decision","Keep the runtime independent.","runbook","Release checklist","Verify the release inputs.","retry_budget","Retain","context","Evidence","Current","Implementation details may change.","local retries = 3","return retries"]
+forbidden = ["Error:", "failed to load parser"]
+primitives = [
+  { kind = "syntax-roles", name = "markdown-heading", anchor = "Service architecture", tokens = { "Service architecture" = "markup.heading" } },
+  { kind = "syntax-roles", name = "markdown-strong", anchor = "Decision", tokens = { Decision = "markup.strong" } },
+  { kind = "syntax-roles", name = "markdown-reference", anchor = "runbook", tokens = { runbook = "markup.link" } },
+  { kind = "syntax-roles", name = "markdown-inline-code", anchor = "retry_budget", tokens = { retry_budget = "markup.code" } },
+  { kind = "text-style", name = "h1", anchor = "Service architecture", fg = "markup.heading", bg = "surface", bold = true },
+  { kind = "text-style", name = "strong-weight", anchor = "Decision", fg = "markup.strong", bold = true },
+  { kind = "text-style", name = "reference-underline", anchor = "runbook", fg = "markup.link", underline = true },
+  { kind = "text-style", name = "italic-weight", anchor = "context", italic = true },
+  { kind = "text-style", name = "link-destination", anchor = "https://example.com/docs", fg = "markup.link.destination", underline = false },
+  { kind = "syntax-roles", name = "list-marker", anchor = "- Verify the release inputs.", tokens = { "-" = "markup.list" } },
+  { kind = "syntax-roles", name = "fenced-lua", anchor = "local retries = 3", tokens = { local = "syntax.keyword", retries = "syntax.variable", "3" = "syntax.number" }, distinct = true },
+]
+
+[surfaces.neovim-markview]
+anchors = ["review.md","Service architecture","Separate policy from mechanism.","Decision","Keep the runtime independent.","runbook","Release checklist","Verify the release inputs.","retry_budget","Retain","context","Evidence","Current","Implementation details may change.","local retries = 3","return retries"]
+forbidden = ["E1568:", "Error detected while processing", "Press ENTER or type command"]
+primitives = [
+  { kind = "syntax-roles", name = "markdown-heading", anchor = "Service architecture", tokens = { "Service architecture" = "markup.heading" } },
+  { kind = "syntax-roles", name = "markdown-strong", anchor = "Decision", tokens = { Decision = "markup.strong" } },
+  { kind = "syntax-roles", name = "markdown-reference", anchor = "runbook", tokens = { runbook = "markup.link" } },
+  { kind = "syntax-roles", name = "markdown-inline-code", anchor = "retry_budget", tokens = { retry_budget = "markup.code" } },
+  { kind = "text-style", name = "h1", anchor = "Service architecture", fg = "markup.heading", bg = "surface", bold = true },
+  { kind = "text-style", name = "strong-weight", anchor = "Decision", fg = "markup.strong", bold = true },
+  { kind = "text-style", name = "reference-underline", anchor = "runbook", fg = "markup.link", underline = true },
+  { kind = "text-style", name = "italic-weight", anchor = "context", italic = true },
+  { kind = "syntax-roles", name = "list-marker", anchor = "● Verify the release inputs.", tokens = { "●" = "markup.list" } },
+  { kind = "syntax-roles", name = "fenced-lua", anchor = "local retries = 3", tokens = { local = "syntax.keyword", retries = "syntax.variable", "3" = "syntax.number" }, distinct = true },
+  { kind = "text-style", name = "task-prose", anchor = "Configure", fg = "text" },
+  { kind = "text-style", name = "unchecked-prose", anchor = "Retain", fg = "text" },
+  { kind = "text-style", name = "italic-prose", anchor = "context", fg = "text", italic = true },
+  { kind = "text-style", name = "quoted-prose", anchor = "Implementation details may change.", fg = "markup.quote" },
+  { kind = "text-style", name = "fence-surface", anchor = "local retries = 3", bg = "surface.raised" },
 ]
