@@ -102,6 +102,7 @@ prompt = "@accent"
 "markup.code" = "@syntax.string"
 "markup.list" = "@syntax.special"
 "markup.quote" = "@text.muted"
+"markup.link.destination" = "@text.subtle"
 
 [presentation]
 "symbol.workspace.empty" = { type = "string", value = "○", ascii = "o" }

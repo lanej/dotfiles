@@ -126,6 +126,7 @@ return {
 ["markup.heading"] = "#ACC8B7",
 ["markup.code"] = "#B7CB91",
 ["markup.list"] = "#E8C88B",
+["markup.link.destination"] = "#909F95",
 },
 ["ansi"] = {"#17231E", "#F18C96", "#A6CD82", "#E8C88B", "#95B5D3", "#C4B2D9", "#8CC5CC", "#D7DFD9", "#9CAB9F", "#F18C96", "#A6CD82", "#E8C88B", "#95B5D3", "#C4B2D9", "#8FB9A8", "#EEF1EE"},
 ["symbols"] = {

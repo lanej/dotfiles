@@ -125,7 +125,8 @@
     "file.project": "#E8C88B",
     "markup.heading": "#ACC8B7",
     "markup.code": "#B7CB91",
-    "markup.list": "#E8C88B"
+    "markup.list": "#E8C88B",
+    "markup.link.destination": "#909F95"
   },
   "components": {
     "text": {

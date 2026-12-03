@@ -675,7 +675,7 @@ return {
 ["underline"] = true,
 },
 ["@markup.link.url"] = {
-["link"] = "@markup.link",
+["fg"] = "#909F95",
 },
 ["@markup.list"] = {
 ["fg"] = "#E8C88B",
@@ -724,7 +724,7 @@ return {
 ["link"] = "@markup.link",
 },
 ["@markup.link.url.markdown_inline"] = {
-["link"] = "@markup.link",
+["link"] = "@markup.link.url",
 },
 ["@markup.raw.markdown_inline"] = {
 ["link"] = "@markup.raw",
@@ -772,6 +772,9 @@ return {
 },
 ["markdownUrl"] = {
 ["link"] = "@markup.link.url",
+},
+["markdownAutomaticLink"] = {
+["link"] = "@markup.link",
 },
 ["markdownListMarker"] = {
 ["link"] = "@markup.list",
@@ -1361,6 +1364,7 @@ return {
 ["markup.heading"] = "#ACC8B7",
 ["markup.code"] = "#B7CB91",
 ["markup.list"] = "#E8C88B",
+["markup.link.destination"] = "#909F95",
 },
 ["tokens"] = {
 ["symbol.workspace.empty"] = "○",

@@ -670,7 +670,7 @@ fg = "@markup.link"
 underline = true
 
 ["@markup.link.url"]
-link = "@markup.link"
+fg = "@markup.link.destination"
 
 ["@markup.list"]
 fg = "@markup.list"
@@ -720,7 +720,7 @@ link = "@markup.strong"
 link = "@markup.link"
 
 ["@markup.link.url.markdown_inline"]
-link = "@markup.link"
+link = "@markup.link.url"
 
 ["@markup.raw.markdown_inline"]
 link = "@markup.raw"
@@ -768,6 +768,9 @@ link = "@markup.link"
 
 ["markdownUrl"]
 link = "@markup.link.url"
+
+["markdownAutomaticLink"]
+link = "@markup.link"
 
 ["markdownListMarker"]
 link = "@markup.list"
