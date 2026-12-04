@@ -58,6 +58,15 @@
       </dict>
       <dict>
         <key>scope</key>
+        <string>meta.object-literal.key.ts - punctuation - meta.array.literal.ts, meta.object-literal.key.ts string.quoted - punctuation - meta.array.literal.ts</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#8FB9A8</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
         <string>meta.tag.key.toml string.quoted</string>
         <key>settings</key>
         <dict>

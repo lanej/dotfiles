@@ -84,14 +84,20 @@ make theme-audit
 ```
 
 Its default review directory is `.theme-syntax-review`. Override the directory
-and the installed Tree-sitter runtime when needed. Supply a Studio checkout to
-capture its two native component surfaces:
+and the installed Tree-sitter runtime when needed. Build the Codex component and
+Charmed workbench once, and supply their paths with the Studio checkout:
 
 ```sh
+cargo build --locked --manifest-path tools/codex-syntax-capture/Cargo.toml
+go -C /path/to/charmed build -mod=readonly -buildvcs=true -o /tmp/charmed-workbench ./cmd/workbench
+
 make theme-audit \
   THEME_REVIEW_DIR=/tmp/sage-syntax-review \
   THEME_TREESITTER_SITE=/path/to/site \
-  THEME_STUDIO_ROOT=/path/to/studio
+  THEME_STUDIO_ROOT=/path/to/studio \
+  THEME_CODEX_CAPTURE_BIN="$PWD/tools/codex-syntax-capture/target/debug/codex-syntax-capture" \
+  THEME_CHARMED_BIN=/tmp/charmed-workbench \
+  THEME_CHARMED_ROOT=/path/to/charmed
 ```
 
 The native runner is also available directly:
@@ -101,7 +107,9 @@ uv run --script scripts/test-theme-native.py \
   --profile syntax \
   --review-dir /tmp/sage-syntax-review \
   --treesitter-site /path/to/site \
-  --studio-root /path/to/studio
+  --studio-root /path/to/studio \
+  --codex-capture-bin "$PWD/tools/codex-syntax-capture/target/debug/codex-syntax-capture" \
+  --charmed-bin /tmp/charmed-workbench --charmed-root /path/to/charmed
 ```
 
 `syntax` is the canonical profile name; `data` remains an alias for existing
@@ -122,6 +130,30 @@ runtime available; the runner passes `design-system/generated/pi.json` explicitl
 Each capture retains the exact source/theme hashes, Studio revision and working
 tree state, and Highlight.js/Pi versions alongside the native ANSI, grid, and SVG.
 
+Codex evidence comes from its production `highlight_code_to_lines` component,
+used by the TUI's Markdown code blocks. The [capture package](../../tools/codex-syntax-capture/)
+compiles unchanged, checksum-pinned source from the Codex release in
+`bootstrap/tools.toml`, with that release's highlighting dependencies. Its native
+custom-theme loader reads the generated `sage-midnight.tmTheme`; the adapter
+serializes the resulting Ratatui spans into ANSI. The evidence identifies this
+as a native component capture, rather than a full Codex terminal session.
+Unrelated model-theme and terminal-adaptive fallback paths fail closed.
+The runner verifies source hashes, release and dependency versions, source and
+theme bytes, and the native component identity. Updating the installation pin
+requires updating the captured production source before this gate can pass.
+
+Charmed evidence covers `charmed` for `text.Syntax` and `charmed-codeblock` for
+`text.CodeBlock`. Both use the production bundled Sage theme; the audit does not
+inject expected colors into Charmed. Code blocks use `surface.raised`, while
+source text inherits the terminal's `surface`. JSON source text uses Charmed's
+own scanner and is identified as `charmed-json`; the other paths identify Chroma
+and its native dependency version. Each capture records its compiled revision
+and working-tree state, the exact embedded Sage token source, and native ANSI
+rows. The shared audit requires a clean checkout and a clean, matching build:
+a dirty flag cannot establish which source edits an older executable contains.
+Commit Charmed changes and rebuild the workbench before auditing. A binary whose
+revision or theme bindings differ from the supplied checkout is also rejected.
+
 The CLI is strict by default: any nonpassing result exits with status 1. Add
 `--report-only` to write the completed audit without making its known semantic
 failures the command's exit status. Unexpected configuration errors still exit
@@ -136,15 +168,23 @@ uv run --script scripts/test-theme-native.py \
   --review-dir /tmp/sage-syntax-review \
   --treesitter-site /path/to/site \
   --studio-root /path/to/studio \
+  --codex-capture-bin "$PWD/tools/codex-syntax-capture/target/debug/codex-syntax-capture" \
+  --charmed-bin /tmp/charmed-workbench --charmed-root /path/to/charmed \
   --report-only \
   --require-capture studio-codeblock \
   --require-capture studio-tool-output \
+  --require-capture codex \
+  --require-capture charmed \
+  --require-capture charmed-codeblock \
   --require-no-fail neovim-treesitter \
   --require-no-fail neovim-legacy \
   --require-no-fail bat \
   --require-no-fail lumis \
   --require-no-fail studio-codeblock \
   --require-no-fail studio-tool-output \
+  --require-no-fail codex \
+  --require-no-fail charmed \
+  --require-no-fail charmed-codeblock \
   --require-pass neovim-treesitter:json \
   --require-pass neovim-treesitter:python
 ```
@@ -177,9 +217,10 @@ another application's native output conforms.
 Native style flags must be present and boolean. Missing style evidence remains
 unverified; it is never interpreted as observed normal typography.
 
-CI pins the Studio capture to an immutable commit and requires complete native
-evidence from Neovim Tree-sitter, legacy Vim, bat, Lumis, and both Studio surfaces.
-All six captured consumers reject failures across all five languages; only
+CI pins the Studio and Charmed captures to immutable commits and the Codex
+component to its installed release. It requires complete native evidence from
+Neovim Tree-sitter, legacy Vim, bat, Lumis, Codex, both Studio surfaces, and both
+Charmed surfaces. All nine consumers reject failures across all five languages; only
 explicit, observed native limitations are accepted. The Neovim Tree-sitter
 JSON and Python groups additionally require every case to pass. A green job means
 the audit completed and its selected gates passed; it does not mean the whole
@@ -238,6 +279,33 @@ remains `syntax.boolean.true`. The limitation does not apply to other versions
 or unexpected fallback output, which remain subject to the Lumis CI gate. Output
 that satisfies the canonical expectation passes even while the limitation is
 recorded. Reassess these records when upstream preserves the boolean subtypes.
+
+Codex **0.164.0** uses Syntect 5.3.0 and the two-face 0.5.1 grammar bundle. Its
+native component capture establishes ten cases where those scopes cannot
+express the required distinction. These records retain the canonical roles and
+accept only the exact release, observed fallback, background, and typography.
+
+| Cases | Languages | Native evidence | Fallback |
+| --- | --- | --- | --- |
+| `true` | JSON, TOML, YAML, Python | Each language's boolean or language-constant scope also covers false. | `syntax.boolean.false` |
+| `null` | JSON, Python | The null literal shares the boolean scope. | `syntax.boolean.false` |
+| `quoted-key` | YAML | The quoted string has no distinct key context. | `syntax.string` |
+| `user-type` | Python | The annotation name and a ternary condition operand have identical scope stacks. | `text` |
+| `return-exit` | TypeScript | `keyword.control.flow.ts` also covers `await` and `yield`. | `syntax.keyword` |
+| `throw-exit` | TypeScript | `keyword.control.trycatch.ts` also covers exception-handler structure. | `syntax.keyword` |
+
+TypeScript's property named `return` has a usable native object-key context and
+receives member styling. Its selector excludes punctuation and computed property
+expressions. Native controls also demonstrate why coloring generic Python
+annotation names as types would incorrectly color ternary conditions. A richer
+grammar is needed to distinguish those names without spreading the type role.
+
+Charmed's **Chroma 2.27.0** lexer likewise leaves the Python `Policy` annotation
+as a plain `Name` token. Its two surfaces record that one case independently,
+retaining the `text` fallback on each surface's own background. The adapter does
+not infer type identity from capitalization. Other observed data, escape, tag,
+reference, callable, and exit distinctions use native token context and remain
+required semantic behavior.
 
 The [coding stylesheet's native boundaries](coding.mdx#native-boundaries) identify
 other limitations that need assessment against individual cases. Legacy Vim can

@@ -4,10 +4,12 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 
 import theme_syntax_contract as contract
 
@@ -99,22 +101,128 @@ def studio_capture(studio_root, source, language, theme_path, surface, env, meta
     return payload
 
 
+def _fingerprint(path):
+    content = path.read_bytes()
+    return {"sha256": hashlib.sha256(content).hexdigest(), "bytes": len(content)}
+
+
+def _component_capture(command, source, language, surface, width, env, metadata_path, *, label, cwd=None):
+    completed = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True, timeout=60)
+    metadata_path.write_text(completed.stdout)
+    if completed.returncode:
+        raise CaptureUnavailable(f"{label} capture exited {completed.returncode}: {completed.stderr.strip()}")
+    try:
+        payload = json.loads(completed.stdout)
+        if not isinstance(payload, dict):
+            raise ValueError("expected an object")
+        for field, expected in {"schema": 1, "mode": "native-component", "surface": surface,
+                                "language": language, "width": width}.items():
+            if type(payload.get(field)) is not type(expected) or payload[field] != expected:
+                raise ValueError(f"unexpected {field}")
+        if payload.get("source") != _fingerprint(source):
+            raise ValueError("source bytes or digest differ from the requested fixture")
+        rows = payload.get("ansi_rows")
+        if not isinstance(rows, list) or not rows or any(not isinstance(row, str) or "\n" in row or "\r" in row for row in rows):
+            raise ValueError("expected nonempty ANSI rows without embedded newlines")
+    except (ValueError, KeyError, TypeError) as error:
+        raise CaptureUnavailable(f"Invalid {label} capture: {error}") from error
+    return payload
+
+
+def codex_capture(executable, root, source, language, theme_path, env, metadata_path, *, width=112):
+    """Capture the unchanged, pinned production Codex highlighting component."""
+    if executable is None or not executable.is_file():
+        raise CaptureUnavailable("Codex component capture is missing; supply --codex-capture-bin")
+    package = root / "tools/codex-syntax-capture"
+    pin = json.loads((package / "upstream.json").read_text())
+    installed = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["codex"]["version"]
+    if pin["native"]["codex"] != installed:
+        raise CaptureUnavailable("Codex component release differs from the installation pin; update its pinned sources")
+    source_hashes = {}
+    for item in pin["files"]:
+        if _fingerprint(package / item["path"])["sha256"] != item["sha256"]:
+            raise CaptureUnavailable(f"Codex production source differs from its pin: {item['path']}")
+        source_hashes[item["upstream_path"]] = item["sha256"]
+    payload = _component_capture(
+        [str(executable), "--source", str(source), "--language", language, "--theme", str(theme_path),
+         "--width", str(width)], source, language, "codeblock", width, env, metadata_path, label="Codex")
+    try:
+        if payload.get("component") != "codex-tui":
+            raise ValueError("expected the production codex-tui component")
+        if payload.get("native") != pin["native"]:
+            raise ValueError("native renderer or dependency versions differ from the pinned release")
+        if payload.get("upstream") != {"repository": pin["repository"], "revision": pin["revision"],
+                                       "source_sha256": source_hashes}:
+            raise ValueError("production source revision or digests differ from the pinned release")
+        theme = payload.get("theme", {})
+        if (not isinstance(theme, dict) or theme.get("sha256") != _fingerprint(theme_path)["sha256"]
+                or theme.get("name") != plistlib.loads(theme_path.read_bytes())["name"]):
+            raise ValueError("theme name or digest differ from the requested theme")
+    except (ValueError, KeyError, TypeError) as error:
+        raise CaptureUnavailable(f"Invalid Codex capture: {error}") from error
+    return payload
+
+
+def charmed_capture(executable, charmed_root, source, language, surface, env, metadata_path, *, width=112):
+    """Observe Charmed's bundled theme through each real production surface."""
+    if executable is None or not executable.is_file() or charmed_root is None:
+        raise CaptureUnavailable("Charmed component capture is missing; supply --charmed-bin and --charmed-root")
+    payload = _component_capture(
+        [str(executable), "syntax-capture", "--source", str(source), "--language", language,
+         "--surface", surface, "--width", str(width)], source, language, surface, width, env,
+        metadata_path, label="Charmed", cwd=charmed_root)
+    try:
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=charmed_root, text=True).strip()
+        dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=charmed_root, text=True).strip())
+        # A dirty flag cannot identify which source edits a compiled binary contains.
+        if dirty:
+            raise ValueError("Charmed checkout has uncommitted changes; commit and rebuild it before auditing")
+        if payload.get("charmed") != {"revision": revision, "dirty": dirty}:
+            raise ValueError("binary revision or working tree state differs from the Charmed checkout; rebuild it")
+        bindings = charmed_root / "theme/sage_tokens_generated.go"
+        source_url = next((line.removeprefix("// Source: ") for line in bindings.read_text().splitlines()
+                           if line.startswith("// Source: ")), None)
+        expected_theme = {**_fingerprint(bindings), "name": "sage", "source": source_url}
+        if not source_url or payload.get("theme") != expected_theme:
+            raise ValueError("binary's bundled Sage token source differs from the Charmed checkout; rebuild it")
+        native = payload.get("native", {})
+        if (not isinstance(native, dict) or not isinstance(native.get("chroma"), str)
+                or not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?", native["chroma"])):
+            raise ValueError("missing native Chroma dependency version")
+        scanner = language == "json" and surface == "syntax"
+        engine = "charmed-json" if scanner else "chroma"
+        version = revision if scanner else native["chroma"]
+        if native.get("engine") != engine or native.get("lexer") != engine or native.get("version") != version:
+            raise ValueError("native engine, lexer, or version does not identify the requested production path")
+    except (ValueError, KeyError, TypeError) as error:
+        raise CaptureUnavailable(f"Invalid Charmed capture: {error}") from error
+    return payload
+
+
 def run_audit(args, theme, *, root, generated, capture, environment, render, decode):
     definition = root / "design-system/syntax-cases.toml"
     policy = contract.load_contract(definition, root=root)
     engines = {"neovim": {"treesitter", "vim"}, "bat": {"syntect"}, "lumis": {"treesitter"},
-               "studio": {"highlight.js"}}
+               "studio": {"highlight.js"}, "codex": {"syntect"}, "charmed": {"charmed"}}
     for consumer, spec in policy["consumers"].items():
         if spec["app"] in engines and spec["engine"] not in engines[spec["app"]]:
             raise ValueError(f"{consumer}: unknown native engine {spec['engine']}")
         if spec["app"] == "studio" and spec.get("surface") not in {"codeblock", "tool-output"}:
             raise ValueError(f"{consumer}: unknown Studio surface {spec.get('surface')}")
+        if spec["app"] == "charmed" and spec.get("surface") not in {"syntax", "codeblock"}:
+            raise ValueError(f"{consumer}: unknown Charmed surface {spec.get('surface')}")
     if theme["theme"] not in policy["presets"]:
         raise ValueError(f"Syntax audit does not declare expectations for preset {theme['theme']}")
     destination = args.review_dir.resolve()
     destination.mkdir(parents=True, exist_ok=True)
     site = args.treesitter_site.resolve() if args.treesitter_site else None
     studio_root = args.studio_root.resolve() if args.studio_root else None
+    codex_bin = getattr(args, "codex_capture_bin", None)
+    codex_bin = codex_bin.resolve() if codex_bin else None
+    charmed_bin = getattr(args, "charmed_bin", None)
+    charmed_bin = charmed_bin.resolve() if charmed_bin else None
+    charmed_root = getattr(args, "charmed_root", None)
+    charmed_root = charmed_root.resolve() if charmed_root else None
     lumis_data = Path(os.environ.get("LUMIS_DATA_DIR") or
                       str(Path(os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local/share")) / "lumis")).expanduser().resolve()
     captures, versions = {}, {}
@@ -131,7 +239,7 @@ def run_audit(args, theme, *, root, generated, capture, environment, render, dec
             if not unavailable:
                 if app not in engines:
                     unavailable = "Native capture is not wired in this repository"
-                elif app != "studio":
+                elif app not in {"studio", "codex", "charmed"}:
                     try:
                         if app not in versions:
                             versions[app] = runtime_version(app)
@@ -161,13 +269,20 @@ def run_audit(args, theme, *, root, generated, capture, environment, render, dec
                             raise CaptureUnavailable(f"Neovim {language} base highlight query is missing from --treesitter-site")
                     if app == "lumis":
                         require_lumis_parser(lumis_data, language)
-                    if app == "studio":
-                        payload = studio_capture(studio_root, root / fixture["file"], language,
-                                                 generated / "pi.json", spec["surface"], env, metadata_path)
+                    if app in {"studio", "codex", "charmed"}:
+                        if app == "studio":
+                            payload = studio_capture(studio_root, root / fixture["file"], language,
+                                                     generated / "pi.json", spec["surface"], env, metadata_path)
+                        elif app == "codex":
+                            payload = codex_capture(codex_bin, root, root / fixture["file"], language,
+                                                    generated / "sage-midnight.tmTheme", env, metadata_path)
+                        else:
+                            payload = charmed_capture(charmed_bin, charmed_root, root / fixture["file"], language,
+                                                      spec["surface"], env, metadata_path)
                         ansi = "\n".join(payload["ansi_rows"])
                         raw.write_text(ansi)
                         rows = decode(ansi, columns=payload["width"], lines=len(payload["ansi_rows"]), review=True)
-                        observation["version"] = payload["native"]["version"]
+                        observation["version"] = payload["native"]["codex"] if app == "codex" else payload["native"]["version"]
                         versions[app] = payload["native"]
                     else:
                         rows = capture(f"{app}-code-{language}", work, env, args.plugins_dir,
