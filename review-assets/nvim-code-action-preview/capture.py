@@ -21,6 +21,7 @@ import pynvim
 ASSETS = Path(__file__).resolve().parent
 ROOT = ASSETS.parents[1]
 BASELINE = "550938c117cdd7db8b0e2fcd543bac2e7bd666b6"
+RACE_BASELINE = "8489f5a5c9fab45a53454711bec586b3e792dbe0"
 DIRECTIVE = "---@diagnostic disable: duplicate-set-field"
 
 
@@ -182,6 +183,24 @@ def sensitivity(env, output):
         assert "Preview lost the source language" in transcript, "Baseline failed before the source-language assertion: " + transcript
     finally:
         config.write_bytes(current)
+
+    preview = ROOT / "nvim/lua/code-action-preview.lua"
+    current_preview = preview.read_bytes()
+    try:
+        preview.write_bytes((ASSETS / "code-action-preview-before-race.lua").read_bytes())
+        result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=45)
+        transcript = result.stdout + result.stderr
+        (output / "sensitivity-pending-selection-before.txt").write_text(
+            f"baseline={RACE_BASELINE}\nreturncode={result.returncode}\n" + transcript
+        )
+        assert result.returncode != 0, "Regression detector accepted stale paging during a pending selection"
+        assert "Tab during a pending selection replaced the current action preview" in transcript, (
+            "Prior source preview failed before the pending-selection assertion: " + transcript
+        )
+        print(f"Pending-selection baseline {RACE_BASELINE}: expected regression failure", flush=True)
+    finally:
+        preview.write_bytes(current_preview)
+
     result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=45)
     (output / "sensitivity-after.txt").write_text(f"returncode={result.returncode}\n" + result.stdout + result.stderr)
     print(f"Current acceptance returncode={result.returncode}", flush=True)
@@ -191,6 +210,7 @@ def sensitivity(env, output):
         + result.stdout + result.stderr
     )
     print("Regression sensitivity: patch-only config fails source-language check; native source config passes", flush=True)
+    print("Regression sensitivity: stale paging fails pending-selection check; guarded source preview passes", flush=True)
 
 
 def main():

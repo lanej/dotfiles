@@ -378,10 +378,34 @@ local function workflow()
 	end, "Resolved source edit was not applied correctly")
 
 	assert(vim.fn.bufnr(other) == -1, "Second-file fixture was already opened")
-	open(160, 45, vim.lsp.buf.code_action, "both source files", 'local label = "café" .. "batch"')
+	open(160, 45, vim.lsp.buf.code_action, "Update label", 'local label = "café" .. "new"')
+	-- Hold native parsing while real fzf input selects another action and pages it.
+	local previewer = window()._previewer
+	local delay, change_page = previewer.delay, previewer.change_page
+	local paged_while_pending
+	previewer.delay = 1000
+	previewer.change_page = function(self, delta, entry_str)
+		paged_while_pending = self.last_entry ~= self.selected_entry
+		return change_page(self, delta, entry_str)
+	end
+	send("\21both source files")
+	wait(function()
+		return previewer.last_entry
+			and previewer.last_entry:find("Update both source files", 1, true)
+			and previewer.last_entry ~= previewer.selected_entry
+	end, "Action selection did not reach the delayed native preview")
+	send("\t")
+	wait(function()
+		return paged_while_pending ~= nil
+	end, "Tab did not reach the native preview action")
+	previewer.delay, previewer.change_page = delay, change_page
+	assert(paged_while_pending, "Tab did not arrive during the pending action selection")
 	local first_page = vim.deepcopy(original)
 	first_page[2] = 'local label = "café" .. "batch"'
-	assert(vim.deep_equal(vim.api.nvim_buf_get_lines(preview_buffer(), 0, -1, false), first_page))
+	wait(function()
+		local first = preview_buffer()
+		return first and vim.deep_equal(vim.api.nvim_buf_get_lines(first, 0, -1, false), first_page)
+	end, "Tab during a pending selection replaced the current action preview")
 	send("\27n")
 	wait(function()
 		local second = preview_buffer()
