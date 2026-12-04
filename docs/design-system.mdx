@@ -116,6 +116,8 @@ For an isolated theme experiment, run `python3 scripts/theme.py --theme nord --o
 
 The compiler emits [terminal UI data](../design-system/generated/terminal-ui.json) for standalone Studio and Publisher snapshots, alongside native shell, Lua, Rust and Polybar outputs. Sage consumers select the declared Octicon where a semantic state has one. The generated ASCII representation uses the catalog fallback. Each app owns its state transitions and labels. An approval mark, passing checks and a confirmed merge describe different events.
 
+The [Mermaid adapter](../design-system/adapters/mermaid.toml) emits a named [Sage Midnight diagram configuration](../design-system/generated/sage-midnight.mermaid.json), independent of the selected terminal preset. It maps shared roles to flat flowchart and sequence surfaces, labels, boundaries, arrows and notes. Neovim's Snacks converter reads the generated file with a transparent canvas; Studio bundles a pinned copy and takes its opaque canvas color from `themeVariables.background`. Renderers own browser discovery, security, resource limits and cache identity. `mmdc -c design-system/generated/sage-midnight.mermaid.json` selects the configuration for other CLI callers; choose the canvas explicitly with `-b`. Restart Neovim after regeneration so its theme-dependent image cache namespace changes. Other Mermaid families inherit the base theme and have not received individual native review.
+
 ## Presets
 
 [Sage](design-system/sage.mdx) is the default terminal preset. [Nord](design-system/nord.mdx) remains available through `theme = "nord"` in the preset selection. Both presets use the same token contract and native adapters and have their own regression baselines.

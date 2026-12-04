@@ -3,7 +3,7 @@ name: Zellij workflow
 on:
   workflow_dispatch:
   pull_request:
-    paths:
+    paths: &zellij-paths
       - 'zellij/**'
       - 'design-system/generated/zellij-symbols.rs'
       - 'design-system/generated/zellij-states.rs'
@@ -28,7 +28,6 @@ on:
       - 'bin/sync-codex-tmux-hooks'
       - 'codex/tmux-hooks.json'
       - 'codex/zellij-title.json'
-      - 'treehouse/config.toml'
       - 'scripts/test-zellij*.py'
       - 'scripts/build-zellij-helpers.sh'
       - 'scripts/zellij_ipc_fixture.py'
@@ -40,7 +39,6 @@ on:
       - 'scripts/install-zellij'
       - 'scripts/build-zellij-activation.py'
       - 'scripts/zellij-artifacts.py'
-      - 'scripts/install-treehouse'
       - 'scripts/install-zellij-navigation.py'
       - 'scripts/install-zellij-command-prompt.py'
       - 'nvim/lua/pane-navigation.lua'
@@ -55,177 +53,208 @@ on:
       - 'nvim/lua/zellij-clipboard.lua'
       - 'nvim/lua/zellij-scrollback.lua'
       - '.github/workflows/zellij.yml'
+      - '.github/actions/setup-zellij-runtime/**'
   push:
     branches:
       - master
-    paths:
-      - 'zellij/**'
-      - 'design-system/generated/zellij-symbols.rs'
-      - 'design-system/generated/zellij-states.rs'
-      - 'design-system/generated/zellij-fullscreen.patch'
-      - 'design-system/generated/terminal-ui.json'
-      - 'design-system/generated/zellij.kdl'
-      - 'design-system/generated/fzf.txt'
-      - 'design-system/generated/colors.json'
-      - 'scripts/test-theme-native.py'
-      - 'bin/zellij-*'
-      - '!bin/zellij-attach'
-      - '!bin/zellij-agent'
-      - 'bin/codex-zellij-title-hook'
-      - 'bin/claude-zellij-title-hook'
-      - '.claude/settings.json'
-      - 'claude/zellij-title.json'
-      - 'bin/codex-tmux-state-hook'
-      - 'bin/sync-codex-tmux-hooks'
-      - 'codex/tmux-hooks.json'
-      - 'codex/zellij-title.json'
-      - 'treehouse/config.toml'
-      - 'scripts/test-zellij*.py'
-      - 'scripts/build-zellij-helpers.sh'
-      - 'scripts/zellij_ipc_fixture.py'
-      - '!scripts/test-zellij-attach.py'
-      - '!scripts/test-zellij-agent-update.py'
-      - 'scripts/make/config.sh'
-      - 'scripts/make/zellij-config.py'
-      - 'scripts/make/require.sh'
-      - 'scripts/install-zellij'
-      - 'scripts/build-zellij-activation.py'
-      - 'scripts/zellij-artifacts.py'
-      - 'scripts/install-treehouse'
-      - 'scripts/install-zellij-navigation.py'
-      - 'scripts/install-zellij-command-prompt.py'
-      - 'nvim/lua/pane-navigation.lua'
-      - 'nvim/lua/zellij-session.lua'
-      - 'scripts/sync-zellij-contract.py'
-      - 'nvim/init.lua'
-      - 'nvim/lazy-lock.json'
-      - 'zsh/zellij-navigation.zsh'
-      - 'zsh/zellij-auto-title.zsh'
-      - 'zsh/tmux-auto-title.zsh'
-      - 'zsh/zshrc'
-      - 'nvim/lua/zellij-clipboard.lua'
-      - 'nvim/lua/zellij-scrollback.lua'
-      - '.github/workflows/zellij.yml'
+    paths: *zellij-paths
 
 permissions:
   contents: read
 
+concurrency:
+  group: zellij-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   shell-titles:
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - ubuntu-latest
-    runs-on: ${{ matrix.os }}
+    name: shell-titles (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y zsh
+      # Runner-image rollouts can mix Rust patch versions and invalidate caches.
+      - name: Install shell test tools
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+          rustup default 1.100.1
+          # rust-cache fingerprints every installed compiler, including aliases.
+          while read -r toolchain _; do
+            case "$toolchain" in
+              1.100.1-*) ;;
+              *) rustup toolchain uninstall "$toolchain" ;;
+            esac
+          done < <(rustup toolchain list --quiet)
+          sudo apt-get update && sudo apt-get install -y zsh
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: zellij-shell
+          workspaces: zellij
+          cache-bin: false
+          cache-on-failure: true
       - name: Build and check native helpers
         run: make test-zellij-helpers
       - run: make test-zellij-auto-title
       - run: make test-zellij-notifications
 
-  workflow:
+  runtime:
+    name: Prepare Zellij runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ./.github/actions/setup-zellij-runtime
+
+  integration:
+    name: ${{ matrix.suite }} (ubuntu-latest)
+    needs: runtime
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+        suite:
+          - clipboard-navigation
+          - command-palette
+          - status-theme
+          - sessions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       ZELLIJ_TEST_ARTIFACTS: ${{ github.workspace }}/.zellij-diagnostics
+      XDG_CACHE_HOME: ${{ github.workspace }}/.zellij-test-build
+      # Command palette and session keys use separate disposable homes. Their
+      # installer already supports sharing this build cache across both tests.
+      ZELLIJ_TEST_BUILD_CACHE: ${{ github.workspace }}/.zellij-test-build/dotfiles/zellij-command-prompt
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: tmux-plugins/tpm
-          ref: e261deb1b47614eed3400089ce7197dc68acc4eb
-          path: .tmux-tpm
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - uses: astral-sh/setup-uv@v6
-      - name: Install status plugin toolchain
-        run: rustup toolchain install 1.95.0 --profile minimal --target wasm32-wasip1
-      - name: Install terminal-screen decoder for native attention checks
-        run: python3 -m pip install pyte==0.8.2
-      - name: Install native build tools on Linux
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y build-essential cmake pkg-config libssl-dev
-      - name: Cache native Zellij build
-        uses: actions/cache/restore@v4
-        id: zellij_cache
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cache/dotfiles/zellij
-          key: zellij-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij', 'scripts/build-zellij-activation.py', 'design-system/generated/zellij-fullscreen.patch') }}
-          restore-keys: zellij-${{ runner.os }}-${{ runner.arch }}-
-      - name: Install pinned Zellij fork
-        id: zellij_install
+      - name: Install integration test tools
         run: |
-          bash scripts/install-zellij
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+          rustup default 1.100.1
+          rustup toolchain install 1.95.0 --profile minimal --target wasm32-wasip1
+          # Keep cache identity independent of the rolling runner-image compiler.
+          while read -r toolchain _; do
+            case "$toolchain" in
+              1.100.1-*|1.95.0-*) ;;
+              *) rustup toolchain uninstall "$toolchain" ;;
+            esac
+          done < <(rustup toolchain list --quiet)
+          python3 -m pip install pyte==0.8.2
+          sudo apt-get update && sudo apt-get install -y fzf jq zsh tmux
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: zellij-${{ matrix.suite }}
+          workspaces: |
+            zellij
+            zellij/status
+            zellij/navigation -> ../../.zellij-test-build/dotfiles/zellij-navigation/target
+            zellij/command-prompt -> ../../.zellij-test-build/dotfiles/zellij-command-prompt/target
+          cache-bin: false
+          cache-on-failure: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: zellij-runtime
+          path: ${{ runner.temp }}
+      - name: Restore the prepared runtime
+        run: |
+          tar -C "$HOME" -xf "$RUNNER_TEMP/zellij-runtime.tar"
           "$HOME/.local/bin/zellij" --version
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Install pane navigation
         run: python3 scripts/install-zellij-navigation.py
-      - name: Save native Zellij build
-        uses: actions/cache/save@v4
-        if: ${{ !cancelled() && steps.zellij_cache.outputs.cache-hit != 'true' }}
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cache/dotfiles/zellij
-          key: ${{ steps.zellij_cache.outputs.cache-primary-key }}
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.26.x'
-          cache: false
-      - name: Install pinned Treehouse fork
-        shell: bash
-        run: |
-          bash scripts/install-treehouse
-      - name: Install shell tools on Linux
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y fzf jq zsh tmux
       - name: Install Neovim 0.12.5
-        shell: bash
+        if: matrix.suite == 'clipboard-navigation' || matrix.suite == 'sessions'
         run: |
-          case "$(uname -s)-$(uname -m)" in
-            Linux-x86_64) nvim_platform=linux-x86_64 ;;
-            *) exit 1 ;;
-          esac
           mkdir -p "$RUNNER_TEMP/zellij-tools"
-          curl --fail --location --retry 3 "https://github.com/neovim/neovim/releases/download/v0.12.5/nvim-$nvim_platform.tar.gz" | tar -xz -C "$RUNNER_TEMP/zellij-tools"
-          echo "$RUNNER_TEMP/zellij-tools/nvim-$nvim_platform/bin" >> "$GITHUB_PATH"
+          curl --fail --location --retry 3 https://github.com/neovim/neovim/releases/download/v0.12.5/nvim-linux-x86_64.tar.gz | tar -xz -C "$RUNNER_TEMP/zellij-tools"
+          echo "$RUNNER_TEMP/zellij-tools/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+      - name: Build native attention bar and helpers
+        id: build
+        run: make zellij-status
+
+      # Each feature keeps its own step and diagnostics. Clipboard starts first
+      # in its group instead of waiting behind the full integration suite.
+      - run: make test-zellij-clipboard
+        if: matrix.suite == 'clipboard-navigation'
+      - run: make test-zellij
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'clipboard-navigation' }}
+      - run: make test-zellij-pane
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'clipboard-navigation' }}
+      - run: make test-zellij-move
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'clipboard-navigation' }}
+      - run: make test-zellij-swap
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'clipboard-navigation' }}
+      - run: make test-zellij-navigation
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'clipboard-navigation' }}
+      - run: make test-zellij-layout
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'clipboard-navigation' }}
+
       - name: Exercise command palette
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
+        if: matrix.suite == 'command-palette'
         run: |
           mkdir -p "$ZELLIJ_TEST_ARTIFACTS/command-palette"
-          set -o pipefail
           make test-zellij-command-prompt 2>&1 | tee "$ZELLIJ_TEST_ARTIFACTS/command-palette/integration.log"
+      - run: make test-zellij-session-keys
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'command-palette' }}
       - name: Preserve command palette terminal captures
-        if: always()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'command-palette' }}
         uses: actions/upload-artifact@v4
         with:
-          name: command-palette-${{ matrix.os }}
+          name: command-palette-ubuntu-latest
           path: ${{ github.workspace }}/.zellij-diagnostics/command-palette
           if-no-files-found: ignore
           retention-days: 7
-      - name: Build native attention bar
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-        run: make zellij-status
+
+      - name: Check disposable plugin installations
+        if: matrix.suite == 'status-theme'
+        run: python3 scripts/test-zellij-artifacts.py
+      - name: Exercise fixed tab title controls
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' }}
+        run: |
+          python3 scripts/test-zellij-tab-labels.py --fixed-titles
+          python3 scripts/test-zellij-tab-labels.py --fixed-titles --native-bar
+      - run: make test-zellij-tab-labels
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' }}
+      - run: make test-zellij-codex-titles
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' }}
+      - run: make test-zellij-claude-titles
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' }}
+      - run: make test-zellij-shell-titles
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' }}
+      - name: Exercise rendered notifications
+        id: notifications
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' }}
+        env:
+          ZELLIJ_NOTIFICATION_SCREENSHOTS: ${{ github.workspace }}/.zellij-notification-screens
+        run: |
+          mkdir -p .zellij-notification-screens
+          make test-zellij-notifications-ui 2>&1 | tee .zellij-notification-screens/check.log
+      - name: Preserve rendered notification screens
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' && (steps.notifications.outcome == 'success' || steps.notifications.outcome == 'failure') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: zellij-notifications-ubuntu-latest
+          path: .zellij-notification-screens
+          include-hidden-files: true
+          retention-days: 7
+      - name: Exercise native attention, status bar and detached-session triage
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' }}
+        run: make test-zellij-status
       - name: Capture both Zellij presets for native visual review
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && runner.os == 'Linux' && steps.zellij_install.outcome == 'success' }}
-        shell: bash
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' && github.event_name == 'pull_request' }}
         run: |
           failed=0
           for definition in design-system/themes/*.toml; do
@@ -238,78 +267,45 @@ jobs:
           done
           exit "$failed"
       - name: Upload unapproved Zellij native review
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && runner.os == 'Linux' && steps.zellij_install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' && github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@v4
         with:
           name: native-zellij-review
           path: ${{ runner.temp }}/zellij-theme-review
           if-no-files-found: error
           retention-days: 14
-      - name: Check disposable plugin installations
-        run: python3 scripts/test-zellij-artifacts.py
-      - name: Exercise fixed tab title controls
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-        run: |
-          python3 scripts/test-zellij-tab-labels.py --fixed-titles
-          python3 scripts/test-zellij-tab-labels.py --fixed-titles --native-bar
-      - run: |
-          mkdir -p .zellij-notification-screens
-          make test-zellij-notifications-ui 2>&1 | tee .zellij-notification-screens/check.log
-        shell: bash
-        id: notifications
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-        env:
-          ZELLIJ_NOTIFICATION_SCREENSHOTS: ${{ github.workspace }}/.zellij-notification-screens
-      - name: Preserve rendered notification screens
-        if: ${{ !cancelled() && (steps.notifications.outcome == 'success' || steps.notifications.outcome == 'failure') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: zellij-notifications-${{ matrix.os }}
-          path: .zellij-notification-screens
-          include-hidden-files: true
-          retention-days: 7
-      - run: make test-zellij
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - run: make test-zellij-pane
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - run: make test-zellij-tab-labels
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - run: make test-zellij-session-keys
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - run: make test-zellij-codex-titles
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - run: make test-zellij-claude-titles
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - run: make test-zellij-shell-titles
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - run: make test-zellij-move
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - run: make test-zellij-swap
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - run: make test-zellij-navigation
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - run: make test-zellij-layout
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - run: make test-zellij-sessions
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - name: Exercise native attention, status bar and detached-session triage
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-        run: make test-zellij-status
       - name: Compare Sage and Nord native theme frames
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' }}
         run: |
           uv run --script scripts/test-theme-native.py --surface zellij
           nord="$RUNNER_TEMP/zellij-theme-nord-baselines"
           python3 scripts/theme.py --theme nord --output-dir "$nord"
           DOTFILES_THEME_DIR="$nord" uv run --script scripts/test-theme-native.py --surface zellij
-      - run: make test-zellij-clipboard
-        if: ${{ !cancelled() && steps.zellij_install.outcome == 'success' }}
-      - name: Preserve failed workflow diagnostics
+
+      - run: make test-zellij-sessions
+        if: matrix.suite == 'sessions'
+      - name: Preserve failed integration diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: zellij-diagnostics-${{ matrix.os }}
+          name: zellij-diagnostics-${{ matrix.suite }}
           include-hidden-files: true
           path: ${{ github.workspace }}/.zellij-diagnostics
           if-no-files-found: ignore
           retention-days: 7
+
+  # Preserve the existing check name for branch rules and PR consumers.
+  workflow:
+    name: workflow (ubuntu-latest)
+    if: always()
+    needs:
+      - runtime
+      - integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Require every integration group
+        env:
+          RUNTIME_RESULT: ${{ needs.runtime.result }}
+          INTEGRATION_RESULT: ${{ needs.integration.result }}
+        run: test "$RUNTIME_RESULT" = success && test "$INTEGRATION_RESULT" = success

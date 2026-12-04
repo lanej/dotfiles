@@ -196,6 +196,27 @@ link = "DotfilesSyntaxAnnotation"
 [pythonDecoratorName]
 link = "DotfilesSyntaxAnnotation"
 
+[DotfilesPythonTrue]
+fg = "@syntax.boolean.true"
+
+[DotfilesPythonFalse]
+fg = "@syntax.boolean.false"
+
+[DotfilesPythonNull]
+fg = "@syntax.null"
+
+[DotfilesPythonBuiltinType]
+link = "Type"
+
+[DotfilesPythonType]
+link = "Type"
+
+[DotfilesPythonTypeDelimiter]
+link = "Delimiter"
+
+[DotfilesPythonCall]
+link = "Function"
+
 [rustEscape]
 link = "SpecialChar"
 
@@ -238,6 +259,24 @@ link = "DotfilesSyntaxInterpolation"
 
 [typescriptDecorator]
 link = "DotfilesSyntaxAnnotation"
+
+[typescriptTypeReference]
+link = "Type"
+
+[typescriptObjectLabel]
+fg = "@syntax.member"
+
+[typescriptStringProperty]
+fg = "@syntax.member"
+
+[typescriptNull]
+fg = "@syntax.null"
+
+[DotfilesTypescriptTrue]
+fg = "@syntax.boolean.true"
+
+[DotfilesTypescriptCall]
+link = "Function"
 
 [goSpecialString]
 link = "SpecialChar"
@@ -597,6 +636,15 @@ link = "Number"
 ["@property.json"]
 fg = "@syntax.member"
 
+["@property.toml"]
+fg = "@syntax.member"
+
+["@property.yaml"]
+fg = "@syntax.member"
+
+["@label.yaml"]
+fg = "@syntax.variable.reference"
+
 [jsonKeyword]
 fg = "@syntax.member"
 
@@ -606,11 +654,74 @@ link = "String"
 [jsonNull]
 fg = "@syntax.null"
 
+[jsonEscape]
+link = "SpecialChar"
+
 [DotfilesJsonTrue]
 fg = "@syntax.boolean.true"
 
 [DotfilesJsonFalse]
 fg = "@syntax.boolean.false"
+
+[tomlKey]
+fg = "@syntax.member"
+
+[tomlKeyDq]
+fg = "@syntax.member"
+
+[tomlKeySq]
+fg = "@syntax.member"
+
+[tomlTable]
+fg = "@syntax.section"
+
+[tomlTableArray]
+fg = "@syntax.section"
+
+[DotfilesTomlTableDelimiter]
+link = "Delimiter"
+
+[DotfilesTomlTrue]
+fg = "@syntax.boolean.true"
+
+[yamlMappingKey]
+fg = "@syntax.member"
+
+[DotfilesYamlQuotedKey]
+fg = "@syntax.member"
+
+[yamlPlainScalar]
+link = "String"
+
+[yamlBlockString]
+link = "String"
+
+[yamlBool]
+fg = "@syntax.boolean.false"
+
+[DotfilesYamlTrue]
+fg = "@syntax.boolean.true"
+
+[DotfilesYamlFlowTrue]
+link = "DotfilesYamlTrue"
+
+[DotfilesYamlFlowFalse]
+link = "yamlBool"
+
+[DotfilesYamlFlowNull]
+link = "yamlNull"
+
+[yamlNull]
+fg = "@syntax.null"
+
+[yamlAnchor]
+fg = "@syntax.variable.reference"
+
+[yamlAlias]
+fg = "@syntax.variable.reference"
+
+[DotfilesYamlReferenceMarker]
+link = "Delimiter"
 
 ["@constant.macro"]
 link = "Macro"
@@ -635,6 +746,9 @@ fg = "@syntax.member"
 
 ["@variable.member"]
 link = "Identifier"
+
+["@variable.member.typescript"]
+fg = "@syntax.member"
 
 ["@variable.member.ruby"]
 fg = "@syntax.member"

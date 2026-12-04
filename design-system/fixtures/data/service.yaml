@@ -1,0 +1,20 @@
+audit_begin: sage-data-start
+service: &defaults
+  name: studio
+  enabled: true
+  fallback: false
+  attempts: 3
+  reason: null
+  empty: ~
+  return: "raise"
+  truth_text: "true"
+  absence_text: "null"
+  message: "left\nright"
+  limits: {maximum: 10}
+quoted:
+  "name": quoted
+copy: *defaults
+typed: !!str "hello"
+note: |
+  ordinary text
+audit_end: sage-data-end
