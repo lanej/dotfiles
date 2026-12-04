@@ -391,6 +391,14 @@ print -r -- READY
         assert early.returncode == 0, early.stderr
         assert early.stdout == "READY\n" and early.stderr == "", early
 
+        # A copied rc can arrive before the rest of the checkout on a new host.
+        (home / ".zshrc").unlink()
+        shutil.copyfile(ROOT / "zsh/zshrc", home / ".zshrc")
+        standalone = subprocess.run([*shell, probe], cwd=home, env=env,
+                                    capture_output=True, text=True, timeout=15)
+        assert standalone.returncode == 0, standalone.stderr
+        assert standalone.stdout == "READY\n" and standalone.stderr == "", standalone
+
         (home / ".files").symlink_to(ROOT)
         subprocess.run([shutil.which("make"), "zsh-config", f"HOME={home}"],
                        cwd=ROOT, check=True, capture_output=True, text=True)
