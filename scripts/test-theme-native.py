@@ -776,10 +776,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     base_surfaces = ["kitty", "neovim", "neovim-frame", "zellij", "tmux", "cli", "fzf", "bat", "delta", "glow", "bottom"]
     parser.add_argument("--surface", action="append")
-    parser.add_argument("--profile", choices=("theme", "zellij", "fuzzy", "data"),
+    parser.add_argument("--profile", choices=("theme", "zellij", "fuzzy", "syntax", "data"),
                         help="Capture every required surface in a native review profile")
     parser.add_argument("--report-only", action="store_true",
-                        help="Publish data-profile findings without enforcing semantic conformance")
+                        help="Publish syntax-profile findings while enforcing only explicitly required captures and groups")
+    parser.add_argument("--studio-root", type=Path,
+                        help="Use this Studio checkout's production component capture for the syntax profile")
+    parser.add_argument("--require-capture", action="append", default=[], metavar="CONSUMER",
+                        help="Require complete native evidence for this syntax consumer, including in report-only mode")
+    parser.add_argument("--require-pass", action="append", default=[], metavar="CONSUMER:LANGUAGE",
+                        help="Require every syntax case in this nonempty consumer/language group to pass")
     parser.add_argument("--plugins-dir", type=Path, default=Path.home() / ".local/share/nvim/lazy")
     parser.add_argument("--treesitter-site", type=Path,
                         help="Use installed parsers and queries from this runtime directory in Neovim language captures")
@@ -790,15 +796,23 @@ def main():
     mode.add_argument("--review-dir", type=Path, help="Write unapproved native review evidence outside regression baselines")
     args = parser.parse_args()
     metadata = json.loads((GENERATED / "colors.json").read_text())
-    if args.report_only and args.profile != "data":
-        parser.error("--report-only requires --profile data")
-    if args.profile == "data":
+    syntax_profile = args.profile in ("syntax", "data")
+    if (args.report_only or args.studio_root or args.require_capture or args.require_pass) and not syntax_profile:
+        parser.error("--report-only, --studio-root, --require-capture, and --require-pass require --profile syntax (or data)")
+    if syntax_profile:
         if not args.review_dir or args.surface or args.record:
-            parser.error("--profile data requires --review-dir and cannot use --surface or --record")
+            parser.error("--profile syntax (or data) requires --review-dir and cannot use --surface or --record")
         from theme_syntax_review import run_audit
+        from theme_syntax_contract import requirement_failures
         report = run_audit(args, metadata, root=ROOT, generated=GENERATED,
-                           capture=run, environment=native_environment, render=svg)
-        if report["status"] != "pass" and not args.report_only:
+                           capture=run, environment=native_environment, render=svg, decode=ansi_cells)
+        try:
+            failures = requirement_failures(report, captures=args.require_capture, groups=args.require_pass)
+        except ValueError as error:
+            parser.error(str(error))
+        for failure in failures:
+            print(f"REQUIRED: {failure}", file=sys.stderr)
+        if failures or (report["status"] != "pass" and not args.report_only):
             raise SystemExit(1)
         return
     preset = metadata["theme"]

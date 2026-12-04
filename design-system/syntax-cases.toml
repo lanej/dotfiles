@@ -2,7 +2,7 @@ version = 1
 presets = ["sage"]
 
 # Role expectations describe reading tasks independently of native mappings.
-# Every marked source span also requires ordinary, unfilled typography.
+# Every marked source span also requires ordinary typography and its declared surface background.
 [languages.json]
 file = "design-system/fixtures/data/service.json"
 filetype = "json"
@@ -20,6 +20,18 @@ file = "design-system/fixtures/data/service.yaml"
 filetype = "yaml"
 bat_language = "YAML"
 anchors = ["audit_begin: sage-data-start", "audit_end: sage-data-end"]
+
+[languages.python]
+file = "design-system/fixtures/languages/retry.py"
+filetype = "python"
+bat_language = "Python"
+anchors = ["from dataclasses import dataclass", "        pass"]
+
+[languages.typescript]
+file = "design-system/fixtures/languages/retry.ts"
+filetype = "typescript"
+bat_language = "TypeScript"
+anchors = ["// The words return, throw, and raise are comments here.", 'const note = "retry\n";']
 
 [consumers.neovim-treesitter]
 app = "neovim"
@@ -42,10 +54,16 @@ app = "codex"
 engine = "syntect"
 reason = "native capture not wired in this repository"
 
-[consumers.studio]
+[consumers.studio-codeblock]
 app = "studio"
 engine = "highlight.js"
-reason = "native capture not wired in this repository"
+surface = "codeblock"
+
+[consumers.studio-tool-output]
+app = "studio"
+engine = "highlight.js"
+surface = "tool-output"
+background_role = "tool.output.bg"
 
 [consumers.charmed]
 app = "charmed"
@@ -107,6 +125,12 @@ token = "true"
 [cases.examples.yaml]
 anchor = "  enabled: true"
 token = "true"
+[cases.examples.python]
+anchor = "@dataclass(frozen=True, repr=False)"
+token = "True"
+[cases.examples.typescript]
+anchor = "  if (ms > 0) return { ok: true, value: ms };"
+token = "true"
 
 [[cases]]
 id = "false"
@@ -121,6 +145,12 @@ token = "false"
 [cases.examples.yaml]
 anchor = "  fallback: false"
 token = "false"
+[cases.examples.python]
+anchor = "@dataclass(frozen=True, repr=False)"
+token = "False"
+[cases.examples.typescript]
+anchor = "  catch (error) { return { ok: false, reason: null }; }"
+token = "false"
 
 [[cases]]
 id = "null"
@@ -131,6 +161,12 @@ anchor = '    "reason": null,'
 token = "null"
 [cases.examples.yaml]
 anchor = "  reason: null"
+token = "null"
+[cases.examples.python]
+anchor = "        return next(iter(self.remaining(attempt)), None)"
+token = "None"
+[cases.examples.typescript]
+anchor = "  catch (error) { return { ok: false, reason: null }; }"
 token = "null"
 
 [[cases]]
@@ -154,6 +190,12 @@ token = "3"
 [cases.examples.yaml]
 anchor = "  attempts: 3"
 token = "3"
+[cases.examples.python]
+anchor = "    delays: tuple[int, ...] = (100, 200, 400)"
+token = "100"
+[cases.examples.typescript]
+anchor = "  finally { n += 0; }"
+token = "0"
 
 [[cases]]
 id = "section"
@@ -206,6 +248,12 @@ token = '\n'
 [cases.examples.yaml]
 anchor = '  message: "left\nright"'
 token = '\n'
+[cases.examples.python]
+anchor = '    label = "retry\n"'
+token = '\n'
+[cases.examples.typescript]
+anchor = 'const note = "retry\n";'
+token = '\n'
 
 [[cases]]
 id = "escape-left"
@@ -220,6 +268,12 @@ token = "left"
 [cases.examples.yaml]
 anchor = '  message: "left\nright"'
 token = "left"
+[cases.examples.python]
+anchor = '    label = "retry\n"'
+token = "retry"
+[cases.examples.typescript]
+anchor = 'const note = "retry\n";'
+token = "retry"
 
 [[cases]]
 id = "escape-right"
@@ -248,10 +302,13 @@ token = "return"
 [cases.examples.yaml]
 anchor = '  return: "raise"'
 token = "return"
+[cases.examples.typescript]
+anchor = 'const labels = { return: "raise"'
+token = "return"
 
 [[cases]]
 id = "exit-word-as-string"
-description = "A string containing raise remains literal text."
+description = "Exit words inside a string remain literal text."
 role = "syntax.string"
 [cases.examples.json]
 anchor = '    "return": "raise",'
@@ -262,6 +319,12 @@ token = "raise"
 [cases.examples.yaml]
 anchor = '  return: "raise"'
 token = "raise"
+[cases.examples.python]
+anchor = '        if not policy.delays: raise ValueError("return throw raise") from None'
+token = "return throw raise"
+[cases.examples.typescript]
+anchor = '  try { if (n < 0) throw new Error("return throw raise"); }'
+token = "return throw raise"
 
 [[cases]]
 id = "true-as-string"
@@ -369,6 +432,275 @@ role = "syntax.string"
 anchor = "  ordinary text"
 token = "ordinary text"
 
+# Code examples reuse the existing native fixtures. A unique source excerpt
+# isolates a token when the complete line repeats it in a different role.
+[[cases]]
+id = "return-exit"
+description = "Find an explicit return without coloring its returned expression."
+role = "syntax.exit"
+[cases.examples.python]
+anchor = '        return f"retry budget: {len(policy.delays)}"'
+token = "return"
+[cases.examples.typescript]
+anchor = "  catch (error) { return { ok: false, reason: null }; }"
+token = "return"
+
+[[cases]]
+id = "raise-exit"
+description = "A native raise statement receives the narrow exit accent."
+role = "syntax.exit"
+[cases.examples.python]
+anchor = "if not policy.delays: raise ValueError("
+token = "raise"
+
+[[cases]]
+id = "throw-exit"
+description = "A native throw statement receives the narrow exit accent."
+role = "syntax.exit"
+[cases.examples.typescript]
+anchor = "  try { if (n < 0) throw new Error("
+token = "throw"
+
+[[cases]]
+id = "exit-value-type"
+description = "The exception type following an exit keyword retains its type role."
+role = "syntax.type"
+[cases.examples.python]
+anchor = '        if not policy.delays: raise ValueError("return throw raise") from None'
+token = "ValueError"
+[cases.examples.typescript]
+anchor = '  try { if (n < 0) throw new Error("return throw raise"); }'
+token = "Error"
+
+[[cases]]
+id = "declaration-keyword"
+description = "Function declarations retain ordinary structural emphasis."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = "    def remaining(self, attempt: int) -> list[int]:"
+token = "def"
+[cases.examples.typescript]
+anchor = "async function decide(p: Policy, n: number): Promise<Result<number>> {"
+token = "function"
+
+[[cases]]
+id = "conditional-keyword"
+description = "A branch next to an exit retains its ordinary keyword role."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = '        if not policy.delays: raise ValueError("return throw raise") from None'
+token = "if"
+[cases.examples.typescript]
+anchor = '  try { if (n < 0) throw new Error("return throw raise"); }'
+token = "if"
+
+[[cases]]
+id = "loop-keyword"
+description = "Loop syntax, including a comprehension, remains structural."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = "        return [ms for i, ms in enumerate(self.delays)"
+token = "for"
+[cases.examples.typescript]
+anchor = "for (let i = 0; i < 2; i++) { if (i) break; else continue; }"
+token = "for"
+
+[[cases]]
+id = "try-keyword"
+description = "Entering exception handling is distinct from an explicit exit."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = "    try:"
+token = "try"
+[cases.examples.typescript]
+anchor = '  try { if (n < 0) throw new Error("return throw raise"); }'
+token = "try"
+
+[[cases]]
+id = "handler-keyword"
+description = "Exception handlers retain their ordinary structural role."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = "    except ValueError:"
+token = "except"
+[cases.examples.typescript]
+anchor = "  catch (error) { return { ok: false, reason: null }; }"
+token = "catch"
+
+[[cases]]
+id = "finally-keyword"
+description = "Cleanup structure must not inherit the exit accent."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = "    finally:"
+token = "finally"
+[cases.examples.typescript]
+anchor = "  finally { n += 0; }"
+token = "finally"
+
+[[cases]]
+id = "exception-chain"
+description = "Exception chaining does not extend the raise accent to from."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = '        if not policy.delays: raise ValueError("return throw raise") from None'
+token = "from"
+
+[[cases]]
+id = "yield-keyword"
+description = "Yield remains structural rather than acquiring the return accent."
+role = "syntax.keyword"
+[cases.examples.typescript]
+anchor = 'function* pause() { yield "return throw raise"; }'
+token = "yield"
+
+[[cases]]
+id = "await-keyword"
+description = "Await remains structural rather than acquiring the return accent."
+role = "syntax.keyword"
+[cases.examples.typescript]
+anchor = "  const ms = await p.delay(n);"
+token = "await"
+
+[[cases]]
+id = "break-keyword"
+description = "Break retains its ordinary role despite transferring control."
+role = "syntax.keyword"
+[cases.examples.typescript]
+anchor = "for (let i = 0; i < 2; i++) { if (i) break; else continue; }"
+token = "break"
+
+[[cases]]
+id = "continue-keyword"
+description = "Continue retains its ordinary role despite transferring control."
+role = "syntax.keyword"
+[cases.examples.typescript]
+anchor = "for (let i = 0; i < 2; i++) { if (i) break; else continue; }"
+token = "continue"
+
+[[cases]]
+id = "builtin-type"
+description = "Builtin type annotations use the type role, not numeric-literal color."
+role = "syntax.type"
+[cases.examples.python]
+anchor = "    delays: tuple[int, ...] = (100, 200, 400)"
+token = "int"
+[cases.examples.typescript]
+anchor = "delay(attempt: number): Promise"
+token = "number"
+
+[[cases]]
+id = "user-type"
+description = "A user-defined type annotation has the same role as a builtin type."
+role = "syntax.type"
+[cases.examples.python]
+anchor = "def describe(policy: Policy) -> str:"
+token = "Policy"
+[cases.examples.typescript]
+anchor = "async function decide(p: Policy, n: number): Promise<Result<number>> {"
+token = "Policy"
+
+[[cases]]
+id = "callable-declaration"
+description = "Find declared callable names independently of their signature punctuation."
+role = "syntax.function"
+[cases.examples.python]
+anchor = "    def remaining(self, attempt: int) -> list[int]:"
+token = "remaining"
+[cases.examples.typescript]
+anchor = "async function decide(p: Policy, n: number): Promise<Result<number>> {"
+token = "decide"
+
+[[cases]]
+id = "callable-reference"
+description = "A callable member retains its function role at a call site."
+role = "syntax.function"
+[cases.examples.python]
+anchor = "        return next(iter(self.remaining(attempt)), None)"
+token = "remaining"
+[cases.examples.typescript]
+anchor = "  const ms = await p.delay(n);"
+token = "delay"
+
+[[cases]]
+id = "exit-words-as-comment"
+description = "Exit words in explanatory comments remain muted and normal weight."
+role = "syntax.comment"
+[cases.examples.typescript]
+anchor = "// The words return, throw, and raise are comments here."
+token = "return, throw, and raise"
+
+[[cases]]
+id = "annotation-name"
+description = "A decorator name uses the annotation role without coloring its arguments."
+role = "syntax.annotation"
+[cases.examples.python]
+anchor = "@dataclass(frozen=True, repr=False)"
+token = "dataclass"
+
+[[cases]]
+id = "interpolation-text"
+description = "Literal text before interpolation retains its string role."
+role = "syntax.string"
+[cases.examples.python]
+anchor = '        return f"retry budget: {len(policy.delays)}"'
+token = "retry budget:"
+[cases.examples.typescript]
+anchor = "  return { ok: false, reason: `retry in ${ms}ms` };"
+token = "retry in"
+
+[[cases]]
+id = "interpolation-open"
+description = "The opening embedded-expression boundary receives the interpolation accent."
+role = "syntax.interpolation"
+[cases.examples.python]
+anchor = '        return f"retry budget: {len(policy.delays)}"'
+token = "{"
+[cases.examples.typescript]
+anchor = "  return { ok: false, reason: `retry in ${ms}ms` };"
+token = "${"
+
+[[cases]]
+id = "interpolation-close"
+description = "The closing embedded-expression boundary receives the interpolation accent."
+role = "syntax.interpolation"
+[cases.examples.python]
+anchor = '        return f"retry budget: {len(policy.delays)}"'
+token = "}"
+[cases.examples.typescript]
+anchor = "retry in ${ms}ms"
+token = "}"
+
+[[cases]]
+id = "interpolation-variable"
+description = "Interpolation does not recolor ordinary variables inside the expression."
+role = "syntax.variable"
+[cases.examples.python]
+anchor = '        return f"retry budget: {len(policy.delays)}"'
+token = "policy"
+[cases.examples.typescript]
+anchor = "${ms}"
+token = "ms"
+
+[[cases]]
+id = "interpolation-suffix"
+description = "Literal text immediately after interpolation regains the string role."
+role = "syntax.string"
+[cases.examples.typescript]
+anchor = '}ms`'
+token = "ms"
+
+[[cases]]
+id = "operator"
+description = "Ordinary operators retain neutral presentation next to colored structure."
+role = "syntax.operator"
+[cases.examples.python]
+anchor = "                if i >= attempt]"
+token = ">="
+[cases.examples.typescript]
+anchor = "  finally { n += 0; }"
+token = "+="
+
 # A limitation is an observed inability of this pinned native grammar, not an
 # exemption for a missing mapping. The expected semantic role stays unchanged.
 [[limitations]]
@@ -415,3 +747,131 @@ version = "0.26.1"
 reason = "Quoted YAML keys lack the key context carried by unquoted keys."
 native_scope = "string.quoted.double.yaml"
 fallback_role = "syntax.string"
+
+# Inspected in Studio's installed Highlight.js 10.7.3 grammars and confirmed on
+# both native component surfaces. Precise available scopes remain mapping failures.
+[[limitations]]
+consumer = "studio-codeblock"
+case = "escape"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native string span contains the escape without a separate escape scope."
+native_scope = "hljs-string"
+fallback_role = "syntax.string"
+
+[[limitations]]
+consumer = "studio-codeblock"
+case = "interpolation-open"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native substitution span covers the delimiter and the whole embedded expression."
+native_scope = "hljs-subst"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-codeblock"
+case = "interpolation-close"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native substitution span covers the delimiter and the whole embedded expression."
+native_scope = "hljs-subst"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-codeblock"
+case = "annotation-name"
+languages = ["python"]
+version = "10.7.3"
+reason = "The native metadata span wraps the decorator expression without isolating its name from punctuation."
+native_scope = "hljs-meta"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-codeblock"
+case = "exit-value-type"
+languages = ["python"]
+version = "10.7.3"
+reason = "The Python grammar leaves ValueError unclassified at this constructor call."
+native_scope = "unscoped text"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-codeblock"
+case = "user-type"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native parameter span contains Policy alongside variable names and punctuation without a distinct type scope."
+native_scope = "hljs-function > hljs-params (unclassified text)"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-codeblock"
+case = "callable-reference"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native grammars leave the member names remaining and delay unclassified at these call sites."
+native_scope = "unscoped text"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "escape"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native string span contains the escape without a separate escape scope."
+native_scope = "hljs-string"
+fallback_role = "syntax.string"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "interpolation-open"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native substitution span covers the delimiter and the whole embedded expression."
+native_scope = "hljs-subst"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "interpolation-close"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native substitution span covers the delimiter and the whole embedded expression."
+native_scope = "hljs-subst"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "annotation-name"
+languages = ["python"]
+version = "10.7.3"
+reason = "The native metadata span wraps the decorator expression without isolating its name from punctuation."
+native_scope = "hljs-meta"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "exit-value-type"
+languages = ["python"]
+version = "10.7.3"
+reason = "The Python grammar leaves ValueError unclassified at this constructor call."
+native_scope = "unscoped text"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "user-type"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native parameter span contains Policy alongside variable names and punctuation without a distinct type scope."
+native_scope = "hljs-function > hljs-params (unclassified text)"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "callable-reference"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native grammars leave the member names remaining and delay unclassified at these call sites."
+native_scope = "unscoped text"
+fallback_role = "text"
