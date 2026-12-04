@@ -1,0 +1,19 @@
+{
+  "audit_begin": "sage-data-start",
+  "service": {
+    "name": "studio",
+    "enabled": true,
+    "fallback": false,
+    "attempts": 3,
+    "reason": null,
+    "return": "raise",
+    "truth_text": "true",
+    "absence_text": "null",
+    "message": "left\nright",
+    "limits": {"maximum": 10}
+  },
+  "quoted": {
+    "name": "quoted"
+  },
+  "audit_end": "sage-data-end"
+}

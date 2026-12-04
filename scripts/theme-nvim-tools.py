@@ -53,6 +53,7 @@ def main():
                         "-c", "luafile " + str(script), "-c", "qa!"], check=True)
         definitions = json.loads(spec.read_text())
     languages = set(tomllib.loads((ROOT / "design-system/native-review-contract.toml").read_text())["languages"])
+    languages.update(tomllib.loads((ROOT / "design-system/syntax-cases.toml").read_text())["languages"])
     languages.add("markdown_inline")
     revisions = {}
     for language in sorted(languages):
