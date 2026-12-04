@@ -183,8 +183,65 @@ def sensitivity(env, output):
     finally:
         config.write_bytes(current)
     result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=45)
-    (output / "sensitivity-after.txt").write_text(result.stdout + result.stderr)
-    assert result.returncode == 0, f"Neovim exited {result.returncode}\n{result.stdout}{result.stderr}"
+    (output / "sensitivity-after.txt").write_text(f"returncode={result.returncode}\n" + result.stdout + result.stderr)
+    print(f"Current acceptance returncode={result.returncode}", flush=True)
+
+    # These temporary variants diagnose shutdown only; the unmodified acceptance
+    # result below still determines whether this workflow passes.
+    source = (ROOT / "nvim/tests/code-actions.lua").read_text()
+    def replace_function(text, name, following, body):
+        start = text.index(f"local function {name}(")
+        end = text.index(f"local function {following}(", start)
+        return text[:start] + body + "\n" + text[end:]
+    no_grid = replace_function(source, "token_cell", "captures", """local function token_cell(...)
+    return { foreground = 1, background = 2 }
+end
+""")
+    no_grid = replace_function(no_grid, "source_colors", "close", """local function source_colors(...)
+    -- Diagnostic variant: no grid inspection or color assertion.
+end
+""")
+    stop_client = "vim.lsp.stop_client(client, true)"
+    quit_command = 'vim.cmd("qa!")'
+    assert source.count(stop_client) == 1 and source.count(quit_command) == 1, "Diagnostic cleanup anchors changed"
+    drain_callbacks = source.replace(stop_client, stop_client + """
+local client_removed = vim.wait(3000, function()
+    return vim.lsp.get_client_by_id(client) == nil
+end, 10)
+print("Diagnostic client removed: " .. tostring(client_removed))
+""").replace(quit_command, """vim.wait(100, function() return false end, 10)
+""" + quit_command)
+    stop_treesitter = source.replace(quit_command, """for _, buf in ipairs(vim.tbl_keys(vim.treesitter.highlighter.active)) do
+    pcall(vim.treesitter.stop, buf)
+end
+""" + quit_command)
+    with tempfile.TemporaryDirectory(prefix="ca-shutdown-", dir="/tmp") as temporary:
+        for name, text in (("no-grid", no_grid), ("drain-callbacks", drain_callbacks), ("stop-treesitter", stop_treesitter)):
+            script = Path(temporary) / f"{name}.lua"
+            script.write_text(text)
+            diagnostic = subprocess.run(command[:-1] + [str(script)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=45)
+            (output / f"diagnostic-{name}.txt").write_text(
+                f"Diagnostic only; returncode={diagnostic.returncode}\n" + diagnostic.stdout + diagnostic.stderr
+            )
+            print(f"Shutdown diagnostic {name}: returncode={diagnostic.returncode}", flush=True)
+    diagnostic = subprocess.run(
+        command[:-2] + ["-c", "lua dofile('nvim/tests/code-actions.lua')"],
+        cwd=ROOT, env=env, capture_output=True, text=True, timeout=45,
+    )
+    (output / "diagnostic-startup-command.txt").write_text(
+        f"Diagnostic only; returncode={diagnostic.returncode}\n" + diagnostic.stdout + diagnostic.stderr
+    )
+    print(f"Shutdown diagnostic startup-command: returncode={diagnostic.returncode}", flush=True)
+    if shutil.which("gdb") and result.returncode < 0:
+        diagnostic = subprocess.run(
+            ["gdb", "--batch", "-q", "-ex", "set pagination off", "-ex", "run", "-ex", "thread apply all bt", "--args", *command],
+            cwd=ROOT, env=env, capture_output=True, text=True, timeout=60,
+        )
+        (output / "diagnostic-gdb.txt").write_text(
+            f"Diagnostic only; gdb returncode={diagnostic.returncode}\n" + diagnostic.stdout + diagnostic.stderr
+        )
+        print(f"Shutdown diagnostic gdb: returncode={diagnostic.returncode}", flush=True)
+    assert result.returncode == 0, f"Current acceptance exited with returncode={result.returncode}\n" + result.stdout + result.stderr
     print("Regression sensitivity: patch-only config fails source-language check; native source config passes", flush=True)
 
 

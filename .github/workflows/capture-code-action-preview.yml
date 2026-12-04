@@ -64,7 +64,7 @@ jobs:
       - name: Capture before and after and verify regression sensitivity
         shell: bash
         run: |
-          timeout 240s uv run --no-project review-assets/nvim-code-action-preview/capture.py \
+          timeout 360s uv run --no-project review-assets/nvim-code-action-preview/capture.py \
             --fonts "$RUNNER_TEMP/code-action-tools/fonts" \
             --plugins "$RUNNER_TEMP/code-action-plugins" \
             --site "$RUNNER_TEMP/code-action-site" \
