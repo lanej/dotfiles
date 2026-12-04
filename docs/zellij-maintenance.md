@@ -18,6 +18,8 @@ Runtime installation and configuration are separate operations. Configuration al
 
 Restart existing session servers after changing the runtime or loaded plugins. Replacing an executable or WASM file does not update a running instance. Keep `$HOME/.local/bin` ahead of package-manager binaries. Preserve malformed permission caches for diagnosis rather than replacing them silently.
 
+`make zellij`, `project-update build zellij`, and `project-update update zellij` preapprove the permissions requested by the managed status, pane-navigation, command-prompt (including its palette), and copy-hop plugins for future sessions. Built-in plugins receive their permissions from Zellij. The pinned runtime preserves the full cached grant when one plugin role requests a subset. The installer preserves other grants, shares the runtime's permission-cache lock, and reports malformed or unsupported cache content without replacing it. Routine `--all` updates defer the Zellij build, and existing sessions retain the [project-update activation policy](project-updates.md). A dialog already pending in an old server is not dismissed by editing the cache; the new grants apply when the plugin requests permissions again.
+
 ## Native host helpers
 
 All Zellij runtime helpers live in the [native Rust CLI](../zellij/cli/src/main.rs). Existing `bin/zellij-*` commands and Claude/Codex title hooks link directly to `zellij/target/release/lane-zellij`, which selects the command from its invocation name. This preserves the caller environment without starting a shell. The [file-hint adapter](../bin/zellij-image-hints) checks and refreshes the native helper before opening Kitty's picker. Its historical command name remains compatible with existing Zellij bindings. `zssh` delegates to `zellij-helper ssh`, and Zsh retains only hook/widget registration and shell-local editor state.
@@ -47,6 +49,8 @@ Notification and title files retain their existing formats. Automatic title owne
 ## Feature ownership
 
 The [status plugin](../zellij/status/src/main.rs) renders the top bar, observes native attention, and coordinates client-specific helpers. Its background receiver routes paste and attention bindings to the invoking client. The [navigation plugin](../zellij/navigation/README.md) owns bare pane-navigation keys. The [command-prompt plugin](../zellij/command-prompt/README.md) owns private prompt, command-history, and new-session routing.
+
+Status helpers use the pinned runtime's existing-only pipe delivery. A missing status instance is an error, rather than a request to launch a floating plugin pane. Delivery remains limited to matching status instances, so an unrelated permission prompt cannot delay it. Paste and attention shortcuts remain inert until their background receiver installs client-specific bindings. Notification sends require acknowledgement of their request ID; an older server or plugin that cannot confirm delivery reports failure rather than silent success.
 
 Native Zellij owns current attention, including detached sessions. The [notification helper](../bin/zellij-notify) combines a snapshot of pending attention with bounded history. Previews validate the live server before and after viewport capture. Recorded notices also validate the originating pane process. History stores event text and can miss intermediate transitions while every source client is detached.
 

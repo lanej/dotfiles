@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """One setup workflow: selected configuration, minimal base, repair, safe rerun."""
+import fcntl
+import json
 import os
 from pathlib import Path
 import shutil
@@ -18,7 +20,90 @@ def snapshot(home):
     ) for path in home.rglob("*") if path.is_symlink() or path.is_file()}
 
 
+def check_zellij_permissions():
+    """Managed grants survive reruns and share the native cache writer's lock."""
+    script = ROOT / "scripts/make/zellij-config.py"
+    with tempfile.TemporaryDirectory(prefix="zellij-permission-setup-") as directory:
+        home = Path(directory)
+        cache_home = home / "custom-cache"
+        cache = (home / "Library/Caches/org.Zellij-Contributors.Zellij" if sys.platform == "darwin"
+                 else cache_home / "zellij") / "permissions.kdl"
+        cache.parent.mkdir(parents=True)
+        unrelated = ('"/custom/other-plugin.wasm" { ReadApplicationState; }\n'
+                     'relative-plugin.wasm { OpenFiles; }\n')
+        cache.write_text(unrelated)
+        env = {**os.environ, "HOME": str(home), "XDG_CACHE_HOME": str(cache_home)}
+        command = [sys.executable, str(script), str(home), "--permissions-only"]
+        result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=5)
+        assert result.returncode == 0, result.stderr
+        contents = cache.read_text()
+        assert contents.startswith(unrelated), "Setup replaced an unrelated grant"
+        expected = {
+            ".config/zellij/plugins/lane-status.wasm": "RunCommands",
+            ".local/share/zellij/plugins/pane-navigation.wasm": "WriteToStdin",
+            ".local/share/zellij/plugins/command-prompt.wasm": "FullHdAccess",
+            ".local/share/zellij/plugins/copy-hop.wasm": "InterceptInput",
+        }
+        for plugin, permission in expected.items():
+            name = json.dumps(str(home / plugin))
+            node = contents.split(name + " {", 1)[1].split("}", 1)[0]
+            assert permission in node, f"Required {permission} grant is missing for {plugin}"
+        assert contents.count(" {") == 6, "Setup granted another plugin"
+        assert not (home / ".local/share/zellij/desktop_integration.json").exists()
+        unchanged = (cache.read_bytes(), cache.stat().st_mtime_ns)
+        subprocess.run(command, env=env, capture_output=True, text=True, check=True, timeout=5)
+        assert (cache.read_bytes(), cache.stat().st_mtime_ns) == unchanged
+
+        # Native saves may reorder grants and use semicolon-terminated nodes.
+        navigation = str(home / ".local/share/zellij/plugins/pane-navigation.wasm")
+        cache.write_text(cache.read_text() + json.dumps(navigation) + " {\n"
+                         "    Reconfigure; WriteToStdin; ChangeApplicationState; ReadApplicationState;\n}\n")
+        unchanged = cache.read_bytes()
+        subprocess.run(command, env=env, capture_output=True, text=True, check=True, timeout=5)
+        assert cache.read_bytes() == unchanged, "A reordered complete grant caused another write"
+
+        for invalid in ('"/broken/plugin.wasm" {', 'null { ReadApplicationState; }',
+                        '"/broken/plugin.wasm" { ReadApplicationState;; }'):
+            cache.write_text(invalid)
+            result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=5)
+            assert result.returncode != 0 and "left unchanged" in result.stderr
+            assert cache.read_text() == invalid, "Setup rewrote a malformed permission cache"
+
+        cache.write_text("")
+        with cache.with_name(cache.name + ".lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            writer = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                      text=True)
+            try:
+                try:
+                    writer.communicate(timeout=0.4)
+                except subprocess.TimeoutExpired:
+                    pass
+                else:
+                    raise AssertionError("Setup ignored the native permission-cache lock")
+                cache.write_text(unrelated)
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+                try:
+                    out, error = writer.communicate(timeout=5)
+                except subprocess.TimeoutExpired:
+                    writer.kill()
+                    writer.communicate()
+                    raise
+        assert writer.returncode == 0, out + error
+        assert cache.read_text().startswith(unrelated), "Setup lost a native writer's latest grant"
+
+        # The macOS cache location is native and does not follow Linux XDG paths.
+        apple = [sys.executable, "-c", "import runpy, sys; sys.platform='darwin'; "
+                 "sys.argv=sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')",
+                 str(script), str(home), "--permissions-only"]
+        subprocess.run(apple, env=env, capture_output=True, text=True, check=True, timeout=5)
+        mac_cache = home / "Library/Caches/org.Zellij-Contributors.Zellij/permissions.kdl"
+        assert "FullHdAccess" in mac_cache.read_text()
+
+
 def main():
+    check_zellij_permissions()
     with tempfile.TemporaryDirectory(prefix="dotfiles-setup-") as temporary:
         temporary = Path(temporary).resolve()
         repo = temporary / "dotfiles"

@@ -4,6 +4,8 @@
 
 `Client::pipe(CliPipeAction)` sends one explicit payload and collects output for its routing ID until the matching pipe-release message. An empty `pipe_id` gets a unique routing ID. `PipeResponse` retains the output and original completion (including exit code); `into_output` reports nonzero exits or server errors. Aggregate output is limited to 4 MiB. It does not read stdin, send an EOF payload, or replay requests; socket loss before release leaves the outcome unknown.
 
+Status requests use the pinned runtime's `existing-plugin:<URL>` target, equivalent to `zellij pipe --existing-plugin URL`. It preserves configuration matching and delivery to every attached clone while refusing to launch a missing plugin. A broadcast would also wait for unrelated plugins with unanswered permission requests; an ordinary URL target could create a floating status pane.
+
 Socket discovery and capability policy belong to callers. Automatic titles resolve `zellij-context title-context` once when installing the shell hooks, then pass the resulting JSON in `ZELLIJ_TITLE_CONTEXT`. The helper checks the session index and socket incarnation before reading panes and before renaming. A replaced server invalidates the cached context; start a new shell or source the title hook again. Existing automatic-title records retain their identity and title format.
 
 Session discovery uses the pinned runtime's `directories` 6 platform paths and `contract_version_1` namespace directly, including the socket-directory hash used for an overridden ZELLIJ_SOCKET_DIR. It launches no runtime subprocess; each operation still resolves the session name through the read-only index and checks the owned Unix socket's identity.

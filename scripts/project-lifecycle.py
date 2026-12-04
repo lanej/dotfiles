@@ -241,6 +241,8 @@ def main():
         run(["make", "-C", str(ROOT), *targets])
         run([sys.executable, str(ROOT / "scripts/zellij-activation.py"), "stage"])
     elif action == "restart":
+        run([sys.executable, str(ROOT / "scripts/make/zellij-config.py"),
+             str(Path.home()), "--permissions-only"])
         return subprocess.run([sys.executable, str(ROOT / "scripts/zellij-activation.py"), action]).returncode
 
     else:
