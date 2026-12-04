@@ -3,18 +3,28 @@ local checkout = vim.fn.getcwd()
 local plugins = vim.env.NVIM_TEST_PLUGIN_ROOT or vim.fn.expand("~/.local/share/nvim/lazy")
 vim.opt.runtimepath:prepend(checkout .. "/nvim")
 vim.opt.runtimepath:append(plugins .. "/fzf-lua")
+vim.opt.runtimepath:append(plugins .. "/nvim-treesitter/runtime")
+vim.opt.runtimepath:append(assert(vim.env.NVIM_TEST_SITE, "Set NVIM_TEST_SITE to the compiled Lua parser site"))
 vim.g.mapleader = ","
 vim.o.hidden = true
 vim.o.swapfile = false
+vim.cmd("syntax on")
 require("fzfconfig")
+require("dotfiles-theme").setup()
 local fzf = require("fzf-lua")
 local root = vim.fn.tempname()
 vim.fn.mkdir(root, "p")
 local original = {
 	"-- Source environment on directory change",
-	"function _G.SourceEnvOnDirChange()",
-	"  return true",
+	'local label = "café" .. "old"',
+	"local obsolete = true",
+	"local function normalize(value)",
+	'  if value == "" then',
+	"    return label",
+	"  end",
+	"  return value",
 	"end",
+	"return normalize(label)",
 }
 local directive = "---@diagnostic disable: duplicate-set-field"
 local source = root .. "/init.lua"
@@ -22,7 +32,16 @@ vim.fn.writefile(original, source)
 vim.cmd.edit(vim.fn.fnameescape(source))
 local source_buf = vim.api.nvim_get_current_buf()
 vim.bo.filetype = "lua"
-local requested_range
+local requested_range, resolved, javascript = nil, false, false
+local function text_edit(line, start_col, end_line, end_col, text)
+	return {
+		range = { start = { line = line, character = start_col }, ["end"] = { line = end_line, character = end_col } },
+		newText = text,
+	}
+end
+local function action(title, uri, edits)
+	return { title = title, edit = { changes = { [uri] = edits } } }
+end
 local client = assert(vim.lsp.start({
 	name = "code-action-fixture",
 	root_dir = root,
@@ -33,44 +52,55 @@ local client = assert(vim.lsp.start({
 				request_id = request_id + 1
 				local result
 				if method == "initialize" then
-					result = { capabilities = { codeActionProvider = true } }
+					result = {
+						capabilities = { codeActionProvider = { resolveProvider = true }, positionEncoding = "utf-16" },
+					}
 				elseif method == "textDocument/codeAction" then
 					requested_range = params.range
+					local uri = params.textDocument.uri
 					result = {
 						{
 							title = "Disable diagnostics in the workspace (duplicate-set-field).",
 							command = "fixture.workspace",
 						},
+						action("Disable diagnostics on this line (duplicate-set-field).", uri, {
+							text_edit(
+								params.range.start.line,
+								0,
+								params.range.start.line,
+								0,
+								"---@diagnostic disable-next-line: duplicate-set-field\n"
+							),
+						}),
+						action("Disable diagnostics in this file (duplicate-set-field).", uri, {
+							text_edit(0, 0, 0, 0, directive .. "\n"),
+						}),
 						{
-							title = "Disable diagnostics on this line (duplicate-set-field).",
-							edit = {
-								changes = {
-									[params.textDocument.uri] = {
-										{
-											range = { start = params.range.start, ["end"] = params.range.start },
-											newText = "---@diagnostic disable-next-line: duplicate-set-field\n",
-										},
-									},
-								},
-							},
-						},
-						{
-							title = "Disable diagnostics in this file (duplicate-set-field).",
-							edit = {
-								changes = {
-									[params.textDocument.uri] = {
-										{
-											range = {
-												start = { line = 0, character = 0 },
-												["end"] = { line = 0, character = 0 },
-											},
-											newText = directive .. "\n",
-										},
-									},
-								},
-							},
+							title = "Update label and remove obsolete local",
+							data = { uri = uri },
 						},
 					}
+					if javascript then
+						result = { action("Update JavaScript label", uri, { text_edit(0, 15, 0, 18, "new") }) }
+					end
+				elseif method == "codeAction/resolve" then
+					result = vim.deepcopy(params)
+					if params.data then
+						-- These are UTF-16 columns. The preceding é occupies two UTF-8 bytes.
+						result.edit = {
+							changes = {
+								[params.data.uri] = {
+									text_edit(1, 25, 1, 28, "new"),
+									text_edit(2, 0, 3, 0, ""),
+								},
+							},
+						}
+						vim.defer_fn(function()
+							resolved = true
+							callback(nil, result)
+						end, 50)
+						return true, request_id
+					end
 				end
 				vim.schedule(function()
 					callback(nil, result)
@@ -114,6 +144,14 @@ local function preview()
 	-- Native previews render inside fzf; builtin previews have their own window.
 	return win and visible(win.preview_winid or win.fzf_winid) or ""
 end
+local function preview_buffer()
+	local win = window()
+	return win
+			and win.preview_winid
+			and vim.api.nvim_win_is_valid(win.preview_winid)
+			and vim.api.nvim_win_get_buf(win.preview_winid)
+		or nil
+end
 local function wait(predicate, message)
 	assert(vim.wait(5000, predicate, 10), message .. "\n" .. preview() .. "\n" .. vim.fn.execute("messages"))
 end
@@ -127,7 +165,7 @@ local function unchanged()
 	)
 	assert(vim.deep_equal(vim.fn.readfile(source), original), "Code action unexpectedly wrote the source file")
 end
-local function open(columns, lines, entrypoint)
+local function open(columns, lines, entrypoint, query, marker)
 	vim.o.columns, vim.o.lines = columns, lines
 	vim.api.nvim_set_current_buf(source_buf)
 	vim.api.nvim_buf_set_lines(source_buf, 0, -1, false, original)
@@ -137,13 +175,82 @@ local function open(columns, lines, entrypoint)
 	entrypoint()
 	wait(function()
 		local win = window()
-		return win and visible(win.fzf_winid):find("Disable diagnostics", 1, true)
+		return win and visible(win.fzf_winid):find(javascript and "Update JavaScript" or "Disable diagnostics", 1, true)
 	end, "Code-action picker did not populate")
-	send("in this file")
+	send(query or "in this file")
 	wait(function()
-		return preview():find(directive, 1, true)
+		return preview():find(marker or directive, 1, true)
 	end, "Actual edit is not visible in the initial code-action preview")
+	local buf = assert(preview_buffer(), "Source preview did not create a Neovim buffer")
+	assert(buf ~= source_buf and vim.bo[buf].buftype == "nofile", "Preview reused an editing buffer")
+	wait(function()
+		return (vim.b[buf]._ft or vim.bo[buf].filetype) == vim.bo[source_buf].filetype
+	end, "Preview lost the source language")
+	assert(not vim.bo[buf].modifiable, "Preview is editable")
+	local content = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+	assert(
+		not content:find("diff --code-actions", 1, true) and not content:find("@@", 1, true),
+		"Preview shows a unified patch"
+	)
 	unchanged()
+end
+local function token_cell(winid, row, text)
+	local buf = vim.api.nvim_win_get_buf(winid)
+	local line = vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1]
+	local column = assert(line:find(text, 1, true), "Missing source token: " .. text)
+	-- Enable native grid highlight inspection before the redraw, as in beads.lua.
+	vim.api.nvim__inspect_cell(1, 0, 0)
+	vim.cmd("redraw!")
+	local position = vim.fn.screenpos(winid, row, column)
+	assert(position.row > 0 and position.col > 0, "Source token is outside the visible preview")
+	local cell = vim.api.nvim__inspect_cell(1, position.row - 1, position.col - 1)
+	assert(cell[1] == text:sub(1, 1), "Expected source token is not visible in the native grid")
+	return cell[2]
+end
+local function captures(buf, row, text)
+	local line = vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1]
+	local column = assert(line:find(text, 1, true)) - 1
+	local result = {}
+	for _, capture in ipairs(vim.treesitter.get_captures_at_pos(buf, row - 1, column)) do
+		result[#result + 1] = capture.lang .. ":" .. capture.capture
+	end
+	table.sort(result)
+	return result
+end
+local function source_colors(buf, row, reference, parser)
+	local win = window().preview_winid
+	if parser then
+		wait(function()
+			return vim.treesitter.highlighter.active[buf] ~= nil
+		end, "Preview did not attach the source Tree-sitter highlighter")
+		assert(
+			vim.deep_equal(captures(buf, row, "new"), reference.captures),
+			"Preview uses different native string captures"
+		)
+	else
+		assert(not vim.treesitter.highlighter.active[buf], "Fallback fixture unexpectedly found a parser")
+		assert(vim.bo[buf].syntax == "javascript", "Preview did not use native syntax fallback")
+	end
+	local string_style = token_cell(win, row, "new")
+	assert(string_style.foreground == reference.string.foreground, "Change marker replaced the native string color")
+	local keyword_style = token_cell(win, row, parser and "local" or "const")
+	assert(keyword_style.foreground == reference.keyword.foreground, "Change marker replaced the native keyword color")
+	local namespace = assert(vim.api.nvim_get_namespaces()["dotfiles-code-action-preview"])
+	local background
+	for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, namespace, 0, -1, { details = true })) do
+		for _, name in ipairs({ mark[4].hl_group or false, mark[4].line_hl_group or false }) do
+			if name then
+				local style = vim.api.nvim_get_hl(0, { name = name, link = false })
+				if style.bg then
+					assert(not style.fg and not style.reverse, "Body change markers override source foregrounds")
+					if mark[2] == row - 1 then
+						background = style.bg
+					end
+				end
+			end
+		end
+	end
+	assert(background and string_style.background == background, "Changed source line has no visible background marker")
 end
 local function close(keys)
 	local win = window()
@@ -153,10 +260,23 @@ local function close(keys)
 		return not vim.api.nvim_win_is_valid(main) and (not preview_win or not vim.api.nvim_win_is_valid(preview_win))
 	end, "Code-action picker did not close")
 end
+local function mapped_key(key)
+	local input = (vim.api.nvim_get_mode().mode == "t" and "" or "i") .. key
+	vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(input, true, false, true), "xt", false)
+end
 local function workflow()
 	wait(function()
 		return vim.lsp.get_client_by_id(client).initialized
 	end, "Fixture LSP did not initialize")
+	vim.o.columns, vim.o.lines = 160, 45
+	vim.treesitter.start(source_buf, "lua")
+	vim.treesitter.get_parser(source_buf, "lua"):parse()
+	local reference = {
+		string = token_cell(vim.api.nvim_get_current_win(), 2, "old"),
+		keyword = token_cell(vim.api.nvim_get_current_win(), 2, "local"),
+		captures = captures(source_buf, 2, "old"),
+	}
+	assert(#reference.captures > 0, "Source fixture did not use native Tree-sitter highlighting")
 	open(160, 45, function()
 		vim.cmd.normal(",ca")
 	end)
@@ -177,6 +297,52 @@ local function workflow()
 	)
 	close("\27")
 	unchanged()
+	open(160, 45, function()
+		vim.cmd.normal(",ca")
+	end, "Update label", 'local label = "café" .. "new"')
+	assert(resolved, "Unresolved action was not asynchronously resolved before preview")
+	local proposed = vim.deepcopy(original)
+	proposed[2] = 'local label = "café" .. "new"'
+	table.remove(proposed, 3)
+	local buf = assert(preview_buffer())
+	assert(
+		vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), proposed),
+		"Preview lost UTF-16 offsets or deleted source"
+	)
+	source_colors(buf, 2, reference, true)
+	mapped_key("<Tab>")
+	wait(function()
+		local before = preview_buffer()
+		return before and vim.deep_equal(vim.api.nvim_buf_get_lines(before, 0, -1, false), original)
+	end, "Tab did not show the original source and deleted line")
+	unchanged()
+	mapped_key("<Tab>")
+	wait(function()
+		local after = preview_buffer()
+		return after and vim.deep_equal(vim.api.nvim_buf_get_lines(after, 0, -1, false), proposed)
+	end, "Tab did not restore the proposed source")
+	close("\r")
+	wait(function()
+		return vim.deep_equal(vim.api.nvim_buf_get_lines(source_buf, 0, -1, false), proposed)
+	end, "Resolved source edit was not applied correctly")
+
+	-- A language without an installed parser must keep its ordinary Vim syntax.
+	javascript = true
+	original = { 'const label = "old";', "function status() { return label; }" }
+	source = root .. "/status.js"
+	vim.fn.writefile(original, source)
+	vim.cmd.edit(vim.fn.fnameescape(source))
+	source_buf = vim.api.nvim_get_current_buf()
+	vim.bo.filetype = "javascript"
+	assert(vim.lsp.buf_attach_client(source_buf, client))
+	local fallback = {
+		string = token_cell(vim.api.nvim_get_current_win(), 1, "old"),
+		keyword = token_cell(vim.api.nvim_get_current_win(), 1, "const"),
+	}
+	open(160, 45, vim.lsp.buf.code_action, "JavaScript label", 'const label = "new";')
+	source_colors(assert(preview_buffer()), 1, fallback, false)
+	close("\27")
+	unchanged()
 end
 
 local ok, err = xpcall(workflow, debug.traceback)
@@ -188,5 +354,5 @@ if not ok then
 	io.stderr:write(err .. "\n")
 	vim.cmd("cquit 1")
 end
-print("Code-action edits stay visible, apply on Enter, and leave source unchanged on Escape")
+print("Code-action source previews preserve native syntax, apply resolved edits, and leave source unchanged on Escape")
 vim.cmd("qa!")

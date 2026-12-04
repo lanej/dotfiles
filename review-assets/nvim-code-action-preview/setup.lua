@@ -1,6 +1,8 @@
 local repo = assert(vim.env.REVIEW_REPO)
 local plugins = assert(vim.env.REVIEW_PLUGINS)
 vim.opt.runtimepath:prepend(repo .. "/nvim")
+vim.opt.runtimepath:prepend(assert(vim.env.NVIM_TEST_SITE))
+vim.opt.runtimepath:append(plugins .. "/nvim-treesitter")
 vim.opt.runtimepath:append(plugins .. "/fzf-lua")
 vim.o.termguicolors = true
 vim.o.swapfile = false
@@ -16,6 +18,7 @@ dofile(assert(vim.env.REVIEW_CONFIG))
 vim.cmd.edit(vim.fn.fnameescape(assert(vim.env.REVIEW_SOURCE)))
 vim.bo.filetype = "lua"
 local source_buf = vim.api.nvim_get_current_buf()
+vim.treesitter.start(source_buf, "lua")
 local source_lines = vim.api.nvim_buf_get_lines(source_buf, 0, -1, false)
 local target_line
 for i, line in ipairs(source_lines) do
@@ -93,4 +96,5 @@ assert(vim.wait(10000, function()
 end, 10), "Fixture language server did not initialize")
 _G.review_source_buf = source_buf
 _G.review_source_lines = source_lines
+_G.review_target_line = target_line
 vim.cmd.normal(",ca")

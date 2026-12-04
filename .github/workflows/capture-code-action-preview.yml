@@ -26,20 +26,38 @@ jobs:
           mkdir -p "$capture_tools/bin" "$capture_tools/fonts"
           curl --fail --location --retry 3 https://github.com/neovim/neovim/releases/download/v0.12.5/nvim-linux-x86_64.tar.gz | tar -xz -C "$capture_tools"
           curl --fail --location --retry 3 https://github.com/junegunn/fzf/releases/download/v0.59.0/fzf-0.59.0-linux_amd64.tar.gz | tar -xz -C "$capture_tools/bin"
-          curl --fail --location --retry 3 https://github.com/dandavison/delta/releases/download/0.20.1/delta-0.20.1-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$capture_tools"
-          curl --fail --location --retry 3 https://github.com/sharkdp/bat/releases/download/v0.26.1/bat-v0.26.1-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$capture_tools"
           curl --fail --location --retry 3 https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/Hack.tar.xz | tar -xJ -C "$capture_tools/fonts"
-          ln -s "$capture_tools/delta-0.20.1-x86_64-unknown-linux-gnu/delta" "$capture_tools/bin/delta"
-          ln -s "$capture_tools/bat-v0.26.1-x86_64-unknown-linux-gnu/bat" "$capture_tools/bin/bat"
           echo "$capture_tools/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
           echo "$capture_tools/bin" >> "$GITHUB_PATH"
+          export PATH="$capture_tools/nvim-linux-x86_64/bin:$capture_tools/bin:$PATH"
           python3 - <<'PY'
           import json, os, pathlib, subprocess
-          revision = json.loads(pathlib.Path('nvim/lazy-lock.json').read_text())['fzf-lua']['commit']
-          plugin = pathlib.Path(os.environ['RUNNER_TEMP']) / 'code-action-plugins/fzf-lua'
-          subprocess.run(['git', 'init', '-q', str(plugin)], check=True)
-          subprocess.run(['git', '-C', str(plugin), 'fetch', '-q', '--depth=1', 'https://github.com/ibhagwan/fzf-lua.git', revision], check=True)
-          subprocess.run(['git', '-C', str(plugin), 'checkout', '-q', '--detach', 'FETCH_HEAD'], check=True)
+          lock = json.loads(pathlib.Path('nvim/lazy-lock.json').read_text())
+          work = pathlib.Path(os.environ['RUNNER_TEMP'])
+          plugins = work / 'code-action-plugins'
+          def run(command, **kwargs):
+              return subprocess.run(command, check=True, timeout=120, **kwargs)
+          def checkout(url, revision, destination):
+              run(['git', 'init', '-q', str(destination)])
+              run(['git', '-C', str(destination), 'fetch', '-q', '--depth=1', url, revision])
+              run(['git', '-C', str(destination), 'checkout', '-q', '--detach', 'FETCH_HEAD'])
+          for name, repository in [('fzf-lua', 'ibhagwan/fzf-lua'), ('nvim-treesitter', 'nvim-treesitter/nvim-treesitter')]:
+              checkout(f'https://github.com/{repository}.git', lock[name]['commit'], plugins / name)
+          env = dict(os.environ, NVIM_TEST_PLUGIN_ROOT=str(plugins))
+          info = run([
+              'nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-n',
+              "+lua local p = dofile(vim.env.NVIM_TEST_PLUGIN_ROOT .. '/nvim-treesitter/lua/nvim-treesitter/parsers.lua'); io.write(vim.json.encode(p.lua.install_info))",
+              '+qa!',
+          ], env=env, capture_output=True, text=True)
+          grammar = json.loads(info.stdout)
+          source = work / 'code-action-lua-grammar'
+          checkout(grammar['url'], grammar['revision'], source)
+          parser = work / 'code-action-site/parser/lua.so'
+          parser.parent.mkdir(parents=True)
+          sources = [source / 'src/parser.c']
+          if (source / 'src/scanner.c').exists():
+              sources.append(source / 'src/scanner.c')
+          run(['cc', '-shared', '-fPIC', '-O2', '-I', str(source / 'src'), *map(str, sources), '-o', str(parser)])
           PY
       - name: Capture before and after and verify regression sensitivity
         shell: bash
@@ -47,6 +65,7 @@ jobs:
           timeout 240s uv run --no-project review-assets/nvim-code-action-preview/capture.py \
             --fonts "$RUNNER_TEMP/code-action-tools/fonts" \
             --plugins "$RUNNER_TEMP/code-action-plugins" \
+            --site "$RUNNER_TEMP/code-action-site" \
             --output-dir review-assets/nvim-code-action-preview/images \
             --sensitivity
       - uses: actions/upload-artifact@v4
