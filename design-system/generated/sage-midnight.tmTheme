@@ -49,6 +49,33 @@
       </dict>
       <dict>
         <key>scope</key>
+        <string>entity.name.tag.toml, entity.name.tag.yaml, variable.object.property.ts, variable.other.property.ts</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#8FB9A8</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>meta.tag.key.toml string.quoted</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#8FB9A8</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>meta.tag.key.toml constant.character.escape</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#E8C88B</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
         <string>constant.numeric, constant.language</string>
         <key>settings</key>
         <dict>
@@ -58,7 +85,7 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>constant.language.boolean.true.json, constant.language.boolean.true.ts, constant.language.boolean.true.rust</string>
+        <string>constant.language.boolean.true.json, constant.language.boolean.true.ts, constant.language.boolean.true.rust, constant.language.boolean.true.python</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
@@ -67,7 +94,7 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>constant.language.boolean.false.json, constant.language.boolean.false.ts, constant.language.boolean.false.rust</string>
+        <string>constant.language.boolean.false.json, constant.language.boolean.false.ts, constant.language.boolean.false.rust, constant.language.boolean.false.python</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
@@ -76,7 +103,7 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>constant.language.null.json, constant.language.null.lua, constant.language.null.ts</string>
+        <string>constant.language.null.json, constant.language.null.lua, constant.language.null.ts, constant.language.null.yaml, constant.language.null.python</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
@@ -125,7 +152,7 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>variable.function.go, variable.function.lua</string>
+        <string>variable.function.go, variable.function.lua, variable.function.python</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
@@ -251,11 +278,56 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>entity.name.table.toml, punctuation.separator.table.toml</string>
+        <string>entity.name.table.toml</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
           <string>#ACC8B7</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>meta.tag.table.toml string.quoted, meta.tag.table.array.toml string.quoted</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#ACC8B7</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>meta.tag.table.toml constant.character.escape, meta.tag.table.array.toml constant.character.escape</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#E8C88B</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>entity.name.other.anchor.yaml, variable.other.alias.yaml</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#8FB9A8</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>punctuation.definition.anchor.yaml, punctuation.definition.alias.yaml</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#D7DFD9</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>storage.type.tag-handle.yaml</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#B7BDE3</string>
         </dict>
       </dict>
       <dict>

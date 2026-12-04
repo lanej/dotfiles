@@ -46,18 +46,75 @@ def require_lumis_parser(directory, language):
     raise CaptureUnavailable(f"Lumis {language} parser is not cached; run lumis languages download {language}")
 
 
-def run_audit(args, theme, *, root, generated, capture, environment, render):
+def studio_capture(studio_root, source, language, theme_path, surface, env, metadata_path, *, width=112):
+    """Invoke Studio's production components and bind their evidence to these inputs."""
+    if studio_root is None:
+        raise CaptureUnavailable("Studio checkout is missing; supply --studio-root")
+    executable = shutil.which("bun", path=env.get("PATH"))
+    if not executable:
+        raise CaptureUnavailable("Bun is not installed or is absent from PATH")
+    entrypoint = studio_root / "acceptance/syntax-capture.ts"
+    if not entrypoint.is_file():
+        raise CaptureUnavailable("Studio checkout does not provide acceptance/syntax-capture.ts")
+    source_bytes, theme_bytes = source.read_bytes(), theme_path.read_bytes()
+    completed = subprocess.run(
+        [executable, str(entrypoint), "--source", str(source), "--language", language,
+         "--theme", str(theme_path), "--surface", surface, "--width", str(width)],
+        cwd=studio_root, env=env, capture_output=True, text=True, timeout=60)
+    # Retain the actual response even if its protocol or provenance is invalid.
+    metadata_path.write_text(completed.stdout)
+    if completed.returncode:
+        raise CaptureUnavailable(f"Studio capture exited {completed.returncode}: {completed.stderr.strip()}")
+    try:
+        payload = json.loads(completed.stdout)
+        if not isinstance(payload, dict):
+            raise ValueError("expected an object")
+        for field, expected in {"schema": 1, "mode": "native-component", "surface": surface,
+                                "language": language, "width": width}.items():
+            if type(payload.get(field)) is not type(expected) or payload[field] != expected:
+                raise ValueError(f"unexpected {field}")
+        if payload.get("source") != {"sha256": hashlib.sha256(source_bytes).hexdigest(), "bytes": len(source_bytes)}:
+            raise ValueError("source bytes or digest differ from the requested fixture")
+        theme = payload.get("theme", {})
+        if (not isinstance(theme, dict) or theme.get("sha256") != hashlib.sha256(theme_bytes).hexdigest()
+                or theme.get("name") != json.loads(theme_bytes)["name"]):
+            raise ValueError("theme name or digest differ from the requested theme")
+        native = payload.get("native", {})
+        if not isinstance(native, dict) or native.get("engine") != "highlight.js":
+            raise ValueError("expected the native highlight.js engine")
+        for field in ("version", "pi", "pi_tui"):
+            if not isinstance(native.get(field), str) or not re.fullmatch(
+                    r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?", native[field]):
+                raise ValueError(f"missing or invalid native {field} version")
+        studio = payload.get("studio", {})
+        if (not isinstance(studio, dict) or not isinstance(studio.get("revision"), str)
+                or not re.fullmatch(r"[0-9a-f]{40}", studio["revision"])
+                or not isinstance(studio.get("dirty"), bool)):
+            raise ValueError("missing Studio revision or working tree state")
+        rows = payload.get("ansi_rows")
+        if not isinstance(rows, list) or not rows or any(not isinstance(row, str) or "\n" in row or "\r" in row for row in rows):
+            raise ValueError("expected nonempty ANSI rows without embedded newlines")
+    except (ValueError, KeyError, TypeError) as error:
+        raise CaptureUnavailable(f"Invalid Studio capture: {error}") from error
+    return payload
+
+
+def run_audit(args, theme, *, root, generated, capture, environment, render, decode):
     definition = root / "design-system/syntax-cases.toml"
     policy = contract.load_contract(definition, root=root)
-    engines = {"neovim": {"treesitter", "vim"}, "bat": {"syntect"}, "lumis": {"treesitter"}}
+    engines = {"neovim": {"treesitter", "vim"}, "bat": {"syntect"}, "lumis": {"treesitter"},
+               "studio": {"highlight.js"}}
     for consumer, spec in policy["consumers"].items():
         if spec["app"] in engines and spec["engine"] not in engines[spec["app"]]:
             raise ValueError(f"{consumer}: unknown native engine {spec['engine']}")
+        if spec["app"] == "studio" and spec.get("surface") not in {"codeblock", "tool-output"}:
+            raise ValueError(f"{consumer}: unknown Studio surface {spec.get('surface')}")
     if theme["theme"] not in policy["presets"]:
         raise ValueError(f"Syntax audit does not declare expectations for preset {theme['theme']}")
     destination = args.review_dir.resolve()
     destination.mkdir(parents=True, exist_ok=True)
     site = args.treesitter_site.resolve() if args.treesitter_site else None
+    studio_root = args.studio_root.resolve() if args.studio_root else None
     lumis_data = Path(os.environ.get("LUMIS_DATA_DIR") or
                       str(Path(os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local/share")) / "lumis")).expanduser().resolve()
     captures, versions = {}, {}
@@ -72,9 +129,9 @@ def run_audit(args, theme, *, root, generated, capture, environment, render):
             app = spec["app"]
             version, unavailable = None, spec.get("reason")
             if not unavailable:
-                if app not in {"neovim", "bat", "lumis"}:
+                if app not in engines:
                     unavailable = "Native capture is not wired in this repository"
-                else:
+                elif app != "studio":
                     try:
                         if app not in versions:
                             versions[app] = runtime_version(app)
@@ -88,7 +145,8 @@ def run_audit(args, theme, *, root, generated, capture, environment, render):
                 raw = destination / f"{name}.ansi"
                 # Reusing an output directory must never attach an old capture
                 # to a consumer that is unavailable in this run.
-                for suffix in ("ansi", "grid.json", "svg"):
+                metadata_path = destination / f"{name}.capture.json"
+                for suffix in ("ansi", "grid.json", "svg", "capture.json"):
                     (destination / f"{name}.{suffix}").unlink(missing_ok=True)
                 try:
                     if unavailable:
@@ -103,8 +161,17 @@ def run_audit(args, theme, *, root, generated, capture, environment, render):
                             raise CaptureUnavailable(f"Neovim {language} base highlight query is missing from --treesitter-site")
                     if app == "lumis":
                         require_lumis_parser(lumis_data, language)
-                    rows = capture(f"{app}-code-{language}", work, env, args.plugins_dir,
-                                   raw_path=raw, treesitter_site=treesitter, language_fixture=fixture)
+                    if app == "studio":
+                        payload = studio_capture(studio_root, root / fixture["file"], language,
+                                                 generated / "pi.json", spec["surface"], env, metadata_path)
+                        ansi = "\n".join(payload["ansi_rows"])
+                        raw.write_text(ansi)
+                        rows = decode(ansi, columns=payload["width"], lines=len(payload["ansi_rows"]), review=True)
+                        observation["version"] = payload["native"]["version"]
+                        versions[app] = payload["native"]
+                    else:
+                        rows = capture(f"{app}-code-{language}", work, env, args.plugins_dir,
+                                       raw_path=raw, treesitter_site=treesitter, language_fixture=fixture)
                     grid = destination / f"{name}.grid.json"
                     grid.write_text(json.dumps(rows, separators=(",", ":")) + "\n")
                     picture = destination / f"{name}.svg"
@@ -118,6 +185,8 @@ def run_audit(args, theme, *, root, generated, capture, environment, render):
                         grid = destination / f"{name}.grid.json"
                         grid.write_text(json.dumps(error.rows, separators=(",", ":")) + "\n")
                         observation["evidence"]["grid"] = grid.name
+                if metadata_path.is_file():
+                    observation["evidence"]["capture"] = metadata_path.name
                 print(f"CAPTURE {name}: {'unverified' if 'error' in observation else 'observed'}", flush=True)
     report = contract.audit(policy, theme, captures)
     report["source"] = {

@@ -239,6 +239,7 @@ primitives = [
 anchors = ["retry.ts","type Result<T>","interface Policy","async function decide","await p.delay(n)"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "property-key-boundary", anchor = 'const labels = { return: "raise"', tokens = { return = "syntax.member", ":" = "text", raise = "syntax.string" } },
   { kind = "syntax-roles", name = "type-annotations", anchor = "delay(attempt: number): Promise", tokens = { number = "syntax.type", Promise = "syntax.type" } },
   { kind = "syntax-roles", name = "template-boundaries", anchor = "retry in ${ms}", tokens = { "retry in" = "syntax.string", "${" = "syntax.interpolation", ms = "syntax.variable", "}" = "syntax.interpolation" } },
   { kind = "syntax-roles", name = "literal-escape", anchor = 'const note = "retry\n";', tokens = { retry = "syntax.string", '\n' = "syntax.escape" } },
@@ -290,6 +291,12 @@ primitives = [
 anchors = ["retry.py","@dataclass","class Policy","def remaining","retry budget:"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "boolean-arguments", anchor = '@dataclass(frozen=True, repr=False)', tokens = { True = "syntax.boolean.true", False = "syntax.boolean.false" }, distinct = true },
+  { kind = "syntax-roles", name = "null-literal", anchor = 'next(iter(self.remaining(attempt)), None)', tokens = { None = "syntax.null" } },
+  { kind = "syntax-roles", name = "type-annotation-boundary", anchor = 'policy: Policy', tokens = { policy = "syntax.variable", ":" = "text", Policy = "syntax.type" } },
+  { kind = "syntax-roles", name = "computed-parameter-annotation", anchor = 'choose(condition)', tokens = { choose = "syntax.function", condition = "syntax.variable" } },
+  { kind = "syntax-roles", name = "computed-return-annotation", anchor = 'build(flag)', tokens = { build = "syntax.function", flag = "syntax.variable" } },
+  { kind = "syntax-roles", name = "annotation-metadata-call", anchor = 'validator(item)', tokens = { validator = "syntax.function", item = "syntax.variable" } },
   { kind = "syntax-roles", name = "annotation", anchor = "@dataclass(frozen=True, repr=False)", tokens = { "@" = "syntax.annotation", dataclass = "syntax.annotation" } },
   { kind = "syntax-roles", name = "literal-escape", anchor = 'label = "retry\n"', tokens = { retry = "syntax.string", '\n' = "syntax.escape" } },
   { kind = "text-style", name = "keyword-normal", anchor = "class Policy:", token = "class", fg = "syntax.keyword", bold = false, italic = false, underline = false },

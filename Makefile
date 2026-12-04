@@ -125,6 +125,7 @@ lua-format:
 .PHONY: theme-generate theme-check theme-cache theme-audit test-theme test-theme-native test-theme-presentation
 THEME_REVIEW_DIR ?= $(DOTFILES)/.theme-syntax-review
 THEME_TREESITTER_SITE ?=
+THEME_STUDIO_ROOT ?=
 theme-generate:
 	@python3 "$(DOTFILES)/scripts/theme.py"
 theme-check:
@@ -144,7 +145,7 @@ test-theme-presentation:
 test-theme-native:
 	@"$(UV)" run --script "$(DOTFILES)/scripts/test-theme-native.py"
 theme-audit:
-	@"$(UV)" run --script "$(DOTFILES)/scripts/test-theme-native.py" --profile data --review-dir "$(THEME_REVIEW_DIR)" $(if $(THEME_TREESITTER_SITE),--treesitter-site "$(THEME_TREESITTER_SITE)")
+	@"$(UV)" run --script "$(DOTFILES)/scripts/test-theme-native.py" --profile syntax --review-dir "$(THEME_REVIEW_DIR)" $(if $(THEME_TREESITTER_SITE),--treesitter-site "$(THEME_TREESITTER_SITE)") $(if $(THEME_STUDIO_ROOT),--studio-root "$(THEME_STUDIO_ROOT)")
 
 .PHONY: shell-format shell-format-check
 shell-format:

@@ -56,6 +56,8 @@ def load_contract(path, *, root=None):
             _text(definition.get(field), f"{consumer}.{field}")
         if "reason" in definition:
             _text(definition["reason"], f"{consumer}.reason")
+        if "background_role" in definition:
+            _text(definition["background_role"], f"{consumer}.background_role")
     cases = contract.get("cases")
     if not isinstance(cases, list) or not cases:
         raise ValueError("syntax contract: cases must be a nonempty list")
@@ -168,22 +170,22 @@ def audit(contract, theme, captures):
     if preset not in contract["presets"]:
         raise ValueError(f"syntax contract does not apply to preset {preset!r}")
     roles = theme["roles"]
-    surface = roles.get("surface")
-    if not isinstance(surface, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", surface):
-        raise ValueError("syntax contract: invalid base surface color")
-
-    def expected(role):
+    def color(role):
         value = roles.get(role)
         if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
             raise ValueError(f"syntax contract: unknown or invalid color role {role!r}")
-        return {"role": role, "fg": value.upper(), "bg": surface.upper(), **NORMAL}
+        return value.upper()
+
+    def expected(role, background_role="surface"):
+        return {"role": role, "fg": color(role), "bg": color(background_role), **NORMAL}
 
     for limitation in contract.get("limitations", []):
         expected(limitation["fallback_role"])
     results = []
     for consumer, definition in contract["consumers"].items():
+        background_role = definition.get("background_role", "surface")
         for case in contract["cases"]:
-            desired = expected(case["role"])
+            desired = expected(case["role"], background_role)
             for language, example in case["examples"].items():
                 result = {"consumer": consumer, "language": language, "case": case["id"],
                           "description": case["description"], "anchor": example["anchor"], "token": example["token"],
@@ -211,7 +213,7 @@ def audit(contract, theme, captures):
                     continue
                 result["observed"] = observed
                 if _matches(observed, desired):
-                    result.update(status="pass", reason="Observed foreground, base background, and normal typography match the expected presentation.")
+                    result.update(status="pass", reason="Observed foreground, expected background, and normal typography match the expected presentation.")
                     continue
                 applicable = [item for item in contract.get("limitations", [])
                               if item["consumer"] == consumer and item["case"] == case["id"] and language in item["languages"]]
@@ -219,7 +221,7 @@ def audit(contract, theme, captures):
                 result.update(status="fail", reason="Observed foreground, background, or typography differs from the expected presentation.")
                 if limitation is not None:
                     result["limitation"] = limitation
-                    result["fallback_expected"] = expected(limitation["fallback_role"])
+                    result["fallback_expected"] = expected(limitation["fallback_role"], background_role)
                     if _matches(observed, result["fallback_expected"]):
                         result.update(status="unsupported", reason=limitation["reason"])
                     else:
@@ -240,6 +242,28 @@ def audit(contract, theme, captures):
     return {"schema": 1, "preset": preset, "status": _status(counts), "total": len(results), "counts": counts,
             "coverage": coverage, "results": results,
             "scope": "Presentation conformance: equal colors do not establish unique semantic role identity; intentionally aliased roles remain indistinguishable in cell output."}
+
+
+def requirement_failures(report, *, captures=(), groups=(), no_fail=()):
+    """Check explicitly required evidence and passing groups without hiding other findings."""
+    failures = []
+    for consumer in captures:
+        selected = [item for item in report["results"] if item["consumer"] == consumer]
+        if not selected or any(item["status"] == "unverified" for item in selected):
+            failures.append(f"{consumer}: required native evidence is missing or incomplete")
+    for consumer in no_fail:
+        selected = [item for item in report["results"] if item["consumer"] == consumer]
+        if not selected or any(item["status"] not in ("pass", "unsupported") for item in selected):
+            failures.append(f"{consumer}: required native evidence is incomplete or has semantic failures")
+    for group in groups:
+        consumer, separator, language = group.partition(":")
+        if not separator or not consumer or not language:
+            raise ValueError(f"invalid required group {group!r}; use consumer:language")
+        selected = [item for item in report["results"]
+                    if item["consumer"] == consumer and item["language"] == language]
+        if not selected or any(item["status"] != "pass" for item in selected):
+            failures.append(f"{group}: required semantic group is missing or does not pass")
+    return failures
 
 
 def _plain_observed(item):

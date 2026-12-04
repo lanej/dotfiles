@@ -4,6 +4,7 @@
 # (979ba22628bc9d8171f2cffca2bd5c90c9fc0a9e), from Microsoft/TypeScript-Sublime-Plugin
 # at ba45efd058df5111837e30fb9598cfc8cbd51095. See TypeScript.LICENSE.txt.
 # Local changes: give return and throw their own scopes; retain handler and loop scopes.
+# Give bare object keys a property scope without coloring their colon or whitespace.
 # http://www.sublimetext.com/docs/3/syntax.html
 name: TypeScript
 file_extensions:
@@ -1909,10 +1910,11 @@ contexts:
       captures:
         0: meta.object-literal.key.ts
         1: entity.name.function.ts
-    - match: '(?:[_$[:alpha:]][_$[:alnum:]]*)\s*(?=(\/\*([^\*]|(\*[^\/]))*\*\/\s*)*:)'
+    - match: '([_$[:alpha:]][_$[:alnum:]]*)\s*(?=(\/\*([^\*]|(\*[^\/]))*\*\/\s*)*:)'
       scope: meta.object.member.ts
       captures:
         0: meta.object-literal.key.ts
+        1: variable.other.property.ts
     - match: \.\.\.
       captures:
         0: keyword.operator.spread.ts

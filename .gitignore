@@ -78,6 +78,7 @@ claude/workflows/
 
 # Generated output: eval runs, skill-creator workspaces, packaged skills.
 .theme-syntax-review/
+.theme-syntax-tools/
 claude/evals/*/results/
 *-workspace/
 *.skill

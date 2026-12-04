@@ -10,6 +10,14 @@ boolean = "syntax.boolean.false"
 constant = "syntax.constant"
 "constant.null" = "syntax.null"
 "constant.builtin.lua" = "syntax.null"
+# These grammars use builtin constants for absence; Python booleans are
+# separated by its native query refinement before this mapping is applied.
+"constant.builtin.javascript" = "syntax.null"
+"constant.builtin.json" = "syntax.null"
+"constant.builtin.python" = "syntax.null"
+"constant.builtin.typescript" = "syntax.null"
+"constant.builtin.tsx" = "syntax.null"
+"constant.builtin.yaml" = "syntax.null"
 keyword = "syntax.keyword"
 "keyword.operator" = "syntax.operator"
 # Only configured native grammars get the narrow exit role. Their query
@@ -34,8 +42,13 @@ variable = "syntax.variable"
 "variable.builtin.bash" = "syntax.variable.reference"
 "variable.member" = "syntax.member"
 property = "syntax.member"
+# TOML key segments inherit their pair/header capture; dotted headers nest.
+"property.toml" = {}
+"punctuation.delimiter.toml" = "text"
 module = "syntax.type"
 label = "syntax.section"
+# YAML labels are anchor definitions and alias references, not section names.
+"label.yaml" = "syntax.variable.reference"
 attribute = "syntax.annotation"
 "attribute.rust" = "syntax.lifetime"
 "character.special" = "syntax.special"

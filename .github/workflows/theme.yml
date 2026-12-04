@@ -67,6 +67,19 @@ jobs:
         with:
           python-version: '3.12'
       - uses: astral-sh/setup-uv@v6
+      - name: Check out the pinned Studio component capture
+        uses: actions/checkout@v5
+        with:
+          repository: lanej/studio
+          ref: caf0b51abc4cb7ad5a20f54901f7d082ce79b47c
+          path: .theme-syntax-tools/studio
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install locked Studio dependencies
+        working-directory: .theme-syntax-tools/studio
+        run: bun install --frozen-lockfile --ignore-scripts
       - name: Install tmux and eza
         shell: bash
         run: |
@@ -104,18 +117,32 @@ jobs:
           lumis_version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["lumis"]["version"])')
           install_lumis_from_release "$lumis_version" "$RUNNER_TEMP/theme-tools/bin"
           PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/lumis-queries.py --data-dir "$RUNNER_TEMP/lumis" --download
-      - name: Audit shared data-format semantics
+      - name: Audit shared syntax semantics and enforce corrected consumers
         if: ${{ !cancelled() && steps.fixture_tools.outcome == 'success' && steps.markdown_tools.outcome == 'success' }}
         shell: bash
         run: |
           export PATH="$RUNNER_TEMP/theme-tools/bin:$PATH"
           export LUMIS_DATA_DIR="$RUNNER_TEMP/lumis"
-          if ! lumis languages download json toml yaml; then
-            echo "::warning::Some data parsers are unavailable; the semantic audit will report them as unverified"
+          if ! lumis languages download json toml yaml python typescript; then
+            echo "::warning::Some syntax parsers are unavailable; required native evidence will fail the audit gate"
           fi
           review="$RUNNER_TEMP/theme-syntax-review"
-          uv run --script scripts/test-theme-native.py --profile data --review-dir "$review" --treesitter-site "$RUNNER_TEMP/theme-nvim-tools/site" --report-only
-          cat "$review/syntax-audit.md" >> "$GITHUB_STEP_SUMMARY"
+          failed=0
+          uv run --script scripts/test-theme-native.py \
+            --profile syntax --review-dir "$review" \
+            --treesitter-site "$RUNNER_TEMP/theme-nvim-tools/site" \
+            --studio-root "$PWD/.theme-syntax-tools/studio" --report-only \
+            --require-capture neovim-treesitter --require-capture neovim-legacy \
+            --require-capture bat --require-capture lumis \
+            --require-capture studio-codeblock --require-capture studio-tool-output \
+            --require-no-fail neovim-treesitter --require-no-fail neovim-legacy \
+            --require-no-fail bat --require-no-fail lumis \
+            --require-no-fail studio-codeblock --require-no-fail studio-tool-output \
+            --require-pass neovim-treesitter:json --require-pass neovim-treesitter:python || failed=1
+          if [[ -f "$review/syntax-audit.md" ]]; then
+            cat "$review/syntax-audit.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$failed"
       - name: Upload semantic findings and native evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

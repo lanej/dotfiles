@@ -20,3 +20,9 @@ def describe(policy: Policy) -> str:
         raise
     finally:
         pass
+
+def computed(value: choose(condition)) -> build(flag):
+    return value
+
+def metadata(value: Annotated[int, validator(item)]) -> Policy:
+    return value
