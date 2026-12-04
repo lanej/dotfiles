@@ -86,7 +86,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: lanej/charmed
-          ref: 72f0eb173fbe984395910ca0a48b61186c1449cf
+          ref: d75e88f77a6d9d9bca90236dd2ebdbac11d9c13f
           path: .theme-syntax-tools/charmed
           persist-credentials: false
       - uses: actions/setup-go@v6

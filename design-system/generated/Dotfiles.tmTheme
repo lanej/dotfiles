@@ -58,7 +58,7 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>meta.object-literal.key.ts - punctuation - meta.array.literal.ts, meta.object-literal.key.ts string.quoted - punctuation - meta.array.literal.ts</string>
+        <string>meta.object-literal.key.ts - punctuation - meta.object-literal.key.ts meta.array.literal.ts, meta.object-literal.key.ts string.quoted - punctuation - meta.object-literal.key.ts meta.array.literal.ts</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>

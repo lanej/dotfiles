@@ -75,33 +75,68 @@ fn invalid_theme_and_insufficient_width_do_not_emit_capture_evidence() {
 
 #[test]
 fn object_key_selector_excludes_strings_computed_expressions_and_punctuation() {
-    let selector = "meta.object-literal.key.ts - punctuation - meta.array.literal.ts, meta.object-literal.key.ts string.quoted - punctuation - meta.array.literal.ts";
-    let rule = format!(
-        "<dict><key>scope</key><string>{selector}</string><key>settings</key><dict><key>foreground</key><string>#22aa44</string></dict></dict>"
+    let theme = include_str!("../../../design-system/generated/sage-midnight.tmTheme");
+    let source = concat!(
+        "const map = { return: \"return\", \"quoted\": false };\n",
+        "const dynamic = { [computed]: value, [derive(argument)]: value };\n",
+        "const list = [{ return: true, \"name\": \"nested\" }];\n",
+        "const nested = { children: [[{ return: true, \"name\": \"nested twice\" }]] };\n",
+        "const objects = { outer: { return: true, \"name\": \"child\" } };\n",
+        "const computedInArray = [{ [computed]: value, [derive(argument)]: value }];\n",
+        "const mixed = { items: [{ return: true, [derive(argument)]: \"value\" }] };\n",
+        "const literals = { [\"literal\"]: value, ['other']: value };\n",
     );
-    let theme = THEME.replace("</array>", &format!("{rule}</array>"));
-    let output = run(
-        &theme,
-        "const map = { return: \"return\", \"quoted\": false };\nconst dynamic = { [computed]: value, [derive(argument)]: value };\n",
-        "typescript",
-        112,
-    );
+    let output = run(theme, source, "typescript", 112);
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
     let payload: Value = serde_json::from_slice(&output.stdout).unwrap();
-    let first = payload["ansi_rows"][0].as_str().unwrap();
-    let computed = payload["ansi_rows"][1].as_str().unwrap();
-    assert!(first.contains("\x1b[0;38;2;34;170;68mreturn"), "{first:?}");
-    assert!(first.contains("\x1b[0;38;2;34;170;68mquoted"), "{first:?}");
+    let rows = payload["ansi_rows"].as_array().unwrap();
+    let first = rows[0].as_str().unwrap();
     assert!(
-        first.contains("\x1b[0;38;2;171;205;239mreturn"),
+        first.contains("\x1b[0;38;2;143;185;168mreturn"),
         "{first:?}"
     );
-    assert!(first.contains("\x1b[0;38;2;255;255;255m:"), "{first:?}");
-    assert!(!computed.contains("38;2;34;170;68"), "{computed:?}");
+    assert!(
+        first.contains("\x1b[0;38;2;143;185;168mquoted"),
+        "{first:?}"
+    );
+    assert!(
+        first.contains("\x1b[0;38;2;183;203;145mreturn"),
+        "{first:?}"
+    );
+    assert!(first.contains("\x1b[0;38;2;215;223;217m:"), "{first:?}");
+    for (index, label) in [(2, "array"), (3, "nested arrays"), (4, "nested objects")] {
+        let row = rows[index].as_str().unwrap();
+        for key in ["return", "name"] {
+            assert!(
+                row.contains(&format!("\x1b[0;38;2;143;185;168m{key}")),
+                "{label}: expected member color for {key}: {row:?}"
+            );
+        }
+    }
+    for index in [1, 5, 7] {
+        let row = rows[index].as_str().unwrap();
+        assert!(
+            !row.contains("38;2;143;185;168"),
+            "computed expressions must retain their own roles: {row:?}"
+        );
+    }
+    let mixed = rows[6].as_str().unwrap();
+    assert!(
+        mixed.contains("\x1b[0;38;2;143;185;168mreturn"),
+        "{mixed:?}"
+    );
+    assert!(
+        mixed.contains("\x1b[0;38;2;140;197;204mderive"),
+        "{mixed:?}"
+    );
+    assert!(
+        mixed.contains("\x1b[0;38;2;215;223;217margument"),
+        "{mixed:?}"
+    );
 }
 
 #[test]

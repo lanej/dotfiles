@@ -3,8 +3,8 @@ string = "syntax.string"
 "meta.mapping.key.json string.quoted.double.json" = "syntax.member"
 "entity.name.tag.toml, entity.name.tag.yaml, variable.object.property.ts, variable.other.property.ts" = "syntax.member"
 # Native TypeScript object keys retain their role even when spelled like a keyword.
-# Keep punctuation and computed property expressions outside that key treatment.
-"meta.object-literal.key.ts - punctuation - meta.array.literal.ts, meta.object-literal.key.ts string.quoted - punctuation - meta.array.literal.ts" = "syntax.member"
+# Computed keys introduce an array below the key scope; enclosing arrays do not.
+"meta.object-literal.key.ts - punctuation - meta.object-literal.key.ts meta.array.literal.ts, meta.object-literal.key.ts string.quoted - punctuation - meta.object-literal.key.ts meta.array.literal.ts" = "syntax.member"
 "meta.tag.key.toml string.quoted" = "syntax.member"
 "meta.tag.key.toml constant.character.escape" = "syntax.escape"
 "constant.numeric, constant.language" = "syntax.number"
