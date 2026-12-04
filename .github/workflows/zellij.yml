@@ -80,8 +80,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # Runner-image rollouts can mix Rust patch versions and invalidate caches.
       - name: Install shell test tools
-        run: sudo apt-get update && sudo apt-get install -y zsh
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+          rustup default 1.100.1
+          # rust-cache fingerprints every installed compiler, including aliases.
+          while read -r toolchain _; do
+            case "$toolchain" in
+              1.100.1-*) ;;
+              *) rustup toolchain uninstall "$toolchain" ;;
+            esac
+          done < <(rustup toolchain list --quiet)
+          sudo apt-get update && sudo apt-get install -y zsh
       - uses: Swatinem/rust-cache@v2
         with:
           key: zellij-shell
@@ -131,7 +142,16 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Install integration test tools
         run: |
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+          rustup default 1.100.1
           rustup toolchain install 1.95.0 --profile minimal --target wasm32-wasip1
+          # Keep cache identity independent of the rolling runner-image compiler.
+          while read -r toolchain _; do
+            case "$toolchain" in
+              1.100.1-*|1.95.0-*) ;;
+              *) rustup toolchain uninstall "$toolchain" ;;
+            esac
+          done < <(rustup toolchain list --quiet)
           python3 -m pip install pyte==0.8.2
           sudo apt-get update && sudo apt-get install -y fzf jq zsh tmux
       - uses: Swatinem/rust-cache@v2
