@@ -909,9 +909,9 @@ install_luacheck_package() {
 
 install_mmdc_from_release() (
 	install_package_version node 24 || exit 1
-	npm_install_user --ignore-scripts "@mermaid-js/mermaid-cli@$1" || exit 1
-	local mermaid_root
-	mermaid_root=$(npm root --global --prefix "$(npm_user_prefix)") || exit 1
+	local prefix="$HOME/.local/share/mermaid-cli" mermaid_root
+	npm install --global --prefix "$prefix" --ignore-scripts "@mermaid-js/mermaid-cli@$1" || exit 1
+	mermaid_root=$(npm root --global --prefix "$prefix") || exit 1
 	cd "$mermaid_root/@mermaid-js/mermaid-cli/node_modules/puppeteer" || exit 1
 	# WHY: npm can block Puppeteer's browser download; run only that setup explicitly.
 	node install.mjs
