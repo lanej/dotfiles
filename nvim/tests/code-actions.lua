@@ -430,7 +430,17 @@ end
 
 local ok, err = xpcall(workflow, debug.traceback)
 fzf.win.close()
-vim.lsp.stop_client(client, true)
+local fixture_client = vim.lsp.get_client_by_id(client)
+if fixture_client then
+	fixture_client:stop(true)
+end
+-- The fixture transport schedules on_exit; finish it before editor teardown.
+assert(
+	vim.wait(3000, function()
+		return vim.lsp.get_client_by_id(client) == nil
+	end, 10),
+	"Fixture LSP client did not finish shutdown"
+)
 vim.cmd.cd(vim.fn.fnameescape(checkout))
 vim.fn.delete(root, "rf")
 if not ok then
@@ -438,5 +448,4 @@ if not ok then
 	vim.cmd("cquit 1")
 end
 print("Code-action source previews preserve native syntax, apply resolved edits, and leave source unchanged on Escape")
-io.stderr:write(vim.inspect({ errmsg = vim.v.errmsg, exiting = vim.v.exiting, dying = vim.v.dying, mode = vim.api.nvim_get_mode(), messages = vim.fn.execute("messages") }) .. "\n")
 vim.cmd("qa!")
