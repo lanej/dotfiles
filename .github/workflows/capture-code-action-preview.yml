@@ -7,6 +7,8 @@ on:
       - 'review-assets/nvim-code-action-preview/*.py'
       - 'review-assets/nvim-code-action-preview/*.lua'
       - '.github/workflows/capture-code-action-preview.yml'
+      - 'nvim/lua/code-action*.lua'
+      - 'nvim/tests/code-actions.lua'
 
 permissions:
   contents: read

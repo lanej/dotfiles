@@ -34,6 +34,7 @@ vim.fn.writefile(other_original, other)
 vim.fn.writefile(original, source)
 vim.cmd.edit(vim.fn.fnameescape(source))
 local source_buf = vim.api.nvim_get_current_buf()
+local source_win = vim.api.nvim_get_current_win()
 vim.bo.filetype = "lua"
 local requested_range, resolved, javascript = nil, false, false
 local function text_edit(line, start_col, end_line, end_col, text)
@@ -217,17 +218,49 @@ local function open(columns, lines, entrypoint, query, marker)
 	unchanged()
 end
 local function token_cell(winid, row, text)
-	local buf = vim.api.nvim_win_get_buf(winid)
-	local line = vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1]
-	local column = assert(line:find(text, 1, true), "Missing source token: " .. text)
-	-- Enable native grid highlight inspection before the redraw, as in beads.lua.
-	vim.api.nvim__inspect_cell(1, 0, 0)
-	vim.cmd("redraw!")
-	local position = vim.fn.screenpos(winid, row, column)
-	assert(position.row > 0 and position.col > 0, "Source token is outside the visible preview")
-	local cell = vim.api.nvim__inspect_cell(1, position.row - 1, position.col - 1)
-	assert(cell[1] == text:sub(1, 1), "Expected source token is not visible in the native grid")
-	return cell[2]
+	local function sample(target)
+		local buf = vim.api.nvim_win_get_buf(target)
+		local line = vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1]
+		local column = assert(line:find(text, 1, true), "Missing source token: " .. text)
+		-- Enable native grid highlight inspection before the redraw, as in beads.lua.
+		vim.api.nvim__inspect_cell(1, 0, 0)
+		vim.cmd("redraw!")
+		local position = vim.fn.screenpos(target, row, column)
+		assert(position.row > 0 and position.col > 0, "Source token is outside the visible preview")
+		local cell = vim.api.nvim__inspect_cell(1, position.row - 1, position.col - 1)
+		assert(cell[1] == text:sub(1, 1), "Expected source token is not visible in the native grid")
+		return cell[2]
+	end
+	if vim.api.nvim_win_get_config(winid).relative == "" then
+		return sample(winid)
+	end
+	-- Headless Neovim's grid 1 excludes floating windows. Render the exact preview
+	-- buffer (including its native highlighter and change marks) in a normal window.
+	local saved_buf = vim.api.nvim_win_get_buf(source_win)
+	local saved_view = vim.api.nvim_win_call(source_win, vim.fn.winsaveview)
+	local saved_options = {}
+	for _, option in ipairs({ "winhighlight", "cursorline", "cursorcolumn", "conceallevel", "concealcursor" }) do
+		saved_options[option] = vim.wo[source_win][option]
+	end
+	local ok, result = xpcall(function()
+		for option in pairs(saved_options) do
+			vim.wo[source_win][option] = vim.wo[winid][option]
+		end
+		vim.api.nvim_win_set_buf(source_win, vim.api.nvim_win_get_buf(winid))
+		vim.api.nvim_win_call(source_win, function()
+			vim.fn.winrestview({ topline = 1, leftcol = 0 })
+		end)
+		return sample(source_win)
+	end, debug.traceback)
+	vim.api.nvim_win_set_buf(source_win, saved_buf)
+	for option, value in pairs(saved_options) do
+		vim.wo[source_win][option] = value
+	end
+	vim.api.nvim_win_call(source_win, function()
+		vim.fn.winrestview(saved_view)
+	end)
+	assert(ok, result)
+	return result
 end
 local function captures(buf, row, text)
 	local line = vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1]
