@@ -239,8 +239,12 @@ impl Notifications {
         }
         let title = clean(payload["title"].as_str().unwrap_or("Notification"), 120);
         let body = clean(payload["message"].as_str().unwrap_or(""), 512);
+        let request = payload["id"]
+            .as_str()
+            .filter(|id| !id.is_empty() && id.len() <= 128)
+            .map(str::to_owned);
         self.show(severity, &format!("{title}: {body}"));
-        if recorder && payload["id"].as_str().is_some_and(|id| id.len() <= 128) {
+        if recorder && request.is_some() {
             let mut record = payload;
             record["server_pid"] = json!(get_plugin_ids().zellij_pid);
             record["title"] = json!(title);
@@ -253,6 +257,9 @@ impl Notifications {
             self.queue.push_back(record);
             self.queue.truncate(64);
             self.flush();
+        }
+        if let Some(request) = request {
+            cli_pipe_output(pipe, &(request + "\n"));
         }
         true
     }

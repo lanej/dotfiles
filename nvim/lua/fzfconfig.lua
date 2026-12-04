@@ -82,14 +82,7 @@ require("fzf-lua").setup({
 	lsp = {
 		document_symbols = require("navigation-ui").symbols(true),
 		workspace_symbols = require("navigation-ui").symbols(false),
-		code_actions = {
-			-- prompt           = 'Code Actions> ',
-			-- async_or_timeout = 5000,
-			-- when git-delta is installed use "codeaction_native" for beautiful diffs
-			-- try it out with `:FzfLua lsp_code_actions previewer=codeaction_native`
-			-- scroll up to `previewers.codeaction{_native}` for more previewer options
-			previewer = "codeaction_native",
-		},
+		code_actions = require("code-action-preview").options(),
 	},
 	-- winopts = {
 	--   height  = 0.85,             -- window height
@@ -419,35 +412,7 @@ end, {
 })
 
 vim.keymap.set({ "n", "v" }, "<leader>ca", function()
-	local columns = vim.o.columns
-	local winopts
-
-	if columns >= 120 then
-		-- Wide screen: use larger centered window with preview
-		winopts = {
-			relative = "editor",
-			width = 0.6,
-			height = 0.5,
-			border = "double",
-			preview = {
-				vertical = "down:50%",
-				horizontal = "right:50%",
-			},
-		}
-	else
-		-- Narrow screen: use compact cursor-relative window
-		winopts = {
-			relative = "cursor",
-			width = 0.5,
-			height = 0.3,
-			border = "double",
-		}
-	end
-
-	require("fzf-lua").lsp_code_actions({
-		pager = false,
-		winopts = winopts,
-	})
+	require("fzf-lua").lsp_code_actions()
 end, {
 	noremap = true,
 	silent = true,
