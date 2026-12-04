@@ -389,6 +389,52 @@ install_stylua_from_release 2.6.0
         assert result.stdout.strip() == f"install --global --prefix {home}/.local @johnnymorganz/stylua-bin@2.6.0"
         print("PASS source-built Linux StyLua replaces the incompatible npm wrapper; macOS retains npm")
 
+        mermaid_install = r'''
+package_semver() { return 1; }
+mmdc() { [ -n "${PATH_MMDC_VERSION:-}" ] && echo "$PATH_MMDC_VERSION"; }
+node() {
+    if [ "$1" = --version ]; then echo v24.1.0; return; fi
+    [ "$1" = install.mjs ] && [ -f install.mjs ] && [ -z "${FAIL_BROWSER:-}" ]
+}
+npm() {
+    local prefix=$4 version=${6##*@}
+    case "$1" in
+        root) echo "$prefix/lib/node_modules" ;;
+        install)
+            echo "$version" >> "$HOME/mermaid-installs"
+            local browser="$prefix/lib/node_modules/@mermaid-js/mermaid-cli/node_modules/puppeteer"
+            mkdir -p "$browser" "$prefix/bin" || return 1
+            touch "$browser/install.mjs" || return 1
+            printf '#!/bin/sh\necho %s\n' "$version" > "$prefix/bin/mmdc" || return 1
+            chmod +x "$prefix/bin/mmdc" ;;
+        *) return 1 ;;
+    esac
+}
+install_package_version mmdc "$VERSION"
+'''
+        managed_cli = home / ".local/share/mermaid-cli/bin/mmdc"
+        run(mermaid_install, extra={"VERSION": "12.0.0"})
+        run(mermaid_install, extra={"VERSION": "12.1.0", "FAIL_BROWSER": "yes"}, success=False)
+        assert subprocess.check_output([managed_cli, "--version"], text=True).strip() == "12.0.0"
+        run(mermaid_install, extra={"VERSION": "12.1.0"})
+        run(mermaid_install, extra={"VERSION": "12.1.0"})
+        assert subprocess.check_output([managed_cli, "--version"], text=True).strip() == "12.1.0"
+        assert (home / "mermaid-installs").read_text().splitlines() == ["12.0.0", "12.1.0", "12.1.0"]
+        mixed = home / "mixed"
+        legacy = mixed / ".local/lib/node_modules/@mermaid-js/mermaid-cli/src/cli.js"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("#!/bin/sh\necho 11.0.0\n")
+        legacy.chmod(0o755)
+        mixed_env = {"HOME": str(mixed), "VERSION": "12.0.0", "PATH_MMDC_VERSION": "13.0.0"}
+        run(mermaid_install, extra=mixed_env)
+        assert not (mixed / "mermaid-installs").exists(), "An unlinked npm package shadowed the CLI on PATH"
+        launcher = mixed / ".local/bin/mmdc"
+        launcher.parent.mkdir(parents=True)
+        launcher.symlink_to(legacy)
+        run(mermaid_install, extra=mixed_env)
+        assert (mixed / "mermaid-installs").read_text().strip() == "12.0.0"
+        print("PASS managed Mermaid installs before configure and preserves the working CLI on failed upgrades")
+
         luacheck_fixtures = '''
 load_native_packages || exit
 command() {

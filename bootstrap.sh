@@ -907,14 +907,34 @@ install_luacheck_package() {
 	fi
 }
 
+mmdc_current_semver() {
+	# Match the launcher's precedence before configure has installed it on PATH.
+	local managed="$HOME/.local/share/mermaid-cli/bin/mmdc" launcher="$HOME/.local/bin/mmdc"
+	local legacy="$HOME/.local/lib/node_modules/@mermaid-js/mermaid-cli/src/cli.js"
+	if [ -x "$managed" ]; then
+		current_heuristic_semver "$managed"
+		return
+	fi
+	if [ -L "$launcher" ] && [ "$launcher" -ef "$legacy" ] && [ -x "$launcher" ]; then
+		current_heuristic_semver "$launcher"
+		return
+	fi
+	return 1
+}
+
 install_mmdc_from_release() (
 	install_package_version node 24 || exit 1
-	local prefix="$HOME/.local/share/mermaid-cli" mermaid_root
+	local managed="$HOME/.local/share/mermaid-cli" prefix mermaid_root
+	prefix="$managed/$1"
 	npm install --global --prefix "$prefix" --ignore-scripts "@mermaid-js/mermaid-cli@$1" || exit 1
 	mermaid_root=$(npm root --global --prefix "$prefix") || exit 1
 	cd "$mermaid_root/@mermaid-js/mermaid-cli/node_modules/puppeteer" || exit 1
 	# WHY: npm can block Puppeteer's browser download; run only that setup explicitly.
-	node install.mjs
+	node install.mjs || exit 1
+	# Keep the previous working renderer available until the browser setup succeeds.
+	[ "$("$prefix/bin/mmdc" --version)" = "$1" ] || exit 1
+	mkdir -p "$managed/bin" || exit 1
+	ln -fs "$prefix/bin/mmdc" "$managed/bin/mmdc"
 )
 
 install_jq_from_release() (
