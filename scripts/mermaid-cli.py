@@ -57,13 +57,13 @@ def options(args):
     config = None
     explicit_theme = False
     background = False
-    for index, arg in enumerate(args):
+    values = iter(args)
+    for arg in values:
         if arg == "--":
             break
         if arg in ("-c", "--configFile"):
-            if index + 1 < len(args):
-                config = args[index + 1]
-            else:
+            config = next(values, None)
+            if config is None:
                 return args
         elif arg.startswith("--configFile="):
             config = arg.split("=", 1)[1]
@@ -71,8 +71,14 @@ def options(args):
             config = arg[2:]
         elif arg in ("-t", "--theme") or arg.startswith(("--theme=", "-t")):
             explicit_theme = True
+            if arg in ("-t", "--theme"):
+                next(values, None)
         elif arg in ("-b", "--backgroundColor") or arg.startswith(("--backgroundColor=", "-b")):
             background = True
+            if arg in ("-b", "--backgroundColor"):
+                next(values, None)
+        elif arg in ("-i", "--input", "-o", "--output", "-p", "--puppeteerConfigFile", "-C", "--cssFile", "-w", "--width", "-H", "--height", "-s", "--scale", "-e", "--outputFormat", "-I", "--iconPacks", "--iconPacksNamesAndUrls"):
+            next(values, None)
     if any(arg in ("-h", "--help", "-V", "--version") for arg in args):
         return args
     extra = []
