@@ -263,6 +263,7 @@ native_packages = { dnf = ["ImageMagick"] }
 package = "mmdc"
 requires = ["node"]
 version = "12.0.0"
+setup = ["mermaid-config"]
 
 [tools.kitty]
 description = "Configure a separately installed Kitty terminal and build its native hint helper."
