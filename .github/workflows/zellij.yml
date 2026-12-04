@@ -70,9 +70,6 @@ defaults:
   run:
     shell: bash
 
-env:
-  RUSTUP_TOOLCHAIN: '1.95.0'
-
 jobs:
   shell-titles:
     name: shell-titles (ubuntu-latest)
@@ -84,9 +81,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install shell test tools
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy
-          sudo apt-get update && sudo apt-get install -y zsh
+        run: sudo apt-get update && sudo apt-get install -y zsh
       - uses: Swatinem/rust-cache@v2
         with:
           key: zellij-shell
@@ -136,7 +131,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Install integration test tools
         run: |
-          rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy --target wasm32-wasip1
+          rustup toolchain install 1.95.0 --profile minimal --target wasm32-wasip1
           python3 -m pip install pyte==0.8.2
           sudo apt-get update && sudo apt-get install -y fzf jq zsh tmux
       - uses: Swatinem/rust-cache@v2
