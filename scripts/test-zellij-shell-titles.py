@@ -13,7 +13,7 @@ import tempfile
 
 
 workflow = importlib.import_module("test-zellij")
-ROOT, Terminal, PROMPT = workflow.ROOT, workflow.Terminal, workflow.PROMPT
+ROOT, Terminal = workflow.ROOT, workflow.Terminal
 
 
 
@@ -93,7 +93,19 @@ def main():
         zdot = work / "zdot"
         zdot.mkdir()
         (zdot / ".zshenv").write_text('unsetopt GLOBAL_RCS\nsource "$HOME/.zshenv"\n')
-        (zdot / ".zshrc").write_text('source "$HOME/.zshrc"\n')
+        (zdot / ".zshrc").write_text(
+            'source "$HOME/.zshrc"\n'
+            '_z() { if [[ $1 == -l ]]; then printf \'1 %s\\n\' "$TITLE_SELECTION"; fi; }\n'
+            '_title_test_prompt_done() {\n'
+            '  print -r -- "$PWD" >| "$HOME/prompt-$ZELLIJ_PANE_ID"\n'
+            '  [[ -z "$TITLE_PROOF" ]] || touch "$TITLE_PROOF"\n'
+            '}\nadd-zsh-hook precmd _title_test_prompt_done\n'
+            '_title_test_buffer() { print -r -- "$BUFFER" >| "$HOME/buffer"; }\n'
+            'zle -N _title_test_buffer\nbindkey \'^X^T\' _title_test_buffer\n'
+            # The installed Ctrl-K navigates panes, so fixture setup clears explicitly.
+            '_title_test_clear_buffer() { BUFFER=; CURSOR=0; }\n'
+            'zle -N _title_test_clear_buffer\nbindkey \'^X^K\' _title_test_clear_buffer\n'
+        )
         env["ZDOTDIR"] = str(zdot)
         (home / ".files").symlink_to(ROOT)
         subprocess.run(["make", "--no-print-directory", "zsh-config", "zellij"],
@@ -102,20 +114,6 @@ def main():
         (home / ".local/share/zsh/zellij-auto-title.zsh").unlink()
         subprocess.run(["make", "--no-print-directory", "zellij"],
                        cwd=ROOT, env=env, check=True, capture_output=True, text=True)
-        shell_config = home / ".zshrc"
-        configured = shell_config.read_text()
-        shell_config.unlink()
-        shell_config.write_text(configured + "\nPS1=" + shlex.quote(PROMPT.decode()) + "\n"
-                                "_z() { printf '1 %s\\n' \"$TITLE_SELECTION\"; }\n"
-                                '_title_test_prompt_done() {\n'
-                                '  print -r -- "$PWD" >| "$HOME/prompt-$ZELLIJ_PANE_ID"\n'
-                                '  [[ -z "$TITLE_PROOF" ]] || touch "$TITLE_PROOF"\n'
-                                '}\nadd-zsh-hook precmd _title_test_prompt_done\n'
-                                '_title_test_buffer() { print -r -- "$BUFFER" >| "$HOME/buffer"; }\n'
-                                'zle -N _title_test_buffer\nbindkey \'^X^T\' _title_test_buffer\n'
-                                # The installed Ctrl-K navigates panes, so fixture setup clears explicitly.
-                                '_title_test_clear_buffer() { BUFFER=; CURSOR=0; }\n'
-                                'zle -N _title_test_clear_buffer\nbindkey \'^X^K\' _title_test_clear_buffer\n')
         # Directory history and picker selection are simulated. The installed key binding, zz,
         # shell cd hooks and native tab names are exercised end to end.
         tools = home / ".local/bin"
@@ -143,8 +141,13 @@ fi
             "--session", name,
         ], install_navigation=False)
         try:
+            def prompt_in(pane, directory):
+                marker = home / f"prompt-{pane}"
+                return marker.exists() and marker.read_text().rstrip("\n") == str(directory)
+
             terminal.until("the installed shell names its initial tab", lambda:
-                           PROMPT in terminal.output and terminal.tabs()[0]["name"] == "home")
+                           any(prompt_in(p["id"], home) for p in terminal.terminals())
+                           and terminal.tabs()[0]["name"] == "home")
             tab_id = terminal.tabs()[0]["tab_id"]
 
             forbidden = home / "prompt-subprocesses"
@@ -166,10 +169,6 @@ fi
 
             def title():
                 return next(tab["name"] for tab in terminal.tabs() if tab["tab_id"] == tab_id)
-
-            def prompt_in(pane, directory):
-                marker = home / f"prompt-{pane}"
-                return marker.exists() and marker.read_text().rstrip("\n") == str(directory)
 
             terminal.send(("cd " + shlex.quote(str(selection.parent)) + "\r").encode())
             terminal.until("cd adds the directory and branch", lambda: terminal.terminals()[0]["title"] == "project  main" and title() == "home")

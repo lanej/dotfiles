@@ -4,8 +4,10 @@
 export PS1=""
 
 # Resolve the checkout behind ~/.zshrc. A copied rc uses the standard checkout.
-_dotfiles_zsh_dir=${${(%):-%x}:A:h}
-[[ -r "$_dotfiles_zsh_dir/interactive/prompt.zsh" ]] || _dotfiles_zsh_dir="$HOME/.files/zsh"
+_dotfiles_zsh_dir="$HOME/.files/zsh"
+if [[ ${${(%):-%x}:A} == */zshrc ]]; then
+	_dotfiles_zsh_dir=${${(%):-%x}:A:h}
+fi
 
 # History and default vi bindings. Optional widgets take over individual keys below.
 setopt extendedglob inc_append_history extended_history
@@ -118,5 +120,35 @@ if command -v atuin >/dev/null 2>&1 && (( $+functions[_cache_shell_init] )) && \
 fi
 
 [[ -n ${ZSH_PROFILE:-} ]] && zprof
-[[ -r "$_dotfiles_zsh_dir/interactive/tool-env.zsh" ]] && source "$_dotfiles_zsh_dir/interactive/tool-env.zsh"
 unset _dotfiles_zsh_dir
+
+# Keep local tool setup available to a standalone .zshrc before installing the checkout.
+if [[ -r "$HOME/.claude/local/" ]]; then
+	export PATH="$PATH:$HOME/.claude/local"
+fi
+alias claude-check="~/.claude/local/claude-privacy-check"
+[[ -f "$HOME/.config/bedrock/env" ]] && source "$HOME/.config/bedrock/env"
+[[ -f "$HOME/.config/kagi/env" ]] && source "$HOME/.config/kagi/env"
+export FASTEMBED_CACHE_DIR="$HOME/.cache/fastembed"
+
+# .profile puts Node on PATH. Load nvm itself only when invoked.
+export NVM_DIR="$HOME/.nvm"
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+	nvm() {
+		unset -f nvm
+		[[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh"
+		[[ -s "$NVM_DIR/bash_completion" ]] && source "$NVM_DIR/bash_completion"
+		nvm "$@"
+	}
+fi
+
+export PATH="$HOME/Library/TinyTeX/bin/universal-darwin:$PATH"
+export PATH="/Users/joshlane/.bun/bin:$PATH"
+[[ -r "$HOME/.env" ]] && source "$HOME/.env"
+
+export FUNCTIONS_CORE_TOOLS_TELEMETRY_OPTOUT=1
+[[ -s "$HOME/.bun/_bun" ]] && source "$HOME/.bun/_bun"
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
+[[ -f "$HOME/.atuin/bin/env" ]] && source "$HOME/.atuin/bin/env"

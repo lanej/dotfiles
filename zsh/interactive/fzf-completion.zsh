@@ -30,17 +30,18 @@ __fzf_ctrl_g_opts() {
 	printf '%s' "--prompt=${(qqq)prompt} --bind=${(qqq)binding}"
 }
 
+# Zsh expands aliases when parsing these functions. Quote fd so picker flags control visibility.
 _fzf_compgen_path() {
 	setopt localoptions pipefail no_aliases 2> /dev/null
 	print -r -- "$1" > "$__fzf_ctrl_g_dirfile" 2>/dev/null
 	echo "$1"
-	fd --follow --exclude .git . "$1" 2>/dev/null | sed 's@^\./@@'
+	\fd --follow --exclude .git . "$1" 2>/dev/null | sed 's@^\./@@'
 }
 
 _fzf_compgen_dir() {
 	setopt localoptions pipefail no_aliases 2> /dev/null
 	print -r -- "$1" > "$__fzf_ctrl_g_dirfile" 2>/dev/null
-	fd --type d --follow --exclude .git . "$1" 2>/dev/null | sed 's@^\./@@'
+	\fd --type d --follow --exclude .git . "$1" 2>/dev/null | sed 's@^\./@@'
 }
 
 # fzf 0.59 omits per-mode options when custom generators are installed.

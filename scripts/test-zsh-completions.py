@@ -47,6 +47,8 @@ def check_fzf_completion(capture_dir):
             (tools / name).symlink_to(shutil.which(name))
         (home / ".files").symlink_to(ROOT)
         (home / ".profile").write_text('source "$HOME/.files/design-system/generated/shell.sh"\n')
+        # The user's fd alias must not show hidden entries before the Ctrl-G toggle.
+        (home / ".fzf.zsh").write_text("alias fd='fd --hidden'\n")
         (home / ".zshrc").write_text('''source "$HOME/.files/zsh/zshrc"
 PS1='READY> '
 RPS1=''

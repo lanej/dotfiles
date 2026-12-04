@@ -3,9 +3,8 @@
 
 # Cache the stdout of a slow shell-integration generator ($@, e.g. `starship
 # init zsh`) to a file and source the file instead of re-running the
-# generator every startup. Reuses zshrc's own compinit staleness window
-# (regenerate at most once per 24h) so a tool upgrade is picked up without
-# needing a version-string subprocess check on every shell.
+# generator every startup. Refresh after 24 hours so tool upgrades are
+# picked up without a version check on every shell.
 _cache_shell_init() {
 	local cache_file=$1 temporary
 	shift
