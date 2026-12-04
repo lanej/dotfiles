@@ -430,7 +430,17 @@ end
 
 local ok, err = xpcall(workflow, debug.traceback)
 fzf.win.close()
-vim.lsp.stop_client(client, true)
+local fixture_client = vim.lsp.get_client_by_id(client)
+if fixture_client then
+	fixture_client:stop(true)
+end
+-- The fixture transport schedules on_exit; finish it before editor teardown.
+assert(
+	vim.wait(3000, function()
+		return vim.lsp.get_client_by_id(client) == nil
+	end, 10),
+	"Fixture LSP client did not finish shutdown"
+)
 vim.cmd.cd(vim.fn.fnameescape(checkout))
 vim.fn.delete(root, "rf")
 if not ok then
