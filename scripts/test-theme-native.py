@@ -783,6 +783,12 @@ def main():
                         help="Publish syntax-profile findings while enforcing only explicitly required captures and groups")
     parser.add_argument("--studio-root", type=Path,
                         help="Use this Studio checkout's production component capture for the syntax profile")
+    parser.add_argument("--codex-capture-bin", type=Path,
+                        help="Use the pinned Codex production highlighting component capture")
+    parser.add_argument("--charmed-bin", type=Path,
+                        help="Use this Charmed workbench executable's native syntax capture")
+    parser.add_argument("--charmed-root", type=Path,
+                        help="Verify Charmed binary and bundled theme provenance against this checkout")
     parser.add_argument("--require-capture", action="append", default=[], metavar="CONSUMER",
                         help="Require complete native evidence for this syntax consumer, including in report-only mode")
     parser.add_argument("--require-pass", action="append", default=[], metavar="CONSUMER:LANGUAGE",
@@ -800,8 +806,9 @@ def main():
     args = parser.parse_args()
     metadata = json.loads((GENERATED / "colors.json").read_text())
     syntax_profile = args.profile in ("syntax", "data")
-    if (args.report_only or args.studio_root or args.require_capture or args.require_pass or args.require_no_fail) and not syntax_profile:
-        parser.error("--report-only, --studio-root, --require-capture, --require-pass, and --require-no-fail require --profile syntax (or data)")
+    if (args.report_only or args.studio_root or args.codex_capture_bin or args.charmed_bin or args.charmed_root
+            or args.require_capture or args.require_pass or args.require_no_fail) and not syntax_profile:
+        parser.error("component captures, --report-only, and required syntax gates need --profile syntax (or data)")
     if syntax_profile:
         if not args.review_dir or args.surface or args.record:
             parser.error("--profile syntax (or data) requires --review-dir and cannot use --surface or --record")

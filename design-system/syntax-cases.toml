@@ -52,7 +52,7 @@ engine = "treesitter"
 [consumers.codex]
 app = "codex"
 engine = "syntect"
-reason = "native capture not wired in this repository"
+surface = "codeblock"
 
 [consumers.studio-codeblock]
 app = "studio"
@@ -67,8 +67,14 @@ background_role = "tool.output.bg"
 
 [consumers.charmed]
 app = "charmed"
-engine = "chroma"
-reason = "native capture not wired in this repository"
+engine = "charmed"
+surface = "syntax"
+
+[consumers.charmed-codeblock]
+app = "charmed"
+engine = "charmed"
+surface = "codeblock"
+background_role = "surface.raised"
 
 [[cases]]
 id = "field-key"
@@ -748,6 +754,98 @@ reason = "Quoted YAML keys lack the key context carried by unquoted keys."
 native_scope = "string.quoted.double.yaml"
 fallback_role = "syntax.string"
 
+# Codex's pinned production highlighter uses the bundled two-face grammars.
+# These observed scopes lack distinctions required by the independent cases.
+[[limitations]]
+consumer = "codex"
+case = "true"
+languages = ["json"]
+version = "0.164.0"
+reason = "The bundled JSON grammar gives true, false, and null the same scope."
+native_scope = "constant.language.json"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "codex"
+case = "null"
+languages = ["json"]
+version = "0.164.0"
+reason = "The bundled JSON grammar gives null the same scope as boolean literals."
+native_scope = "constant.language.json"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "codex"
+case = "true"
+languages = ["toml"]
+version = "0.164.0"
+reason = "The bundled TOML grammar gives true and false the same scope."
+native_scope = "constant.language.toml"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "codex"
+case = "true"
+languages = ["yaml"]
+version = "0.164.0"
+reason = "The bundled YAML grammar gives true and false the same boolean scope."
+native_scope = "constant.language.boolean.yaml"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "codex"
+case = "quoted-key"
+languages = ["yaml"]
+version = "0.164.0"
+reason = "The bundled YAML grammar gives quoted keys no context that distinguishes them from string values."
+native_scope = "string.quoted.double.yaml"
+fallback_role = "syntax.string"
+
+[[limitations]]
+consumer = "codex"
+case = "true"
+languages = ["python"]
+version = "0.164.0"
+reason = "The bundled Python grammar gives True, False, and None the same scope."
+native_scope = "constant.language.python"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "codex"
+case = "null"
+languages = ["python"]
+version = "0.164.0"
+reason = "The bundled Python grammar gives None the same scope as boolean literals."
+native_scope = "constant.language.python"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "codex"
+case = "user-type"
+languages = ["python"]
+version = "0.164.0"
+reason = "The native annotation name scope also covers a ternary condition operand; coloring it as a type would misclassify that expression."
+native_scope = "meta.function.parameters.annotation.python meta.qualified-name.python meta.generic-name.python"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "codex"
+case = "return-exit"
+languages = ["typescript"]
+version = "0.164.0"
+reason = "The native TypeScript return scope is shared with await and yield, which must keep their structural keyword role."
+native_scope = "keyword.control.flow.ts"
+fallback_role = "syntax.keyword"
+
+[[limitations]]
+consumer = "codex"
+case = "throw-exit"
+languages = ["typescript"]
+version = "0.164.0"
+reason = "The native TypeScript throw scope is shared with try, catch, and finally, which must keep their structural keyword role."
+native_scope = "keyword.control.trycatch.ts"
+fallback_role = "syntax.keyword"
+
 # Accepted temporarily while the upstream engine preserves only the shared
 # boolean scope. Keep the true-literal expectation and verify the exact fallback.
 [[limitations]]
@@ -767,6 +865,26 @@ version = "0.8.11"
 reason = "The engine's fixed highlight registry collapses boolean.true and boolean.false captures to boolean; accepted pending https://github.com/leandrocp/lumis/issues/2188."
 native_scope = "boolean"
 fallback_role = "syntax.boolean.false"
+
+# Chroma leaves this user-defined annotation name as an ordinary Name token.
+# Both Charmed production surfaces preserve that neutral fallback.
+[[limitations]]
+consumer = "charmed"
+case = "user-type"
+languages = ["python"]
+version = "2.27.0"
+reason = "The native Python lexer does not distinguish the user-defined annotation name from ordinary identifiers."
+native_scope = "Name"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "charmed-codeblock"
+case = "user-type"
+languages = ["python"]
+version = "2.27.0"
+reason = "The native Python lexer does not distinguish the user-defined annotation name from ordinary identifiers."
+native_scope = "Name"
+fallback_role = "text"
 
 # Inspected in Studio's installed Highlight.js 10.7.3 grammars and confirmed on
 # both native component surfaces. Precise available scopes remain mapping failures.

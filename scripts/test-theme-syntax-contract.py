@@ -7,6 +7,7 @@ from io import StringIO
 import hashlib
 import json
 from pathlib import Path
+import plistlib
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -385,6 +386,114 @@ token = "name"
             self.assertEqual(metadata.read_text(), corrupt)
             with self.assertRaisesRegex(native_review.CaptureUnavailable, "Native highlighting did not complete"):
                 invoke("", code=1, stderr="Native highlighting did not complete")
+
+    def test_codex_component_is_bound_to_source_theme_and_installed_release(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, theme, executable = root / "fixture.toml", root / "theme.tmTheme", root / "capture"
+            source.write_text(SOURCE)
+            theme.write_bytes(plistlib.dumps({"name": "Sage Midnight"}))
+            executable.touch()
+            package = root / "tools/codex-syntax-capture"
+            (package / "vendor").mkdir(parents=True)
+            production = package / "vendor/highlight.rs"
+            production.write_text("controlled native boundary")
+            pin = {
+                "repository": "https://github.com/openai/codex", "revision": "a" * 40,
+                "native": {"engine": "syntect", "version": "5.3.0", "codex": "0.164.0",
+                           "two_face": "0.5.1", "ratatui": "0.30.2"},
+                "files": [{"path": "vendor/highlight.rs", "upstream_path": "codex-rs/tui/src/render/highlight.rs",
+                           "sha256": hashlib.sha256(production.read_bytes()).hexdigest()}],
+            }
+            (package / "upstream.json").write_text(json.dumps(pin))
+            (root / "bootstrap").mkdir()
+            install_pin = root / "bootstrap/tools.toml"
+            install_pin.write_text('[tools.codex]\nversion = "0.164.0"\n')
+            payload = {
+                "schema": 1, "mode": "native-component", "component": "codex-tui", "surface": "codeblock",
+                "language": "toml", "width": 112,
+                "source": {"sha256": hashlib.sha256(source.read_bytes()).hexdigest(), "bytes": source.stat().st_size},
+                "theme": {"sha256": hashlib.sha256(theme.read_bytes()).hexdigest(), "name": "Sage Midnight"},
+                "native": pin["native"], "upstream": {"repository": pin["repository"], "revision": pin["revision"],
+                "source_sha256": {item["upstream_path"]: item["sha256"] for item in pin["files"]}},
+                "ansi_rows": SOURCE.splitlines(),
+            }
+            metadata = root / "capture.json"
+
+            def invoke(value, code=0):
+                with patch.object(native_review.subprocess, "run", return_value=SimpleNamespace(
+                        stdout=json.dumps(value), stderr="capture failed", returncode=code)):
+                    return native_review.codex_capture(executable, root, source, "toml", theme, {}, metadata)
+
+            self.assertEqual(invoke(payload), payload)
+            for update in (
+                {"mode": "simulated"}, {"component": "syntect-probe"}, {"width": True},
+                {"source": {**payload["source"], "sha256": "0" * 64}},
+                {"theme": {**payload["theme"], "sha256": "0" * 64}},
+                {"native": {**payload["native"], "codex": "0.165.0"}},
+                {"upstream": {**payload["upstream"], "source_sha256": {}}},
+                {"ansi_rows": []}, {"ansi_rows": ["unexpected\nnewline"]},
+            ):
+                with self.subTest(update=update), self.assertRaises(native_review.CaptureUnavailable):
+                    invoke({**payload, **update})
+                self.assertEqual(json.loads(metadata.read_text()), {**payload, **update})
+            with self.assertRaisesRegex(native_review.CaptureUnavailable, "capture failed"):
+                invoke(payload, code=1)
+            install_pin.write_text('[tools.codex]\nversion = "0.165.0"\n')
+            with self.assertRaisesRegex(native_review.CaptureUnavailable, "installation pin"):
+                invoke(payload)
+            install_pin.write_text('[tools.codex]\nversion = "0.164.0"\n')
+            production.write_text("changed production renderer")
+            with self.assertRaisesRegex(native_review.CaptureUnavailable, "production source differs"):
+                invoke(payload)
+
+    def test_charmed_capture_preserves_bundled_theme_and_distinct_json_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, executable = root / "fixture.json", root / "workbench"
+            source.write_text('{"enabled": true}\n')
+            executable.touch()
+            bindings = root / "theme/sage_tokens_generated.go"
+            bindings.parent.mkdir()
+            source_url = "https://github.com/lanej/dotfiles/tree/" + "b" * 40
+            bindings.write_text(f"// Source: {source_url}\ncontrolled native boundary\n")
+            revision = "a" * 40
+            payload = {
+                "schema": 1, "mode": "native-component", "surface": "syntax", "language": "json", "width": 112,
+                "source": {"sha256": hashlib.sha256(source.read_bytes()).hexdigest(), "bytes": source.stat().st_size},
+                "theme": {"sha256": hashlib.sha256(bindings.read_bytes()).hexdigest(), "bytes": bindings.stat().st_size,
+                          "name": "sage", "source": source_url},
+                "native": {"engine": "charmed-json", "lexer": "charmed-json", "version": revision, "chroma": "2.27.0"},
+                "charmed": {"revision": revision, "dirty": False}, "ansi_rows": source.read_text().splitlines(),
+            }
+
+            def invoke(value, surface="syntax", dirty=False):
+                with patch.object(native_review.subprocess, "run", return_value=SimpleNamespace(
+                        stdout=json.dumps(value), stderr="", returncode=0)), \
+                     patch.object(native_review.subprocess, "check_output", side_effect=[revision + "\n", " M text/syntax.go\n" if dirty else ""]):
+                    return native_review.charmed_capture(executable, root, source, "json", surface, {}, root / "capture.json")
+
+            self.assertEqual(invoke(payload), payload)
+            codeblock = {**payload, "surface": "codeblock", "native": {
+                "engine": "chroma", "lexer": "chroma", "version": "2.27.0", "chroma": "2.27.0"}}
+            self.assertEqual(invoke(codeblock, "codeblock"), codeblock)
+            # Even matching dirty flags cannot prove which edits a stale binary contains.
+            stale = {**payload, "charmed": {"revision": revision, "dirty": True},
+                     "native": {**payload["native"], "version": revision + "-dirty"}}
+            with self.assertRaisesRegex(native_review.CaptureUnavailable, "uncommitted changes"):
+                invoke(stale, dirty=True)
+            for update in (
+                {"charmed": {"revision": "b" * 40, "dirty": False}},
+                {"charmed": {"revision": revision, "dirty": True}},
+                {"theme": {**payload["theme"], "sha256": "0" * 64}},
+                {"theme": {**payload["theme"], "source": "unrelated theme source"}},
+                {"native": codeblock["native"]},
+            ):
+                with self.subTest(update=update), self.assertRaises(native_review.CaptureUnavailable):
+                    invoke({**payload, **update})
+            bindings.write_text(bindings.read_text() + "changed theme bindings\n")
+            with self.assertRaisesRegex(native_review.CaptureUnavailable, "bundled Sage token source"):
+                invoke(payload)
 
     def test_studio_native_boundary_preserves_evidence_and_drops_stale_capture(self):
         definition = '''version = 1

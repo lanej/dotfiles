@@ -1,0 +1,155 @@
+{
+  "mode": "native-component",
+  "panels": [
+    {
+      "consumer": "charmed",
+      "language": "toml",
+      "source": {
+        "sha256": "e3f2303a8e85a1a1097edb4b55dc5bd5075c61c5f59e2d771ffa8e40b95001f8",
+        "bytes": 337
+      },
+      "native": {
+        "engine": "chroma",
+        "version": "2.27.0",
+        "chroma": "2.27.0",
+        "lexer": "chroma"
+      },
+      "charmed": {
+        "revision": "72f0eb173fbe984395910ca0a48b61186c1449cf",
+        "dirty": false
+      },
+      "theme": {
+        "sha256": "f10a4c4a3f32575c63cebda3b354d53a8092a295ef84f715dc7c3c5dbd1ee2b7",
+        "bytes": 6779,
+        "name": "sage",
+        "source": "https://github.com/lanej/dotfiles/tree/87bac5f6a790dfc8457002c393dad082fb7e400f/design-system"
+      },
+      "grid_sha256": "6fdd1f35ee2ebbb35da4d3109574ab1d322bbb02f6786fd2c8c102ffa9f5d74e"
+    },
+    {
+      "consumer": "charmed-codeblock",
+      "language": "toml",
+      "source": {
+        "sha256": "e3f2303a8e85a1a1097edb4b55dc5bd5075c61c5f59e2d771ffa8e40b95001f8",
+        "bytes": 337
+      },
+      "native": {
+        "engine": "chroma",
+        "version": "2.27.0",
+        "chroma": "2.27.0",
+        "lexer": "chroma"
+      },
+      "charmed": {
+        "revision": "72f0eb173fbe984395910ca0a48b61186c1449cf",
+        "dirty": false
+      },
+      "theme": {
+        "sha256": "f10a4c4a3f32575c63cebda3b354d53a8092a295ef84f715dc7c3c5dbd1ee2b7",
+        "bytes": 6779,
+        "name": "sage",
+        "source": "https://github.com/lanej/dotfiles/tree/87bac5f6a790dfc8457002c393dad082fb7e400f/design-system"
+      },
+      "grid_sha256": "47315e9e287a3366df89c7092c091fae8201a8620b4920a9482933448018d318"
+    },
+    {
+      "consumer": "charmed",
+      "language": "json",
+      "source": {
+        "sha256": "1deba78596958430279b137dacb06d37a414d628f446d7b1a2df75eef7898cfc",
+        "bytes": 373
+      },
+      "native": {
+        "engine": "charmed-json",
+        "version": "72f0eb173fbe984395910ca0a48b61186c1449cf",
+        "chroma": "2.27.0",
+        "lexer": "charmed-json"
+      },
+      "charmed": {
+        "revision": "72f0eb173fbe984395910ca0a48b61186c1449cf",
+        "dirty": false
+      },
+      "theme": {
+        "sha256": "f10a4c4a3f32575c63cebda3b354d53a8092a295ef84f715dc7c3c5dbd1ee2b7",
+        "bytes": 6779,
+        "name": "sage",
+        "source": "https://github.com/lanej/dotfiles/tree/87bac5f6a790dfc8457002c393dad082fb7e400f/design-system"
+      },
+      "grid_sha256": "0dc76d4b86b22138e3cf202600de134120d2c37bc0613b1697a0427eed3d9d2a"
+    },
+    {
+      "consumer": "charmed-codeblock",
+      "language": "json",
+      "source": {
+        "sha256": "1deba78596958430279b137dacb06d37a414d628f446d7b1a2df75eef7898cfc",
+        "bytes": 373
+      },
+      "native": {
+        "engine": "chroma",
+        "version": "2.27.0",
+        "chroma": "2.27.0",
+        "lexer": "chroma"
+      },
+      "charmed": {
+        "revision": "72f0eb173fbe984395910ca0a48b61186c1449cf",
+        "dirty": false
+      },
+      "theme": {
+        "sha256": "f10a4c4a3f32575c63cebda3b354d53a8092a295ef84f715dc7c3c5dbd1ee2b7",
+        "bytes": 6779,
+        "name": "sage",
+        "source": "https://github.com/lanej/dotfiles/tree/87bac5f6a790dfc8457002c393dad082fb7e400f/design-system"
+      },
+      "grid_sha256": "0ec6a53195edd29ec0a4f4e79e428708f33e27ca1bf9ab0b3e1b2794fd97a930"
+    },
+    {
+      "consumer": "charmed",
+      "language": "yaml",
+      "source": {
+        "sha256": "b5c53f503bb82b574e0be049d2ee706d85adc3d399382d259de525fe5906629d",
+        "bytes": 359
+      },
+      "native": {
+        "engine": "chroma",
+        "version": "2.27.0",
+        "chroma": "2.27.0",
+        "lexer": "chroma"
+      },
+      "charmed": {
+        "revision": "72f0eb173fbe984395910ca0a48b61186c1449cf",
+        "dirty": false
+      },
+      "theme": {
+        "sha256": "f10a4c4a3f32575c63cebda3b354d53a8092a295ef84f715dc7c3c5dbd1ee2b7",
+        "bytes": 6779,
+        "name": "sage",
+        "source": "https://github.com/lanej/dotfiles/tree/87bac5f6a790dfc8457002c393dad082fb7e400f/design-system"
+      },
+      "grid_sha256": "88e8b5e172fcf648678a6986d0579ac3c8d4bdc3570cce4f8e677e1a21d07657"
+    },
+    {
+      "consumer": "charmed-codeblock",
+      "language": "yaml",
+      "source": {
+        "sha256": "b5c53f503bb82b574e0be049d2ee706d85adc3d399382d259de525fe5906629d",
+        "bytes": 359
+      },
+      "native": {
+        "engine": "chroma",
+        "version": "2.27.0",
+        "chroma": "2.27.0",
+        "lexer": "chroma"
+      },
+      "charmed": {
+        "revision": "72f0eb173fbe984395910ca0a48b61186c1449cf",
+        "dirty": false
+      },
+      "theme": {
+        "sha256": "f10a4c4a3f32575c63cebda3b354d53a8092a295ef84f715dc7c3c5dbd1ee2b7",
+        "bytes": 6779,
+        "name": "sage",
+        "source": "https://github.com/lanej/dotfiles/tree/87bac5f6a790dfc8457002c393dad082fb7e400f/design-system"
+      },
+      "grid_sha256": "eee3daaa0790c53836595fd40c8d320053046390cf269c059f59266f62cfa66a"
+    }
+  ]
+}

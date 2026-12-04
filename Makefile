@@ -126,6 +126,9 @@ lua-format:
 THEME_REVIEW_DIR ?= $(DOTFILES)/.theme-syntax-review
 THEME_TREESITTER_SITE ?=
 THEME_STUDIO_ROOT ?=
+THEME_CODEX_CAPTURE_BIN ?=
+THEME_CHARMED_BIN ?=
+THEME_CHARMED_ROOT ?=
 theme-generate:
 	@python3 "$(DOTFILES)/scripts/theme.py"
 theme-check:
@@ -145,7 +148,7 @@ test-theme-presentation:
 test-theme-native:
 	@"$(UV)" run --script "$(DOTFILES)/scripts/test-theme-native.py"
 theme-audit:
-	@"$(UV)" run --script "$(DOTFILES)/scripts/test-theme-native.py" --profile syntax --review-dir "$(THEME_REVIEW_DIR)" $(if $(THEME_TREESITTER_SITE),--treesitter-site "$(THEME_TREESITTER_SITE)") $(if $(THEME_STUDIO_ROOT),--studio-root "$(THEME_STUDIO_ROOT)")
+	@"$(UV)" run --script "$(DOTFILES)/scripts/test-theme-native.py" --profile syntax --review-dir "$(THEME_REVIEW_DIR)" $(if $(THEME_TREESITTER_SITE),--treesitter-site "$(THEME_TREESITTER_SITE)") $(if $(THEME_STUDIO_ROOT),--studio-root "$(THEME_STUDIO_ROOT)") $(if $(THEME_CODEX_CAPTURE_BIN),--codex-capture-bin "$(THEME_CODEX_CAPTURE_BIN)") $(if $(THEME_CHARMED_BIN),--charmed-bin "$(THEME_CHARMED_BIN)") $(if $(THEME_CHARMED_ROOT),--charmed-root "$(THEME_CHARMED_ROOT)")
 
 .PHONY: shell-format shell-format-check
 shell-format:
