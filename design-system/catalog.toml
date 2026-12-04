@@ -15,6 +15,14 @@ description = "Readable normal, strong and muted text."
 implementations = { Neovim = "Normal / NormalFloat / Comment", Zellij = "text_unselected / text_selected", tmux = "status-style / message-style", CLI = "text role and inherited terminal foreground" }
 
 [[items]]
+id = "diagram"
+level = "molecule"
+composes = ["theme", "text"]
+sources = ["design-system/adapters/mermaid.toml", "design-system/generated/sage-midnight.mermaid.json"]
+description = "Sage Midnight diagram surfaces, labels, boundaries, arrows and notes, with flat presentation."
+implementations = { Mermaid = "generated native themeVariables for flowchart and sequence diagrams", Neovim = "Snacks image conversion with a transparent canvas", Studio = "bundled generated theme with an opaque canvas" }
+
+[[items]]
 id = "heading"
 level = "atom"
 composes = ["theme"]

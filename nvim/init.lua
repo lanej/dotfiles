@@ -1854,14 +1854,13 @@ require("lazy").setup({
 		init = function()
 			require("mermaid").setup()
 		end,
-		opts = {
-			image = {
-				enabled = true,
-				convert = {
-					mermaid = { "-i", "{src}", "-o", "{file}", "-b", "transparent", "-t", "dark", "-s", "{scale}" },
-				},
-			},
-		},
+		opts = function(_, opts)
+			opts.image = vim.tbl_deep_extend(
+				"force",
+				opts.image or {},
+				require("mermaid").image_options(opts.image and opts.image.cache)
+			)
+		end,
 	},
 	{
 		"brenoprata10/nvim-highlight-colors",

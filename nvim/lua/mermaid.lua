@@ -1,5 +1,19 @@
 local M = {}
 
+function M.image_options(cache)
+	local config = require("dotfiles-theme").mermaid_config()
+	local contents = table.concat(vim.fn.readfile(config, "b"), "\n")
+	return {
+		enabled = true,
+		-- Snacks keys conversions by source, not renderer configuration. A new
+		-- palette needs a fresh namespace while retained source caches stay intact.
+		cache = (cache or vim.fn.stdpath("cache") .. "/snacks/image") .. "/sage-" .. vim.fn.sha256(contents),
+		convert = {
+			mermaid = { "-i", "{src}", "-o", "{file}", "-b", "transparent", "-c", config, "-s", "{scale}" },
+		},
+	}
+end
+
 local function report(message, level)
 	vim.notify(message, level or vim.log.levels.ERROR, { title = "Mermaid preview" })
 end

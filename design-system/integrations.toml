@@ -23,6 +23,14 @@ coverage = "Real Gitsigns, lualine and fzf-lua loads plus colorscheme reload che
 sources = ["nvim/lua/dotfiles-theme.lua", "design-system/adapters/neovim.toml", "nvim/lua/fzfconfig.lua", "nvim/init.lua"]
 
 [[items]]
+id = "mermaid"
+owner = "Sage Midnight diagram appearance"
+mechanism = "named generated native Mermaid JSON; Neovim consumes it directly and Studio bundles a pinned copy"
+reload = "Regenerate the theme and restart Neovim. Refresh Studio's bundled snapshot and start a new session."
+coverage = "Flowchart groups, edge labels, and sequence actors, loops, messages, notes and activations use explicit roles. Other diagram families inherit Mermaid's base theme and are not individually verified. Renderers own browser discovery, security, limits, canvas opacity and cache identity. Neovim retains a transparent canvas and namespaces Snacks' whole image cache by theme contents; restarting after a theme change preserves prior caches and creates fresh conversions."
+sources = ["design-system/adapters/mermaid.toml", "design-system/generated/sage-midnight.mermaid.json", "nvim/lua/mermaid.lua", "nvim/lua/dotfiles-theme.lua"]
+
+[[items]]
 id = "zellij"
 owner = "Native theme and owned status plugin"
 mechanism = "generated KDL colors and generated Rust glyphs"

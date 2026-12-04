@@ -23,6 +23,10 @@ function M.components()
 	return dofile(generated .. "/neovim.lua").components
 end
 
+function M.mermaid_config()
+	return generated .. "/sage-midnight.mermaid.json"
+end
+
 function M.signs(layer, components)
 	local signs = {}
 	local prefix = "git." .. layer .. "."
