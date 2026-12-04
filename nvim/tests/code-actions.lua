@@ -28,6 +28,9 @@ local original = {
 }
 local directive = "---@diagnostic disable: duplicate-set-field"
 local source = root .. "/init.lua"
+local other = root .. "/other.lua"
+local other_original = { 'return "old"' }
+vim.fn.writefile(other_original, other)
 vim.fn.writefile(original, source)
 vim.cmd.edit(vim.fn.fnameescape(source))
 local source_buf = vim.api.nvim_get_current_buf()
@@ -78,6 +81,25 @@ local client = assert(vim.lsp.start({
 						{
 							title = "Update label and remove obsolete local",
 							data = { uri = uri },
+						},
+						{
+							title = "Update both source files",
+							edit = {
+								documentChanges = {
+									{
+										textDocument = { uri = uri, version = vim.NIL },
+										edits = { text_edit(1, 25, 1, 28, "batch") },
+									},
+									{
+										textDocument = { uri = vim.uri_from_fname(other), version = vim.NIL },
+										edits = { text_edit(0, 8, 0, 11, "first") },
+									},
+									{
+										textDocument = { uri = vim.uri_from_fname(other), version = vim.NIL },
+										edits = { text_edit(0, 8, 0, 13, "ready") },
+									},
+								},
+							},
 						},
 					}
 					if javascript then
@@ -325,6 +347,38 @@ local function workflow()
 	wait(function()
 		return vim.deep_equal(vim.api.nvim_buf_get_lines(source_buf, 0, -1, false), proposed)
 	end, "Resolved source edit was not applied correctly")
+
+	assert(vim.fn.bufnr(other) == -1, "Second-file fixture was already opened")
+	open(160, 45, vim.lsp.buf.code_action, "both source files", 'local label = "café" .. "batch"')
+	local first_page = vim.deepcopy(original)
+	first_page[2] = 'local label = "café" .. "batch"'
+	assert(vim.deep_equal(vim.api.nvim_buf_get_lines(preview_buffer(), 0, -1, false), first_page))
+	mapped_key("<M-n>")
+	wait(function()
+		local second = preview_buffer()
+		return second and vim.deep_equal(vim.api.nvim_buf_get_lines(second, 0, -1, false), { 'return "ready"' })
+	end, "Alt-n did not show the complete second file with sequential edits")
+	unchanged()
+	assert(vim.deep_equal(vim.fn.readfile(other), other_original), "Second-file preview wrote the source file")
+	local other_buf = vim.fn.bufnr(other)
+	if other_buf >= 0 and vim.api.nvim_buf_is_loaded(other_buf) then
+		assert(vim.deep_equal(vim.api.nvim_buf_get_lines(other_buf, 0, -1, false), other_original))
+	end
+	mapped_key("<M-p>")
+	wait(function()
+		local first = preview_buffer()
+		return first and vim.deep_equal(vim.api.nvim_buf_get_lines(first, 0, -1, false), first_page)
+	end, "Alt-p did not return to the complete first file")
+	close("\27")
+	unchanged()
+
+	open(160, 45, vim.lsp.buf.code_action)
+	send("\21workspace")
+	wait(function()
+		return preview():find("command:fixture.workspace", 1, true)
+	end, "Resolved command-only action remained stuck resolving")
+	unchanged()
+	close("\27")
 
 	-- A language without an installed parser must keep its ordinary Vim syntax.
 	javascript = true

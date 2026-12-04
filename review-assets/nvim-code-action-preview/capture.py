@@ -86,8 +86,8 @@ def capture(mode, width, height, env, fixture, fonts, output, screen_class, back
             local query = ...
             local win = require('fzf-lua').utils.fzf_winobj()
             vim.api.nvim_chan_send(vim.b[win.fzf_bufnr].terminal_job_id, query)
-        """, "on this line" if line_action else "in this file")
-        assert nvim.exec_lua(r"""
+        """, "'on 'this 'line" if line_action else "in this file")
+        settled = nvim.exec_lua(r"""
             local before, line_action, directive = ...
             return vim.wait(10000, function()
                 local win = require('fzf-lua').utils.fzf_winobj()
@@ -110,7 +110,28 @@ def capture(mode, width, height, env, fixture, fonts, output, screen_class, back
                 end
                 return false
             end, 10)
-        """, before, line_action, directive), "Selected edit did not finish native highlighting"
+        """, before, line_action, directive)
+        if not settled:
+            diagnostic = nvim.exec_lua(r"""
+                local result = { messages = vim.fn.execute('messages') }
+                local win = require('fzf-lua').utils.fzf_winobj()
+                if not win then return result end
+                if win.fzf_bufnr and vim.api.nvim_buf_is_valid(win.fzf_bufnr) then
+                    result.choices = vim.api.nvim_buf_get_lines(win.fzf_bufnr, 0, -1, false)
+                end
+                if win.preview_winid and vim.api.nvim_win_is_valid(win.preview_winid) then
+                    local buf = vim.api.nvim_win_get_buf(win.preview_winid)
+                    result.preview = vim.api.nvim_buf_get_lines(buf, 0, math.min(30, vim.api.nvim_buf_line_count(buf)), false)
+                    result.filetype = vim.bo[buf].filetype
+                    result.native_filetype = vim.b[buf]._ft
+                    result.treesitter = vim.treesitter.highlighter.active[buf] ~= nil
+                    result.modifiable = vim.bo[buf].modifiable
+                end
+                return result
+            """)
+            detail = json.dumps(diagnostic, indent=2, ensure_ascii=False)
+            (output / f"{mode}-error.json").write_text(detail + "\n")
+            raise AssertionError("Selected edit did not finish native highlighting: " + detail)
         assert nvim.exec_lua(r"""
             return vim.deep_equal(vim.api.nvim_buf_get_lines(_G.review_source_buf, 0, -1, false), _G.review_source_lines)
         """), "Preview modified the source buffer"
