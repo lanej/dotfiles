@@ -600,7 +600,7 @@ def compile_theme(source, theme_name, symbols="unicode"):
         "Dotfiles", c, scopes, gutter=tokens.get("gutter.explicit", "bat", "boolean"), diff_backgrounds={},
     ))
 
-    # These named picker entries always use Sage, even when the terminal uses another preset.
+    # Named Sage exports stay stable even when the terminal uses another preset.
     if theme_name == "sage":
         sage, sage_value, sage_tokens = colors, value, tokens
     else:
@@ -616,6 +616,9 @@ def compile_theme(source, theme_name, symbols="unicode"):
         "name": "Sage Midnight", "base": "dark",
         "overrides": {token: sage_value(role) for token, role in claude_colors.items()},
     }, indent=2))
+    output("sage-midnight.mermaid.json", json.dumps(
+        expand(read(source / "adapters/mermaid.toml"), sage_value, sage_tokens, "mermaid"), indent=2,
+    ))
     bottom = (source / "adapters/bottom.toml.in").read_text()
     rendered = render_roles(bottom, c)
     if "{{" in rendered:

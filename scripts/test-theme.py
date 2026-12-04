@@ -246,12 +246,12 @@ class ThemeTests(unittest.TestCase):
                 self.assertIn('["markdownBold"] = {\n["link"] = "@markup.strong",', native)
                 self.assertIn('["@markup.link.label.markdown_inline"] = {\n["link"] = "@markup.link",', native)
 
-    def test_named_agent_themes_keep_sage_colors_across_preset_changes(self):
+    def test_named_sage_themes_keep_colors_across_preset_changes(self):
         import plistlib
 
         sage = theme.compile_theme(theme.SOURCE, "sage")
         nord = theme.compile_theme(theme.SOURCE, "nord")
-        for name in ("sage-midnight.json", "sage-midnight.tmTheme"):
+        for name in ("sage-midnight.json", "sage-midnight.tmTheme", "sage-midnight.mermaid.json"):
             self.assertEqual(sage[name], nord[name])
         colors = json.loads(sage["colors.json"])["roles"]
         claude = json.loads(nord["sage-midnight.json"])["overrides"]
@@ -280,6 +280,50 @@ class ThemeTests(unittest.TestCase):
                     self.assertEqual("gutter" in settings, explicit)
                     self.assertEqual("gutterForeground" in settings, explicit)
 
+    @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
+    def test_mermaid_theme_changes_refresh_native_image_cache(self):
+        with tempfile.TemporaryDirectory(prefix="mermaid theme ") as directory:
+            work = Path(directory)
+            config = work / "sage-midnight.mermaid.json"
+            config.write_text(theme.compile_theme(theme.SOURCE, "nord")[config.name])
+            observations, script = work / "options.json", work / "options.lua"
+            script.write_text('''
+local mermaid = require("mermaid")
+local first = mermaid.image_options(vim.env.THEME_TEST_CACHE)
+local unchanged = mermaid.image_options(vim.env.THEME_TEST_CACHE)
+vim.fn.mkdir(first.cache, "p")
+vim.fn.writefile({"retained"}, first.cache .. "/previous.png")
+local config = require("dotfiles-theme").mermaid_config()
+local theme = vim.json.decode(table.concat(vim.fn.readfile(config), "\\n"))
+theme.themeVariables.primaryColor = "#18241F"
+vim.fn.writefile({vim.json.encode(theme)}, config)
+local changed = mermaid.image_options(vim.env.THEME_TEST_CACHE)
+vim.fn.writefile({vim.json.encode({
+  first = first, unchanged = unchanged.cache, changed = changed.cache,
+  retained = vim.fn.filereadable(first.cache .. "/previous.png") == 1,
+})}, vim.env.THEME_TEST_OBSERVATIONS)
+vim.cmd.qa()
+''')
+            result = subprocess.run([
+                "nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n",
+                "--cmd", "set rtp^=" + str(ROOT / "nvim"), "-l", str(script),
+            ], text=True, capture_output=True, timeout=15, env={
+                **os.environ, "DOTFILES_THEME_DIR": str(work),
+                "THEME_TEST_CACHE": str(work / "custom cache"),
+                "THEME_TEST_OBSERVATIONS": str(observations),
+            })
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            observed = json.loads(observations.read_text())
+            first = observed["first"]
+            arguments = first["convert"]["mermaid"]
+            self.assertEqual(arguments[arguments.index("-c") + 1], str(config))
+            self.assertEqual(arguments[arguments.index("-b") + 1], "transparent")
+            self.assertNotIn("-t", arguments)
+            self.assertEqual(Path(first["cache"]).parent, work / "custom cache")
+            self.assertEqual(first["cache"], observed["unchanged"])
+            self.assertNotEqual(first["cache"], observed["changed"])
+            self.assertTrue(observed["retained"])
+
     def test_sage_native_contrast_contract(self):
         """Check actual filled styles, text roles and essential non-text indicators."""
         def luminance(color):
@@ -295,6 +339,42 @@ class ThemeTests(unittest.TestCase):
         outputs = theme.compile_theme(theme.SOURCE, "sage")
         resolved = json.loads(outputs["colors.json"])
         c = resolved["roles"]
+        mermaid = json.loads(outputs["sage-midnight.mermaid.json"])
+        self.assertEqual(mermaid["theme"], "base")
+        self.assertEqual(mermaid["look"], "classic")
+        diagram = mermaid["themeVariables"]
+        self.assertTrue(diagram["darkMode"])
+        self.assertFalse(diagram["useGradient"])
+        self.assertEqual(diagram["dropShadow"], "none")
+        self.assertEqual(diagram["background"], c["surface"])
+        for label, foreground, background in (
+            ("flow node", "primaryTextColor", "primaryColor"),
+            ("secondary node", "secondaryTextColor", "secondaryColor"),
+            ("tertiary node", "tertiaryTextColor", "tertiaryColor"),
+            ("flow group", "titleColor", "clusterBkg"),
+            ("edge label", "textColor", "edgeLabelBackground"),
+            ("sequence actor", "actorTextColor", "actorBkg"),
+            ("sequence message", "signalTextColor", "background"),
+            ("sequence loop", "labelTextColor", "labelBoxBkgColor"),
+            ("sequence note", "noteTextColor", "noteBkgColor"),
+            ("sequence number", "sequenceNumberColor", "signalColor"),
+        ):
+            check(label, diagram[foreground], diagram[background])
+        for foreground, background in (
+            ("primaryBorderColor", "primaryColor"),
+            ("secondaryBorderColor", "secondaryColor"),
+            ("tertiaryBorderColor", "tertiaryColor"),
+            ("lineColor", "background"),
+            ("arrowheadColor", "background"),
+            ("clusterBorder", "clusterBkg"),
+            ("actorBorder", "actorBkg"),
+            ("actorLineColor", "background"),
+            ("signalColor", "background"),
+            ("labelBoxBorderColor", "labelBoxBkgColor"),
+            ("activationBorderColor", "activationBkgColor"),
+            ("noteBorderColor", "noteBkgColor"),
+        ):
+            check(f"diagram {foreground}", diagram[foreground], diagram[background], 3)
         surfaces = [c[name] for name in ("surface", "surface.raised", "surface.selected")]
         for bg in surfaces:
             check("readable off/trace/metadata", c["status.off"], bg)

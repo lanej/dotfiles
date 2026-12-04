@@ -21,6 +21,7 @@ on:
       - 'nvim/colors/dotfiles.lua'
       - 'nvim/after/syntax/**'
       - 'nvim/lua/dotfiles-theme.lua'
+      - 'nvim/lua/mermaid.lua'
       - 'nvim/lua/fzfconfig.lua'
       - 'nvim/lua/markdown-fenced-languages.lua'
       - 'nvim/lua/markview-config.lua'

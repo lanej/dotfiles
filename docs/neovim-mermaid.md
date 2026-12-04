@@ -1,10 +1,16 @@
 # Mermaid in Neovim
 
-**Mermaid fences have syntax highlighting and dark diagram previews.** In a supported terminal such as direct Kitty, Snacks renders diagrams inside the Markdown buffer. Inside Zellij, use `:MermaidPreview` to open the diagram under the cursor in an image pane.
+**Mermaid fences have syntax highlighting and Sage Midnight diagram previews.** In a supported terminal such as direct Kitty, Snacks renders diagrams inside the Markdown buffer. Inside Zellij, use `:MermaidPreview` to open the diagram under the cursor in an image pane.
 
 Flowchart node and edge labels use the theme's string color, while identifiers, arrows, and structural keywords retain their existing semantic colors.
 
 The installed Tree-sitter grammar has incomplete Mermaid coverage: an edge label containing commas can be partially highlighted even when the diagram is valid. Previews use Mermaid CLI independently of those syntax-tree errors.
+
+## Diagram theme
+
+Snacks passes the generated [Sage Midnight Mermaid configuration](../design-system/generated/sage-midnight.mermaid.json) to `mmdc`. The design system owns diagram surfaces, labels, boundaries, arrows and notes; the renderer retains a transparent canvas. This named export stays Sage when the terminal preset changes. `DOTFILES_THEME_DIR` can select an alternate generated directory, as with the other Neovim theme consumers.
+
+Run `make theme-generate` and restart Neovim after changing the theme. Snacks caches conversions by source without including renderer options, so this integration namespaces its image cache by the theme contents. A changed theme creates fresh conversions for all Snacks images; existing source and image caches remain intact. Browser installation, security settings and rendering limits remain renderer concerns.
 
 ## Preview the current diagram
 
