@@ -341,6 +341,7 @@ vim.cmd.qa()
         c = resolved["roles"]
         mermaid = json.loads(outputs["sage-midnight.mermaid.json"])
         self.assertEqual(mermaid["theme"], "base")
+        self.assertEqual(mermaid["look"], "classic")
         diagram = mermaid["themeVariables"]
         self.assertTrue(diagram["darkMode"])
         self.assertFalse(diagram["useGradient"])

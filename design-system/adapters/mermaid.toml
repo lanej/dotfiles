@@ -1,5 +1,7 @@
 # Native appearance only; browser, security, limits and canvas opacity belong to each renderer.
 theme = "base"
+# Mermaid's neo look injects SVG filters independently of themeVariables.dropShadow.
+look = "classic"
 
 [themeVariables]
 darkMode = true
