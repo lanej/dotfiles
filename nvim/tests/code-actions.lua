@@ -378,7 +378,9 @@ local function workflow()
 	end, "Resolved source edit was not applied correctly")
 
 	assert(vim.fn.bufnr(other) == -1, "Second-file fixture was already opened")
-	open(160, 45, vim.lsp.buf.code_action, "Update label", 'local label = "café" .. "new"')
+	open(160, 45, function()
+		fzf.lsp_code_actions({ fzf_opts = { ["--tiebreak"] = "index" } })
+	end, "Update", 'local label = "café" .. "new"')
 	-- Hold native parsing while real fzf input selects another action and pages it.
 	local previewer = window()._previewer
 	local delay, change_page = previewer.delay, previewer.change_page
@@ -388,7 +390,7 @@ local function workflow()
 		paged_while_pending = self.last_entry ~= self.selected_entry
 		return change_page(self, delta, entry_str)
 	end
-	send("\21both source files")
+	send("\27[B")
 	wait(function()
 		return previewer.last_entry
 			and previewer.last_entry:find("Update both source files", 1, true)
