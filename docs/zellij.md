@@ -43,6 +43,8 @@ The [keybinding map](zellij-keybinds.mdx) lists shortcuts, aliases, and keys ins
 
 ## Pane arrangement
 
+Inactive panes have a subtle gray border from the theme's `border.passive` role, with readable pane titles. The focused pane keeps its focus color, and prefix and copy modes keep their existing indicators.
+
 | Feature | Use it to… |
 | --- | --- |
 | [Move a pane](zellij/move-pane.mdx) | Move one running pane into a new or existing tab |

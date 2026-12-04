@@ -256,8 +256,8 @@ def main(fixed_titles=False, native_bar=False):
             terminal.until("focused pane title and full border use the focus color", lambda:
                            frame_title_color() == roles["focus"] and frame_border_colors() == {roles["focus"]})
             terminal.prefix(b"h")
-            terminal.until("unfocused pane title stays readable with a background-colored border", lambda:
-                           frame_title_color() == roles["text"] and frame_border_colors() == {roles["surface"]})
+            terminal.until("unfocused pane title stays readable with a passive border", lambda:
+                           frame_title_color() == roles["text"] and frame_border_colors() == {roles["border.passive"]})
             terminal.prefix(b"l")
             terminal.until("returning to the pane restores the focus color", lambda:
                            frame_title_color() == roles["focus"] and frame_border_colors() == {roles["focus"]})
