@@ -563,7 +563,6 @@ print(json.dumps({name: str(getattr(opts, name)) for name in ("foreground", "bac
         workflow = importlib.util.module_from_spec(specification)
         specification.loader.exec_module(workflow)
         runtime, temporary = work / "run", work / "tmp"
-        runtime.mkdir(mode=0o700)
         temporary.mkdir()
         native_env = {**env, "SHELL": "/bin/sh", "PS1": workflow.PROMPT.decode(), "XDG_RUNTIME_DIR": str(runtime), "XDG_STATE_HOME": str(work / "state"), "ZELLIJ_SOCKET_DIR": str(runtime), "TMPDIR": str(temporary)}
         for key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID", "ZELLIJ_CONFIG_DIR", "ZELLIJ_CONFIG_FILE", "ENV", "BASH_ENV"):

@@ -124,12 +124,15 @@ def _observe(rows, anchor, token, theme, required_anchors=()):
     start, end = span(rows[y], token, offset + anchor.index(token))
 
     def cell_style(cell):
+        incomplete = [field for field in ("bold", "italics", "underscore", "reverse") if not isinstance(cell.get(field), bool)]
+        if incomplete:
+            raise _Unverified("Native style evidence must contain booleans for: " + ", ".join(incomplete) + ".")
         try:
             fg, bg = effective_ink(theme, cell)
         except (KeyError, TypeError, ValueError) as error:
             raise ValueError(f"invalid native cell color: {cell!r}") from error
-        return {"fg": fg, "bg": bg, "bold": bool(cell.get("bold", False)),
-                "italic": bool(cell.get("italics", False)), "underline": bool(cell.get("underscore", False))}
+        return {"fg": fg, "bg": bg, "bold": cell["bold"],
+                "italic": cell["italics"], "underline": cell["underscore"]}
 
     cells = [{"column": x + 1, "text": rows[y][x]["data"], **cell_style(rows[y][x])}
              for x in range(start, end) if rows[y][x]["data"]]

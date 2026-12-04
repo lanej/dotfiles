@@ -22,7 +22,10 @@ def runtime_version(app):
         raise CaptureUnavailable(f"{executable} is not installed or is absent from PATH")
     output = subprocess.check_output([executable, "--version"], text=True,
                                      stderr=subprocess.STDOUT, timeout=10)
-    match = re.search(r"\b[vV]?(\d+\.\d+\.\d+)(?:\b|[-+])", output.splitlines()[0])
+    # Capability exceptions match the complete release identity, so a development
+    # or custom build must not inherit the stable release's recorded limitations.
+    match = re.search(r"\b[vV]?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)(?=\s|$)",
+                      output.splitlines()[0])
     if not match:
         raise CaptureUnavailable(f"Cannot identify {executable}'s version: {output.strip()}")
     return match[1]
@@ -94,6 +97,10 @@ def run_audit(args, theme, *, root, generated, capture, environment, render):
                     if app == "neovim" and spec["engine"] == "treesitter":
                         if not treesitter or not (treesitter / "parser" / f"{language}.so").is_file():
                             raise CaptureUnavailable(f"Neovim {language} parser is missing; supply --treesitter-site")
+                        # Repository after/queries refinements can compile by
+                        # themselves, but do not supply the native base queries.
+                        if not (treesitter / "queries" / language / "highlights.scm").is_file():
+                            raise CaptureUnavailable(f"Neovim {language} base highlight query is missing from --treesitter-site")
                     if app == "lumis":
                         require_lumis_parser(lumis_data, language)
                     rows = capture(f"{app}-code-{language}", work, env, args.plugins_dir,

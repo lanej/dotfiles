@@ -2,11 +2,17 @@
 """Negative controls for shared native syntax presentation expectations."""
 
 import copy
+from contextlib import redirect_stdout
+from io import StringIO
+import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from theme_syntax_contract import audit, load_contract, render_html, render_markdown
+import theme_syntax_review as native_review
 
 
 SOURCE = '[service]\nname = "studio"\n"quoted" = "literal"\nenabled = true\n"return" = "raise"\n'
@@ -123,6 +129,27 @@ class SyntaxContractTests(unittest.TestCase):
                 paint(rows, "enabled = true", "true", **{field: True})
                 self.assertEqual(result(audit(contract(), THEME, captures(rows)), "true")["status"], "fail")
 
+    def test_missing_or_invalid_style_evidence_cannot_hide_a_known_violation(self):
+        missing = object()
+        for field in ("bold", "italics", "underscore", "reverse"):
+            original = specimen()
+            paint(original, "enabled = true", "true", **{field: True})
+            self.assertEqual(result(audit(contract(), THEME, captures(original)), "true")["status"], "fail")
+            for value in (missing, None, 0, "false"):
+                with self.subTest(field=field, value="missing" if value is missing else value):
+                    rows = copy.deepcopy(original)
+                    for row in rows:
+                        for cell in row:
+                            if value is missing:
+                                cell.pop(field)
+                            else:
+                                cell[field] = value
+                    report = audit(contract(), THEME, captures(rows))
+                    self.assertEqual(report["status"], "unverified")
+                    self.assertEqual(report["counts"]["pass"], 0)
+                    self.assertTrue(all(item["observed"] is None for item in report["results"]))
+                    self.assertIn(field, result(report, "true")["reason"])
+
     def test_correct_foreground_on_unexpected_filled_background_fails(self):
         rows = specimen()
         paint(rows, 'name = "studio"', "name", bg="17231e")
@@ -184,6 +211,81 @@ class SyntaxContractTests(unittest.TestCase):
     def test_supported_output_passes_even_when_a_limitation_was_recorded(self):
         report = audit(limited_contract(), THEME, captures())
         self.assertEqual(result(report, "true")["status"], "pass")
+
+    def test_native_version_banner_keeps_development_and_build_identity(self):
+        rows = specimen()
+        paint(rows, "enabled = true", "true", fg="c4b2d9")
+        for version, status in (("0.26.1", "unsupported"), ("0.26.1-dev.1", "fail"), ("0.26.1+custom.42", "fail")):
+            with self.subTest(version=version):
+                with patch.object(native_review.shutil, "which", return_value="/controlled/bin/bat"), \
+                     patch.object(native_review.subprocess, "check_output", return_value=f"bat {version}\n"):
+                    observed_version = native_review.runtime_version("bat")
+                self.assertEqual(observed_version, version)
+                checked = result(audit(limited_contract(), THEME, captures(rows, observed_version)), "true")
+                self.assertEqual(checked["status"], status)
+
+    def test_native_audit_requires_base_query_before_reporting_conformance(self):
+        definition = '''version = 1
+presets = ["sage"]
+[languages.toml]
+file = "fixture.toml"
+filetype = "toml"
+bat_language = "TOML"
+anchors = ["[service]"]
+[consumers.neovim-treesitter]
+app = "neovim"
+engine = "treesitter"
+[[cases]]
+id = "key"
+description = "Find the key"
+role = "syntax.member"
+[cases.examples.toml]
+anchor = 'name = "studio"'
+token = "name"
+'''
+
+        def provenance(command, **kwargs):
+            return {("git", "rev-parse", "HEAD"): "a" * 40 + "\n", ("git", "status", "--porcelain"): ""}[tuple(command)]
+
+        # Control the native boundary; this verifies runner decisions, not parser compatibility.
+        def capture(surface, work, env, plugins, *, raw_path, **kwargs):
+            raw_path.write_text(SOURCE)
+            return specimen()
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "design-system").mkdir()
+            (root / "design-system/syntax-cases.toml").write_text(definition)
+            (root / "fixture.toml").write_text(SOURCE)
+            generated = root / "generated"
+            generated.mkdir()
+            (generated / "colors.json").write_text(json.dumps(THEME))
+            site = root / "site"
+            (site / "parser").mkdir(parents=True)
+            (site / "parser/toml.so").write_bytes(b"controlled parser boundary")
+            args = SimpleNamespace(review_dir=root / "review", treesitter_site=site, plugins_dir=None)
+            for query_present, status in ((False, "unverified"), (True, "pass")):
+                with self.subTest(query_present=query_present):
+                    if query_present:
+                        query = site / "queries/toml/highlights.scm"
+                        query.parent.mkdir(parents=True)
+                        query.write_text("(bare_key) @property\n")
+                    output = StringIO()
+                    with patch.object(native_review, "runtime_version", return_value="0.11.5"), \
+                         patch.object(native_review.subprocess, "check_output", side_effect=provenance), redirect_stdout(output):
+                        report = native_review.run_audit(
+                            args, THEME, root=root, generated=generated, capture=capture,
+                            environment=lambda work, surfaces: {}, render=lambda name, rows: '<svg xmlns="http://www.w3.org/2000/svg"/>')
+                    emitted = json.loads((args.review_dir / "syntax-audit.json").read_text())
+                    self.assertEqual(report["status"], status)
+                    self.assertEqual(emitted["results"][0]["status"], status)
+                    self.assertEqual(emitted, report)
+                    self.assertIn(f"Semantic audit: {status}", output.getvalue())
+                    if not query_present:
+                        self.assertIsNone(emitted["results"][0]["observed"])
+                        self.assertIn("base highlight query is missing", emitted["results"][0]["reason"])
+                    else:
+                        self.assertEqual(emitted["results"][0]["observed"]["foregrounds"], ["#8FB9A8"])
 
     def test_aliased_inks_are_reported_as_presentation_not_role_identity(self):
         value = contract()

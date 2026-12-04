@@ -77,7 +77,8 @@ uv run --script scripts/test-theme-native.py \
 The runner uses actual Neovim Tree-sitter, legacy Vim syntax, bat, and Lumis
 output. Use the repository's generated theme and installed native tools. The
 Tree-sitter site must provide the JSON, TOML, and YAML parsers and queries. A
-missing tool, grammar, or capture cannot establish a semantic pass.
+repository query extension does not substitute for the runtime's base highlight
+query. A missing tool, grammar, or capture cannot establish a semantic pass.
 
 The CLI is strict by default: any nonpassing result exits with status 1. Add
 `--report-only` to write the completed audit without making its known semantic
@@ -98,6 +99,9 @@ declared consumers with an explicit reason for remaining unverified. Sharing a
 theme file, syntax library, or palette with a captured tool is not evidence that
 another application's native output conforms.
 
+Native style flags must be present and boolean. Missing style evidence remains
+unverified; it is never interpreted as observed normal typography.
+
 CI runs in report-only mode and publishes the audit so that existing failures
 remain reviewable while the detector is introduced. A green report-only job
 means the audit completed; it does not mean the stylesheet passed. Inspect the
@@ -110,6 +114,7 @@ A limitation is scoped to one consumer, case, language, and native version. It
 records the observed native scope, the distinction that scope cannot express,
 and the expected fallback role. The canonical case keeps its original semantic
 expectation. A changed version or unexpected fallback must not inherit a waiver.
+Prerelease and build suffixes remain part of the recorded native version.
 
 The first suite records only observed bat 0.26.1 limits: shared boolean scopes in
 JSON, TOML, and YAML; JSON's shared boolean/null scope; and quoted YAML keys that
