@@ -701,8 +701,8 @@ token = ">="
 anchor = "  finally { n += 0; }"
 token = "+="
 
-# A limitation is an observed inability of this pinned native grammar, not an
-# exemption for a missing mapping. The expected semantic role stays unchanged.
+# A limitation is an observed inability of this pinned native grammar or engine,
+# not an exemption for a missing mapping. The expected semantic role stays unchanged.
 [[limitations]]
 consumer = "bat"
 case = "true"
@@ -747,6 +747,26 @@ version = "0.26.1"
 reason = "Quoted YAML keys lack the key context carried by unquoted keys."
 native_scope = "string.quoted.double.yaml"
 fallback_role = "syntax.string"
+
+# Accepted temporarily while the upstream engine preserves only the shared
+# boolean scope. Keep the true-literal expectation and verify the exact fallback.
+[[limitations]]
+consumer = "lumis"
+case = "true"
+languages = ["json", "toml", "yaml", "python", "typescript"]
+version = "0.8.10"
+reason = "The engine's fixed highlight registry collapses boolean.true and boolean.false captures to boolean; accepted pending https://github.com/leandrocp/lumis/issues/2188."
+native_scope = "boolean"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "lumis"
+case = "true"
+languages = ["json", "toml", "yaml", "python", "typescript"]
+version = "0.8.11"
+reason = "The engine's fixed highlight registry collapses boolean.true and boolean.false captures to boolean; accepted pending https://github.com/leandrocp/lumis/issues/2188."
+native_scope = "boolean"
+fallback_role = "syntax.boolean.false"
 
 # Inspected in Studio's installed Highlight.js 10.7.3 grammars and confirmed on
 # both native component surfaces. Precise available scopes remain mapping failures.

@@ -142,6 +142,7 @@ uv run --script scripts/test-theme-native.py \
   --require-no-fail neovim-treesitter \
   --require-no-fail neovim-legacy \
   --require-no-fail bat \
+  --require-no-fail lumis \
   --require-no-fail studio-codeblock \
   --require-no-fail studio-tool-output \
   --require-pass neovim-treesitter:json \
@@ -165,7 +166,7 @@ consumers even when a few cases still require a richer native grammar.
 | --- | --- |
 | **PASS** | Captured token cells satisfy the expected role and typography. |
 | **FAIL** | Captured output contradicts an expectation; a missing adapter mapping remains a failure. |
-| **UNSUPPORTED** | An explicit, version-bound native grammar limitation matches this case and its documented fallback. |
+| **UNSUPPORTED** | An explicit, version-bound native grammar or engine limitation matches this case and its documented fallback. |
 | **UNVERIFIED** | Native evidence is unavailable, including consumers whose capture path is not implemented here. |
 
 Machine-readable status values are lowercase. Consumers without a wired native
@@ -178,12 +179,11 @@ unverified; it is never interpreted as observed normal typography.
 
 CI pins the Studio capture to an immutable commit and requires complete native
 evidence from Neovim Tree-sitter, legacy Vim, bat, Lumis, and both Studio surfaces.
-Neovim, bat, and both Studio surfaces reject failures across all five languages;
-only explicit, observed native limitations are accepted. The Neovim Tree-sitter
-JSON and Python groups additionally require every case to pass. Lumis semantic
-findings remain report-only until its boolean scope registry preserves true and
-false separately. A green job means the audit completed and its selected gates
-passed; it does not mean the whole stylesheet passed. Inspect the case results
+All six captured consumers reject failures across all five languages; only
+explicit, observed native limitations are accepted. The Neovim Tree-sitter
+JSON and Python groups additionally require every case to pass. A green job means
+the audit completed and its selected gates passed; it does not mean the whole
+stylesheet passed. Inspect the case results
 before claiming conformance.
 The strict CLI remains available as a local acceptance check and as a future CI
 gate when the supported matrix passes.
@@ -229,11 +229,15 @@ for Studio's data-format cases.
 Lumis 0.8.10 and 0.8.11 collapse `boolean.true` and `boolean.false` query captures
 to the fixed `boolean` entry in their
 [engine's highlight registry](https://github.com/leandrocp/lumis/blob/963b8fe39cc251a7ebc89d9b7472f76f61f1d3c7/crates/lumis-core/src/highlights.rs).
-A theme cannot
-recover the distinction after that collapse. The five true-literal results stay
-**FAIL**, with their original expectations, until an engine change makes the
-native captures available. They are not added to the limitation catalog or
-recolored through an unrelated capture name.
+A theme cannot recover the distinction after that collapse. This engine gap is
+explicitly accepted for now and tracked in the [upstream bug](https://github.com/leandrocp/lumis/issues/2188).
+The five true-literal results are **UNSUPPORTED** only on these exact versions
+and only when the observed output matches the documented `syntax.boolean.false`
+fallback, surface background, and normal typography. Their canonical expectation
+remains `syntax.boolean.true`. The limitation does not apply to other versions
+or unexpected fallback output, which remain subject to the Lumis CI gate. Output
+that satisfies the canonical expectation passes even while the limitation is
+recorded. Reassess these records when upstream preserves the boolean subtypes.
 
 The [coding stylesheet's native boundaries](coding.mdx#native-boundaries) identify
 other limitations that need assessment against individual cases. Legacy Vim can

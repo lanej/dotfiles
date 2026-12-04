@@ -136,7 +136,8 @@ jobs:
             --require-capture bat --require-capture lumis \
             --require-capture studio-codeblock --require-capture studio-tool-output \
             --require-no-fail neovim-treesitter --require-no-fail neovim-legacy \
-            --require-no-fail bat --require-no-fail studio-codeblock --require-no-fail studio-tool-output \
+            --require-no-fail bat --require-no-fail lumis \
+            --require-no-fail studio-codeblock --require-no-fail studio-tool-output \
             --require-pass neovim-treesitter:json --require-pass neovim-treesitter:python || failed=1
           if [[ -f "$review/syntax-audit.md" ]]; then
             cat "$review/syntax-audit.md" >> "$GITHUB_STEP_SUMMARY"
