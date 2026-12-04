@@ -786,6 +786,8 @@ def main():
                         help="Require complete native evidence for this syntax consumer, including in report-only mode")
     parser.add_argument("--require-pass", action="append", default=[], metavar="CONSUMER:LANGUAGE",
                         help="Require every syntax case in this nonempty consumer/language group to pass")
+    parser.add_argument("--require-no-fail", action="append", default=[], metavar="CONSUMER",
+                        help="Reject failures and unverified evidence; accept only passes and explicit native limitations")
     parser.add_argument("--plugins-dir", type=Path, default=Path.home() / ".local/share/nvim/lazy")
     parser.add_argument("--treesitter-site", type=Path,
                         help="Use installed parsers and queries from this runtime directory in Neovim language captures")
@@ -797,8 +799,8 @@ def main():
     args = parser.parse_args()
     metadata = json.loads((GENERATED / "colors.json").read_text())
     syntax_profile = args.profile in ("syntax", "data")
-    if (args.report_only or args.studio_root or args.require_capture or args.require_pass) and not syntax_profile:
-        parser.error("--report-only, --studio-root, --require-capture, and --require-pass require --profile syntax (or data)")
+    if (args.report_only or args.studio_root or args.require_capture or args.require_pass or args.require_no_fail) and not syntax_profile:
+        parser.error("--report-only, --studio-root, --require-capture, --require-pass, and --require-no-fail require --profile syntax (or data)")
     if syntax_profile:
         if not args.review_dir or args.surface or args.record:
             parser.error("--profile syntax (or data) requires --review-dir and cannot use --surface or --record")
@@ -807,7 +809,8 @@ def main():
         report = run_audit(args, metadata, root=ROOT, generated=GENERATED,
                            capture=run, environment=native_environment, render=svg, decode=ansi_cells)
         try:
-            failures = requirement_failures(report, captures=args.require_capture, groups=args.require_pass)
+            failures = requirement_failures(report, captures=args.require_capture, groups=args.require_pass,
+                                            no_fail=args.require_no_fail)
         except ValueError as error:
             parser.error(str(error))
         for failure in failures:

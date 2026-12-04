@@ -139,6 +139,11 @@ uv run --script scripts/test-theme-native.py \
   --report-only \
   --require-capture studio-codeblock \
   --require-capture studio-tool-output \
+  --require-no-fail neovim-treesitter \
+  --require-no-fail neovim-legacy \
+  --require-no-fail bat \
+  --require-no-fail studio-codeblock \
+  --require-no-fail studio-tool-output \
   --require-pass neovim-treesitter:json \
   --require-pass neovim-treesitter:python
 ```
@@ -147,6 +152,12 @@ uv run --script scripts/test-theme-native.py \
 that consumer, even in report-only mode. `--require-pass CONSUMER:LANGUAGE`
 requires every case in the selected group to pass; missing or empty groups are
 rejected. Neither gate hides failures elsewhere in the report.
+
+`--require-no-fail CONSUMER` rejects missing consumers, unverified evidence, and
+semantic failures. It accepts a native limitation only when the evaluator has
+verified its exact version, documented fallback, background, and typography.
+Those results remain **UNSUPPORTED**, not passes. This gate protects corrected
+consumers even when a few cases still require a richer native grammar.
 
 ## Reading results
 
@@ -167,11 +178,13 @@ unverified; it is never interpreted as observed normal typography.
 
 CI pins the Studio capture to an immutable commit and requires complete native
 evidence from Neovim Tree-sitter, legacy Vim, bat, Lumis, and both Studio surfaces.
-The Neovim Tree-sitter JSON and Python groups must pass every case. CI publishes
-the rest of the audit in report-only mode. Existing failures outside those gates
-remain reviewable. A green job means the audit completed and its selected gates
-passed; it does not mean the
-whole stylesheet passed. Inspect the case results before claiming conformance.
+Neovim, bat, and both Studio surfaces reject failures across all five languages;
+only explicit, observed native limitations are accepted. The Neovim Tree-sitter
+JSON and Python groups additionally require every case to pass. Lumis semantic
+findings remain report-only until its boolean scope registry preserves true and
+false separately. A green job means the audit completed and its selected gates
+passed; it does not mean the whole stylesheet passed. Inspect the case results
+before claiming conformance.
 The strict CLI remains available as a local acceptance check and as a future CI
 gate when the supported matrix passes.
 
@@ -185,10 +198,11 @@ Prerelease and build suffixes remain part of the recorded native version.
 
 The data cases record observed bat 0.26.1 limits: shared boolean scopes in
 JSON, TOML, and YAML; JSON's shared boolean/null scope; and quoted YAML keys that
-lack a distinct key context. TOML quoted keys and quoted table names do carry
-usable native context, so missing mappings for those examples remain failures.
-Missing YAML refinements in Neovim or Lumis are also failures, not capability
-limits.
+lack a distinct key context. TOML quoted keys and quoted table names carry usable
+native context and now map to their semantic roles. Native refinements distinguish
+Python booleans and nulls and TypeScript's bare property names without assigning
+member styling to punctuation or computed expressions. Neovim and Lumis use
+their native queries for the corresponding key, reference, and scalar roles.
 
 The Python and TypeScript cases record these observed **Highlight.js 10.7.3**
 limits separately for `studio-codeblock` and `studio-tool-output`. The inspection
@@ -207,8 +221,19 @@ the listed fallbacks.
 These 14 consumer-specific records cover 24 case results at exactly version
 10.7.3. They preserve each case's semantic expectation and require the fallback's
 foreground, surface background, and normal typography. TypeScript's property
-named `return` has a precise `hljs-attr` span, so its missing member mapping remains
-a failure. These observations add no limitations for Studio's data-format cases.
+named `return` has a precise `hljs-attr` span and now receives member styling.
+Studio's native data grammars also distinguish section names, escapes, YAML nulls,
+and reference names from their punctuation. These observations add no limitations
+for Studio's data-format cases.
+
+Lumis 0.8.10 and 0.8.11 collapse `boolean.true` and `boolean.false` query captures
+to the fixed `boolean` entry in their
+[engine's highlight registry](https://github.com/leandrocp/lumis/blob/963b8fe39cc251a7ebc89d9b7472f76f61f1d3c7/crates/lumis-core/src/highlights.rs).
+A theme cannot
+recover the distinction after that collapse. The five true-literal results stay
+**FAIL**, with their original expectations, until an engine change makes the
+native captures available. They are not added to the limitation catalog or
+recolored through an unrelated capture name.
 
 The [coding stylesheet's native boundaries](coding.mdx#native-boundaries) identify
 other limitations that need assessment against individual cases. Legacy Vim can

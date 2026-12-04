@@ -244,13 +244,17 @@ def audit(contract, theme, captures):
             "scope": "Presentation conformance: equal colors do not establish unique semantic role identity; intentionally aliased roles remain indistinguishable in cell output."}
 
 
-def requirement_failures(report, *, captures=(), groups=()):
+def requirement_failures(report, *, captures=(), groups=(), no_fail=()):
     """Check explicitly required evidence and passing groups without hiding other findings."""
     failures = []
     for consumer in captures:
         selected = [item for item in report["results"] if item["consumer"] == consumer]
         if not selected or any(item["status"] == "unverified" for item in selected):
             failures.append(f"{consumer}: required native evidence is missing or incomplete")
+    for consumer in no_fail:
+        selected = [item for item in report["results"] if item["consumer"] == consumer]
+        if not selected or any(item["status"] not in ("pass", "unsupported") for item in selected):
+            failures.append(f"{consumer}: required native evidence is incomplete or has semantic failures")
     for group in groups:
         consumer, separator, language = group.partition(":")
         if not separator or not consumer or not language:

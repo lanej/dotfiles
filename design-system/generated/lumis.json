@@ -44,6 +44,24 @@
     "constant.builtin.lua": {
       "fg": "#D89DAE"
     },
+    "constant.builtin.javascript": {
+      "fg": "#D89DAE"
+    },
+    "constant.builtin.json": {
+      "fg": "#D89DAE"
+    },
+    "constant.builtin.python": {
+      "fg": "#D89DAE"
+    },
+    "constant.builtin.typescript": {
+      "fg": "#D89DAE"
+    },
+    "constant.builtin.tsx": {
+      "fg": "#D89DAE"
+    },
+    "constant.builtin.yaml": {
+      "fg": "#D89DAE"
+    },
     "keyword": {
       "fg": "#ACC8B7"
     },
@@ -110,11 +128,18 @@
     "property": {
       "fg": "#8FB9A8"
     },
+    "property.toml": {},
+    "punctuation.delimiter.toml": {
+      "fg": "#D7DFD9"
+    },
     "module": {
       "fg": "#B7BDE3"
     },
     "label": {
       "fg": "#ACC8B7"
+    },
+    "label.yaml": {
+      "fg": "#8FB9A8"
     },
     "attribute": {
       "fg": "#8CC5CC"

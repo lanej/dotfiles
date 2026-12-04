@@ -202,7 +202,11 @@ class ThemeTests(unittest.TestCase):
                                     ("syntaxBooleanFalse", "syntax.boolean.false"),
                                     ("syntaxAnnotation", "syntax.annotation"),
                                     ("syntaxSymbol", "syntax.symbol"),
-                                    ("syntaxSpecial", "syntax.special")):
+                                    ("syntaxSpecial", "syntax.special"),
+                                    ("syntaxMember", "syntax.member"),
+                                    ("syntaxReference", "syntax.variable.reference"),
+                                    ("syntaxSection", "syntax.section"),
+                                    ("syntaxEscape", "syntax.escape")):
                     self.assertEqual(json.loads(outputs["pi.json"])["vars"][token], colors[role])
                 lumis = json.loads(outputs["lumis.json"])["highlights"]
                 for scope, style in {
@@ -1001,6 +1005,119 @@ done
         full = ET.fromstring(render_svg("full", rows, theme_data, trim=False))
         self.assertEqual(full.get("width"), str(8 * 9 + 24))
         self.assertEqual(full.get("height"), str(2 * 20 + 24))
+
+    @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
+    def test_legacy_syntax_refinements_preserve_neighboring_roles(self):
+        fixtures = {
+            "json": [(r'{"message": "true null left\nright"}', [("message", "syntax.member"), ("true null left", "syntax.string"), (r"\n", "syntax.escape"), ("right", "syntax.string")])],
+            "toml": [
+                ('[service]', [("[", "text"), ("service", "syntax.section"), ("]", "text")]),
+                ('["bracket]name"]', [("bracket]name", "syntax.section")]),
+                ('"return" = "raise"', [("return", "syntax.member"), ("raise", "syntax.string"), ("=", "text")]),
+                ('limits.maximum = true', [("limits", "syntax.member"), (".", "text"), ("maximum", "syntax.member"), ("true", "syntax.boolean.true")]),
+                ('literal = "true false return"', [("true false return", "syntax.string")]),
+                ('# true return', [("true return", "syntax.comment")]),
+            ],
+            "yaml": [
+                ('service: &defaults', [("service", "syntax.member"), (":", "text"), ("&", "text"), ("defaults", "syntax.variable.reference")]),
+                ('  "return": "raise"', [("return", "syntax.member"), ("raise", "syntax.string")]),
+                ('  truth: true', [("truth", "syntax.member"), ("true", "syntax.boolean.true")]),
+                ('  absent: null', [("null", "syntax.null")]),
+                ('  literal: "true false null"', [("true false null", "syntax.string")]),
+                ('  plain: true false null', [("true", "syntax.string"), ("false", "syntax.string"), ("null", "syntax.string")]),
+                ('  comma: ~, trailing', [("~", "syntax.string"), ("trailing", "syntax.string")]),
+                ('  bracket: ~]', [("~", "syntax.string")]),
+                ('  brace: ~}', [("~", "syntax.string")]),
+                ('  items: [true, false, null, "True"]', [("true", "syntax.boolean.true"), ("false", "syntax.boolean.false"), ("null", "syntax.null"), ("True", "syntax.string")]),
+                ('  flow: {empty: ~, enabled: true}', [("~", "syntax.null"), ("true", "syntax.boolean.true")]),
+                ('copy: *defaults', [("*", "text"), ("defaults", "syntax.variable.reference")]),
+                ('weird: &a*b', [("&", "text"), ("a*b", "syntax.variable.reference")]),
+                ('note: |', [("|", "text")]),
+                ('  true false null', [("true false null", "syntax.string")]),
+                ('# true return', [("true return", "syntax.comment")]),
+            ],
+            "python": [
+                ('def describe(policy: Policy, attempt: int) -> Policy:', [("policy", "syntax.variable"), ("int", "syntax.type")]),
+                ('    return policy.remaining(attempt)', [("return", "syntax.exit"), ("policy", "syntax.variable"), ("remaining", "syntax.function"), (".", "text")]),
+                ('values = (True, False, None, int, instance.int)', [("True", "syntax.boolean.true"), ("False", "syntax.boolean.false"), ("None", "syntax.null"), ("instance", "syntax.variable")]),
+                ('member = instance.int', [("int", "syntax.variable")]),
+                ('mapping = {key: Value}', [("Value", "syntax.variable")]),
+                ('part = values[lo:Hi]', [("Hi", "syntax.variable")]),
+                ('def default(arg={key: Value, other: Another}):', [("Value", "syntax.variable"), ("Another", "syntax.variable")]),
+                ('def typed(policy: Policy):', [("Policy", "syntax.type")]),
+                ('def qualified(arg: pkg.Policy):', [("Policy", "syntax.type"), (".", "text")]),
+                ('def result() -> pkg.Result:', [("Result", "syntax.type"), (".", "text")]),
+                ('def expression(arg: choose(value)) -> build(flag):', [("choose", "syntax.function"), ("value", "syntax.variable"), ("build", "syntax.function"), ("flag", "syntax.variable")]),
+                ('literal = "True None int return raise remaining()"', [("True None int return raise remaining()", "syntax.string")]),
+                ('# True None int return remaining()', [("True None int return remaining()", "syntax.comment")]),
+                ('message = f"left {len(policy.delays)} right"', [("left ", "syntax.string"), ("{", "syntax.interpolation"), ("policy", "syntax.variable"), ("}", "syntax.interpolation"), (" right", "syntax.string")]),
+            ],
+            "typescript": [
+                ('const record = { return: "raise", "throw": "return" };', [("raise", "syntax.string"), ("throw", "syntax.member")]),
+                ('const flag = true; const missing = null;', [("true", "syntax.boolean.true"), ("null", "syntax.null")]),
+                ('function read(policy: Policy, n: number) { return policy.delay(n); }', [("Policy", "syntax.type"), ("number", "syntax.type"), ("return", "syntax.exit"), ("delay", "syntax.function")]),
+                ('const literal = "true null return delay()";', [("true null return delay()", "syntax.string")]),
+                ('// true null return delay()', [("true null return delay()", "syntax.comment")]),
+            ],
+        }
+        with tempfile.TemporaryDirectory(prefix="theme-native-syntax-") as directory:
+            work = Path(directory)
+            generated = theme.compile_theme(theme.SOURCE, "sage")
+            for name in ("neovim.lua", "colors.json"):
+                (work / name).write_text(generated[name])
+            probes = []
+            for language, lines in fixtures.items():
+                source = work / ("sample." + language)
+                source.write_text("\n".join(line for line, _ in lines) + "\n")
+                for row, (line, expected) in enumerate(lines, 1):
+                    for token, role in expected:
+                        self.assertEqual(line.count(token), 1, (language, line, token))
+                        probes.append({"file": str(source), "language": language, "row": row,
+                                       "column": line.index(token) + 1, "length": len(token), "role": role})
+            (work / "probes.json").write_text(json.dumps(probes))
+            (work / "observe.lua").write_text('''
+vim.cmd('colorscheme dotfiles')
+vim.cmd('syntax on')
+local output, current = {}, nil
+for _, probe in ipairs(vim.json.decode(table.concat(vim.fn.readfile(vim.env.THEME_TEST_PROBES)))) do
+  if current ~= probe.file then
+    vim.cmd.edit(probe.file)
+    vim.bo.filetype = probe.language
+    vim.bo.syntax = probe.language
+    vim.cmd('syntax sync fromstart')
+    current = probe.file
+  end
+  local cells = {}
+  for column = probe.column, probe.column + probe.length - 1 do
+    local group = vim.fn.synIDtrans(vim.fn.synID(probe.row, column, 1))
+    local color = vim.fn.synIDattr(group, 'fg#')
+    table.insert(cells, {fg = color ~= '' and color or vim.fn.synIDattr(vim.fn.hlID('Normal'), 'fg#'),
+      bold = vim.fn.synIDattr(group, 'bold'), italic = vim.fn.synIDattr(group, 'italic'),
+      underline = vim.fn.synIDattr(group, 'underline')})
+  end
+  table.insert(output, cells)
+end
+vim.fn.writefile({vim.json.encode(output)}, vim.env.THEME_TEST_OBSERVATIONS)
+vim.cmd('qa!')
+''')
+            result = subprocess.run(
+                ["nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n",
+                 "--cmd", "set rtp^=" + str(ROOT / "nvim"),
+                 "--cmd", "set rtp+=" + str(ROOT / "nvim/after"),
+                 "-l", str(work / "observe.lua")], capture_output=True, text=True, timeout=20,
+                env={**os.environ, "DOTFILES_THEME_DIR": str(work),
+                     "THEME_TEST_PROBES": str(work / "probes.json"),
+                     "THEME_TEST_OBSERVATIONS": str(work / "styles.json")})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            colors = json.loads(generated["colors.json"])["roles"]
+            actual = json.loads((work / "styles.json").read_text())
+            self.assertEqual(len(actual), len(probes))
+            for probe, cells in zip(probes, actual):
+                with self.subTest(language=probe["language"], row=probe["row"], column=probe["column"]):
+                    self.assertEqual(len(cells), probe["length"])
+                    for cell in cells:
+                        self.assertEqual(cell["fg"].lower(), colors[probe["role"]].lower())
+                        self.assertTrue(all(cell[flag] in ("", "0") for flag in ("bold", "italic", "underline")))
 
     @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
     def test_legacy_javascript_keeps_ambiguous_exit_words_structural(self):

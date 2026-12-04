@@ -182,9 +182,12 @@ class SyntaxContractTests(unittest.TestCase):
     def test_required_groups_cannot_pass_with_missing_empty_or_nonpassing_evidence(self):
         passing = audit(contract(), THEME, captures())
         self.assertEqual(requirement_failures(passing, captures=["bat"], groups=["bat:toml"]), [])
+        self.assertEqual(requirement_failures(passing, no_fail=["bat"]), [])
         for report in ({"results": []}, audit(contract(), THEME, {})):
             with self.subTest(report=report["results"]):
                 self.assertEqual(len(requirement_failures(report, captures=["bat"], groups=["bat:toml"])), 2)
+                self.assertEqual(len(requirement_failures(report, no_fail=["bat"])), 1)
+        self.assertEqual(len(requirement_failures(passing, no_fail=["typo"])), 1)
         self.assertEqual(len(requirement_failures(passing, captures=["typo"], groups=["bat:python", "typo:toml"])), 3)
         with self.assertRaisesRegex(ValueError, "consumer:language"):
             requirement_failures(passing, groups=["bat"])
@@ -196,12 +199,19 @@ class SyntaxContractTests(unittest.TestCase):
             # Complete native evidence is useful even when semantics are wrong.
             self.assertEqual(requirement_failures(report, captures=["bat"]), [])
             self.assertEqual(len(requirement_failures(report, groups=["bat:toml"])), 1)
+            self.assertEqual(len(requirement_failures(report, no_fail=["bat"])), 0 if status == "unsupported" else 1)
+        # A limitation applies only to its native version and observed fallback.
+        rows = specimen()
+        paint(rows, "enabled = true", "true", fg="c4b2d9")
+        report = audit(limited_contract(), THEME, captures(rows, version="0.26.2"))
+        self.assertEqual(len(requirement_failures(report, no_fail=["bat"])), 1)
 
     def test_passing_gate_preserves_findings_outside_the_selected_group(self):
         value = contract()
         value["consumers"]["unwired"] = {"app": "other", "engine": "native"}
         report = audit(value, THEME, captures())
         self.assertEqual(requirement_failures(report, groups=["bat:toml"]), [])
+        self.assertEqual(requirement_failures(report, no_fail=["bat"]), [])
         self.assertEqual(report["status"], "unverified")
         self.assertEqual(report["counts"]["unverified"], len(value["cases"]))
 

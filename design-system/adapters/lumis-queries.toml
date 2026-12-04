@@ -1,7 +1,7 @@
 # Lumis 0.8 exposes packaged queries through its native language store, but has
 # no CLI query-directory option. Setup applies these small native refinements.
 # C++/TSX are refined when cached; do not make optional grammars install gates.
-download = ["bash", "c", "go", "javascript", "lua", "markdown", "markdown_inline", "python", "ruby", "rust", "typescript"]
+download = ["bash", "c", "go", "javascript", "json", "lua", "markdown", "markdown_inline", "python", "ruby", "rust", "toml", "typescript", "yaml"]
 
 [queries]
 bash = '''
@@ -28,6 +28,12 @@ go = '''
 javascript = '''
 ["return" "throw"] @keyword.return
 "yield" @keyword.coroutine
+(true) @boolean.true
+(false) @boolean.false
+'''
+json = '''
+(true) @boolean.true
+(false) @boolean.false
 '''
 lua = '''
 "return" @keyword.return
@@ -36,11 +42,18 @@ python = '''
 ["return" "raise"] @keyword.return
 "yield" @keyword.coroutine
 (escape_sequence) @string.escape
+; Restore the native constructor convention after its generic call pattern.
+((call function: (identifier) @constructor)
+  (#match? @constructor "^[A-Z]"))
+; A call's member is callable; an ordinary member access stays a property.
+(call function: (attribute attribute: (identifier) @function.method))
 (decorator "@" @attribute)
 (decorator (identifier) @attribute)
 (decorator (attribute attribute: (identifier) @attribute))
 (decorator (call function: (identifier) @attribute))
 (decorator (call function: (attribute attribute: (identifier) @attribute)))
+(true) @boolean.true
+(false) @boolean.false
 '''
 ruby = '''
 "return" @keyword.return
@@ -53,13 +66,33 @@ rust = '''
 "yield" @keyword.coroutine
 (lifetime) @attribute
 '''
+toml = '''
+((boolean) @boolean.true (#eq? @boolean.true "true"))
+((boolean) @boolean.false (#eq? @boolean.false "false"))
+; A dotted key nests recursively. Its parent determines the role; the
+; individual key segments inherit it without recoloring the separators.
+(quoted_key) @property
+(pair [(bare_key) (quoted_key) (dotted_key)] @variable.member)
+(table [(bare_key) (quoted_key) (dotted_key)] @label)
+(table_array_element [(bare_key) (quoted_key) (dotted_key)] @label)
+'''
 typescript = '''
 ["return" "throw"] @keyword.return
 "yield" @keyword.coroutine
 ["?" "!" ":"] @operator
+(true) @boolean.true
+(false) @boolean.false
 '''
 tsx = '''
 ["return" "throw"] @keyword.return
 "yield" @keyword.coroutine
 ["?" "!" ":"] @operator
+(true) @boolean.true
+(false) @boolean.false
+'''
+yaml = '''
+((boolean_scalar) @boolean.true
+  (#any-of? @boolean.true "true" "True" "TRUE"))
+((boolean_scalar) @boolean.false
+  (#any-of? @boolean.false "false" "False" "FALSE"))
 '''

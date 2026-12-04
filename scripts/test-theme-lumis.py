@@ -77,15 +77,18 @@ def assert_syntax(output, source, expectations, roles):
 def syntax_cases():
     cases = {
         "python": (
-            '@annotate(flag=True)\ndef decide(value):\n    label = f"label {value}\\n"\n'
+            '@annotate(flag=True, disabled=False, reason=None)\ndef decide(value):\n    label = f"label {value}\\n"\n'
             '    try:\n        if value < 0: raise ValueError("return throw raise")\n'
             '        return value\n    except ValueError:\n        raise\n    finally:\n        value = 0\n'
             '    for item in []:\n        if item: break\n        continue\n    yield value\n'
-            '# return throw raise\nraw = r"literal \\n"\nsentinel\n',
+            '# return throw raise\nraw = r"literal \\n"\n'
+            'ordinary = thing.remaining\ncalled = thing.remaining(1)\n'
+            'exception = ValueError("True False None")\n@Factory()\ndef decorated(): pass\nsentinel\n',
             [("@annotate", {"@": "syntax.annotation", "annotate": "syntax.annotation"}),
+             ("disabled=False, reason=None", {"False": "syntax.boolean.false", "None": "syntax.null"}),
              ('f"label {value}\\n"', {"label ": "syntax.string", "\\n": "syntax.escape"}),
              ("{value}", {"{": "syntax.interpolation", "value": "syntax.variable", "}": "syntax.interpolation"}),
-             ("raise ValueError", {"raise": "syntax.exit"}),
+             ("raise ValueError", {"raise": "syntax.exit", "ValueError": "syntax.type"}),
              ("return value", {"return": "syntax.exit"}),
              ("        raise", {"raise": "syntax.exit"}),
              ("try:", {"try": "syntax.keyword"}),
@@ -97,6 +100,10 @@ def syntax_cases():
              ('"return throw raise"', {"return throw raise": "syntax.string"}),
              ("# return throw raise", {"return throw raise": "syntax.comment"}),
              ('r"literal \\n"', {"\\n": "syntax.string"}),
+             ("ordinary = thing.remaining", {"remaining": "syntax.member"}),
+             ("called = thing.remaining(1)", {"remaining": "syntax.function"}),
+             ('ValueError("True False None")', {"ValueError": "syntax.type", "True False None": "syntax.string"}),
+             ("@Factory()", {"Factory": "syntax.annotation"}),
              ("sentinel", {"sentinel": "syntax.string"})]),
         "typescript": (
             'function decide(value) {\n  try { if (value < 0) throw new Error("return throw raise"); }\n'
@@ -104,7 +111,9 @@ def syntax_cases():
             '  for (;;) { if (value) break; continue; }\n'
             '  const object = { return: "raise", throw: "return" };\n  object.throw; object.return;\n}\n'
             '// return throw raise\nfunction* pause() { yield 1; }\n'
-            'const result = `label ${value}\\n`;\n',
+            'const result = `label ${value}\\n`;\n'
+            'const values = { disabled: false, reason: null, missing: undefined };\n'
+            'const labels = "true false null undefined";\n',
             [("throw new Error", {"throw": "syntax.exit", "new": "syntax.operator"}),
              ("return value", {"return": "syntax.exit"}),
              ("try {", {"try": "syntax.keyword"}),
@@ -115,7 +124,45 @@ def syntax_cases():
              ('"return throw raise"', {"return throw raise": "syntax.string"}),
              ("// return throw raise", {"return throw raise": "syntax.comment"}),
              ('`label ${value}\\n`', {"label ": "syntax.string", "\\n": "syntax.escape"}),
-             ("${value}", {"${": "syntax.interpolation", "value": "syntax.variable", "}": "syntax.interpolation"})]),
+             ("${value}", {"${": "syntax.interpolation", "value": "syntax.variable", "}": "syntax.interpolation"}),
+             ("disabled: false, reason: null, missing: undefined",
+              {"false": "syntax.boolean.false", "null": "syntax.null", "undefined": "syntax.null"}),
+             ('"true false null undefined"', {"true false null undefined": "syntax.string"})]),
+        "json": (
+            '{"enabled": false, "reason": null, "true": "true", "null": "null"}\n',
+            [("enabled\": false", {"enabled": "syntax.member", "false": "syntax.boolean.false"}),
+             ("reason\": null", {"null": "syntax.null"}),
+             ('"true":', {"true": "syntax.member"}),
+             (': "true"', {"true": "syntax.string"}),
+             (': "null"', {"null": "syntax.string"})]),
+        "toml": (
+            '[service]\nenabled = false\n"true" = "true"\nlimits.maximum = 2\n'
+            '["quoted-section"]\nname = "quoted-section"\n'
+            '[[service."rules".deep]]\naction = "retry"\n',
+            [("[service]", {"service": "syntax.section"}),
+             ("enabled = false", {"enabled": "syntax.member", "false": "syntax.boolean.false"}),
+             ('"true" =', {"true": "syntax.member"}),
+             ('= "true"', {"true": "syntax.string"}),
+             ("limits.maximum", {"limits": "syntax.member", "maximum": "syntax.member", ".": "text"}),
+             ('["quoted-section"]', {"quoted-section": "syntax.section"}),
+             ('name = "quoted-section"', {"quoted-section": "syntax.string"}),
+             ('[[service."rules".deep]]',
+              {"service": "syntax.section", "rules": "syntax.section", "deep": "syntax.section", ".": "text"})]),
+        "yaml": (
+            'service: &defaults\n  enabled: false\n  missing: null\n  absent: ~\n'
+            '  uppercase: NULL\n  disabled: FALSE\n  name: "defaults"\n'
+            '  "true": "true"\n  "null": "null"\ncopy: *defaults\n',
+            [("service: &defaults", {"service": "syntax.member", "&": "syntax.special", "defaults": "syntax.variable.reference"}),
+             ("enabled: false", {"false": "syntax.boolean.false"}),
+             ("missing: null", {"null": "syntax.null"}),
+             ("absent: ~", {"~": "syntax.null"}),
+             ("uppercase: NULL", {"NULL": "syntax.null"}),
+             ("disabled: FALSE", {"FALSE": "syntax.boolean.false"}),
+             ('name: "defaults"', {"defaults": "syntax.string"}),
+             ('"true":', {"true": "syntax.member"}),
+             (': "true"', {"true": "syntax.string"}),
+             (': "null"', {"null": "syntax.string"}),
+             ("copy: *defaults", {"*": "syntax.special", "defaults": "syntax.variable.reference"})]),
         "lua": (
             'local function decide(value)\n  if not value then return "return throw raise" end\n'
             '  while value do break end\n  -- return throw raise\nend\n',

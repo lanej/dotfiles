@@ -197,6 +197,27 @@ return {
 ["pythonDecoratorName"] = {
 ["link"] = "DotfilesSyntaxAnnotation",
 },
+["DotfilesPythonTrue"] = {
+["fg"] = "#95B5D3",
+},
+["DotfilesPythonFalse"] = {
+["fg"] = "#C4B2D9",
+},
+["DotfilesPythonNull"] = {
+["fg"] = "#D89DAE",
+},
+["DotfilesPythonBuiltinType"] = {
+["link"] = "Type",
+},
+["DotfilesPythonType"] = {
+["link"] = "Type",
+},
+["DotfilesPythonTypeDelimiter"] = {
+["link"] = "Delimiter",
+},
+["DotfilesPythonCall"] = {
+["link"] = "Function",
+},
 ["rustEscape"] = {
 ["link"] = "SpecialChar",
 },
@@ -238,6 +259,24 @@ return {
 },
 ["typescriptDecorator"] = {
 ["link"] = "DotfilesSyntaxAnnotation",
+},
+["typescriptTypeReference"] = {
+["link"] = "Type",
+},
+["typescriptObjectLabel"] = {
+["fg"] = "#8FB9A8",
+},
+["typescriptStringProperty"] = {
+["fg"] = "#8FB9A8",
+},
+["typescriptNull"] = {
+["fg"] = "#D89DAE",
+},
+["DotfilesTypescriptTrue"] = {
+["fg"] = "#95B5D3",
+},
+["DotfilesTypescriptCall"] = {
+["link"] = "Function",
 },
 ["goSpecialString"] = {
 ["link"] = "SpecialChar",
@@ -598,6 +637,15 @@ return {
 ["@property.json"] = {
 ["fg"] = "#8FB9A8",
 },
+["@property.toml"] = {
+["fg"] = "#8FB9A8",
+},
+["@property.yaml"] = {
+["fg"] = "#8FB9A8",
+},
+["@label.yaml"] = {
+["fg"] = "#8FB9A8",
+},
 ["jsonKeyword"] = {
 ["fg"] = "#8FB9A8",
 },
@@ -607,11 +655,74 @@ return {
 ["jsonNull"] = {
 ["fg"] = "#D89DAE",
 },
+["jsonEscape"] = {
+["link"] = "SpecialChar",
+},
 ["DotfilesJsonTrue"] = {
 ["fg"] = "#95B5D3",
 },
 ["DotfilesJsonFalse"] = {
 ["fg"] = "#C4B2D9",
+},
+["tomlKey"] = {
+["fg"] = "#8FB9A8",
+},
+["tomlKeyDq"] = {
+["fg"] = "#8FB9A8",
+},
+["tomlKeySq"] = {
+["fg"] = "#8FB9A8",
+},
+["tomlTable"] = {
+["fg"] = "#ACC8B7",
+},
+["tomlTableArray"] = {
+["fg"] = "#ACC8B7",
+},
+["DotfilesTomlTableDelimiter"] = {
+["link"] = "Delimiter",
+},
+["DotfilesTomlTrue"] = {
+["fg"] = "#95B5D3",
+},
+["yamlMappingKey"] = {
+["fg"] = "#8FB9A8",
+},
+["DotfilesYamlQuotedKey"] = {
+["fg"] = "#8FB9A8",
+},
+["yamlPlainScalar"] = {
+["link"] = "String",
+},
+["yamlBlockString"] = {
+["link"] = "String",
+},
+["yamlBool"] = {
+["fg"] = "#C4B2D9",
+},
+["DotfilesYamlTrue"] = {
+["fg"] = "#95B5D3",
+},
+["DotfilesYamlFlowTrue"] = {
+["link"] = "DotfilesYamlTrue",
+},
+["DotfilesYamlFlowFalse"] = {
+["link"] = "yamlBool",
+},
+["DotfilesYamlFlowNull"] = {
+["link"] = "yamlNull",
+},
+["yamlNull"] = {
+["fg"] = "#D89DAE",
+},
+["yamlAnchor"] = {
+["fg"] = "#8FB9A8",
+},
+["yamlAlias"] = {
+["fg"] = "#8FB9A8",
+},
+["DotfilesYamlReferenceMarker"] = {
+["link"] = "Delimiter",
 },
 ["@constant.macro"] = {
 ["link"] = "Macro",
@@ -636,6 +747,9 @@ return {
 },
 ["@variable.member"] = {
 ["link"] = "Identifier",
+},
+["@variable.member.typescript"] = {
+["fg"] = "#8FB9A8",
 },
 ["@variable.member.ruby"] = {
 ["fg"] = "#8FB9A8",
