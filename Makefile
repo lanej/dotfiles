@@ -160,6 +160,13 @@ shellcheck:
 	$(call require-command,shellcheck)
 	@bash "$(MAKE_SCRIPTS)/shellcheck.sh" "$(DOTFILES)"
 
+mermaid-config:
+	@python3 "$(DOTFILES)/scripts/mermaid-cli.py" "$(DOTFILES)"
+
+.PHONY: test-mermaid-cli
+test-mermaid-cli:
+	@python3 "$(DOTFILES)/scripts/test-mermaid-cli.py"
+
 treehouse-config:
 	@bash "$(MAKE_SCRIPTS)/config.sh" "$@" "$(DOTFILES)" "$(HOME)" "$(UV)" "$(UNAME_S)"
 
