@@ -1027,6 +1027,19 @@ chmod +x "$HOME/.local/bin/worktree"
                 self.assertEqual(target["reason"], "zellij-session-restoration-not-supported")
                 self.assertFalse(target["session_replacement_supported"])
                 self.assertEqual(target["sessions"], [])
+        permissions = self.base / ("Library/Caches/org.Zellij-Contributors.Zellij/permissions.kdl"
+                                   if sys.platform == "darwin" else "zellij-cache/zellij/permissions.kdl")
+        grants = permissions.read_text()
+        for plugin in ("lane-status.wasm", "pane-navigation.wasm", "command-prompt.wasm", "copy-hop.wasm"):
+            self.assertIn(plugin, grants)
+        self.assertIn("FullHdAccess", grants)
+        permissions.write_text('"broken" {')
+        result = subprocess.run([sys.executable, str(ADAPTER), "zellij", "restart"],
+                                env=env, text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("left unchanged", result.stderr)
+        self.assertEqual(result.stdout, "", "Activation ran after permission setup failed")
+        self.assertEqual(permissions.read_text(), '"broken" {')
 
     def test_octo_staging_preserves_legacy_cli_and_requires_native_activation(self):
         (self.checkout / "package.json").write_text(json.dumps({"engines": {"bun": ">=1.4.4"}}))

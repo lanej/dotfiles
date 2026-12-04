@@ -151,7 +151,7 @@ fn pipe(session: &str, name: &str, payload: &Value, deadline: Instant) -> Result
         .pipe(ipc::contract::CliPipeAction {
             name: Some(name.to_owned()),
             payload: Some(payload.to_string()),
-            plugin: Some(PLUGIN.to_owned()),
+            plugin: Some(format!("existing-plugin:{PLUGIN}")),
             ..Default::default()
         })?
         .into_output()

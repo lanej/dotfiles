@@ -36,6 +36,8 @@ with (root / "calls").open("a") as log:
 replies = json.loads((root / "replies").read_text())
 reply = replies.pop(0)
 (root / "replies").write_text(json.dumps(replies))
+if isinstance(reply, dict) and reply.get("acknowledge_notification"):
+    reply = json.loads(args[-1])["id"] + "\\n"
 print(reply, end="")
 ''',
             "fzf": '''
@@ -114,6 +116,29 @@ else:
             self.assertEqual(self.run_tool("show", "1").stdout, "Pane unavailable\n")
             self.assertEqual(len(self.calls()), len(replies))
         self.assertEqual(self.run_tool("show", "expired").stdout, "Pane unavailable\n")
+
+    def test_send_rejects_a_missing_status_plugin_without_opening_a_pane(self):
+        native = self.directory / "zellij"
+        native.write_text(f"#!{sys.executable}\n" + '''
+import os, sys
+from pathlib import Path
+if "--existing-plugin" in sys.argv:
+    sys.exit("No running plugin matches the requested status target")
+Path(os.environ["FIXTURE"]).joinpath("unexpected-pane").touch()
+''')
+        result = self.run_tool("send", "--session", "main", "Build finished", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("No running plugin", result.stderr)
+        self.assertFalse((self.directory / "unexpected-pane").exists())
+
+    def test_send_requires_its_own_delivery_acknowledgement(self):
+        for reply in ("", "another-request\n"):
+            self.replies([reply])
+            result = self.run_tool("send", "--session", "main", "Build finished", check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("not acknowledged", result.stderr)
+        self.replies([{"acknowledge_notification": True}])
+        self.run_tool("send", "--session", "main", "Build finished")
 
     def test_dates_only_appear_when_entries_span_days(self):
         first = event(1, time_ms=int(datetime(2026, 11, 7, 9, 30).timestamp() * 1000))

@@ -840,16 +840,18 @@ def main():
         clients = []
         try:
             # An explicit command skips native desktop-install onboarding in a
-            # fresh HOME. The actual plugin consent and configured layout remain.
+            # fresh HOME. Keep the configured layout in both fixture modes.
             first = Terminal(binary, env, name,
                              [binary, 'attach', '--create', name, '--', '/bin/sh'],
                              install_navigation=False)
             clients.append(first)
-            # Attach only after first-use consent, otherwise the permission
-            # prompt's own focus can interfere with setting up the two clients.
-            first.until('first-use permissions', lambda: '(y/n)' in text(first).lower())
-            first.send(b'y')
-            first.until('permission accepted and first shell ready', lambda:
+            # Palette fixtures exercise first-use consent; session-key fixtures
+            # use the managed preapproval installed above. Finish plugin setup
+            # before attaching another client so consent cannot steal its focus.
+            if not args.session_keys:
+                first.until('first-use permissions', lambda: '(y/n)' in text(first).lower())
+                first.send(b'y')
+            first.until('plugin setup complete and first shell ready', lambda:
                         PROMPT.decode().strip() in text(first) and '(y/n)' not in text(first).lower())
             second = Terminal(binary, env, name, install_navigation=False)
             clients.append(second)
