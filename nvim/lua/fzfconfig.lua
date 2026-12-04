@@ -82,19 +82,7 @@ require("fzf-lua").setup({
 	lsp = {
 		document_symbols = require("navigation-ui").symbols(true),
 		workspace_symbols = require("navigation-ui").symbols(false),
-		code_actions = {
-			-- Keep the edit visible: Delta's headers can fill a small preview pane.
-			previewer = "codeaction",
-			winopts = {
-				relative = "editor",
-				width = 0.8,
-				height = 0.7,
-				preview = {
-					layout = "vertical",
-					vertical = "down:65%",
-				},
-			},
-		},
+		code_actions = require("code-action-preview").options(),
 	},
 	-- winopts = {
 	--   height  = 0.85,             -- window height

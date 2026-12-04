@@ -4,8 +4,9 @@
 Run: uv run --no-project scripts/test-nvim-navigation.py
 Run one feature: uv run --no-project scripts/test-nvim-navigation.py --check changed-files
 Requires Neovim 0.12+, Universal Ctags, git, cc, fzf 0.59+, rg, pgrep, and network
-access to public GitHub repositories. Changed files and code actions need only
-Neovim, git, fzf, and pgrep. LSP replies are fixtures; cloud tools,
+access to public GitHub repositories. Changed files need only Neovim, git, fzf,
+and pgrep. Code actions also need cc for the locked Lua parser. LSP replies are
+fixtures; cloud tools,
 credentials, user Neovim configuration, and installed plugins are not used.
 """
 
@@ -64,8 +65,12 @@ def main():
     args = parser.parse_args()
     checks = (args.check,) if args.check else ("navigation", "annotations", "changed-files", "code-actions")
     needs_navigation = any(check in ("navigation", "annotations") for check in checks)
-    executables = ("nvim", "git", "cc", "fzf", "rg", "pgrep") if needs_navigation else (
-        "nvim", "git", "fzf", "pgrep")
+    needs_treesitter = needs_navigation or "code-actions" in checks
+    executables = ["nvim", "git", "fzf", "pgrep"]
+    if needs_treesitter:
+        executables.append("cc")
+    if needs_navigation:
+        executables.append("rg")
     for executable in executables:
         if not shutil.which(executable):
             raise SystemExit(f"Install {executable} and add it to PATH before running acceptance.")
@@ -92,16 +97,17 @@ def main():
         dependencies = [("fzf-lua", "ibhagwan/fzf-lua")]
         if "changed-files" in checks:
             dependencies.append(("gitsigns.nvim", "lewis6991/gitsigns.nvim"))
+        if needs_treesitter:
+            dependencies.append(("nvim-treesitter", "nvim-treesitter/nvim-treesitter"))
         if needs_navigation:
             dependencies.extend((
-                ("nvim-treesitter", "nvim-treesitter/nvim-treesitter"),
                 ("vim-gutentags", "ludovicchabant/vim-gutentags"),
                 ("todo-comments.nvim", "folke/todo-comments.nvim"),
                 ("plenary.nvim", "nvim-lua/plenary.nvim"),
             ))
         for name, repository in dependencies:
             checkout(f"https://github.com/{repository}.git", lock[name]["commit"], plugins / name, env)
-        if needs_navigation:
+        if needs_treesitter:
             # Use the grammar revision selected by the locked Tree-sitter plugin.
             info = run([
                 "nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n",
