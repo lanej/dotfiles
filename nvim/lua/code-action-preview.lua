@@ -155,8 +155,9 @@ function preview:preview_buf_post(entry)
 	end
 end
 
-function preview:change_page(delta)
-	if not self.selected_entry then
+function preview:change_page(delta, entry_str)
+	-- A pending selection must keep its scheduled preview when paging is pressed.
+	if not entry_str or entry_str ~= self.selected_entry or entry_str ~= self.last_entry then
 		return
 	end
 	if delta == 0 then
@@ -169,10 +170,10 @@ end
 
 local function page_action(delta, description)
 	return {
-		fn = function()
+		fn = function(items)
 			local win = require("fzf-lua").utils.fzf_winobj()
 			if win and win._previewer and win._previewer.change_page then
-				win._previewer:change_page(delta)
+				win._previewer:change_page(delta, items[1])
 			end
 		end,
 		exec_silent = true,
