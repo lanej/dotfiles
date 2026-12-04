@@ -438,4 +438,5 @@ if not ok then
 	vim.cmd("cquit 1")
 end
 print("Code-action source previews preserve native syntax, apply resolved edits, and leave source unchanged on Escape")
+io.stderr:write(vim.inspect({ errmsg = vim.v.errmsg, exiting = vim.v.exiting, dying = vim.v.dying, mode = vim.api.nvim_get_mode(), messages = vim.fn.execute("messages") }) .. "\n")
 vim.cmd("qa!")

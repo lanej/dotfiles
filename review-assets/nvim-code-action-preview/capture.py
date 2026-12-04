@@ -184,7 +184,7 @@ def sensitivity(env, output):
         config.write_bytes(current)
     result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=45)
     (output / "sensitivity-after.txt").write_text(result.stdout + result.stderr)
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.returncode == 0, f"Neovim exited {result.returncode}\n{result.stdout}{result.stderr}"
     print("Regression sensitivity: patch-only config fails source-language check; native source config passes", flush=True)
 
 
