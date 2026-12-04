@@ -74,8 +74,8 @@ themes {
             emphasis_3 13 21 19
         }
         frame_unselected {
-            base 13 21 19
-            background 13 21 19
+            base 60 77 68
+            background 60 77 68
             emphasis_0 221 167 131
             emphasis_1 172 200 183
             emphasis_2 166 205 130
