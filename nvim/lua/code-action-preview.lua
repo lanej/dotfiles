@@ -167,8 +167,26 @@ function preview:change_page(delta)
 	self:display_entry(self.selected_entry)
 end
 
+local function page_action(delta, description)
+	return {
+		fn = function()
+			local win = require("fzf-lua").utils.fzf_winobj()
+			if win and win._previewer and win._previewer.change_page then
+				win._previewer:change_page(delta)
+			end
+		end,
+		exec_silent = true,
+		desc = description,
+	}
+end
+
 function M.options()
 	return {
+		actions = {
+			tab = page_action(0, "preview before/after"),
+			["alt-n"] = page_action(1, "next preview file"),
+			["alt-p"] = page_action(-1, "previous preview file"),
+		},
 		previewer = vim.tbl_extend("force", {}, require("fzf-lua.config").globals.previewers.builtin, {
 			snacks_image = { enabled = false },
 			render_markdown = { enabled = false },
@@ -180,16 +198,6 @@ function M.options()
 			relative = "editor",
 			width = 0.8,
 			height = 0.7,
-			on_create = function(event)
-				for key, delta in pairs({ ["<Tab>"] = 0, ["<M-n>"] = 1, ["<M-p>"] = -1 }) do
-					vim.keymap.set("t", key, function()
-						local win = require("fzf-lua").utils.fzf_winobj()
-						if win and win._previewer and win._previewer.change_page then
-							win._previewer:change_page(delta)
-						end
-					end, { buffer = event.bufnr, nowait = true })
-				end
-			end,
 			preview = {
 				layout = "vertical",
 				vertical = "down:65%",
