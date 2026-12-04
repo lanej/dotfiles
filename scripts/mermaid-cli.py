@@ -3,7 +3,7 @@
 import json
 import os
 from pathlib import Path
-import shutil
+import tempfile
 import sys
 
 HOME = Path.home()
@@ -27,24 +27,28 @@ def install(root):
     if WRAPPER.is_symlink():
         target = WRAPPER.resolve()
         # Preserve the old npm launcher without moving its package.
-        if target == Path(__file__).resolve():
-            return
         if target != HOME / ".local/lib/node_modules/@mermaid-js/mermaid-cli/src/cli.js":
             fail(f"Refusing to replace unmanaged launcher: {WRAPPER}")
         legacy = CONFIG / "upstream"
         if not legacy.exists() and not legacy.is_symlink():
             legacy.symlink_to(target)
-    elif WRAPPER.exists():
+    elif WRAPPER.exists() and not WRAPPER.read_bytes().startswith(b'#!/usr/bin/env python3\n"""Install and run the user-level Mermaid CLI theme adapter.'):
         fail(f"Refusing to replace unmanaged launcher: {WRAPPER}")
-    WRAPPER.unlink(missing_ok=True)
-    WRAPPER.symlink_to(Path(__file__).resolve())
+    with tempfile.NamedTemporaryFile(dir=BIN, delete=False) as stream:
+        stage = Path(stream.name)
+        stream.write(Path(__file__).read_bytes())
+    try:
+        stage.chmod(0o755)
+        stage.replace(WRAPPER)
+    finally:
+        stage.unlink(missing_ok=True)
 
 
 def upstream():
     candidates = [PREFIX / "bin/mmdc", CONFIG / "upstream"]
     candidates.extend(Path(p or ".") / "mmdc" for p in os.get_exec_path())
     for candidate in candidates:
-        if candidate.resolve() != Path(__file__).resolve() and os.access(candidate, os.X_OK):
+        if candidate.resolve() != Path(__file__).resolve() and candidate.is_file() and os.access(candidate, os.X_OK):
             return candidate
     fail("Mermaid CLI is not installed; run make install.")
 
