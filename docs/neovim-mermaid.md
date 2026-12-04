@@ -51,6 +51,18 @@ Check rendering prerequisites with:
 
 Mermaid uses `mmdc` and its Chromium runtime; Snacks also uses ImageMagick to inspect the output. Missing `gs` affects PDF rendering, and missing `norg` or `vue` parsers affect those document formats. They do not prevent Mermaid diagrams in Markdown.
 
+## Command-line defaults
+
+With Mermaid selected, `make install` or `make configure` installs a user-level `mmdc` launcher and links the generated theme to `${XDG_CONFIG_HOME:-$HOME/.config}/mermaid/config.json`. Keep `~/.local/bin` ahead of other Mermaid installations on PATH.
+
+```sh
+mmdc -i diagram.mmd -o diagram.png
+mmdc -i diagram.mmd -o diagram.svg -b transparent
+mmdc -i diagram.mmd -o diagram.png -t default
+```
+
+Explicit configuration and theme flags bypass the default configuration; explicit background flags take precedence. New managed npm installations use a separate prefix so upgrades do not overwrite the launcher. Existing npm launchers in the local prefix are migrated without moving the package; unrelated launchers are not overwritten.
+
 ## Zellij compatibility
 
 **The current patched Zellij build supports image panes but lacks the Unicode-placeholder placement mode required by Snacks inline images.** Keep Snacks' terminal detection enabled. Forcing it to identify Zellij as Kitty does not add the missing protocol support.
