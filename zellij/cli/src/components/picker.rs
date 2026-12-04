@@ -32,6 +32,7 @@ pub(crate) fn choose<T: SkimItem + Clone>(
         .multi(false)
         .no_sort(true)
         .no_mouse(true)
+        .sync(true)
         // Match the configured fzf picker instead of relying on Skim defaults.
         .selector_icon("▌")
         .multi_select_icon("┃")
@@ -63,6 +64,12 @@ pub(crate) fn choose<T: SkimItem + Clone>(
     // frames the preview, so configure that widget through the public API.
     skim.app_mut().preview.border = BorderType::Rounded;
     skim.start();
+    // Candidates are a complete snapshot. Finish the initial read and match
+    // before entering our custom tick loop: Skim 5.9 only starts its periodic
+    // matcher retry in run(), so tick() alone can strand late-read candidates.
+    if !skim.should_enter() {
+        return Ok(None);
+    }
     skim.init_tui()
         .map_err(|error| anyhow::anyhow!("Picker: {error}"))?;
     tokio::runtime::Runtime::new()?.block_on(async {
