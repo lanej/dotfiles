@@ -1,0 +1,56 @@
+name: Git, repository, and item pickers
+
+on:
+  pull_request:
+    paths: &picker-paths
+      - 'git/gitconfig'
+      - 'sh/alias'
+      - 'sh/functions'
+      - 'sh/interactive/git.sh'
+      - 'sh/interactive/work.sh'
+      - 'sh/interactive/pickers.sh'
+      - 'bin/dotfiles-fzf'
+      - 'bin/dotfiles-preview'
+      - 'bin/dotfiles-view'
+      - 'scripts/git-picker.py'
+      - 'scripts/clone-picker.py'
+      - 'scripts/onepassword-picker.py'
+      - 'scripts/preview_style.py'
+      - 'scripts/test-git-pickers.py'
+      - 'scripts/test-git-stage-picker.py'
+      - 'scripts/test-clone-pickers.py'
+      - 'scripts/test-onepassword-picker.py'
+      - 'design-system/generated/fzf.txt'
+      - 'design-system/generated/colors.json'
+      - '.github/workflows/shell-pickers.yml'
+  push:
+    branches: [master]
+    paths: *picker-paths
+
+permissions:
+  contents: read
+
+jobs:
+  pickers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Zsh
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y zsh
+      - name: Git branches, commits and pull requests
+        run: python3 scripts/test-git-pickers.py
+      - name: Stage selected tracked paths
+        run: python3 scripts/test-git-stage-picker.py
+      - name: GitHub and Phabricator repositories
+        run: python3 scripts/test-clone-pickers.py
+      - name: 1Password item selection
+        run: python3 scripts/test-onepassword-picker.py

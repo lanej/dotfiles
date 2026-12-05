@@ -5,6 +5,7 @@ on:
   pull_request:
     paths: &completion-paths
       - 'zsh/zshrc'
+      - 'sh/functions'
       - 'zsh/fzf-options.zsh'
       - 'zsh/interactive/fzf-widgets.zsh'
       - 'zsh/interactive/fzf-completion.zsh'

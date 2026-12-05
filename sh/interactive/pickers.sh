@@ -1,10 +1,12 @@
 #!/bin/bash
 
 f() {
+	local prompt='Print selection > '
+	[ ! -t 0 ] || prompt='Print path > '
 	# shellcheck disable=SC2016
-	dotfiles-fzf --height 62% --reverse --bind alt-j:preview-down,alt-k:preview-up \
+	dotfiles-fzf --height 62% --reverse --prompt="$prompt" --bind alt-j:preview-down,alt-k:preview-up \
 		--preview-window="$(fzf_preview_window)" \
-		--preview '"$HOME/.files/bin/dotfiles-preview" path -- {}' "$@"
+		--preview '"$HOME/.files/bin/dotfiles-preview" selection -- {}' "$@"
 }
 
 _dotfiles_process_select() {
@@ -15,7 +17,7 @@ _dotfiles_process_select() {
 	selected=$(sh -c "$candidates" | dotfiles-fzf --multi --reverse --height=80% --header-lines=1 \
 		--delimiter='\t' --with-nth=1 --prompt="$prompt" \
 		--bind "ctrl-r:reload($candidates),alt-j:preview-down,alt-k:preview-up" \
-		--preview-window='right,58%,border-left,wrap,<80(down,60%,border-top,wrap)' \
+		--preview-window="$(fzf_preview_window)" \
 		--preview '"$HOME/.files/bin/dotfiles-preview" process --view '"$kind"' {2}' "$@") || return
 	[ -z "$selected" ] || printf '%s\n' "$selected" | cut -f3-
 }
@@ -88,9 +90,9 @@ zw() {
 }
 
 op_items() {
-	op item list | tail -n +2 | dotfiles-fzf -m | awk '{ print $1 }' | xargs -L 1 op item get
+	python3 "$HOME/.files/scripts/onepassword-picker.py" items "$(fzf_preview_window)"
 }
 
 op_password() {
-	op item list | tail -n +2 | dotfiles-fzf -m | awk '{ print $1 }' | xargs -L 1 op item get --format json | jq -r '.fields[] | select(.id == "password") | .value'
+	python3 "$HOME/.files/scripts/onepassword-picker.py" password "$(fzf_preview_window)"
 }

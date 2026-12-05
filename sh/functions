@@ -14,22 +14,9 @@ zssh() {
 	command zellij-helper ssh "$@"
 }
 
-# Smart FZF preview window positioning based on terminal width
-# Returns preview window configuration string for fzf --preview-window
-# Wide terminals (>=140 cols): right side preview at 60%
-# Narrow terminals (<140 cols): bottom preview at 40%
+# Let fzf switch placement on resize using the space available to the preview.
 fzf_preview_window() {
-	local cols
-	if [ -n "$TMUX" ]; then
-		# In tmux, use tmux display-message which works in subshells
-		cols=$(tmux display-message -p '#{pane_width}' 2>/dev/null || echo 80)
-	else
-		# Outside tmux, use tput
-		cols=$(tput cols 2>/dev/null || echo 80)
-	fi
-	if [ "$cols" -ge 140 ]; then
-		echo "right:60%:border-left:wrap"
-	else
-		echo "down:40%:border-top:wrap"
-	fi
+	local visibility=""
+	[ "${1:-}" != hidden ] || visibility=",hidden"
+	printf '%s\n' "right,58%,border-left,wrap$visibility,<80(down,60%,border-top,wrap$visibility)"
 }

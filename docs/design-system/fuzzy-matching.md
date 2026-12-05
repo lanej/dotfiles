@@ -30,7 +30,7 @@ The two Skim outputs are deliberate: the installed `sk` binary and embedded libr
 
 The shell loads `shell.sh` after application defaults. `bin/dotfiles-fzf` reads `fzf.txt` for callers outside that shell setup. Rust fzf subprocesses use the central utility in `zellij/cli/src/util.rs`; the shared component in `zellij/cli/src/components/picker.rs` loads the embedded Skim output. Both paths honor `DOTFILES_THEME_DIR` for isolated generated themes. Individual pickers still own their candidates, previews, and actions.
 
-The fuzzy shortcuts loaded by `sh/alias` use `dotfiles-fzf` so their selectors read the active generated theme when opened. Preview text and backgrounds come from the shared `preview` component. Borders and labels use the picker border and heading roles. The shell pickers call `bin/dotfiles-preview`. Its `path` mode gives `f()` and shell completion a shallow directory tree or up to 200 lines of a file. Its `source` mode gives Ctrl-T a full, unnumbered file and Ctrl-R a Zsh-highlighted history entry. Both file views delegate syntax highlighting to `dotfiles-view`. Set `NO_COLOR` to a nonempty value for plain preview output in every mode.
+The fuzzy shortcuts loaded by `sh/alias` use `dotfiles-fzf` so their selectors read the active generated theme when opened. Preview text and backgrounds come from the shared `preview` component. Borders and labels use the picker border and heading roles. The shell pickers call `bin/dotfiles-preview`. Its `path` mode gives shell completion a shallow directory tree or up to 200 lines of a file. The `selection` mode used by `f` also accepts arbitrary piped text. Its `source` mode gives Ctrl-T a full, unnumbered file and Ctrl-R a Zsh-highlighted history entry. Both file views delegate syntax highlighting to `dotfiles-view`. Set `NO_COLOR` to a nonempty value for plain preview output in every mode.
 
 The process picker keeps PID, owner, and command together so similar invocations can be compared and filtered by account. The prompt names the action on the selected rows. Each preview identifies the focused process and its owner, then shows the information needed for that action. Wide terminals place the preview beside the list. Narrow terminals put it underneath. This ordering follows ViewRule’s [decision-centered information pattern](https://github.com/lanej/viewrule/blob/aff4400feed8cfd4e52ce76eeea459044c1f6661/plugins/claude-code/guide/v1/decision-context.md).
 
@@ -44,6 +44,21 @@ The process picker keeps PID, owner, and command together so similar invocations
 The `process` preview accepts `--view tree`, `--view files`, or `--view summary` and a PID. It keeps the full invocation available with the primary evidence. Executable names use the theme’s function color when they can be verified. File paths and socket endpoints use the link color. Tab marks multiple rows and Ctrl-R refreshes the list.
 
 Only positive numeric PIDs reach process actions. Cancelling the selector returns its cancellation status without running an action. Process and file previews report unavailable data when a process exits, access is restricted, or the optional inspection command is missing.
+
+The other shell selectors use the same layout. The prompt names the action, the rows show the fields that distinguish candidates, and the preview puts the detail needed to confirm the choice first.
+
+| Shortcut | What you compare in the selector | What the preview adds |
+| --- | --- | --- |
+| `git bp` | Local branch, current branch marker, tip subject | Tip hash, comparison base, changed files, then patch |
+| `git bpr` | Unmerged remote branch and tip subject | Comparison base, changed files, then patch before tracking the selected remote branch |
+| `git sa` | Unstaged tracked paths and change kinds | Working-tree patch for the focused path before staging the selection |
+| `git sl` | Short commit hash, subject, refs | Author and date, changed files, then patch |
+| `prco` | PR number, draft status, title, author | Source and target branches, state, description excerpt |
+| `gh-clone`, `phab-clone` | Repository name and description, plus language or status | Local clone destination, existing directory, and available repository metadata. Alt-R requests the README. |
+| `op_items`, `op_password` | Item title, vault, category | Tags, last update, item ID. Item reads only occur after acceptance. |
+| `f` | Input path or piped text | Directory contents, file source, or the literal text being selected |
+
+Shell bindings use the same action vocabulary. File and directory insertion, changing directory, recalling a command to edit, and completing an argument each have a distinct prompt. The history preview starts hidden. The shared preview window adjusts its placement when the terminal resizes.
 
 The [directory and worktree picker](../directory-picker.md) uses the native Go/Charmed renderer in `tools/directory-picker/view.go`. Its launcher passes the generated `colors.json` roles through the existing JSON configuration. Matched runes use `match` plus underline, preserving the row's selection background and `NO_COLOR` behavior. When the native binary is absent, the launcher uses fzf with `fzf.txt` and adds only underline attributes to `hl` and `hl+`; that fallback retains the shared match foreground.
 

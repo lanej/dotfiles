@@ -4,7 +4,38 @@ alias g="git"
 alias gpr="hub pull-request"
 alias gpro='hub pull-request -o'
 
-alias prco='hub pr list | dotfiles-fzf | egrep -o "\d+" | xargs hub pr checkout'
+# The hidden first field holds the exact action key; fzf displays the comparison text.
+_dotfiles_git_select() {
+	local kind=$1 prompt=$2 visible='2..' preview_key='{1}'
+	if [ "$kind" = pr ]; then
+		visible=2
+		preview_key='{3}'
+	fi
+	# shellcheck disable=SC2016
+	dotfiles-fzf --reverse +m --delimiter='\t' --with-nth="$visible" --tiebreak=index \
+		--prompt="$prompt" --bind alt-j:preview-down,alt-k:preview-up \
+		--preview-window="$(fzf_preview_window)" \
+		--preview '"$HOME/.files/bin/dotfiles-preview" git '"$kind $preview_key"
+}
+
+prco() {
+	local candidates selected number client=hub
+	command -v hub >/dev/null 2>&1 || client=gh
+	if ! command -v "$client" >/dev/null 2>&1; then
+		printf '%s\n' 'Pull request checkout requires hub or gh.' >&2
+		return 127
+	fi
+	candidates=$(python3 "$HOME/.files/scripts/git-picker.py" pr-list "$client") || return
+	if [ -z "$candidates" ]; then
+		printf '%s\n' 'No open pull requests.' >&2
+		return 0
+	fi
+	selected=$(printf '%s\n' "$candidates" | _dotfiles_git_select pr 'Check out PR > ') || return
+	[ -n "$selected" ] || return 0
+	number=${selected%%$'\t'*}
+	case "$number" in ''|*[!0-9]*) return 1 ;; esac
+	"$client" pr checkout "$number"
+}
 
 alias wip="git add -A >/dev/null && git commit -m \"wip\" >/dev/null && echo \"it good\""
 
@@ -17,12 +48,29 @@ current_semver() {
 }
 
 git_checkout_branch() {
-	target=$(git for-each-ref --format='%(refname:short)' --sort=-committerdate refs/heads/ | grep -v 'phabricator' | dotfiles-fzf --reverse --bind alt-j:preview-down,alt-k:preview-up --preview "git diff --stat --summary --color -p $(git symbolic-ref refs/remotes/origin/HEAD --short | xargs git merge-base --fork-point)...{} | delta" --preview-window="$(fzf_preview_window)") || return
-	git switch "$target"
+	local selected
+	selected=$(git for-each-ref --sort=-committerdate \
+		--format='%(refname:lstrip=2)%09%(HEAD) %(refname:lstrip=2)  %(contents:subject)' refs/heads/ |
+		awk -F '\t' '$1 !~ /phabricator/' |
+		_dotfiles_git_select branch 'Switch branch > ') || return
+	[ -z "$selected" ] || git switch -- "${selected%%$'\t'*}"
+}
+
+git_track_branch() {
+	local selected
+	selected=$(git for-each-ref --no-merged=HEAD --sort=-committerdate \
+		--format='%(symref)%09%(refname)%09%(refname:lstrip=2)  %(contents:subject)' refs/remotes/ |
+		awk '/^\t/ { sub(/^\t/, ""); print }' |
+		_dotfiles_git_select remote 'Track branch > ') || return
+	[ -z "$selected" ] || git switch --track -- "${selected%%$'\t'*}"
 }
 
 git_search_log() {
-	git log --oneline --color=always --decorate --decorate-refs-exclude="tags/$(basename "$PWD")*" --decorate-refs-exclude="refs/tags/phabricator/*" --exclude="refs/tags/phabricator/*" | dotfiles-fzf --ansi --reverse +m --tiebreak=index --bind alt-j:preview-down,alt-k:preview-up --preview "git show {+1} --color=always | delta" | awk "{ print \$1 }" | xargs --no-run-if-empty git show
+	local selected
+	selected=$(git log --no-color --no-show-signature --format='%H%x09%h  %s%d' --decorate=short \
+		--decorate-refs-exclude="tags/$(basename "$PWD")*" --decorate-refs-exclude='refs/tags/phabricator/*' |
+		_dotfiles_git_select commit 'Show commit > ') || return
+	[ -z "$selected" ] || git show "${selected%%$'\t'*}" --
 }
 
 alias max-delta=delta --max-line-length=0
@@ -36,43 +84,5 @@ grm() {
 }
 
 gh-clone() {
-	local selected
-	local initial_query="${1:-}"
-
-	# Helper function for searching
-	_do_search() {
-		local query="$1"
-		if [ -z "$query" ]; then
-			echo "Type a query and press CTRL-R to search"
-			return
-		fi
-		gh search repos "$query" --limit 100 --json fullName 2>/dev/null | jq -rc ".[] | .fullName"
-	}
-
-	# Initial search if query provided
-	local initial_results
-	if [ -n "$initial_query" ]; then
-		initial_results=$(_do_search "$initial_query")
-	else
-		initial_results="Type a query and press CTRL-R to search"
-	fi
-
-	selected=$(echo "$initial_results" | \
-		dotfiles-fzf --ansi \
-		--reverse \
-		--multi \
-		--prompt="GitHub repo> " \
-		--header=$'CTRL-R: Search | WilDcards: * | Qualifiers: repo: user: org: language: topic: in:name,description,readme\n─────────────────────────────────────────────────────────────────────────────' \
-		--bind='ctrl-r:change-prompt(Searching {q}...> )+reload([ -n {q} ] && gh search repos {q} --limit 100 --json fullName 2>/dev/null | jq -rc ".[] | .fullName" || echo "Type a query and press CTRL-R to search")+clear-query+change-prompt(GitHub repo> )' \
-		--preview='gh repo view {} 2>/dev/null | COLORTERM=truecolor CLICOLOR_FORCE=1 glow --style "${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/glow.json" || echo "Loading preview..."' \
-		--preview-window="$(fzf_preview_window)")
-
-	if [ -n "$selected" ]; then
-		echo "$selected" | while read -r line; do
-			if [[ "$line" == *"/"* ]] && [[ "$line" != *"Type a query"* ]]; then
-				echo "📥 Cloning $line..."
-				gh repo clone "$line" ~/src/"$(basename "$line")"
-			fi
-		done
-	fi
+	python3 "$HOME/.files/scripts/clone-picker.py" pick github "$(fzf_preview_window)" -- "${1:-}"
 }

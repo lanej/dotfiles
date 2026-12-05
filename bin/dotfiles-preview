@@ -18,6 +18,10 @@ color=always
 usage() {
     cat >&2 <<'USAGE'
 usage: dotfiles-preview path -- PATH
+       dotfiles-preview selection -- VALUE
+       dotfiles-preview git {branch,remote,commit,pr,unstaged} VALUE
+       dotfiles-preview repository {github,phab} [--readme] -- RECORD
+       dotfiles-preview item -- METADATA_JSON
        dotfiles-preview process --view {tree,files,summary} PID
        dotfiles-preview source [--language LANGUAGE] [-- PATH]
 USAGE
@@ -29,11 +33,11 @@ directory_preview() {
     case "$target" in
         "$HOME"|"$HOME"/*) label="~${target#"$HOME"}" ;;
     esac
-    printf '%s\n' "$label"
+    printf '%s' "$label"
     if command -v git >/dev/null 2>&1; then
         branch=$(git -C "$target" symbolic-ref --quiet --short HEAD 2>/dev/null ||
             git -C "$target" rev-parse --short HEAD 2>/dev/null || :)
-        [ -z "$branch" ] || printf 'Git: %s\n' "$branch"
+        [ -z "$branch" ] || printf '  ·  %s' "$branch"
     fi
     printf '\n'
     depth=2
@@ -85,7 +89,7 @@ esac
 kind=$1
 shift
 case "$kind" in
-    path)
+    path|selection)
         [ "$#" -eq 2 ] && [ "$1" = -- ] || usage
         target=$2
         [ "$target" != - ] || target=./-
@@ -97,7 +101,20 @@ case "$kind" in
                     --style=numbers --paging=never --line-range=:200 -- "$target"
             fi
             exec head -n 200 -- "$target"
+        elif [ "$kind" = selection ]; then
+            # Piped candidates can be arbitrary text, including terminal controls.
+            printf '%s\n' "$2" | awk '{ gsub(/[[:cntrl:]]/, " "); print }'
         fi
+        ;;
+    git)
+        DOTFILES_PREVIEW_COLOR=$color exec python3 "$bin/../scripts/git-picker.py" "$@"
+        ;;
+    repository)
+        DOTFILES_PREVIEW_COLOR=$color exec python3 "$bin/../scripts/clone-picker.py" preview "$@"
+        ;;
+    item)
+        [ "$#" -eq 2 ] && [ "$1" = -- ] || usage
+        DOTFILES_PREVIEW_COLOR=$color exec python3 "$bin/../scripts/onepassword-picker.py" preview "$2"
         ;;
     process)
         DOTFILES_PREVIEW_COLOR=$color exec python3 "$bin/../scripts/process-preview.py" "$@"

@@ -5,6 +5,7 @@ on:
   pull_request:
     paths: &process-paths
       - 'sh/alias'
+      - 'sh/functions'
       - 'sh/interactive/pickers.sh'
       - 'bin/dotfiles-fzf'
       - 'bin/dotfiles-preview'
@@ -13,6 +14,7 @@ on:
       - 'bin/fzf-process-preview'
       - 'scripts/process-candidates.awk'
       - 'scripts/process-preview.py'
+      - 'scripts/preview_style.py'
       - 'design-system/generated/fzf.txt'
       - 'design-system/generated/colors.json'
       - 'scripts/test-process-shortcuts.py'

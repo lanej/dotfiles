@@ -88,10 +88,14 @@ bindkey '^X^T' _fixture_buffer
             return "\n".join(screen.display)
 
         def choices():
-            # The bottom preview deliberately lists hidden files independently.
-            borders = [index for index, line in enumerate(screen.display)
+            # Inspect the selectable pane only. The preview also lists hidden files.
+            rows = screen.display
+            if "│" in rows[0]:
+                divider = rows[0].index("│")
+                return "\n".join(line[:divider] for line in rows)
+            borders = [index for index, line in enumerate(rows)
                        if line.count("─") > 10 and not line.strip(" ─│")]
-            return "\n".join(screen.display[:borders[1] if len(borders) > 1 else screen.lines])
+            return "\n".join(rows[:borders[1] if len(borders) > 1 else screen.lines])
 
         def has_base_candidate(location):
             candidate = "." if location == "current" else "project with spaces"
@@ -140,7 +144,8 @@ bindkey '^X^T' _fixture_buffer
                     if mode == "directory":
                         forbidden.append(".txt")
                     os.write(descriptor, command.encode() + b"\x07")
-                    until(lambda: visible in choices() and hidden not in choices() and ignored not in choices(),
+                    until(lambda: f"Complete {mode} >" in choices() and visible in choices()
+                          and hidden not in choices() and ignored not in choices(),
                           f"Open {mode} completion from {location}")
                     assert all(name not in choices() for name in forbidden), text()
                     assert mode != "path" or has_base_candidate(location), text()

@@ -2,29 +2,13 @@
 """Render process observations with the active theme's semantic colors."""
 
 import argparse
-import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
-import unicodedata
 
 
-def read_colors():
-    directory = Path(os.environ.get(
-        "DOTFILES_THEME_DIR",
-        str(Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "dotfiles/theme"),
-    ))
-    try:
-        return json.loads((directory / "colors.json").read_text())["roles"]
-    except (OSError, ValueError, KeyError):
-        return {}
-
-
-def safe(text):
-    # Process arguments and filenames may contain terminal control characters.
-    return "".join(char if char.isprintable() else repr(char)[1:-1] for char in text)
+from preview_style import cell_width, painter, safe
 
 
 def command(arguments):
@@ -145,11 +129,6 @@ def file_records(output):
     return sorted(rows, key=lambda row: row[0])
 
 
-def cell_width(text):
-    return sum(0 if unicodedata.combining(char) else
-               2 if unicodedata.east_asian_width(char) in ("W", "F") else 1 for char in text)
-
-
 def resource_lines(name, width):
     start = used = 0
     for index, char in enumerate(name):
@@ -195,15 +174,7 @@ def main():
     if not re.fullmatch(r"[1-9][0-9]*", args.pid):
         parser.error("PID must be a positive integer")
 
-    colors = read_colors() if os.environ.get("DOTFILES_PREVIEW_COLOR") == "always" else {}
-
-    def paint(text, role="text", bold=False):
-        text = safe(text)
-        color = colors.get(role, "")
-        if not text or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
-            return text
-        red, green, blue = bytes.fromhex(color[1:])
-        return f"\033[{('1;' if bold else '')}38;2;{red};{green};{blue}m{text}\033[0m"
+    paint = painter()
 
     def heading(text):
         print(paint(text, "heading", bold=True))
