@@ -253,7 +253,7 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
         native.mkdir()
         (native / 'ps').symlink_to(shutil.which('ps'))
         executable = self.home.resolve() / 'Worker With App Runtime'
-        shutil.copy2('/bin/bash', executable)
+        shutil.copy('/bin/bash', executable)
         args = ['--noprofile', '--norc', '-c', 'echo ready && read -r reply']
         # Use shell builtins so ps observes this exact executable until stdin closes.
         with subprocess.Popen([str(executable), *args], stdin=subprocess.PIPE,
