@@ -1,6 +1,6 @@
 # Mermaid in Neovim
 
-**Mermaid fences have syntax highlighting and Sage Midnight diagram previews.** In a supported terminal such as direct Kitty, Snacks renders diagrams inside the Markdown buffer. Inside Zellij, use `:MermaidPreview` to open the diagram under the cursor in an image pane.
+**Snacks renders Sage Midnight diagrams inside the Markdown buffer in Kitty, including inside the patched Zellij runtime.** In Zellij, `:MermaidPreview` also opens the diagram under the cursor in a separate pane.
 
 Flowchart node and edge labels use the theme's string color, while identifiers, arrows, and structural keywords retain their existing semantic colors.
 
@@ -67,8 +67,8 @@ Managed npm upgrades use a separate prefix. Setup recognizes the previous npm la
 
 ## Zellij compatibility
 
-**The current patched Zellij build supports image panes but lacks the Unicode-placeholder placement mode required by Snacks inline images.** Keep Snacks' terminal detection enabled. Forcing it to identify Zellij as Kitty does not add the missing protocol support.
+With the default `[zellij]` setting `source = "patched"`, run `make zellij-runtime` from the updated dotfiles checkout. Start a fresh Zellij session from Kitty and open Neovim there. Existing sessions continue running the server binary they started with.
 
-The `:checkhealth snacks` errors about Zellij and the graphics protocol therefore remain expected inside Zellij. `:MermaidPreview` uses ordinary image placements through `zellij-pane image` and does not change Snacks' support declaration. Direct Kitty supports the inline path.
+Neovim asks the pane whether it accepts Kitty Unicode-placeholder images. A positive reply enables inline Markdown images and diagrams in Snacks and is reflected in `:checkhealth snacks`. Older Zellij servers and sessions attached to a terminal without graphics support keep the upstream detection result. Use `:MermaidPreview` for a separate pane on servers that support ordinary image placement.
 
-See [Snacks image support](https://github.com/folke/snacks.nvim/blob/882c996cf28183f4d63640de0b4c02ec886d01f2/docs/image.md) and [Zellij's Unicode-placeholder implementation proposal](https://github.com/zellij-org/zellij/pull/5531).
+The [pinned Zellij fork](https://github.com/lanej/zellij/pull/19) integrates the [upstream placeholder implementation](https://github.com/zellij-org/zellij/pull/5878). The probe overrides the [pinned Snacks terminal profile](https://github.com/folke/snacks.nvim/blob/882c996cf28183f4d63640de0b4c02ec886d01f2/lua/snacks/image/terminal.lua#L36) for a capable pane.

@@ -43,6 +43,8 @@ on:
       - 'scripts/install-zellij-command-prompt.py'
       - 'nvim/lua/pane-navigation.lua'
       - 'nvim/lua/zellij-session.lua'
+      - 'nvim/lua/zellij-snacks-image.lua'
+      - 'nvim/lua/mermaid.lua'
       - 'scripts/sync-zellij-contract.py'
       - 'nvim/init.lua'
       - 'nvim/lazy-lock.json'
@@ -115,6 +117,47 @@ jobs:
         with:
           python-version: '3.12'
       - uses: ./.github/actions/setup-zellij-runtime
+
+  inline-images:
+    name: Inline images in Neovim
+    runs-on: ubuntu-latest
+    needs: runtime
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: zellij-runtime
+          path: ${{ runner.temp }}
+      - name: Restore the runtime and install the image test dependencies
+        run: |
+          tar -C "$HOME" -xf "$RUNNER_TEMP/zellij-runtime.tar"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth xdotool imagemagick libgl1-mesa-dri libxcb-xkb1 libxkbcommon-x11-0 libxcursor1
+          python -m pip install Pillow
+          mkdir -p "$RUNNER_TEMP/snacks-kitty" "$RUNNER_TEMP/snacks-nvim"
+          curl --fail --location --retry 3 https://github.com/kovidgoyal/kitty/releases/download/v0.51.1/kitty-0.51.1-x86_64.txz | tar -xJ -C "$RUNNER_TEMP/snacks-kitty"
+          echo "$RUNNER_TEMP/snacks-kitty/bin" >> "$GITHUB_PATH"
+          curl --fail --location --retry 3 https://github.com/neovim/neovim/releases/download/v0.12.5/nvim-linux-x86_64.tar.gz | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+          commit=$(jq -er '.["snacks.nvim"].commit' nvim/lazy-lock.json)
+          curl --fail --location --retry 3 "https://github.com/folke/snacks.nvim/archive/$commit.tar.gz" | tar -xz -C "$RUNNER_TEMP/snacks-nvim" --strip-components=1
+      - name: Open and clear an inline Markdown image in the managed Zellij
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1024x768x24" \
+            python scripts/test-zellij-snacks-image.py "$RUNNER_TEMP/snacks-nvim" --capture "$RUNNER_TEMP/inline-image.png"
+      - name: Save the rendered editor
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neovim-inline-image
+          path: ${{ runner.temp }}/inline-image*.png
+          if-no-files-found: ignore
+          retention-days: 7
 
   integration:
     name: ${{ matrix.suite }} (ubuntu-latest)
@@ -302,11 +345,13 @@ jobs:
     needs:
       - runtime
       - integration
+      - inline-images
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
       - name: Require every integration group
         env:
           RUNTIME_RESULT: ${{ needs.runtime.result }}
+          IMAGES_RESULT: ${{ needs.inline-images.result }}
           INTEGRATION_RESULT: ${{ needs.integration.result }}
-        run: test "$RUNTIME_RESULT" = success && test "$INTEGRATION_RESULT" = success
+        run: test "$RUNTIME_RESULT" = success && test "$INTEGRATION_RESULT" = success && test "$IMAGES_RESULT" = success
