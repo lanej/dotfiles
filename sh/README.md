@@ -37,4 +37,6 @@ The installer also links `bash/bashenv` to `~/.bashenv`. Bash reads that file fo
 
 ## Checks
 
+Run `make zsh-lint` for native parsing and semantic lint across the installed Zsh configuration, shared modules, generated theme fragments and bundled plugin entrypoints. Initialize the autosuggestions submodule with `git submodule update --init -- zsh/zsh-autosuggestions` on a fresh clone. The target uses Zsh, Python 3.11+ and Go to run the catalog-pinned linter. Warnings and errors fail the check. Relevant pull requests and pushes to `master` run the same target.
+
 Run native syntax checks for shared and Bash files with `bash scripts/make/shell-syntax.sh "$PWD"` from the repository root. The directory-picker suite exercises the shared commands through Bash and Zsh. The startup suite covers Zsh entrypoints, optional tools, prompt rendering and copied configuration files.

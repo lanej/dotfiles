@@ -193,6 +193,11 @@ native_packages = { apt-get = ["lua-check"], dnf = ["luarocks", "lua-devel"] }
 requires = ["go"]
 version = "3.14.1"
 
+[tools.zsh-lint]
+fallback = { via = "go", package = "github.com/z-shell/zsh-lint/cmd/zsh-lint" }
+requires = ["go"]
+version = "1.6.1"
+
 [tools.bash-language-server]
 fallback = { via = "npm" }
 requires = ["node"]

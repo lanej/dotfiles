@@ -76,7 +76,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: lanej/studio
-          ref: 9c9bc9f4f8f826959bb38b510a451d8c67ce1dae
+          ref: 3b5a80901f1b1843a75ad94ae7b89ccc7afdb15a
           path: .theme-syntax-tools/studio
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
@@ -89,7 +89,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: lanej/charmed
-          ref: caeb2a4af9d3a0673914cd9e4449e914a36b6f31
+          ref: 91509cc0dc292ea58d4e8f453b1d1c93d8a40e26
           path: .theme-syntax-tools/charmed
           persist-credentials: false
       - uses: actions/setup-go@v6
