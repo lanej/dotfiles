@@ -110,7 +110,7 @@ instruction-size:
 	$(call require-command,jq)
 	@bash "$(DOTFILES)/claude/evals/skill-maintenance/check_size.sh" --base "$(INSTRUCTION_SIZE_BASE)" --installed-home "$(HOME)"
 
-lint: shellcheck shell-format-check audit-skills instruction-size theme-check lua-check
+lint: shellcheck zsh-lint shell-format-check audit-skills instruction-size theme-check lua-check
 
 .PHONY: lua-check lua-format
 lua-check:
@@ -159,6 +159,10 @@ shell-format-check:
 shellcheck:
 	$(call require-command,shellcheck)
 	@bash "$(MAKE_SCRIPTS)/shellcheck.sh" "$(DOTFILES)"
+
+.PHONY: zsh-lint
+zsh-lint:
+	@python3 "$(DOTFILES)/scripts/check-zsh.py"
 
 mermaid-config:
 	@python3 "$(DOTFILES)/scripts/mermaid-cli.py" "$(DOTFILES)"
