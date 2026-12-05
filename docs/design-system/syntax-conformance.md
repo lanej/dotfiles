@@ -134,6 +134,20 @@ including independent Bash and Zsh grammars. A repository query extension does n
 for the runtime's base highlight query. A missing tool, grammar, or capture cannot
 establish a semantic pass.
 
+The legacy Neovim renderer uses Vim syntax for shell text and the installed
+`shfmt` parser to identify Bash and Zsh command positions. A bare call such as
+`retry_delay "$@"` gets the function color, and an executable `return` gets the
+exit color. The same words passed to `printf` keep their argument styling,
+including when they start a continued line. The same rules apply inside Bash
+and Zsh Markdown fences. Tree-sitter uses its own shell queries.
+The audit records the shfmt version alongside the Neovim version.
+
+While a buffer contains incomplete syntax, or a dialect feature that shfmt
+cannot parse, Neovim displays its native Vim syntax colors. One example is
+the multi-variable `for` loop in `zsh/zsh-native-prompt.zsh`. The same fallback
+applies above 64 KiB of shell source, above 8 MiB of parser output, or after
+a three-second parser timeout. Each shell fence in Markdown is parsed separately.
+
 Studio evidence comes from its native code-block and tool-output rendering
 components, identified separately as `studio-codeblock` and `studio-tool-output`.
 The code-block surface uses `surface`; tool output uses `tool.output.bg`. This
@@ -203,7 +217,8 @@ uv run --script scripts/test-theme-native.py \
   --require-no-fail charmed \
   --require-no-fail charmed-codeblock \
   --require-pass neovim-treesitter:json \
-  --require-pass neovim-treesitter:python
+  --require-pass neovim-treesitter:python \
+  --require-pass neovim-legacy:bash --require-pass neovim-legacy:zsh
 ```
 
 `--require-capture CONSUMER` rejects missing or unverified native evidence for
@@ -238,8 +253,7 @@ CI pins the Studio and Charmed captures to immutable commits and the Codex
 component to its installed release. It requires complete native evidence from
 Neovim Tree-sitter, legacy Vim, bat, Lumis, Codex, both Studio surfaces, and both
 Charmed surfaces. All nine consumers reject failures across all seven languages; only
-explicit, observed native limitations are accepted. The Neovim Tree-sitter
-JSON and Python groups additionally require every case to pass. A green job means
+explicit, observed native limitations are accepted. Every case must pass for Tree-sitter JSON and Python and for legacy Neovim Bash and Zsh. A green job means
 the audit completed and its selected gates passed; it does not mean the whole
 stylesheet passed. Inspect the case results
 before claiming conformance.
@@ -316,16 +330,6 @@ receives member styling. Its selector excludes punctuation and computed property
 expressions. Native controls also demonstrate why coloring generic Python
 annotation names as types would incorrectly color ternary conditions. A richer
 grammar is needed to distinguish those names without spreading the type role.
-
-Neovim **0.12.5** (bootstrap) and **0.12.6** (theme CI) have the same four
-[legacy shell fallbacks](https://github.com/lanej/dotfiles/issues/524).
-For Bash and Zsh, the custom function name in `retry_delay "$@"` has the same
-unclassified group as a bare argument, so the call remains ordinary text.
-Both syntax files also give the word `return` the same group in `return 1` and
-`printf '%s' return`. Bash uses `shStatement` and Zsh uses `zshCommands`.
-Both retain the regular keyword color. These four exceptions apply only to the
-legacy renderer. The dedicated Tree-sitter queries distinguish command position.
-Legacy Markdown uses the matching shell syntax for Bash and Zsh fences.
 
 Charmed's **Chroma 2.27.0** lexer likewise leaves the Python `Policy` annotation
 as a plain `Name` token. Its two surfaces record that one case independently,

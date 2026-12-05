@@ -1236,6 +1236,27 @@ vim.cmd('qa!')
                         self.assertTrue(all(cell[flag] in ("", "0") for flag in ("bold", "italic", "underline")))
 
     @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
+    def test_legacy_shell_command_positions_on_the_native_grid(self):
+        for mode in ("legacy", "missing-shfmt", "treesitter"):
+            with self.subTest(mode=mode):
+                if mode == "legacy" and not shutil.which("shfmt"):
+                    self.skipTest("shfmt is not installed")
+                if mode == "treesitter" and not os.environ.get("THEME_TREESITTER_SITE"):
+                    self.skipTest("locked Tree-sitter site was not provided")
+                result = subprocess.run(
+                    ["nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n",
+                     "--cmd", "set rtp^=" + str(ROOT / "nvim"),
+                     "--cmd", "set rtp+=" + str(ROOT / "nvim/after"),
+                     "-c", "lua vim.schedule(function() "
+                     "local ok, err = xpcall(dofile, debug.traceback, vim.env.THEME_SHELL_TEST); "
+                     "if not ok then io.stderr:write(err); vim.cmd('cquit 1') end; vim.cmd('qa!') end)"],
+                    text=True, capture_output=True, timeout=20,
+                    env={**os.environ, "DOTFILES_THEME_DIR": str(theme.SOURCE / "generated"),
+                         "THEME_SHELL_TEST": str(ROOT / "nvim/tests/legacy-shell-commands.lua"),
+                         "THEME_SHELL_MODE": mode})
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
     def test_legacy_javascript_keeps_ambiguous_exit_words_structural(self):
         lines = [
             "const object = { return() { return 1; }, throw() { throw new Error(); } };",
