@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise process shortcuts without signaling or inspecting host processes."""
+"""Exercise the selectors and shared previewer with controlled process and path data."""
 
 import json
 import os
@@ -13,6 +13,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
+ROLES = json.loads((ROOT / 'design-system/generated/colors.json').read_text())['roles']
 FIXTURE = r'''
 import json, os, sys
 from pathlib import Path
@@ -23,7 +24,12 @@ with open(os.environ['CALLS'], 'a') as stream:
 if name == 'ps':
     if '-p' in sys.argv:
         if os.environ.get('PROCESS_GONE'): sys.exit(1)
-        print('41001 1 fixture S 0.3 1.2 00:42 python -m worker')
+        if 'pid=,comm=' in sys.argv:
+            binaries = {'41001': os.environ.get('PROCESS_EXE', 'python'), '12': 'node'}
+            for pid in sys.argv[sys.argv.index('-p') + 1].split(','):
+                if binaries.get(str(int(pid))): print(pid, binaries[str(int(pid))])
+        else:
+            print('41001 1 fixture S 0.3 1.2 00:42', os.environ.get('PROCESS_ARGS', 'python -m worker'))
     else:
         print('USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND')
         print(os.environ['ROWS'])
@@ -31,6 +37,17 @@ elif name == 'fzf':
     sys.stdin.read()
     if os.environ.get('CANCEL'): sys.exit(130)
     if not os.environ.get('EMPTY'): print(os.environ['ROWS'])
+elif name in ('bat', 'lumis', 'eza'):
+    if name == 'lumis' and sys.argv[1:3] == ['languages', 'show']: sys.exit(0)
+    if name == 'eza':
+        content = '\n'.join(sorted(os.listdir('.'))) + '\n'
+    else:
+        content = Path(sys.argv[-1]).read_text() if '--' in sys.argv else sys.stdin.read()
+    if name == 'bat' and '--line-range=:200' in sys.argv:
+        content = ''.join(content.splitlines(keepends=True)[:200])
+    if name == 'lumis' or '--color=always' in sys.argv:
+        content = '\x1b[34m' + content + '\x1b[0m'
+    sys.stdout.write(content)
 elif name == 'pstree':
     print(os.environ.get('TREE', 'python(41001)---worker(41002)'))
 elif name == 'lsof':
@@ -51,7 +68,7 @@ class ProcessShortcuts(unittest.TestCase):
         (self.home / '.files').symlink_to(ROOT)
         self.tools = self.work / 'tools'
         self.tools.mkdir()
-        for command in ('ps', 'fzf', 'pstree', 'lsof', 'kill'):
+        for command in ('ps', 'fzf', 'pstree', 'lsof', 'kill', 'eza', 'bat', 'lumis'):
             executable = self.tools / command
             executable.write_text(f'#!{sys.executable}\n' + FIXTURE)
             executable.chmod(0o755)
@@ -138,32 +155,48 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
                     if shortcut == 'fps':
                         self.assertEqual(result.stdout.rstrip('\n'), self.env['ROWS'])
                         self.assertEqual(self.recorded('kill', 'lsof', 'pstree'), [])
+                    expanded = previews[0].replace('{2}', '41001')
+                    preview = subprocess.run([shell, '-f', '-c', expanded], env=self.env,
+                                             text=True, capture_output=True)
+                    self.assertEqual(preview.returncode, 0, preview.stderr)
+                    heading = 'Open files' if shortcut == 'flsof' else 'Process tree'
+                    self.assertIn(heading, preview.stdout)
 
-    def preview(self, mode, **environment):
+    def preview(self, *args, program=ROOT / 'bin/dotfiles-preview', stdin=None, **environment):
         return subprocess.run(
-            [str(ROOT / 'bin/fzf-process-preview'), mode, '41001'],
+            [str(program), *args], cwd=self.work, input=stdin,
             env={**self.env, 'FZF_PREVIEW_LINES': '30', **environment},
             text=True, capture_output=True,
         )
 
-    def test_previews_color_fields_without_changing_process_output(self):
-        roles = json.loads((ROOT / 'design-system/generated/colors.json').read_text())['roles']
-        # Read foreground at each displayed character, independently of how spans are grouped.
-        def styled_text(output):
-            text, inks = [], []
-            foreground = roles['text']
-            for part in re.split(r'(\x1b\[[0-9;]*m)', output):
-                if part.startswith('\x1b'):
-                    rgb = re.search(r'(?:\[|;)38;2;(\d+);(\d+);(\d+)', part)
-                    if rgb:
-                        foreground = '#' + ''.join(f'{int(channel):02X}' for channel in rgb.groups())
-                    elif part in ('\x1b[0m', '\x1b[m', '\x1b[39m'):
-                        foreground = roles['text']
-                else:
-                    text.append(part)
-                    inks.extend([foreground] * len(part))
-            return ''.join(text), inks
+    def process_preview(self, mode, **environment):
+        return self.preview('process', '--view', mode, '41001', **environment)
 
+    def styled_text(self, output):
+        # Read foreground at each displayed character, independently of how spans are grouped.
+        text, inks = [], []
+        foreground = ROLES['text']
+        for part in re.split(r'(\x1b\[[0-9;]*m)', output):
+            if part.startswith('\x1b'):
+                rgb = re.search(r'(?:\[|;)38;2;(\d+);(\d+);(\d+)', part)
+                if rgb:
+                    foreground = '#' + ''.join(f'{int(channel):02X}' for channel in rgb.groups())
+                elif part in ('\x1b[0m', '\x1b[m', '\x1b[39m'):
+                    foreground = ROLES['text']
+            else:
+                text.append(part)
+                inks.extend([foreground] * len(part))
+        return ''.join(text), inks
+
+    def assert_inks(self, output, expectations):
+        plain, inks = self.styled_text(output)
+        for context, token, role in expectations:
+            self.assertIn(context, plain)
+            start = plain.index(context) + context.index(token)
+            self.assertEqual(set(inks[start:start + len(token)]), {ROLES[role]}, token)
+        return plain
+
+    def test_previews_color_fields_without_changing_process_output(self):
         metrics = [
             ('Process 41001', 'Process', 'heading'),
             ('Process 41001', '41001', 'syntax.number'),
@@ -195,21 +228,98 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
         )
         for mode, fixture, body in cases:
             with self.subTest(mode=mode, fixture=fixture):
-                result = self.preview(mode, **fixture)
+                result = self.process_preview(mode, **fixture)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                plain, inks = styled_text(result.stdout)
-                for context, token, expected in metrics + body:
-                    self.assertIn(context, plain)
-                    start = plain.index(context) + context.index(token)
-                    observed = set(inks[start:start + len(token)])
-                    self.assertEqual(observed, {roles[expected]}, token)
-                uncolored = self.preview(mode, NO_COLOR='1', **fixture)
+                plain = self.assert_inks(result.stdout, metrics + body)
+                uncolored = self.process_preview(mode, NO_COLOR='1', **fixture)
                 self.assertEqual(uncolored.returncode, 0, uncolored.stderr)
                 self.assertEqual(uncolored.stdout, plain)
                 self.assertNotIn('\x1b', plain)
 
+    def test_executable_color_requires_matching_metadata(self):
+        executable = '/Applications/Visual Studio Code.app/Contents/MacOS/Electron'
+        invocation = executable + ' --project project with spaces'
+        for metadata, role in ((executable, 'syntax.function'), ('/usr/bin/other', 'text'), ('', 'text')):
+            with self.subTest(metadata=metadata):
+                result = self.process_preview('files', PROCESS_EXE=metadata, PROCESS_ARGS=invocation)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assert_inks(result.stdout, [(invocation, executable, role),
+                                                 (invocation, '--project project with spaces', 'text')])
+
+    @unittest.skipUnless(sys.platform == 'darwin' or Path('/proc/self/cmdline').is_file(),
+                         'requires macOS or Linux procfs')
+    def test_native_executable_path_with_spaces_and_its_argument(self):
+        native = self.work / 'native'
+        native.mkdir()
+        (native / 'ps').symlink_to(shutil.which('ps'))
+        executable = self.home.resolve() / 'Worker With App Runtime'
+        shutil.copy2(shutil.which('cat'), executable)
+        # Keep the child alive on stdin until ps has finished reading its fields.
+        with subprocess.Popen([str(executable), '-u'], stdin=subprocess.PIPE) as worker:
+            try:
+                result = self.preview('process', '--view', 'files', str(worker.pid),
+                                      PATH=str(native) + os.pathsep + self.env['PATH'])
+            finally:
+                worker.stdin.close()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        invocation = str(executable) + ' -u'
+        self.assert_inks(result.stdout, [(invocation, str(executable), 'syntax.function'),
+                                         (invocation, '-u', 'text')])
+
+    def test_path_and_source_previews_share_color_policy(self):
+        file = self.work / "-worker's source.zsh"
+        file.write_text('print fixture\n' * 200 + 'print last\n')
+        directory = self.work / '-project with spaces'
+        directory.mkdir()
+        (directory / 'worker.zsh').touch()
+        for name, args, content, stdin in (
+            ('file', ('path', '--', file.name), 'print fixture', None),
+            ('directory', ('path', '--', directory.name), 'worker.zsh', None),
+            ('source file', ('source', '--', file.name), 'print last', None),
+            ('shell history', ('source', '--language', 'zsh'), 'print $HOME', 'print $HOME\n'),
+        ):
+            with self.subTest(name=name):
+                colorful = self.preview(*args, stdin=stdin, NO_COLOR='')
+                plain = self.preview(*args, stdin=stdin, NO_COLOR='1')
+                self.assertEqual(colorful.returncode, 0, colorful.stderr)
+                self.assertEqual(plain.returncode, 0, plain.stderr)
+                self.assertIn(content, plain.stdout)
+                self.assertIn('\x1b[', colorful.stdout)
+                self.assertNotIn('\x1b', plain.stdout)
+                if name == 'file':
+                    self.assertNotIn('print last', plain.stdout)
+                    self.assertNotIn('print last', colorful.stdout)
+                if name == 'shell history':
+                    self.assertEqual(plain.stdout, stdin)
+
+    def test_installed_legacy_previewers_match_shared_command(self):
+        installed = self.home / '.local/bin'
+        installed.mkdir(parents=True)
+        for name in ('dotfiles-preview', 'dotfiles-view', 'fzf-path-preview', 'fzf-process-preview'):
+            (installed / name).symlink_to(self.home / '.files/bin' / name)
+        path = str(installed) + os.pathsep + self.env['PATH']
+        file = self.work / 'sample.zsh'
+        file.write_text('print sample\n')
+        for legacy, old, new, content in (
+            ('fzf-path-preview', (file.name,), ('path', '--', file.name), 'print sample'),
+            ('fzf-process-preview', ('tree', '41001'), ('process', '--view', 'tree', '41001'), 'Process tree'),
+        ):
+            with self.subTest(legacy=legacy):
+                expected = self.preview(*new, program='dotfiles-preview', PATH=path)
+                actual = self.preview(*old, program=legacy, PATH=path)
+                self.assertEqual(expected.returncode, 0, expected.stderr)
+                self.assertEqual(actual.returncode, 0, actual.stderr)
+                self.assertIn(content, expected.stdout)
+                self.assertEqual(actual.stdout, expected.stdout)
+
+        # Pulling the checkout updates the old links before make shell adds the new one.
+        (installed / 'dotfiles-preview').unlink()
+        upgraded = self.preview('tree', '41001', program='fzf-process-preview', PATH=path)
+        self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
+        self.assertIn('Process tree', upgraded.stdout)
+
     def test_exited_process_is_explained_without_tree_or_file_query(self):
-        result = self.preview('tree', PROCESS_GONE='1')
+        result = self.process_preview('tree', PROCESS_GONE='1')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('41001', result.stdout)
         self.assertRegex(result.stdout.lower(), r'(exited|no longer|unavailable)')

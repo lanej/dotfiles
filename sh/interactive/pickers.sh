@@ -4,7 +4,7 @@ f() {
 	# shellcheck disable=SC2016
 	dotfiles-fzf --height 62% --reverse --bind alt-j:preview-down,alt-k:preview-up \
 		--preview-window="$(fzf_preview_window)" \
-		--preview '"$HOME/.files/bin/fzf-path-preview" {}' "$@"
+		--preview '"$HOME/.files/bin/dotfiles-preview" path -- {}' "$@"
 }
 
 _dotfiles_process_select() {
@@ -15,7 +15,7 @@ _dotfiles_process_select() {
 		--prompt="$prompt" \
 		--bind 'ctrl-r:reload(ps auxww),alt-j:preview-down,alt-k:preview-up' \
 		--preview-window="$(fzf_preview_window)" --preview-label=' Process details ' \
-		--preview '"$HOME/.files/bin/fzf-process-preview" '"$kind"' {2}' "$@"
+		--preview '"$HOME/.files/bin/dotfiles-preview" process --view '"$kind"' {2}' "$@"
 }
 
 _dotfiles_process_pids() {

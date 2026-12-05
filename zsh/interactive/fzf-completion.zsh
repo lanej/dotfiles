@@ -14,7 +14,7 @@ if [[ -r "${HOME}/.local/share/fzf-tab/fzf-tab.plugin.zsh" ]]; then
 	zstyle ':fzf-tab:*' continuous-trigger '/'
 	# Only path completions provide $realpath.
 	zstyle ':fzf-tab:complete:*:*' fzf-preview '
-			[[ -n $realpath ]] && "$HOME/.files/bin/fzf-path-preview" "$realpath"'
+			[[ -n $realpath ]] && "$HOME/.files/bin/dotfiles-preview" path -- "$realpath"'
 	zstyle ':fzf-tab:*' fzf-flags --bind=tab:accept -i --preview-window="$(__fzf_dynamic_preview_window)"
 	zstyle ':fzf-tab:*' switch-group '<' '>'
 fi
@@ -56,7 +56,7 @@ _fzf_dir_completion() {
 }
 
 # Favor the shortest matching path when completion scores tie.
-export FZF_COMPLETION_OPTS="--tiebreak=length,pathname --preview='\"\$HOME/.files/bin/fzf-path-preview\" {}' --preview-window=$(__fzf_dynamic_preview_window)"
+export FZF_COMPLETION_OPTS="--tiebreak=length,pathname --preview='\"\$HOME/.files/bin/dotfiles-preview\" path -- {}' --preview-window=$(__fzf_dynamic_preview_window)"
 export FZF_COMPLETION_DIR_OPTS="$(__fzf_ctrl_g_opts "$DOTFILES_DIRECTORY_SYMBOL" '--type d')"
 export FZF_COMPLETION_PATH_OPTS="$(__fzf_ctrl_g_opts "$DOTFILES_SEARCH_SYMBOL" '')"
 

@@ -10,7 +10,7 @@ on:
       - 'zsh/interactive/fzf-completion.zsh'
       - 'zsh/lazy-load.zsh'
       - 'bin/fzf-ctrl-g-toggle'
-      - 'bin/fzf-path-preview'
+      - 'bin/dotfiles-preview'
       - 'scripts/test-zsh-completions.py'
       - 'scripts/test-theme-native.py'
       - 'scripts/theme_review.py'

@@ -1,0 +1,109 @@
+#!/bin/sh
+# Render typed fzf previews with the active dotfiles theme.
+set -eu
+
+# The installer links each bin entry separately into ~/.local/bin.
+entry=$0
+while [ -L "$entry" ]; do
+    link=$(readlink "$entry")
+    case "$link" in
+        /*) entry=$link ;;
+        *) entry=$(dirname "$entry")/$link ;;
+    esac
+done
+bin=$(dirname "$entry")
+color=always
+[ -z "${NO_COLOR:-}" ] || color=never
+
+usage() {
+    cat >&2 <<'USAGE'
+usage: dotfiles-preview path -- PATH
+       dotfiles-preview process --view {tree,files} PID
+       dotfiles-preview source [--language LANGUAGE] [-- PATH]
+USAGE
+    exit 2
+}
+
+directory_preview() {
+    label=$target
+    case "$target" in
+        "$HOME"|"$HOME"/*) label="~${target#"$HOME"}" ;;
+    esac
+    printf '%s\n' "$label"
+    if command -v git >/dev/null 2>&1; then
+        branch=$(git -C "$target" symbolic-ref --quiet --short HEAD 2>/dev/null ||
+            git -C "$target" rev-parse --short HEAD 2>/dev/null || :)
+        [ -z "$branch" ] || printf 'Git: %s\n' "$branch"
+    fi
+    printf '\n'
+    depth=2
+    case ${FZF_PREVIEW_LINES:-24} in
+        ''|*[!0-9]*) ;;
+        *) [ "${FZF_PREVIEW_LINES:-24}" -ge 20 ] || depth=1 ;;
+    esac
+    if command -v eza >/dev/null 2>&1; then
+        # rationale: Shallow previews keep short panes useful without wrapping long rows.
+        if (cd -- "$target" && env -u LS_COLORS -u EZA_COLORS \
+            EZA_CONFIG_DIR="${EZA_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/eza}" \
+            eza --tree --long --git --no-permissions --no-filesize --no-user --no-time \
+            --level="$depth" --width="${FZF_PREVIEW_COLUMNS:-80}" --all --ignore-glob=.git \
+            --group-directories-first --icons=always --color="$color" -- .) 2>/dev/null; then
+            exit 0
+        fi
+    fi
+    if [ "$color" = never ]; then
+        unset CLICOLOR CLICOLOR_FORCE
+    fi
+    exec ls -1Ap -- "$target"
+}
+
+source_preview() {
+    language=
+    if [ "${1:-}" = --language ]; then
+        [ "$#" -ge 2 ] && [ -n "$2" ] || usage
+        language=$2
+        shift 2
+    fi
+    if [ "$#" -gt 0 ]; then
+        [ "$#" -eq 2 ] && [ "$1" = -- ] || usage
+        [ "$2" != - ] || set -- -- ./-
+    fi
+    if [ -n "$language" ]; then
+        set -- --language "$language" "$@"
+    fi
+    exec "$bin/dotfiles-view" --plain --theme="${BAT_THEME:-Dotfiles}" --color="$color" --paging=never "$@"
+}
+
+case "${0##*/}" in
+    fzf-path-preview) set -- path -- "${1:-}" ;;
+    fzf-process-preview)
+        [ "$#" -eq 2 ] || usage
+        set -- process --view "$1" "$2"
+        ;;
+esac
+[ "$#" -gt 0 ] || usage
+kind=$1
+shift
+case "$kind" in
+    path)
+        [ "$#" -eq 2 ] && [ "$1" = -- ] || usage
+        target=$2
+        [ "$target" != - ] || target=./-
+        if [ -d "$target" ]; then
+            directory_preview
+        elif [ -f "$target" ]; then
+            if command -v lumis >/dev/null 2>&1 || command -v bat >/dev/null 2>&1; then
+                exec "$bin/dotfiles-view" --theme="${BAT_THEME:-Dotfiles}" --color="$color" \
+                    --style=numbers --paging=never --line-range=:200 -- "$target"
+            fi
+            exec head -n 200 -- "$target"
+        fi
+        ;;
+    process)
+        DOTFILES_PREVIEW_COLOR=$color exec python3 "$bin/../scripts/process-preview.py" "$@"
+        ;;
+    source)
+        source_preview "$@"
+        ;;
+    *) usage ;;
+esac

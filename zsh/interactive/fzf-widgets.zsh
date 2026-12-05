@@ -34,7 +34,7 @@ fzf-cd-widget() {
 		fzf \
 			--color="${DOTFILES_FZF_COLOR:-dark}" \
 			--prompt="$DOTFILES_DIRECTORY_SYMBOL > " \
-			--preview '"$HOME/.files/bin/fzf-path-preview" {}' \
+			--preview '"$HOME/.files/bin/dotfiles-preview" path -- {}' \
 			--preview-window="$preview_window" \
 			--bind="ctrl-u:transform:[[ \$FZF_PROMPT =~ hidden ]] && echo \"reload($cmd_normal)+change-prompt($DOTFILES_DIRECTORY_SYMBOL > )\" || echo \"reload($cmd_hidden)+change-prompt($DOTFILES_DIRECTORY_SYMBOL [hidden] > )\"" \
 			--bind="ctrl-b:replace-query" \
@@ -57,7 +57,7 @@ fzf-cd-widget() {
 fzf-directory-widget() {
 	local selected_dir
 	selected_dir=$(fd --type d 2>/dev/null | fzf --bind='ctrl-b:replace-query' \
-		--preview '"$HOME/.files/bin/fzf-path-preview" {}' \
+		--preview '"$HOME/.files/bin/dotfiles-preview" path -- {}' \
 		--preview-window="$(__fzf_dynamic_preview_window)") && LBUFFER+="${(q)selected_dir}"
 	let ret=$?
 	zle reset-prompt
