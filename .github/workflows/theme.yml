@@ -24,6 +24,8 @@ on:
       - 'nvim/lua/mermaid.lua'
       - 'nvim/lua/fzfconfig.lua'
       - 'nvim/lua/markdown-fenced-languages.lua'
+      - 'nvim/lua/shell-command-position.lua'
+      - 'nvim/tests/legacy-shell-commands.lua'
       - 'nvim/lua/markview-config.lua'
       - 'nvim/queries/**'
       - 'nvim/after/queries/**'
@@ -74,7 +76,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: lanej/studio
-          ref: c093e42d9a70e279392bdef2d26d9a044c095c3a
+          ref: 3b5a80901f1b1843a75ad94ae7b89ccc7afdb15a
           path: .theme-syntax-tools/studio
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
@@ -87,7 +89,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: lanej/charmed
-          ref: 416b86ecf9a6f4f90bf5acd2a03e504f48ac57d9
+          ref: 91509cc0dc292ea58d4e8f453b1d1c93d8a40e26
           path: .theme-syntax-tools/charmed
           persist-credentials: false
       - uses: actions/setup-go@v6
@@ -130,7 +132,17 @@ jobs:
         id: markdown_tools
         run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/theme-nvim-tools.py "$RUNNER_TEMP/theme-nvim-tools"
       - name: Validate compiler and configuration wiring
-        run: make theme-check test-theme
+        run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site" make theme-check test-theme
+      - name: Check shell highlighting on the bootstrap Neovim release
+        shell: bash
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["neovim"]["version"])')
+          install_dir="$RUNNER_TEMP/theme-bootstrap-nvim"
+          mkdir -p "$install_dir"
+          curl --fail --location --retry 3 "https://github.com/neovim/neovim/releases/download/v$version/nvim-linux-x86_64.tar.gz" |
+            tar -xz --strip-components=1 -C "$install_dir"
+          PATH="$install_dir/bin:$RUNNER_TEMP/theme-tools/bin:$PATH" THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site" \
+            python3 scripts/test-theme.py ThemeTests.test_legacy_shell_command_positions_on_the_native_grid
       - name: Install pinned Lumis and configure native syntax queries
         shell: bash
         run: |
@@ -164,7 +176,8 @@ jobs:
             --require-no-fail bat --require-no-fail lumis \
             --require-no-fail studio-codeblock --require-no-fail studio-tool-output \
             --require-no-fail codex --require-no-fail charmed --require-no-fail charmed-codeblock \
-            --require-pass neovim-treesitter:json --require-pass neovim-treesitter:python || failed=1
+            --require-pass neovim-treesitter:json --require-pass neovim-treesitter:python \
+            --require-pass neovim-legacy:bash --require-pass neovim-legacy:zsh || failed=1
           if [[ -f "$review/syntax-audit.md" ]]; then
             cat "$review/syntax-audit.md" >> "$GITHUB_STEP_SUMMARY"
           fi

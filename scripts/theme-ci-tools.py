@@ -55,6 +55,11 @@ def main():
                 binary = next(p for p in work.rglob(executable) if p.is_file())
                 shutil.copy2(binary, binaries / executable)
                 (binaries / executable).chmod(0o755)
+    shfmt_tag = "v" + catalog["shfmt"]["version"]
+    shfmt = binaries / "shfmt"
+    urllib.request.urlretrieve(
+        f"https://github.com/mvdan/sh/releases/download/{shfmt_tag}/shfmt_{shfmt_tag}_{fzf_platform}", shfmt)
+    shfmt.chmod(0o755)
     locks = json.loads((ROOT / "nvim/lazy-lock.json").read_text())
     for plugin, repo in {"gitsigns.nvim": "lewis6991/gitsigns.nvim", "lualine.nvim": "nvim-lualine/lualine.nvim", "fzf-lua": "ibhagwan/fzf-lua"}.items():
         path = destination / "plugins" / plugin

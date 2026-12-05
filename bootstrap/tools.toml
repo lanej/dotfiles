@@ -279,7 +279,7 @@ post = ["kitty-terminfo", "kitty-native-hints"]
 
 
 [tools.neovim]
-requires = ["build", "node", "go", "rust", "tree-sitter-cli"]
+requires = ["build", "node", "go", "rust", "tree-sitter-cli", "shfmt"]
 setup = ["vim-config", "sql-formatters", "ui-review"]
 post = ["neovim", "sql-formatters"]
 version = "0.12.5"
