@@ -341,6 +341,36 @@ def test_transient_prompt(temporary, env, executables):
         os.waitpid(child, 0)
 
 
+def test_lazy_nvm(temporary, env):
+    home = temporary / "nvm home"
+    home.mkdir()
+    for name in ("zshenv", "zshrc", "zlogin"):
+        (home / ("." + name)).symlink_to(ROOT / "zsh" / name)
+    environment = {**env, "HOME": str(home), "ZDOTDIR": str(home)}
+    nvm = home / ".nvm"
+    nvm.mkdir()
+    (nvm / "nvm.sh").write_text('''(( ++_fixture_nvm_loads ))
+nvm() {
+    (( $# == 3 )) && [[ $1 == run && -z $2 && $3 == 'two words' ]]
+}
+''')
+    (nvm / "bash_completion").write_text('_fixture_nvm_completion=loaded\n')
+    probe = '''
+(( ! ${_fixture_nvm_loads:-0} )) || exit 30
+nvm run "" "two words" || exit 31
+[[ $_fixture_nvm_loads == 1 && $_fixture_nvm_completion == loaded ]] || exit 32
+source "$HOME/.zlogin"
+nvm run "" "two words" || exit 33
+[[ $_fixture_nvm_loads == 1 ]] || exit 34
+print -r -- READY
+'''
+    for options in (("-i",), ("-i", "-l"), ("-l",)):
+        result = subprocess.run([shutil.which("zsh"), "-d", *options, "-c", probe],
+                                cwd=home, env=environment, capture_output=True, text=True, timeout=15)
+        assert result.returncode == 0, (options, result)
+        assert result.stdout == "READY\n" and result.stderr == "", (options, result)
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="dotfiles-zsh-") as temporary:
         temporary = Path(temporary).resolve()
@@ -390,6 +420,7 @@ print -r -- READY
                                capture_output=True, text=True, timeout=15)
         assert early.returncode == 0, early.stderr
         assert early.stdout == "READY\n" and early.stderr == "", early
+        test_lazy_nvm(temporary, env)
 
         # A copied rc can arrive before the rest of the checkout on a new host.
         (home / ".zshrc").unlink()
@@ -489,6 +520,7 @@ zzz
         test_picker_options(env, executables)
         test_transient_prompt(temporary, env, executables)
         print("PASS: noninteractive remote Zsh resolves installed Intent and its approval endpoint; "
+              "lazy nvm preserves arguments on first use in interactive and login shells; "
               "partial zsh setup starts silently; installed fzf activates its widgets; "
               "login/non-login Ctrl-U/Ctrl-O preserve live defaults and the active theme with stale widget colors; "
               "optional preview tools can appear or disappear without retaining inherited widget colors "

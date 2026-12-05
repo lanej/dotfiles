@@ -138,7 +138,7 @@ implementations = { tmux = "styles, formats and state helpers" }
 id = "file-listing"
 level = "molecule"
 composes = ["text", "git-state"]
-sources = ["design-system/adapters/eza.toml", "sh/alias", "bin/fzf-path-preview"]
+sources = ["design-system/adapters/eza.toml", "sh/interactive/display.sh", "bin/fzf-path-preview"]
 description = "File kinds, exact byte sizes and native index/worktree Git indicators in listings and bounded directory previews."
 implementations = { CLI = "eza listings and fzf directory previews; generated bat theme for files" }
 
@@ -146,7 +146,7 @@ implementations = { CLI = "eza listings and fzf directory previews; generated ba
 id = "cli"
 level = "interface"
 composes = ["code-and-diff", "git-state", "file-listing"]
-sources = ["sh/alias", "git/gitconfig"]
+sources = ["sh/interactive/display.sh", "git/gitconfig"]
 description = "Pagers, Markdown rendering and ordinary command output."
 implementations = { CLI = "bat, delta, Glow, bottom, btop and shell inheritance; Starship Git modules; eza native file metadata and Git status" }
 

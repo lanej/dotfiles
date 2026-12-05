@@ -1,3 +1,6 @@
+#!/usr/bin/env bash
+
+# Environment for callers that explicitly select this file through BASH_ENV.
 export TERMINFO=~/.terminfo
 export OS=`uname -s`
 
@@ -10,15 +13,14 @@ export IRCNICK='lanej'
 export IRCSERVER='irc.freenode.net'
 export RI_PAGER='less -FX'
 
-# git
+# Git transport
 export GIT_SSH="$HOME/.files/bin/git-ssh"
 
-# set PATH so it includes user's private bin if it exists
+# User-installed commands
 if [[ -d "$HOME/bin" ]]; then
 	PATH="$HOME/bin:$PATH"
 fi
 
-# xdg-derived, systemd file-hierarchy
 if [[ -d "$HOME/.local/bin" ]]; then
 	PATH="$HOME/.local/bin:$PATH"
 fi
@@ -27,6 +29,7 @@ if [[ -d "$HOME/.files/bin" ]]; then
 	PATH="$HOME/.files/bin:$PATH"
 fi
 
+# Editor selection
 unset EDITOR
 unset EDITORD
 
@@ -40,6 +43,6 @@ fi
 
 export EDITORD=${EDITORD:-$EDITOR}
 
-# go
+# Go workspace
 export GOPATH=$HOME/go
 export PATH=$GOPATH/bin:$PATH # shiftin GOPATH bins

@@ -107,9 +107,9 @@ See the [Codex hooks documentation](https://developers.openai.com/codex/hooks/).
 
 All handlers call `bin/codex-tmux-state-hook`, which reads JSON on stdin and
 targets the originating `TMUX_PANE`. Outside tmux it does nothing.
-The `codex` function in `sh/alias` adds `--no-daemon` inside tmux so the hooks
-inherit that terminal's environment. Reload the shell after updating the
-aliases; direct binary invocations inside tmux should also use `--no-daemon`.
+The [shared `codex` function](../sh/interactive/agents.sh) passes arguments
+through to the [worktree launcher](../bin/codex-wrapper). If you need
+`--no-daemon` for the hooks to inherit the pane environment, pass it explicitly.
 
 | Event | Writes |
 | --- | --- |
