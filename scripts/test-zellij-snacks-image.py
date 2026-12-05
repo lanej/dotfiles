@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -33,6 +34,14 @@ def wait_for_image(visible, app, capture):
     raise AssertionError(f"Expected image visible={visible}; observed swatch counts {counts}")
 
 
+def diagnostic(command, env):
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, env=env, timeout=3)
+        print(f"{command[0]} diagnostics:\n{result.stdout}{result.stderr}", file=sys.stderr)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(error, file=sys.stderr)
+
+
 def exercise(work, snacks, direct, capture):
     home = work / "home"
     home.mkdir()
@@ -49,7 +58,17 @@ def exercise(work, snacks, direct, capture):
     document = work / "fixture.md"
     document.write_text("# Inline preview\n\n![Image](swatches.png)\n\nText below the image.\n")
     init = work / "init.lua"
+    server_file = work / "nvim-server"
     init.write_text(
+        f"vim.fn.writefile({{vim.v.servername}}, {json.dumps(str(server_file))})\n"
+        "vim.g.graphics_replies = {}\n"
+        "vim.api.nvim_create_autocmd('TermResponse', {callback = function(ev)\n"
+        "  if ev.data.sequence:sub(1, 3) == '\\27_G' then\n"
+        "    local replies = vim.g.graphics_replies\n"
+        "    table.insert(replies, ev.data.sequence)\n"
+        "    vim.g.graphics_replies = replies\n"
+        "  end\n"
+        "end})\n"
         f"vim.opt.runtimepath:prepend({json.dumps(str(ROOT / 'nvim'))})\n"
         f"vim.opt.runtimepath:prepend({json.dumps(str(snacks))})\n"
         "vim.o.termguicolors = true\n"
@@ -61,13 +80,10 @@ def exercise(work, snacks, direct, capture):
     if direct:
         child = editor
     else:
-        config = work / "config.kdl"
+        config = Path(env["XDG_CONFIG_HOME"]) / "zellij/config.kdl"
+        config.parent.mkdir(parents=True)
         config.write_text('show_startup_tips false\nshow_release_notes false\npane_frames false\n')
-        layout = work / "layout.kdl"
-        layout.write_text("layout {\n pane command=\"nvim\" {\n  args "
-                          + " ".join(map(json.dumps, editor[1:])) + "\n }\n}\n")
-        child = ["zellij", "--config", str(config), "--session", session,
-                 "--new-session-with-layout", str(layout)]
+        child = ["zellij", "--config", str(config), "attach", "--create", session, "--", *editor]
 
     app = subprocess.Popen(["kitty", "--config", "NONE", "-o", "linux_display_server=x11",
                             "-o", "background=#12171a", *child], cwd=work, env=env)
@@ -79,6 +95,21 @@ def exercise(work, snacks, direct, capture):
         subprocess.run(["xdotool", "type", "--clearmodifiers", ":bwipeout"], env=env, check=True)
         subprocess.run(["xdotool", "key", "Return"], env=env, check=True)
         wait_for_image(False, app, capture)
+    except Exception:
+        if not direct:
+            for action in (["list-panes", "--json"], ["dump-screen"]):
+                diagnostic(["zellij", "--session", session, "action", *action], env)
+        address = server_file.read_text().strip() if server_file.exists() else ""
+        if address:
+            diagnostic(["nvim", "--server", address, "--remote-expr",
+                        """luaeval("vim.inspect({buffer=vim.api.nvim_buf_get_name(0), """
+                        """filetype=vim.bo.filetype, TERM=vim.env.TERM, ZELLIJ=vim.env.ZELLIJ, """
+                        """graphics_replies=vim.g.graphics_replies, """
+                        """environment=Snacks.image.terminal.env(), size=Snacks.image.terminal.size(), """
+                        """messages=vim.fn.execute('messages')})")"""], env)
+        else:
+            print("Neovim's test init did not report an RPC address.", file=sys.stderr)
+        raise
     finally:
         try:
             if not direct:
