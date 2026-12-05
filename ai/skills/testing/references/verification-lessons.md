@@ -7,7 +7,7 @@ Apply the project lifecycle policy and the task’s acceptance contract; these i
 A dependency PR updated the Python profile's canonical lockfile. CI installed its tools from a separate repository copy, then ran a script directly with Python. Its assertion printed `AssertionError: .python-quality/uv.lock`. Replaying that failure detected drift but left the package and both versions unknown to a reader of the report. The revised check identified the roles of the two inputs and showed the relevant difference. Excerpts from the replay follow. [Dependency change](https://github.com/lanej/dotfiles/pull/518/files) · [Failed step](https://github.com/lanej/dotfiles/actions/runs/47453425414/job/145460741403#step:6:1)
 
 ```text
-  observed (CI copy): .python-quality/uv.lock
+  observed (repository copy): .python-quality/uv.lock
   expected (canonical): ai/skills/python/assets/uv.lock
   inspect from the repository root: diff -u .python-quality/uv.lock ai/skills/python/assets/uv.lock
 

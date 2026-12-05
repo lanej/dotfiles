@@ -57,7 +57,7 @@ def check_profile_copies() -> None:
                 preview.append("… full diff available with the command above")
             raise SystemExit(
                 "Python profile copy check failed\n"
-                f"  observed (CI copy): {destination}\n"
+                f"  observed (repository copy): {destination}\n"
                 f"  expected (canonical): {canonical}\n"
                 "  checker behavior was not exercised\n"
                 f"  inspect from the repository root: {' '.join(command)}\n" + "\n".join(preview)
@@ -86,7 +86,7 @@ def test_copy_diagnostic(root: Path) -> None:
         report = run(root, command, success=False).stderr
         lines = report.splitlines()
         for facts in (
-            ("CI copy", str(destination)),
+            ("repository copy", str(destination)),
             ("canonical", str(canonical)),
             ("checker behavior", "not exercised"),
             (f"diff -u {destination} {canonical}",),

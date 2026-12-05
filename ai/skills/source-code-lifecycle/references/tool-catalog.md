@@ -27,11 +27,11 @@ Each choice is required when its capability is needed and authority/adoption per
 
 Retain existing language quality tools and gates. This catalog does not replace formatting, strict typing, linting, dependency auditing, or the repository's selected package manager. Resolve compatible dependency versions in the consuming project and retain its lockfiles; this policy does not introduce application dependency pins into the installer.
 
-## Evaluate failure output when choosing a framework
+## Choose frameworks that preserve observable behavior
 
-Exercise a representative failure through the entrypoint the project will ship. For application frameworks, check whether callers can distinguish failures that require different actions. For example, a successful lookup with zero matches and a lookup that timed out need distinct outcomes. Check that the operator can see which lookup failed and its underlying cause in the appropriate diagnostic output.
+Try a case where a caller's next action depends on the outcome. An empty lookup and a timeout may both yield zero records, but only the first establishes that the lookup found no matches. Choose an application interface that preserves this distinction. Exercise it through the public entrypoint. If the only way a test can tell the outcomes apart is to spy on a framework's private calls, reconsider what that interface exposes.
 
-For test frameworks, evaluate the assertion, runner, and reporter together under the project's CI command. Use the installed [testing skill](../../testing/SKILL.md) to judge the resulting output. If an existing matcher, a clearer assertion, or a reporter setting supplies the missing evidence, use it. If every test needs custom code to produce a useful diff, count that recurring cost when comparing frameworks.
+For a test framework, write the claim as a caller would recognize it, break it deliberately, and read the failure. Can another maintainer identify the case, the expected result, and the contradictory observation? Prefer native assertions and reporters that preserve those facts. Count any custom code each test would need to recover them. Apply the [testing principles](../../testing/SKILL.md) when judging the result.
 
 ## API boundaries and exceptions
 

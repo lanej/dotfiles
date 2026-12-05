@@ -1,35 +1,34 @@
 # Minimum effective testing
 
+A test makes a claim about behavior someone relies on. Name the caller, the circumstances, and the observable outcome. A pass is evidence for that claim under the conditions exercised. A failure should give someone who did not write the test enough information to say which expectation the observation contradicted.
+
 ## Design the failure first
 
-Failures must explain what went wrong in the output a maintainer actually receives. When designing a check, write the failure line you would want to read in CI. Name the operation, the expectation, and what was observed. If two inputs differ, identify their roles and show the smallest difference that explains the failure. Include a safe inspection or reproduction command when the next step would otherwise require reading the test. Give a repair command when the cause and remedy are known.
+Failures must explain what went wrong. Before writing the assertion, describe a plausible failure in the caller's own terms. For example, a declined withdrawal must leave the account balance unchanged. A test that checks only the decline can pass even if money was debited. “Withdrawal declined, expected the balance to stay at $80, observed $60” tells the reader exactly which promise broke. Finding the line of code that caused the debit is a separate investigation.
 
-Use native comparison diagnostics when they explain the discrepancy. Add domain context to the assertion when the framework cannot infer it, and preserve the underlying error through wrappers.
+Let the test name, case inputs, and native assertion output carry that meaning together. Supply the roles, units, or underlying error when the framework cannot infer them. Include a way to reproduce or inspect the discrepancy when the next step would otherwise require reconstructing the test.
 
-Optimize the full iteration cycle: implementation, test execution, failure diagnosis, review, maintenance, and rework. Choose the smallest set of checks that provides useful confidence in the current change. Each test should earn its reading and maintenance cost; neither test count nor coverage percentage determines adequacy. Preserve repository requirements and retained behavior.
+## Choose what to observe
 
-Protect observable outcomes through the real entrypoint where practical. Prefer a focused existing detector over another harness. Add unit checks for decisions that benefit from isolation; exercise real boundaries when compatibility or integration is the claim. Test doubles can protect orchestration but cannot establish that a real integration works. Scale coverage to the selected maturity, consequences, and uncertainty. TDD is optional unless the project requires it.
+- **Use an independent expectation.** Derive the expected outcome from a rule, a worked example, or a relationship that must hold. Repeating the production calculation in the test can reproduce the same mistake on both sides.
+- **Allow the implementation to change.** Compare what the caller depends on. A withdrawal test should survive a change to the order of private helper calls when the decision and balance are preserved. Exact bytes are appropriate when identical files are themselves the promise.
+- **Exercise the boundary the claim depends on.** A controlled timeout can show how a caller handles that outcome. Real compatibility requires exercising the operation with the candidate dependency loaded. Design public interfaces so callers can observe meaningful distinctions, including errors that call for different responses.
+- **Keep independent claims distinguishable.** A failed prerequisite can prevent an operation from running. Identify that prerequisite and say which behavior remains untested. Allow independent cases to run and be selected on their own.
 
-## Design the check
+Choose the smallest set of tests that gives useful confidence for the cost of writing, running, diagnosing, reviewing, and maintaining them. A case should earn its place by the defect it can expose. A test count or coverage percentage alone cannot answer that question. Isolate decisions that benefit from a focused example and prefer an existing check through the real entrypoint when the claim spans components. Scale coverage to the project's maturity, consequences, and uncertainty. Preserve required checks and retained behavior. TDD is optional unless the project requires it.
 
-- **Name the promise and its consumer.** State what a pass would demonstrate about the change. For an external dependency, choose an operation the project relies on and exercise it through the real entrypoint. When a stale install, cached build, or second copy could satisfy the check, verify which artifact the consumer actually loaded.
-- **Choose the comparison the promise requires.** Use byte equality when the consumer needs an exact copy. Use a caller-visible result when it needs working behavior. Ask which harmless change should still pass and which plausible defect should fail. If the assertion gives the wrong answer to either, revise it.
-- **Give independent claims independent results.** A stale generated file and a broken runtime operation can need different fixes. Run both checks when their inputs are usable. When setup genuinely blocks one, report the failed prerequisite and identify the behavior that went untested.
+## Try to disprove the test design
 
-Before adding a drift check, ask whether the consumer can use the authoritative source directly. When a separate copy serves a purpose, show which source governs it and how to inspect or refresh the copy.
+When designing a test or changing how its failures reach readers, choose a representative case. Predict what someone should learn from it, then try to find a counterexample.
 
-## Try to disprove the check
-
-When introducing a detector or changing its runner or reporting, choose one representative case. Before running it, state which valid input should pass, which single fault in the candidate should fail, and which facts a maintainer should be able to recover from the failure output.
-
-| Claim | Observation that disproves it |
+| Question | Evidence the design falls short |
 | --- | --- |
-| The check detects the intended defect in the candidate. | Introduce the fault only in the candidate, leave any older copy valid, and the check still passes. |
-| The assertion matches the contract. | An allowed variation fails, or a value the caller depends on changes and the check still passes. Choose the variation according to the contract. A whitespace edit is significant when exact bytes are promised. |
-| The failure explains what happened. | A reader given only the normal CI failure cannot identify the operation, the expected and observed facts in their correct roles, or a reasonable next step. A filename, byte offset, or echoed test source can leave those questions unanswered. |
-| The case can be reproduced and isolated. | The reported test selector or focused command cannot reproduce the same failure on the same inputs, or the case stays red after the fault is removed. |
+| Would it catch a broken promise? | Introduce one plausible defect in the candidate. The test passes, or fails for an unrelated reason. |
+| Does it allow a valid implementation? | Change something the contract permits while preserving the promised result. The test fails. |
+| Can someone else explain the failure? | Give a reader unfamiliar with the test its ordinary failure output, including the case name. They have to open the test to tell what was attempted, what was expected, what actually happened, or where they could look next. |
+| Can the reader reproduce the discrepancy? | Rerun the case with the same relevant inputs and conditions. It passes while the fault is present, fails for a different reason, or stays red after the single introduced fault is removed. For generated cases, preserve the counterexample or the information needed to replay it. |
 
-Check detection and explanation separately. For a diagnostic regression, try the known inadequate report with the same failing exit status. If it satisfies the acceptance criterion too, tighten the criterion. Where automation earns its cost, compare the facts in the emitted error and their roles across controlled inputs. Allow wording and formatting to vary. A passing trial supplies evidence for that case. If setup fails before the assertion runs, record the claim as untested.
+Judge detection and explanation separately. A report containing only “assertion failed” can detect the same defect as a report that shows the balance changed. A criterion that accepts both cannot establish that a reader can explain the failure. If a diagnostic merits an automated regression test, check the facts and their roles while allowing the wording to vary. If setup never reaches the behavior, the trial leaves that claim untested.
 
 ## Run the checks
 
