@@ -29,6 +29,35 @@ this file covers only the defaults to hold to and the traps that have actually c
   when deliberately consuming the existing lockfile without validating project metadata.
 - **Dev deps go in a group**: `uv add --dev pytest ruff ty`.
 
+## Python test framework
+
+Choose **pytest** for new Python suites. It shows the operands of a failed comparison and identifies each collected case by name. Declare it in the project's development dependencies and run `uv run --locked pytest` from the project root. Retain an established unittest suite when its comparisons explain failures and its discovery rules suit the project.
+
+Suppose a ledger promises that a frozen account declines withdrawals and preserves its balance. This example uses whole dollars.
+
+```python
+from ledger import Account
+
+
+def test_frozen_account_declines_withdrawal_and_keeps_balance():
+    account = Account(balance=80, frozen=True)
+    starting_balance = account.balance
+
+    decision = account.withdraw(20)
+
+    assert decision == "declined"
+    assert account.balance == starting_balance
+```
+
+If the ledger returns `"declined"` and still debits the account, pytest reaches the second assertion and prints both amounts.
+
+```text
+    assert account.balance == starting_balance
+E   assert 60 == 80
+```
+
+Use descriptive IDs for parameterized cases so the failing inputs are recognizable. Rerun one case with `uv run --locked pytest '<node-id>'` using the identifier in the report. If collection or fixture setup fails, say which behavior remains unexercised. Use the [shared testing principles](../../testing/SKILL.md) to evaluate the explanation before adding a custom matcher or reporter.
+
 ## One-off scripts: PEP 723 inline metadata
 
 Preferred over `--with` flags because the script stays self-describing and portable:

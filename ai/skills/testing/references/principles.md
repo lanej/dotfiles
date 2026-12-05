@@ -1,10 +1,36 @@
 # Minimum effective testing
 
-Optimize the full iteration cycle: implementation, test execution, failure diagnosis, review, maintenance, and rework. Choose the smallest set of checks that provides useful confidence in the current change. Each test should earn its reading and maintenance cost; neither test count nor coverage percentage determines adequacy. Preserve repository requirements and retained behavior.
+A test makes a claim about behavior someone relies on. Someone reading a passing test should be able to say what the caller can count on, under which conditions, and which observation supports that conclusion. Someone reading its failure should be able to point to the observation that contradicted the claim.
 
-Protect observable outcomes through the real entrypoint where practical. Prefer a focused existing detector over another harness. Add unit checks for decisions that benefit from isolation; exercise real boundaries when compatibility or integration is the claim. Test doubles can protect orchestration but cannot establish that a real integration works. Scale coverage to the selected maturity, consequences, and uncertainty. TDD is optional unless the project requires it.
+## Design the failure first
 
-Failures must explain what went wrong in CLI output: the operation or case, expected value, actual value, and a useful diff or relevant context. Prefer expressive comparisons, assertion APIs, and richer testing libraries that provide these diagnostics. Use the existing framework's native diagnostics when sufficient; do not add a dependency merely for syntax. Avoid opaque boolean wrappers that discard expected/actual details. Diagnostic clarity matters for humans and agents, especially in unattended CI.
+Failures must explain what went wrong. Before choosing an assertion, finish the sentence “This would be wrong if …” in terms the caller would recognize. Suppose a frozen account must decline a withdrawal and preserve the balance. It could return “declined” and still debit the account. That possibility tells you to observe both the decision and the balance after the call.
+
+Write for the maintainer encountering that failure for the first time. Together, the case name, inputs, and assertion output should identify the operation, the expectation, and the discrepancy. Label roles or units if the values are ambiguous. A balance falling from $80 to $60 after a decline gives the maintainer a place to start. Naming the faulty line or prescribing a repair requires further evidence.
+
+## Choose what to observe
+
+- **Use an independent expectation.** Derive the expected outcome from a rule, a worked example, or a relationship that must hold. Repeating the production calculation in the test can reproduce the same mistake on both sides.
+- **Allow the implementation to change.** Compare what the caller depends on. A withdrawal test should survive a change to the order of private helper calls when the decision and balance are preserved. Exact bytes are appropriate when identical files are themselves the promise.
+- **Exercise the boundary the claim depends on.** A controlled timeout can show how a caller handles that outcome. Real compatibility requires exercising the operation with the candidate dependency loaded. Design public interfaces so callers can observe meaningful distinctions, including errors that call for different responses.
+- **Keep independent claims distinguishable.** A failed prerequisite can prevent an operation from running. Identify that prerequisite and say which behavior remains untested. Allow independent cases to run and be selected on their own.
+
+Choose the smallest set of tests that gives useful confidence for the cost of writing, running, diagnosing, reviewing, and maintaining them. A case should earn its place by the defect it can expose. A test count or coverage percentage alone cannot answer that question. Isolate decisions that benefit from a focused example and prefer an existing check through the real entrypoint when the claim spans components. Scale coverage to the project's maturity, consequences, and uncertainty. Preserve required checks and retained behavior. TDD is optional unless the project requires it.
+
+## Try to disprove the test design
+
+When designing a test or changing how its failures reach readers, choose a representative case. Predict what someone should learn from it, then try to find a counterexample.
+
+| Question | Evidence the design falls short |
+| --- | --- |
+| Would it catch a broken promise? | Introduce one plausible defect in the candidate. The test passes, or fails for an unrelated reason. |
+| Does it allow a valid implementation? | Change something the contract permits while preserving the promised result. The test fails. |
+| Can someone else explain the failure? | Give a reader unfamiliar with the test its ordinary failure output, including the case name. They have to open the test to tell what was attempted, what was expected, what actually happened, or where they could look next. |
+| Can the reader reproduce the discrepancy? | Rerun the case with the same relevant inputs and conditions. It passes while the fault is present, fails for a different reason, or stays red after the single introduced fault is removed. For generated cases, preserve the counterexample or the information needed to replay it. |
+
+Judge detection and explanation separately. A report containing only “assertion failed” can detect the same defect as a report that shows the balance changed. A criterion that accepts both cannot establish that a reader can explain the failure. If a diagnostic merits an automated regression test, check the facts and their roles while allowing the wording to vary. If setup never reaches the behavior, the trial leaves that claim untested.
+
+## Run the checks
 
 Run the affected checks after relevant changes. Broaden verification when a changed boundary, failure, or unresolved interaction justifies it. Do not repeat passing checks without a reason, mirror production logic in the oracle, or test private structure when an outcome suffices. Meaningful defects and independent expectations should drive assertions. Preserve useful counterexamples in the existing detector.
 
@@ -16,4 +42,4 @@ Required current-stage profiles still apply at delivery; targeted local passes d
 
 Keep unavailable checks, mocked boundaries, local results, hosted CI, and real external observations distinct. A failed required check remains a failure or explicit limitation. Obtain independent review for complex interactions, concurrency, migrations, security-sensitive logic, or material uncertainty; simple mechanically verifiable edits need no separate dispatch. Reviewers do not recurse. Reassess material fixes and changed evidence.
 
-Establish a new detector's sensitivity once with a task-owned input and restore only that mutation. Do not reset someone else's changes, use a shared stash, or mutate unrelated source. Read [verification lessons](verification-lessons.md) when designing sensitivity checks, accepting delegated evidence, or verifying integrations. Avoid redundant tests and speculative infrastructure that slow future changes without adding useful confidence.
+Use task-owned inputs for sensitivity checks and restore only the change made for the trial. Read [verification lessons](verification-lessons.md) when designing sensitivity checks, accepting delegated evidence, or verifying integrations. Reuse the evidence until a change affects the claim or how its result is reported.

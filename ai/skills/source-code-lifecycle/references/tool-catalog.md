@@ -22,9 +22,16 @@ Each choice is required when its capability is needed and authority/adoption per
 | Other boundary validation | [Zod](https://zod.dev/) in TypeScript; [Pydantic](https://docs.pydantic.dev/) in Python; typed parsing and explicit domain validation in Go/Rust. Protobuf decoding alone does not enforce domain constraints. |
 | Logging | [Pino](https://github.com/pinojs/pino) for Node applications; Go [`log/slog`](https://pkg.go.dev/log/slog); Python standard [`logging`](https://docs.python.org/3/library/logging.html); Rust [`tracing`](https://docs.rs/tracing/). Keep machine-readable output separate from diagnostics and preserve meaningful severity distinctions. |
 | Configuration | Validate settings once at startup: Zod in TypeScript; [Pydantic Settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/) in Python; typed settings in Go; [Serde](https://serde.rs/) plus [`config`](https://docs.rs/config/) in Rust when settings loading is needed. |
-| Testing | [Vitest](https://vitest.dev/) and [Testing Library](https://testing-library.com/) for web component behavior; [Playwright](https://playwright.dev/) for real browser flows; retain the installed gotestsum, pytest, and Cargo guidance elsewhere. Evidence depth follows lifecycle and the affected behavior. |
+| Python testing | Choose [pytest](https://docs.pytest.org/en/stable/how-to/assert.html) for new suites. Use its native comparisons and reporter through the project's locked test command. Preserve established suites according to the selected adoption policy. |
+| Other testing | [Vitest](https://vitest.dev/) and [Testing Library](https://testing-library.com/) for web component behavior; [Playwright](https://playwright.dev/) for real browser flows; retain the installed gotestsum and Cargo guidance elsewhere. Evidence depth follows lifecycle and the affected behavior. |
 
 Retain existing language quality tools and gates. This catalog does not replace formatting, strict typing, linting, dependency auditing, or the repository's selected package manager. Resolve compatible dependency versions in the consuming project and retain its lockfiles; this policy does not introduce application dependency pins into the installer.
+
+## Choose frameworks that preserve observable behavior
+
+Try a case where a caller's next action depends on the outcome. An empty lookup and a timeout may both yield zero records, but only the first establishes that the lookup found no matches. Choose an application interface that preserves this distinction. Exercise it through the public entrypoint. If the only way a test can tell the outcomes apart is to spy on a framework's private calls, reconsider what that interface exposes.
+
+For a test framework, write the claim as a caller would recognize it, break it deliberately, and read the failure. Can another maintainer identify the case, the expected result, and the contradictory observation? Prefer native assertions and reporters that preserve those facts. Count any custom code each test would need to recover them. Apply the [testing principles](../../testing/SKILL.md) when judging the result.
 
 ## API boundaries and exceptions
 
