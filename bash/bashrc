@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 
 # Select the forwarded agent even for noninteractive remote commands.
 if [ -n "${SSH_CONNECTION:-}" ] && [ -r "$HOME/.local/bin/fix-ssh" ]; then
@@ -6,12 +6,11 @@ if [ -n "${SSH_CONNECTION:-}" ] && [ -r "$HOME/.local/bin/fix-ssh" ]; then
     . "$HOME/.local/bin/fix-ssh"
 fi
 
-# set PATH so it includes user's private bin if it exists
+# User-installed commands
 if [[ -d "$HOME/bin" ]]; then
 	PATH="$HOME/bin:$PATH"
 fi
 
-# xdg-derived, systemd file-hierarchy
 if [[ -d "$HOME/.local/bin" ]]; then
 	PATH="$HOME/.local/bin:$PATH"
 fi
@@ -20,6 +19,7 @@ if [[ -d "$HOME/.files/bin" ]]; then
 	PATH="$HOME/.files/bin:$PATH"
 fi
 
+# Editor selection
 unset EDITOR
 unset EDITORD
 
@@ -33,21 +33,19 @@ fi
 
 export EDITORD=${EDITORD:-$EDITOR}
 
-# macos
+# Ruby runtime integration
 [ -f /usr/local/opt/chruby/share/chruby/chruby.sh ] && . /usr/local/opt/chruby/share/chruby/chruby.sh
-# arch
 [ -f /usr/share/chruby/chruby.sh ] && . /usr/share/chruby/chruby.sh
 
-# macos
 [ -f /usr/local/opt/chruby/share/chruby/auto.sh ] && . /usr/local/opt/chruby/share/chruby/auto.sh
-# arch
 [ -f /usr/share/chruby/auto.sh ] && . /usr/share/chruby/auto.sh
 
 if command -v chruby >/dev/null; then
 	chruby 2.6.0
 fi
 
-[ -f ~/.fzf.bash ] && source ~/.fzf.bash
+# Optional shell tools
+[ -f "$HOME/.fzf.bash" ] && source "$HOME/.fzf.bash"
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 
 [ -f "$HOME/.atuin/bin/env" ] && . "$HOME/.atuin/bin/env"

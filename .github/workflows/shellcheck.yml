@@ -25,6 +25,9 @@ on:
       - 'bin/git-ssh'
       - 'bin/sync-codex-mcp-servers'
       - 'sh/alias'
+      - 'sh/interactive/*.sh'
+      - 'sh/profile'
+      - 'bash/*'
       - 'sh/functions'
       - '.github/workflows/shellcheck.yml'
       - 'scripts/build-git-worktree-hooks.sh'
@@ -61,6 +64,9 @@ on:
       - 'bin/git-ssh'
       - 'bin/sync-codex-mcp-servers'
       - 'sh/alias'
+      - 'sh/interactive/*.sh'
+      - 'sh/profile'
+      - 'bash/*'
       - 'sh/functions'
       - '.github/workflows/shellcheck.yml'
       - 'scripts/build-git-worktree-hooks.sh'
@@ -82,7 +88,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck zsh
       - name: Read pinned Go version
         id: tools
         run: python3 -c 'import os,tomllib; version=tomllib.load(open("bootstrap/tools.toml","rb"))["tools"]["go"]["version"]; open(os.environ["GITHUB_OUTPUT"],"a").write("go="+version+"\n")'
@@ -94,5 +100,4 @@ jobs:
       - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: make shell-format-check
       - run: bash scripts/make/shellcheck.sh "$PWD"
-      - run: bash -n sh/alias
-      - run: bash -n sh/functions
+      - run: bash scripts/make/shell-syntax.sh "$PWD"

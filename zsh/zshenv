@@ -1,15 +1,10 @@
+# Loaded by every Zsh invocation, including noninteractive SSH commands.
+
 # A provisioned remote broker supplies the stable approval endpoint to callers.
 if [ -z "${INTENT_APPROVAL_SOCKET:-}" ] && [ -r "$HOME/.intent-approval/environment" ]; then
     # shellcheck disable=SC1091
     . "$HOME/.intent-approval/environment"
 fi
-
-# /etc/zshenv: user specific .zshenv file for zsh(1).
-
-#
-# Sourced on all invocations of the shell.
-#
-# Global Order: zshenv, zprofile, zshrc, zlogin
 
 # Installed user tools must also be available to noninteractive SSH commands.
 if [ -d "$HOME/.local/bin" ]; then
@@ -25,21 +20,21 @@ if [ -n "${SSH_CONNECTION:-}" ] && [ -r "$HOME/.local/bin/fix-ssh" ]; then
     . "$HOME/.local/bin/fix-ssh"
 fi
 
+# History storage
 HISTSIZE=99999999
 SAVEHIST=99999999
 HISTFILE=$HOME/.zsh_history
 HIST_EXPIRE_DUPS_FIRST=true
 
-# Set zsh completion directory environment variable
+# Completion and plugin settings
 export ZSH_COMPLETIONS="${HOME}/.local/share/zsh/site-functions"
 
-# Comment this out to disable bi-weekly auto-update checks
+# Disable framework auto-update checks.
 DISABLE_AUTO_UPDATE="true"
-
-HISTSIZE=99999999
-SAVEHIST=99999999
 
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=cyan,underline"
 ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=50
 ZSH_AUTOSUGGEST_USE_ASYNC=1
+
+# Rust command path
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"

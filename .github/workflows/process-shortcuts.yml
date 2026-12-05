@@ -5,6 +5,7 @@ on:
   pull_request:
     paths: &process-paths
       - 'sh/alias'
+      - 'sh/interactive/pickers.sh'
       - 'bin/dotfiles-fzf'
       - 'bin/fzf-process-preview'
       - 'design-system/generated/fzf.txt'

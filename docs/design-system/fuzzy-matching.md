@@ -30,7 +30,7 @@ The two Skim outputs are deliberate: the installed `sk` binary and embedded libr
 
 The shell loads `shell.sh` after application defaults. `bin/dotfiles-fzf` reads `fzf.txt` for callers outside that shell setup. Rust fzf subprocesses use the central utility in `zellij/cli/src/util.rs`; the shared component in `zellij/cli/src/components/picker.rs` loads the embedded Skim output. Both paths honor `DOTFILES_THEME_DIR` for isolated generated themes. Individual pickers still own their candidates, previews, and actions.
 
-The shortcuts in `sh/alias` use `dotfiles-fzf` so their selectors read the active generated theme when opened. Preview text and backgrounds come from the shared `preview` component. Borders and labels use the picker border and heading roles. `f()` uses the same path preview as shell completion, including themed file contents and directory listings.
+The fuzzy shortcuts loaded by `sh/alias` use `dotfiles-fzf` so their selectors read the active generated theme when opened. Preview text and backgrounds come from the shared `preview` component. Borders and labels use the picker border and heading roles. `f()` uses the same path preview as shell completion, including themed file contents and directory listings.
 
 The process shortcuts share a process list with PID, user, and command columns. Tab selects multiple processes and Ctrl-R refreshes the list. The preview appears below the list in narrow terminals and beside it in wide terminals. `bin/fzf-process-preview` reads the active `colors.json` and presents process metadata with a tree or open-file listing. It treats process commands and file names as data and honors `NO_COLOR`.
 

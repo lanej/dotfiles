@@ -1,27 +1,21 @@
 #!/bin/bash
 
-# SSH Agent Configuration
-# Prefer 1Password SSH agent if available, otherwise fall back to traditional ssh-agent
-
-# 1Password SSH agent socket path (stable across restarts)
-# This path is documented by 1Password and matches the IdentityAgent config in ~/.ssh/config
+# SSH agent selection
+# Match the 1Password socket configured in ~/.ssh/config.
 ONEPASSWORD_SSH_AGENT="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 
-# Fresh remote logins publish their agent; every remote child selects its stable path.
+# Remote children select the stable agent path published at login.
 if [ -n "$SSH_CONNECTION" ]; then
     if [ -r "$HOME/.local/bin/fix-ssh" ]; then
         # shellcheck disable=SC1091
         . "$HOME/.local/bin/fix-ssh"
     fi
 elif [ -n "$SSH_AUTH_SOCK" ] && [ -S "$SSH_AUTH_SOCK" ]; then
-    # SSH_AUTH_SOCK is already set and the socket exists - keep it
     :
 elif [ -S "$ONEPASSWORD_SSH_AGENT" ]; then
-    # 1Password is running and SSH agent is available - use it (local machine only)
     export SSH_AUTH_SOCK="$ONEPASSWORD_SSH_AGENT"
 elif [ -z "$SSH_CONNECTION" ] && command -v ssh-agent >/dev/null 2>&1; then
-    # Not in SSH session and no 1Password - fall back to traditional ssh-agent
-    # Store agent info in a persistent file so all shells can share the same agent
+    # Share a local agent across shell sessions.
     SSH_ENV="$HOME/.ssh/agent-env"
 
     start_agent() {
@@ -31,22 +25,18 @@ elif [ -z "$SSH_CONNECTION" ] && command -v ssh-agent >/dev/null 2>&1; then
         . "$SSH_ENV" > /dev/null
     }
 
-    # Check if we can connect to an existing agent
     if [ -f "$SSH_ENV" ]; then
         # shellcheck disable=SC1090
         . "$SSH_ENV" > /dev/null
-        # Verify the socket actually exists and the agent is running
         if [ ! -S "$SSH_AUTH_SOCK" ] || ! kill -0 "$SSH_AGENT_PID" 2>/dev/null; then
-            # Agent is dead or socket is stale, start a new one
             start_agent
         fi
     else
-        # No agent file exists, start a new one
         start_agent
     fi
 fi
 
-# Source shared shell functions
+# Shared commands and directory history
 # shellcheck disable=SC1091
 [ -r "$HOME/.files/sh/functions" ] && . "$HOME/.files/sh/functions"
 
@@ -54,24 +44,21 @@ fi
 [ -r /usr/local/etc/profile.d/autojump.sh ] && . /usr/local/etc/profile.d/autojump.sh
 # shellcheck disable=SC1091
 [ -r /usr/local/etc/profile.d/z.sh ] && . /usr/local/etc/profile.d/z.sh
-# macos
+
+# Ruby runtime integration
 # shellcheck disable=SC1091
 [ -r /usr/local/opt/chruby/share/chruby/chruby.sh ] && . /usr/local/opt/chruby/share/chruby/chruby.sh
-# arch
 # shellcheck disable=SC1091
 [ -r /usr/share/chruby/chruby.sh ] && . /usr/share/chruby/chruby.sh
 
-# macos
 # shellcheck disable=SC1091
 [ -r /usr/local/opt/chruby/share/chruby/auto.sh ] && . /usr/local/opt/chruby/share/chruby/auto.sh
-# arch
 # shellcheck disable=SC1091
 [ -r /usr/share/chruby/auto.sh ] && . /usr/share/chruby/auto.sh
 
-# Lazy load rbenv - add shims to PATH but defer full initialization
+# Expose rbenv shims immediately and initialize the command on first use.
 if command -v rbenv >/dev/null; then
 	export PATH="$HOME/.rbenv/shims:$PATH"
-	# Only fully initialize rbenv when the command is actually used
 	rbenv() {
 		unset -f rbenv
 		eval "$(command rbenv init -)"
@@ -79,16 +66,12 @@ if command -v rbenv >/dev/null; then
 	}
 fi
 
+# Shared environment defaults
 # shellcheck disable=SC2155
 export OS=$(uname -s)
 export EDITOR="vim"
 export PAGER="less"
-# -X or --no-init
-# -F or --quit-if-one-screen
-# -M or --LONG-PROMPT
-# -I or --IGNORE-CASE
-# -n or --line-numbers: no line numbers
-# -R or --RAW-CONTROL-CHARSLike -r, but only ANSI "color" escape sequences and OSC 8 hyperlink sequences are output in "raw" form.
+# Keep color and terminal contents, show a detailed prompt, and quit short output.
 export LESS="-XRFMIn"
 # shellcheck disable=SC2155
 export ARCH=$(uname -m)
@@ -105,6 +88,7 @@ if [[ $OSTYPE =~ 'darwin' && -t 0 ]] && command -v tty >/dev/null 2>&1; then
 	export GPG_TTY=$(tty)
 fi
 
+# User-installed commands and local overrides
 if [ -d "$XDG_CONFIG_HOME/yarn/global/node_modules/.bin" ]; then
 	export PATH="$XDG_CONFIG_HOME/yarn/global/node_modules/.bin:$PATH"
 fi
@@ -122,14 +106,14 @@ if [ -r "$HOME/.env" ]; then
 	. "$HOME/.env"
 fi
 
-# sccache intentionally disabled — see docs/radar.md Hold: sccache (unbounded disk growth)
-
+# File colors and picker defaults
 if command -v dircolors >/dev/null 2>&1 && [ -r "$HOME/.dir_colors" ]; then
 	eval "$(dircolors -b "$HOME/.dir_colors")"
 fi
 
 export SKIM_DEFAULT_COMMAND="fd --type f || git ls-tree -r --name-only HEAD || rg --files || find ."
 
+# Go runtime and workspace
 if [ -s "${HOME}/.gvm/scripts/gvm" ]; then
 	# shellcheck disable=SC1091
 	. "${HOME}/.gvm/scripts/gvm"
@@ -145,10 +129,11 @@ if [ -d "$GOPATH" ]; then
 	export PATH="$GOPATH/bin:$PATH"
 fi
 
+# Homebrew environment
 if [ -d "/opt/homebrew" ]; then
 	export PATH="/opt/homebrew/bin:$PATH"
 	export PATH="/opt/homebrew/sbin:$PATH"
-	# Cache brew shellenv output instead of running it every time (saves ~40ms)
+	# Set the fixed installation paths without invoking brew at startup.
 	export HOMEBREW_PREFIX="/opt/homebrew"
 	export HOMEBREW_CELLAR="/opt/homebrew/Cellar"
 	export HOMEBREW_REPOSITORY="/opt/homebrew"
@@ -156,15 +141,14 @@ if [ -d "/opt/homebrew" ]; then
 	export INFOPATH="/opt/homebrew/share/info:${INFOPATH:-}"
 fi
 
+# Node runtime path without loading nvm
 if [ -r "${HOME}/.nvm/alias/default" ]; then
-	# find the prescribed default node version
 	default_node_version=$(cat "${HOME}/.nvm/alias/default")
-	# expand the path to the default node version without nvm
 	default_node_bin_path=$(printf '%s\n' "${HOME}"/.nvm/versions/node/v"${default_node_version}"*/bin | head -n1)
 	export PATH="${default_node_bin_path}:${PATH}"
 fi
 
-
+# Local commands, Rust, and .NET
 if [[ -d "$HOME/.local/bin" ]]; then
 	PATH="$HOME/.local/bin:$PATH"
 fi
@@ -178,7 +162,7 @@ if [[ -r "$HOME/.dotnet/tools" ]]; then
 	PATH="$HOME/.dotnet/tools:$PATH"
 fi
 
-# NOTE: Set EDITOR/VISUAL after all PATH modifications are complete
+# Select the editor after loading the runtime paths.
 unset EDITOR
 unset VISUAL
 
@@ -197,9 +181,9 @@ else
 	export VISUAL=vi
 fi
 
+# Atuin and generated theme
 [ -f "$HOME/.atuin/bin/env" ] && . "$HOME/.atuin/bin/env"
 
-# SEE: Generated native theme settings do not require a generator at shell startup.
 if [ -r "${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/shell.sh" ]; then
     . "${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/shell.sh"
 fi

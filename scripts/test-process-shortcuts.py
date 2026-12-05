@@ -32,10 +32,12 @@ elif name == 'fzf':
     if os.environ.get('CANCEL'): sys.exit(130)
     if not os.environ.get('EMPTY'): print(os.environ['ROWS'])
 elif name == 'pstree':
-    print('python(41001)---worker(41002)')
+    print(os.environ.get('TREE', 'python(41001)---worker(41002)'))
 elif name == 'lsof':
     print('COMMAND PID USER FD TYPE DEVICE SIZE/OFF NODE NAME')
-    print('python 41001 fixture 3r REG 8,1 42 123 /tmp/worker.log')
+    print('python  41001 fixture 3r  REG  8,1  42  123 /tmp/worker log.txt')
+    print('python  41001 fixture cwd DIR  8,1  42  124 /tmp/project dir')
+    print('python  41001 fixture 4u  IPv4 123 0t0 TCP 127.0.0.1:8432 (LISTEN)')
 '''
 
 
@@ -144,21 +146,67 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
             text=True, capture_output=True,
         )
 
-    def test_previews_show_process_context_and_generated_colors(self):
+    def test_previews_color_fields_without_changing_process_output(self):
         roles = json.loads((ROOT / 'design-system/generated/colors.json').read_text())['roles']
-        rgb = ';'.join(str(int(roles['heading'][index:index + 2], 16)) for index in (1, 3, 5))
-        for mode, detail in (('tree', 'worker(41002)'), ('files', '/tmp/worker.log')):
-            with self.subTest(mode=mode):
-                result = self.preview(mode)
+        # Read foreground at each displayed character, independently of how spans are grouped.
+        def styled_text(output):
+            text, inks = [], []
+            foreground = roles['text']
+            for part in re.split(r'(\x1b\[[0-9;]*m)', output):
+                if part.startswith('\x1b'):
+                    rgb = re.search(r'(?:\[|;)38;2;(\d+);(\d+);(\d+)', part)
+                    if rgb:
+                        foreground = '#' + ''.join(f'{int(channel):02X}' for channel in rgb.groups())
+                    elif part in ('\x1b[0m', '\x1b[m', '\x1b[39m'):
+                        foreground = roles['text']
+                else:
+                    text.append(part)
+                    inks.extend([foreground] * len(part))
+            return ''.join(text), inks
+
+        metrics = [
+            ('Process 41001', 'Process', 'heading'),
+            ('Process 41001', '41001', 'syntax.number'),
+            ('python -m worker', 'python', 'syntax.function'),
+            ('python -m worker', '-m worker', 'text'),
+            ('Parent 1', 'Parent', 'text.muted'),
+            ('Parent 1', '1', 'syntax.number'),
+            ('CPU 0.3%', '0.3', 'syntax.number'),
+            ('Memory 1.2%', '1.2', 'syntax.number'),
+            ('Elapsed 00:42', '00:42', 'syntax.number'),
+        ]
+        tree = 'python(41001)---worker(41002)'
+        linux_tree = 'python---worker-task'
+        mac_tree = ' |--- 00012 agent node --inspect app.js'
+        regular = 'python  41001 fixture 3r  REG  8,1  42  123 /tmp/worker log.txt'
+        directory = 'python  41001 fixture cwd DIR  8,1  42  124 /tmp/project dir'
+        socket = 'python  41001 fixture 4u  IPv4 123 0t0 TCP 127.0.0.1:8432 (LISTEN)'
+        cases = (
+            ('tree', {}, [(tree, 'worker', 'syntax.function'), (tree, '41002', 'syntax.number'),
+                          (tree, '---', 'border')]),
+            ('tree', {'TREE': linux_tree}, [(linux_tree, 'worker-task', 'syntax.function'),
+                                            (linux_tree, '---', 'border')]),
+            ('tree', {'TREE': mac_tree}, [(mac_tree, '00012', 'syntax.number'), (mac_tree, '|---', 'border'),
+                                          (mac_tree, 'node', 'syntax.function'), (mac_tree, '--inspect', 'text')]),
+            ('files', {}, [(regular, 'python', 'syntax.function'), (regular, '41001', 'syntax.number'),
+                           (regular, '/tmp/worker log.txt', 'markup.link'),
+                           (directory, '/tmp/project dir', 'markup.link'),
+                           (socket, '127.0.0.1:8432', 'markup.link')]),
+        )
+        for mode, fixture, body in cases:
+            with self.subTest(mode=mode, fixture=fixture):
+                result = self.preview(mode, **fixture)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                plain = re.sub(r'\x1b\[[0-9;]*m', '', result.stdout)
-                self.assertIn('41001', plain)
-                self.assertIn('python -m worker', plain)
-                self.assertIn(detail, plain)
-                self.assertIn(f'38;2;{rgb}', result.stdout)
-                uncolored = self.preview(mode, NO_COLOR='1')
+                plain, inks = styled_text(result.stdout)
+                for context, token, expected in metrics + body:
+                    self.assertIn(context, plain)
+                    start = plain.index(context) + context.index(token)
+                    observed = set(inks[start:start + len(token)])
+                    self.assertEqual(observed, {roles[expected]}, token)
+                uncolored = self.preview(mode, NO_COLOR='1', **fixture)
                 self.assertEqual(uncolored.returncode, 0, uncolored.stderr)
-                self.assertNotIn('\x1b', uncolored.stdout)
+                self.assertEqual(uncolored.stdout, plain)
+                self.assertNotIn('\x1b', plain)
 
     def test_exited_process_is_explained_without_tree_or_file_query(self):
         result = self.preview('tree', PROCESS_GONE='1')

@@ -105,6 +105,8 @@ make
 
 Open a new shell to load shell changes. Use `make plan` and `make install` when adding tools.
 
+The [shell configuration map](sh/README.md) shows where to edit aliases, command helpers, startup settings, and plugin order.
+
 | Command | Purpose |
 | --- | --- |
 | `make config` | Show effective settings and where they came from. |
