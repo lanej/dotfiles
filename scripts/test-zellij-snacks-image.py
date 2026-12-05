@@ -1,4 +1,4 @@
-"""Verify that Snacks displays and clears an inline Markdown image in a real Kitty window."""
+"""Verify that an inline Markdown image follows the document through a real Kitty window."""
 
 import argparse
 import json
@@ -9,29 +9,61 @@ import sys
 import tempfile
 import time
 
-from PIL import Image, ImageDraw, ImageGrab
+from PIL import Image, ImageChops, ImageDraw, ImageGrab
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SWATCHES = [(239, 103, 126), (105, 209, 187)]
+ANCHOR_COLOR = (241, 197, 108)
 
 
-def wait_for_image(visible, app, capture):
+def color_bounds(channels, rgb):
+    red, green, blue = [channel.point(lambda value, target=target: 255 if value == target else 0)
+                        for channel, target in zip(channels, rgb)]
+    mask = ImageChops.darker(ImageChops.darker(red, green), blue)
+    bounds = mask.getbbox()
+    return (*bounds, mask.histogram()[255]) if bounds else None
+
+
+def wait_for_frame(app, capture, stage, matches):
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         if app.poll() is not None:
-            raise AssertionError(f"Kitty exited with status {app.returncode}")
+            raise AssertionError(f"Kitty exited with status {app.returncode} during {stage}")
         screen = ImageGrab.grab().convert("RGB")
-        colors = {color: count for count, color in screen.getcolors(screen.width * screen.height)}
-        counts = [colors.get(color, 0) for color in SWATCHES]
-        if (visible and min(counts) > 300) or (not visible and max(counts) == 0):
-            if capture and visible:
-                screen.save(capture)
-            return
+        channels = screen.split()
+        boxes = tuple(color_bounds(channels, rgb) for rgb in (*SWATCHES, ANCHOR_COLOR))
+        if matches(boxes):
+            if capture and stage in ("initial", "scrolled"):
+                path = capture if stage == "initial" else capture.with_stem(capture.stem + "-scrolled")
+                screen.save(path)
+            return boxes
         time.sleep(0.1)
     if capture:
-        screen.save(capture.with_stem(capture.stem + "-failure"))
-    raise AssertionError(f"Expected image visible={visible}; observed swatch counts {counts}")
+        screen.save(capture.with_stem(f"{capture.stem}-{stage}-failure"))
+    raise AssertionError(f"Timed out during {stage}; bounding boxes (rose, aqua, text) = {boxes}")
+
+
+def initially_visible(boxes):
+    if not all(boxes):
+        return False
+    left, right, anchor = boxes
+    return (min(left[4], right[4]) > 300
+            and left[1] == right[1] and left[3] == right[3]
+            and left[2] <= right[0] and left[3] <= anchor[1])
+
+
+def follows_text(boxes, original):
+    if not all(boxes):
+        return False
+    dy = boxes[-1][1] - original[-1][1]
+    return dy < 0 and boxes == tuple((x1, y1 + dy, x2, y2 + dy, count)
+                                     for x1, y1, x2, y2, count in original)
+
+
+def ex_command(env, command):
+    subprocess.run(["xdotool", "type", "--clearmodifiers", ":" + command], env=env, check=True)
+    subprocess.run(["xdotool", "key", "Return"], env=env, check=True)
 
 
 def diagnostic(command, env):
@@ -56,7 +88,9 @@ def exercise(work, snacks, direct, capture):
     ImageDraw.Draw(picture).rectangle((72, 0, 143, 71), fill=SWATCHES[1])
     picture.save(work / "swatches.png")
     document = work / "fixture.md"
-    document.write_text("# Inline preview\n\n![Image](swatches.png)\n\nText below the image.\n")
+    document.write_text("# Inline preview\n\nScroll the document to move the image.\n\n"
+                        "![Image](swatches.png)\n\nText below the image.\n\n"
+                        + "\n".join(f"Body line {i}" for i in range(1, 81)) + "\n")
     init = work / "init.lua"
     server_file = work / "nvim-server"
     init.write_text(
@@ -72,6 +106,9 @@ def exercise(work, snacks, direct, capture):
         f"vim.opt.runtimepath:prepend({json.dumps(str(ROOT / 'nvim'))})\n"
         f"vim.opt.runtimepath:prepend({json.dumps(str(snacks))})\n"
         "vim.o.termguicolors = true\n"
+        # Trace actual document text independently of the image placements.
+        f"vim.api.nvim_set_hl(0, 'ImageAnchor', {{fg = '#{bytes(ANCHOR_COLOR).hex()}'}})\n"
+        "vim.fn.matchadd('ImageAnchor', 'Text below the image', 100)\n"
         "require('zellij-snacks-image').setup()\n"
         "require('snacks').setup({ image = require('mermaid').image_options() })\n"
     )
@@ -88,13 +125,18 @@ def exercise(work, snacks, direct, capture):
     app = subprocess.Popen(["kitty", "--config", "NONE", "-o", "linux_display_server=x11",
                             "-o", "background=#12171a", *child], cwd=work, env=env)
     try:
-        wait_for_image(True, app, capture)
+        initial = wait_for_frame(app, capture, "initial", initially_visible)
         xid = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--class", "^kitty$"],
                                       env=env, text=True).splitlines()[-1]
         subprocess.run(["xdotool", "windowfocus", "--sync", xid], env=env, check=True, timeout=5)
-        subprocess.run(["xdotool", "type", "--clearmodifiers", ":bwipeout"], env=env, check=True)
-        subprocess.run(["xdotool", "key", "Return"], env=env, check=True)
-        wait_for_image(False, app, capture)
+        ex_command(env, "normal! 3Gzt")
+        wait_for_frame(app, capture, "scrolled", lambda boxes: follows_text(boxes, initial))
+        ex_command(env, "normal! G")
+        wait_for_frame(app, capture, "offscreen", lambda boxes: not any(boxes))
+        ex_command(env, "normal! ggzt")
+        wait_for_frame(app, capture, "restored", lambda boxes: boxes == initial)
+        ex_command(env, "bwipeout")
+        wait_for_frame(app, capture, "cleared", lambda boxes: not any(boxes))
     except Exception:
         if not direct:
             for action in (["list-panes", "--json"], ["dump-screen"]):
