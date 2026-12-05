@@ -29,7 +29,6 @@ shellcheck -x \
 	"$dotfiles/scripts/worktree-manager-update.sh" \
 	"$dotfiles/scripts/build-git-worktree-hooks.sh" \
 	"$dotfiles/bin/ac-awake-service" \
-	"$dotfiles/bin/paseo-pi" \
 	"$dotfiles/bin/fix-ssh" \
 	"$dotfiles/bin/zellij-image-hints" \
 	"$dotfiles/scripts/build-zellij-helpers.sh" \
@@ -42,5 +41,4 @@ shellcheck -x \
 	"$dotfiles/bin/git-worktree-policy" \
 	"$dotfiles/bin/dotfiles-fzf" \
 	"$dotfiles/bin/dotfiles-view" \
-	"$dotfiles/bin/sync-codex-mcp-servers" \
-	"$dotfiles/paseo-tasks/coordinator/init.sh"
+	"$dotfiles/bin/sync-codex-mcp-servers"

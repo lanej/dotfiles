@@ -46,6 +46,15 @@ PROJECT_SCHEMA = {
         "description": "Project update prerequisites when those projects are selected.",
     },
 }
+PASEO_PROJECT = {
+    "path": "~/src/paseo-tasks",
+    "repository": "https://github.com/lanej/paseo-tasks.git",
+    "remote": "origin",
+    "branch": "main",
+    "verify_remote": True,
+    "command": ["{python}", "scripts/project-update.py"],
+    "lifecycle": "stateless",
+}
 
 
 def machine_config_path(environment, explicit=None):
@@ -119,6 +128,32 @@ def resolve_projects(*documents):
     return projects
 
 
+def resolve_machine_projects(sets, machine):
+    """Apply the machine-only Paseo switch before resolving project overrides."""
+    for source, document in sets:
+        if ("project_updates" in document
+                or isinstance(document.get("projects"), dict) and "paseo" in document["projects"]
+                or isinstance(document.get("tools"), dict) and "paseo" in document["tools"]):
+            raise ValueError(f"{source}: select Paseo with project_updates.paseo in machine configuration, outside sets")
+    path, document = machine
+    options = document.get("project_updates", {})
+    if not isinstance(options, dict) or options.keys() - {"paseo"}:
+        raise ValueError(f"{path}: project_updates accepts only the paseo boolean")
+    tools = document.get("tools")
+    legacy = tools.get("paseo", False) if isinstance(tools, dict) else False
+    if type(legacy) is not bool:
+        raise ValueError(f"{path}: tools.paseo must be true or false")
+    enabled = options.get("paseo", legacy)
+    if type(enabled) is not bool:
+        raise ValueError(f"{path}: project_updates.paseo must be true or false")
+    if enabled:
+        return resolve_projects(*sets, (path, {"projects": {"paseo": PASEO_PROJECT}}), machine), True
+    entries = document.get("projects")
+    if isinstance(entries, dict) and "paseo" in entries:
+        machine = (path, {**document, "projects": {name: entry for name, entry in entries.items() if name != "paseo"}})
+    return resolve_projects(*sets, machine), False
+
+
 def validate_projects(projects):
     for name, project in projects.items():
         if not isinstance(project.get("path"), str):
@@ -179,7 +214,7 @@ def load_projects(replacement=None):
         machine = machine_config_path(os.environ)
         host = "macos" if sys.platform == "darwin" else sys.platform
         _, sets, overrides = configuration_documents(machine, host, explicit="DOTFILES_CONFIG" in os.environ)
-        projects = resolve_projects(*sets.values(), overrides)
+        projects, _ = resolve_machine_projects(sets.values(), overrides)
     for name, project in projects.items():
         if "depends_on_if_present" in project:
             optional = [dependency for dependency in project.pop("depends_on_if_present") if dependency in projects]

@@ -360,16 +360,10 @@ package = "pi"
 version = "1.4.0"
 setup = ["pi-config"]
 
-[tools.paseo]
-installer = "npm"
-package = "@getpaseo/cli"
-version = "0.15.1"
-requires = ["node"]
-
 [tools.firstmate-mobile]
 description = "Compatibility switch for retiring Firstmate mobile configuration."
 installer = "config"
-requires = ["pi", "paseo"]
+requires = ["pi", "node"]
 setup = ["firstmate-retire"]
 
 [tools.agent-status-broker]

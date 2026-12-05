@@ -113,6 +113,17 @@
         "additionalProperties": false
       }
     },
+    "project_updates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paseo": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include Paseo in project updates on this machine."
+        }
+      }
+    },
     "features": {
       "type": "object",
       "additionalProperties": false,
@@ -436,10 +447,6 @@
           "type": "boolean",
           "description": "Enable the pi bootstrap recipe."
         },
-        "paseo": {
-          "type": "boolean",
-          "description": "Enable the paseo bootstrap recipe."
-        },
         "firstmate-mobile": {
           "type": "boolean",
           "description": "Compatibility switch for retiring Firstmate mobile configuration."
@@ -491,6 +498,10 @@
         "keylease": {
           "type": "boolean",
           "description": "Install the Keylease credential broker; preserve active brokers and leases."
+        },
+        "paseo": {
+          "type": "boolean",
+          "description": "Legacy machine alias for project_updates.paseo. Use the project setting for new configurations."
         }
       }
     }

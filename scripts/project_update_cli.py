@@ -46,7 +46,7 @@ exit codes: 0 complete, 1 failed, 2 invalid usage, 3 incomplete, 130 interrupted
     parser.add_argument("projects", nargs="*", metavar="PROJECT",
                         help="project names, or the RUN_ID for wait")
     selection = parser.add_argument_group("project selection")
-    selection.add_argument("--all", action="store_true", help="select every registered project")
+    selection.add_argument("--all", action="store_true", help="select every resolved project")
     selection.add_argument("--config", type=Path, metavar="PATH", help="replace the bundled project registry")
     execution = parser.add_argument_group("execution")
     execution.add_argument("--fetch", action="store_true", help="refresh upstream when running status")
@@ -112,6 +112,8 @@ def dispatch(argv):
     names = list(projects) if args.all else list(dict.fromkeys(args.projects))
     unknown = set(names) - projects.keys()
     if unknown:
+        if unknown == {"paseo"} and args.config is None:
+            parser.error("paseo is disabled; set project_updates.paseo = true in the machine configuration")
         parser.error("unknown projects: " + ", ".join(sorted(unknown)))
     if not names and not args.restart_zellij:
         output(args.action, [], human)

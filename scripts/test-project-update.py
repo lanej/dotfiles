@@ -1185,6 +1185,78 @@ chmod +x "$HOME/.local/bin/worktree"
                 entry = json.loads(result.stdout)["projects"]["copydesk"]
                 self.assertIs(entry.get("parallel_build", False), parallel)
 
+    def test_paseo_opt_in_controls_project_selection(self):
+        machine = self.base / "machine.toml"
+        env = {**self.env, "DOTFILES_CONFIG": str(machine)}
+        machine.write_text('sets = ["workstation", "firstmate-mobile"]\n')
+
+        def invoke(*args):
+            return subprocess.run([sys.executable, str(COMMAND), *args], env=env,
+                                  text=True, capture_output=True)
+
+        blocked = invoke("build", "paseo")
+        self.assertEqual(blocked.returncode, 2, blocked.stderr)
+        self.assertIn("project_updates.paseo = true", blocked.stderr)
+        plan = invoke("update", "--all", "--dry-run")
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertNotIn("paseo", {row["project"] for row in json.loads(plan.stdout)})
+
+        with machine.open("a") as config:
+            config.write("\n[project_updates]\npaseo = true\n")
+        plan = invoke("update", "--all", "--dry-run")
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertIn("paseo", {row["project"] for row in json.loads(plan.stdout)})
+        resolved = subprocess.run([sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--format", "json"],
+                                  env=env, text=True, capture_output=True)
+        self.assertEqual(resolved.returncode, 0, resolved.stderr)
+        config = json.loads(resolved.stdout)
+        self.assertTrue(config["settings"]["project_updates.paseo"])
+        self.assertIn("paseo", config["projects"])
+        self.assertNotIn("paseo", {row["name"] for row in config["tools"]})
+        private = self.base / "sets"
+        private.mkdir()
+        machine.write_text('sets = ["private-paseo"]\n[project_updates]\npaseo = true\n')
+        for content in ("[project_updates]\npaseo = true\n", "[projects.paseo]\npath = 'checkout'\n"):
+            (private / "private-paseo.toml").write_text(content)
+            rejected = invoke("update", "--all", "--dry-run")
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("outside sets", rejected.stderr)
+        machine.write_text("[tools]\npaseo = true\n")
+        self.assertEqual(invoke("build", "paseo", "--dry-run").returncode, 0)
+        with machine.open("a") as config:
+            config.write("[project_updates]\npaseo = false\n")
+        self.assertEqual(invoke("build", "paseo", "--dry-run").returncode, 2)
+        with machine.open("a") as config:
+            config.write('[projects.paseo]\npath = "~/src/retained-paseo"\n')
+        self.assertEqual(json.loads(invoke("update", "--all", "--dry-run").stdout), [])
+
+
+    def test_paseo_opt_in_allows_cloning_and_building_an_external_project(self):
+        machine = self.base / "machine.toml"
+        machine.write_text("[project_updates]\npaseo = true\n")
+        self.env["DOTFILES_CONFIG"] = str(machine)
+        checkout = self.base / "paseo projects/paseo-tasks"
+        (self.source / "adapter.py").write_text(
+            "import pathlib, sys\n"
+            "assert sys.argv[1] == 'build'\n"
+            "pathlib.Path('built').write_text('standalone project')\n"
+        )
+        self.git(self.source, "add", "adapter.py")
+        self.git(self.source, "commit", "-m", "Project-owned adapter")
+        self.git(self.source, "push")
+        with machine.open("a") as config:
+            config.write(
+                f'[projects.paseo]\npath = {json.dumps(str(checkout))}\n'
+                f'repository = {json.dumps(str(self.origin))}\n'
+                'branch = "trunk"\nhydrate_checkout = false\n'
+                'command = ["{python}", "adapter.py"]\n'
+            )
+        for action in ("pull", "build"):
+            result = subprocess.run([sys.executable, str(COMMAND), action, "paseo"],
+                                    env=self.env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertEqual((checkout / "built").read_text(), "standalone project")
+
     def test_copydesk_skips_a_machine_with_neovim_disabled(self):
         machine = self.base / ".config/dotfiles/config.toml"
         machine.parent.mkdir(parents=True)

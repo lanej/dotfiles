@@ -1,5 +1,4 @@
-# Compatibility set: retain Pi/Paseo and retire Firstmate configuration.
+# Compatibility set: retain Pi and retire Firstmate configuration.
 [tools]
 pi = true
-paseo = true
 firstmate-mobile = true

@@ -179,22 +179,6 @@ pi-config: pi-resources
 
 
 
-.PHONY: test-paseo-tasks test-paseo-task-import test-paseo-task-router test-paseo-tasks-ui paseo-tasks-config
-test-paseo-tasks:
-	@npm --prefix "$(DOTFILES)/paseo-tasks" test
-
-test-paseo-task-import:
-	@node "$(DOTFILES)/scripts/test-paseo-task-import.mjs"
-
-test-paseo-task-router:
-	@node "$(DOTFILES)/scripts/test-paseo-task-router.mjs"
-
-test-paseo-tasks-ui:
-	@node "$(DOTFILES)/scripts/test-paseo-tasks-ui.mjs"
-
-paseo-tasks-config:
-	@node "$(DOTFILES)/scripts/paseo-tasks-config.mjs" "$(HOME)/.pi/agent/settings.json" "$(HOME)/.pi/agent/models.json"
-
 banner:
 	@cat banner.txt
 dev:
@@ -354,10 +338,6 @@ software-standard:
 
 claude-shared: software-standard
 	@python3 "$(DOTFILES)/bin/sync-claude-shared" --source "$(DOTFILES)/ai" --home "$(HOME)"
-claude-config claude-shared codex-skills agent-status-broker: paseo-agent-cleanup
-.PHONY: paseo-agent-cleanup
-paseo-agent-cleanup:
-	@python3 "$(DOTFILES)/bin/sync-agent-status-hooks" --home "$(HOME)"
 claude: claude-config claude-plugins agent-status-broker claude-shared
 claude-config: software-standard
 	@bash "$(MAKE_SCRIPTS)/config.sh" "$@" "$(DOTFILES)" "$(HOME)" "$(UV)" "$(UNAME_S)"
@@ -614,29 +594,6 @@ ac-awake-stop:
 ac-awake-uninstall:
 	@sudo "$(DOTFILES)/bin/ac-awake-service" uninstall
 .PHONY: ac-awake-status ac-awake-install ac-awake-stop ac-awake-uninstall
-
-# Control the installed Paseo LaunchAgents; stopping persists across logins.
-PASEO_LAUNCH_AGENTS := local.paseo.relay local.paseo.daemon local.paseo.lan-ingress
-paseo-start:
-	$(call require-os,Darwin)
-	@bash "$(MAKE_SCRIPTS)/paseo-lifecycle.sh" start "$(HOME)" $(PASEO_LAUNCH_AGENTS)
-
-# Start the existing host and print its live pairing offer for another device.
-paseo-pair:
-	$(call require-os,Darwin)
-	$(call require-command,paseo)
-	$(call require-command,jq)
-	@$(MAKE) --no-print-directory paseo-start
-	@bash "$(MAKE_SCRIPTS)/paseo-lifecycle.sh" pair "$(HOME)"
-
-paseo-stop:
-	$(call require-os,Darwin)
-	@bash "$(MAKE_SCRIPTS)/paseo-lifecycle.sh" stop "$(HOME)" $(PASEO_LAUNCH_AGENTS)
-
-test-paseo-lifecycle:
-	@python3 "$(DOTFILES)/scripts/test-paseo-lifecycle.py"
-
-.PHONY: paseo-start paseo-pair paseo-stop test-paseo-lifecycle
 
 .PHONY: test-pragmatic-hexagonal
 

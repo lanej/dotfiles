@@ -17,7 +17,7 @@ except ImportError:
     sys.exit("dotfiles-config: Python 3.11+ is required; run bash bootstrap.sh first")
 
 from dotfiles_project_config import (BASE_CONFIG, PROJECT_SCHEMA, SET_NAME, configuration_documents,
-                                     machine_config_path, read_toml, resolve_projects)
+                                     machine_config_path, read_toml, resolve_machine_projects)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -182,7 +182,7 @@ def tool_plan(values, origins, specified, host, requirements=None):
 def validate(document, path):
     values = {}
     for section, fields in document.items():
-        if section in {"sets", "projects"}:
+        if section in {"sets", "projects", "project_updates"}:
             continue
         if not isinstance(fields, dict):
             raise ValueError(f"{path}: unknown setting {section}")
@@ -190,6 +190,8 @@ def validate(document, path):
             raise ValueError(f"{path}: unknown section {section}")
         for name, value in fields.items():
             key = f"{section}.{name}"
+            if key == "tools.paseo":
+                continue  # The project resolver validates this legacy machine option.
             if key not in SETTINGS:
                 raise ValueError(f"{path}: unknown setting {key}")
             expected, choices = SETTINGS[key]["type"], SETTINGS[key].get("enum")
@@ -220,7 +222,11 @@ def resolve(path, environment, explicit=False, host="linux"):
         if index == len(baseline):
             baseline_keys = {key for key in specified if key.startswith("tools.")}
 
-    projects = resolve_projects(*applied.values(), machine)
+    projects, paseo = resolve_machine_projects(applied.values(), machine)
+    values["project_updates.paseo"] = paseo
+    machine_tools = machine[1].get("tools", {})
+    explicit_paseo = ("paseo" in machine[1].get("project_updates", {}) or "paseo" in machine_tools)
+    origins["project_updates.paseo"] = str(path) if explicit_paseo else "default"
     missing = SETTINGS.keys() - values.keys()
     if missing:
         raise ValueError("missing settings: " + ", ".join(sorted(missing)))
@@ -274,6 +280,12 @@ def editor_schema():
             },
         },
     }
+    properties["project_updates"] = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {"paseo": {"type": "boolean", "default": False,
+                                 "description": "Include Paseo in project updates on this machine."}},
+    }
     for key, definition in SETTINGS.items():
         section, name = key.split(".")
         group = properties.setdefault(section, {
@@ -288,6 +300,10 @@ def editor_schema():
         if "enum" in definition:
             field["enum"] = list(definition["enum"])
         group["properties"][name] = field
+    properties["tools"]["properties"]["paseo"] = {
+        "type": "boolean",
+        "description": "Legacy machine alias for project_updates.paseo. Use the project setting for new configurations.",
+    }
     return {
         "$schema": "http://json-schema.org/draft-04/schema#",
         "title": "Dotfiles configuration",
