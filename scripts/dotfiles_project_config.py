@@ -146,12 +146,19 @@ def resolve_machine_projects(sets, machine):
     enabled = options.get("paseo", legacy)
     if type(enabled) is not bool:
         raise ValueError(f"{path}: project_updates.paseo must be true or false")
-    if enabled:
-        return resolve_projects(*sets, (path, {"projects": {"paseo": PASEO_PROJECT}}), machine), True
     entries = document.get("projects")
-    if isinstance(entries, dict) and "paseo" in entries:
+    if enabled:
+        sets = [*sets, (path, {"projects": {"paseo": PASEO_PROJECT}})]
+    elif isinstance(entries, dict) and "paseo" in entries:
         machine = (path, {**document, "projects": {name: entry for name, entry in entries.items() if name != "paseo"}})
-    return resolve_projects(*sets, machine), False
+    projects = resolve_projects(*sets, machine)
+    for _, settings in reversed([*sets, machine]):
+        tools = settings.get("tools")
+        if isinstance(tools, dict) and "source-code" in tools:
+            if tools["source-code"] is False:
+                projects.pop("source-code", None)
+            break
+    return projects, enabled
 
 
 def validate_projects(projects):

@@ -397,7 +397,7 @@
         },
         "source-code": {
           "type": "boolean",
-          "description": "Install project lifecycle, skill validation, and upgrade commands."
+          "description": "Install the standalone Source Code project and link its commands."
         },
         "ruby": {
           "type": "boolean",

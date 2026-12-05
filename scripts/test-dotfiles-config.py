@@ -241,6 +241,9 @@ def main():
         selected = json.loads(run(*command, "--format", "json").stdout)
         assert "source-code" in {tool["name"] for tool in selected["tools"]}
         assert "source-code-config" in selected["setup"]
+        source_code = selected["projects"]["source-code"]
+        assert source_code["repository"] == "https://github.com/lanej/source-code.git"
+        assert source_code["path"] == "~/src/source-code" and source_code["lifecycle"] == "stateless"
         assert selected["sets"] == ["base", platform_set, "shell", "terminal", "editor", "development", "ai", "workstation", "easypost", "my-workstation"]
         assert {tool["name"] for tool in selected["baseline"]["tools"]} == native_tools - {disabled_native, "worktree-policy"}
         assert selected["settings"]["tools.mermaid"] is False
@@ -258,6 +261,10 @@ def main():
         assert plan["tools"] == selected["tools"] and plan["setup"] == selected["setup"]
         assert plan["baseline"] == selected["baseline"]
         previous_config = config.read_text()
+        config.write_text('sets = ["workstation"]\n[tools]\nsource-code = false\n')
+        disabled_source = json.loads(run(*command, "--format", "json").stdout)
+        assert "source-code" not in disabled_source["projects"]
+        assert "source-code-config" not in disabled_source["setup"]
         config.write_text('sets = ["easypost"]\n[tools]\nbedrock = false\n')
         disabled_bedrock = json.loads(run(*command, "--format", "json").stdout)
         assert "bedrock-router" not in disabled_bedrock["post"]
