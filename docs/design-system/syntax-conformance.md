@@ -60,9 +60,13 @@ that the native capture contains the complete source.
 
 The [Bash](../../design-system/fixtures/languages/retry.sh) and
 [Zsh](../../design-system/fixtures/languages/retry.zsh) retry functions share
-13 checks. They compare an executable `return` with the same word in a string
+16 checks. They compare an executable `return` with the same word in a string
 and a comment, follow a function from declaration to call, and distinguish a
 named parameter such as `${label}` from the boundaries of a command substitution.
+The two heredocs contain the same `$delay`. With a quoted delimiter it stays literal
+text. With an unquoted delimiter the parameter takes the reference color and
+the following word keeps the string color. Run either fixture with `--help` to
+observe the shell printing `$delay` in the first body and `100` in the second.
 Each dialect adds one parameter-name check drawn from the dotfiles:
 `BASH_SOURCE` in `${BASH_SOURCE[0]}` and `label` in Zsh's quoting expansion
 `${(q)label}`.
@@ -313,13 +317,15 @@ expressions. Native controls also demonstrate why coloring generic Python
 annotation names as types would incorrectly color ternary conditions. A richer
 grammar is needed to distinguish those names without spreading the type role.
 
-Neovim **0.12.6** with legacy Vim syntax has four observed shell fallbacks.
+Neovim **0.12.5** (bootstrap) and **0.12.6** (theme CI) have the same four
+[legacy shell fallbacks](https://github.com/lanej/dotfiles/issues/524).
 For Bash and Zsh, the custom function name in `retry_delay "$@"` has the same
 unclassified group as a bare argument, so the call remains ordinary text.
 Both syntax files also give the word `return` the same group in `return 1` and
 `printf '%s' return`. Bash uses `shStatement` and Zsh uses `zshCommands`.
 Both retain the regular keyword color. These four exceptions apply only to the
 legacy renderer. The dedicated Tree-sitter queries distinguish command position.
+Legacy Markdown uses the matching shell syntax for Bash and Zsh fences.
 
 Charmed's **Chroma 2.27.0** lexer likewise leaves the Python `Policy` annotation
 as a plain `Name` token. Its two surfaces record that one case independently,

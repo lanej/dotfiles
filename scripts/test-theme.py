@@ -1090,6 +1090,16 @@ done
     def test_legacy_syntax_refinements_preserve_neighboring_roles(self):
         fixtures = {
             "json": [(r'{"message": "true null left\nright"}', [("message", "syntax.member"), ("true null left", "syntax.string"), (r"\n", "syntax.escape"), ("right", "syntax.string")])],
+            "markdown": [
+                ('```bash', []),
+                ('printf "ready %s" "$bash_var"', [("ready", "syntax.string"), ("bash_var", "syntax.variable.reference")]),
+                ('```', []),
+                ('```zsh', []),
+                ('emulate -L zsh', [("emulate", "syntax.keyword")]),
+                ('printf "ready %s" "${(q)name}"', [("ready", "syntax.string"), ("name", "syntax.variable.reference")]),
+                ('```', []),
+                ('Plain text ${(q)name}', [("name", "text")]),
+            ],
             "toml": [
                 ('[service]', [("[", "text"), ("service", "syntax.section"), ("]", "text")]),
                 ('["bracket]name"]', [("bracket]name", "syntax.section")]),
@@ -1150,6 +1160,8 @@ done
                 ("printf '%s' return", [("return", "!syntax.exit")]),
                 ("printf '%s' \\", []),
                 ("    return", [("return", "!syntax.exit")]),
+                ("printf '%s' \\", []),
+                ('custom_call "$@"', [("custom_call", "!syntax.function")]),
             ]
         fixtures["sh"].append(('x=$((1 + 2))', [("$((", "syntax.operator"), ("))", "syntax.operator")]))
         fixtures["zsh"].extend([
@@ -1175,6 +1187,7 @@ done
             (work / "probes.json").write_text(json.dumps(probes))
             (work / "observe.lua").write_text('''
 vim.cmd('colorscheme dotfiles')
+vim.g.markdown_fenced_languages = require('markdown-fenced-languages')
 vim.cmd('syntax on')
 local output, current = {}, nil
 for _, probe in ipairs(vim.json.decode(table.concat(vim.fn.readfile(vim.env.THEME_TEST_PROBES)))) do
