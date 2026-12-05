@@ -246,6 +246,7 @@ def render(path, snapshot, structured=False):
     colors = preset['roles']
     ascii_mode = preset.get('symbols') == 'ascii'
     available_width = max(1, int(os.environ.get('FZF_PREVIEW_COLUMNS', '80')))
+    compact = int(os.environ.get('FZF_PREVIEW_LINES', '24')) <= 12
     is_root = repo is not None and path.resolve() == repo['root'].resolve()
     # A worktree without a README can show its files alongside its Git activity.
     gap = 3
@@ -354,10 +355,7 @@ def render(path, snapshot, structured=False):
     def folder_header():
         row(span(f'{glyph("", "dir")} {label}', 'text.strong', True))
 
-    def git_details():
-        branch = glyph(preset.get('components', {}).get('git.file.branch', {}).get('symbol', ''), '@')
-        row(span(f'{glyph("", "dir")} {repo["root"].name}', 'text.strong', True), span('  '),
-            pill(f'{branch} {repo["branch"]}', 'accent'))
+    def agent_details():
         agents = matching_agents(repo['root'], snapshot)
         if agents:
             for agent in agents:
@@ -366,7 +364,14 @@ def render(path, snapshot, structured=False):
             line('Agents  checking', 'text.muted')
         else:
             line('Agents  none observed' if snapshot['sources'] else 'Agents  unavailable', 'text.muted')
-        line()
+
+    def git_details():
+        branch = glyph(preset.get('components', {}).get('git.file.branch', {}).get('symbol', ''), '@')
+        row(span(f'{glyph("", "dir")} {repo["root"].name}', 'text.strong', True), span('  '),
+            pill(f'{branch} {repo["branch"]}', 'accent'))
+        if not compact:
+            agent_details()
+            line()
         status = repo['status']
         if status is None:
             line('Working tree  unavailable', 'status.warning')
@@ -374,7 +379,7 @@ def render(path, snapshot, structured=False):
             staged = sum(code[0] not in (' ', '?') for code, _ in status)
             unstaged = sum(code[1] not in (' ', '?') for code, _ in status)
             untracked = sum(code == '??' for code, _ in status)
-            section(f'Working tree  {len(status)} files', glyph('', '~'))
+            section('Working tree  ' + count(len(status), 'file'), glyph('', '~'))
             row(pill(f'{staged} staged', 'text.inverse', 'git.file.staged'), span('  '),
                 pill(f'{unstaged} unstaged', 'diff.change', 'diff.change.bg'), span('  '),
                 pill(f'{untracked} untracked', 'git.file.untracked'))
@@ -437,12 +442,15 @@ def render(path, snapshot, structured=False):
                         span(' ' * padding), *summary)
             elif repo['recent'] is None:
                 line('Recent commits  unavailable', 'text.muted')
+        if compact:
+            agent_details()
     if repo is not None:
         git_details()
     else:
         folder_header()
         directory_contents()
-    details = '\n\n'.join('\n'.join(block) for block in blocks).splitlines()
+    spacing = '\n' if compact else '\n\n'
+    details = spacing.join('\n'.join(block) for block in blocks).splitlines()
     blocks = [[]]
     width = context_width
     if readme is not None:

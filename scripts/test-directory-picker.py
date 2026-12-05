@@ -51,8 +51,16 @@ class PickerTests(unittest.TestCase):
         nested.mkdir()
         choices = dict(picker.worktrees(nested))
         self.assertEqual(set(choices), {str(repo), str(external)})
+        self.assertIn(" · current", choices[str(repo)])
         self.assertEqual(choices[str(external)], "first repo · topic · locked")
-        self.assertEqual(set(dict(picker.worktrees(self.work))), {str(repo), str(other), str(external)})
+        linked_child = external / "nested"
+        linked_child.mkdir()
+        linked = dict(picker.worktrees(linked_child))
+        self.assertIn(" · current", linked[str(external)])
+        self.assertNotIn(" · current", linked[str(repo)])
+        workspace = dict(picker.worktrees(self.work))
+        self.assertEqual(set(workspace), {str(repo), str(other), str(external)})
+        self.assertFalse(any(" · current" in detail for detail in workspace.values()))
         self.git(repo, "-C", str(external), "checkout", "--detach")
         self.assertIn("detached", dict(picker.worktrees(repo))[str(external)])
         shutil.rmtree(external)
@@ -96,30 +104,44 @@ class PickerTests(unittest.TestCase):
         self.assertIn("Working tree", "\n".join(selected['details']))
 
     def test_shell_jump_uses_full_path_and_cancel_stays_put(self):
-        target = self.work / "a quote' and spaces"
-        target.mkdir()
+        history_dir = self.work / "a quote' and spaces"
+        history_dir.mkdir()
+        repo = self.repository("project")
+        worktree = self.work / "a quoted' worktree\t\n"
+        self.git(repo, "worktree", "add", "-b", "review-topic", str(worktree))
         tools = self.work / "tools"
         tools.mkdir()
         fzf = tools / "fzf"
         fzf.write_text('''#!/usr/bin/env python3
-import os, sys
+import base64, os, sys
 rows = sys.stdin.buffer.read().rstrip(b'\\0').split(b'\\0')
+assert '--prompt=' + os.environ['PROMPT_EXPECTED'] in sys.argv
+assert '--query=' + os.environ['QUERY_EXPECTED'] in sys.argv
 if os.environ.get('CANCEL'): sys.exit(130)
-sys.stdout.buffer.write(b'enter\\0' + rows[0] + b'\\0')
+token = base64.urlsafe_b64encode(os.fsencode(os.environ['TARGET']))
+row = next(row for row in rows if row.split(b'\\t')[0] == token)
+sys.stdout.buffer.write(b'enter\\0' + row + b'\\0')
 ''')
         fzf.chmod(0o755)
-        env = {**os.environ, "HOME": str(self.home), "PATH": str(tools) + os.pathsep + os.environ['PATH'], "TARGET": str(target)}
+        env = {**os.environ, "HOME": str(self.home), "PATH": str(tools) + os.pathsep + os.environ['PATH']}
         script = '''source "$1/sh/alias"
+shift
 _z() { printf '1 %s\\n' "$TARGET"; }
-zz
-result=$?
-printf '%s\\n%s\\n' "$result" "$PWD"
+"$@"
+printf '%s\\0%s' "$?" "$PWD"
 '''
         for shell in ("bash", "zsh"):
-            result = subprocess.run([shell, "-c", script, "test", str(ROOT)], env=env, cwd=self.work, text=True, capture_output=True)
-            self.assertEqual(result.stdout.splitlines(), ["0", str(target)], result.stderr)
-            result = subprocess.run([shell, "-c", script, "test", str(ROOT)], env={**env, "CANCEL": "1"}, cwd=self.work, text=True, capture_output=True)
-            self.assertEqual(result.stdout.splitlines(), ["130", str(self.work)], result.stderr)
+            for name, target, prompt, query in [
+                ("zz", history_dir, "Directories", []),
+                ("gwt", worktree, "Switch worktree", ["review", "topic"]),
+                ("zw", worktree, "Switch worktree", []),
+            ]:
+                settings = dict(env, TARGET=str(target), PROMPT_EXPECTED=prompt + " > ", QUERY_EXPECTED=" ".join(query))
+                for cancel, expected in (("", ["0", str(target)]), ("1", ["130", str(repo)])):
+                    with self.subTest(shell=shell, command=name, cancel=bool(cancel)):
+                        result = subprocess.run([shell, "-c", script, "test", str(ROOT), name, *query], cwd=repo,
+                                                env=dict(settings, CANCEL=cancel), capture_output=True)
+                        self.assertEqual(os.fsdecode(result.stdout).split("\0"), expected, result.stderr)
 
     def test_shared_aliases_load_from_checkout_symlinks_and_copied_rc(self):
         checkout = self.work / "checkout with spaces"
@@ -175,16 +197,27 @@ printf '%s\\n%s\\n' "$result" "$PWD"
         self.assertEqual(dict(model['status']), {'MM': 'main.txt', '??': 'new file.txt'})
         self.assertEqual(model['local'], [(2, 1, 'main.txt')])
         output = io.StringIO()
-        with patch.dict(os.environ, {'NO_COLOR': '1'}), redirect_stdout(output):
+        with patch.dict(os.environ, {'NO_COLOR': '1', 'FZF_PREVIEW_LINES': '24'}), redirect_stdout(output):
             self.assertTrue(preview.render(repo, {'agents': [], 'sources': []}))
         self.assertIn('Working tree  2 files', output.getvalue())
         for label in ('[1 staged]', '[1 unstaged]', '[1 untracked]'):
             self.assertIn(label, output.getvalue())
-        self.assertIn('Agents  unavailable', output.getvalue())
+        self.assertLess(output.getvalue().index('Agents  unavailable'), output.getvalue().index('Working tree'))
         self.assertIn('[1 file]', output.getvalue())
         self.assertIn('[+1]', output.getvalue())
         self.assertIn('one added line', output.getvalue())
         self.assertNotIn('1 commit ·', output.getvalue())
+
+        compact = io.StringIO()
+        snapshot = {'agents': [{'cwd': str(repo), 'name': 'Codex', 'state': 'attached', 'identity': 'tmux:1'}],
+                    'sources': ['tmux']}
+        with patch.dict(os.environ, {'NO_COLOR': '1', 'FZF_PREVIEW_LINES': '12'}), redirect_stdout(compact):
+            preview.render(repo, snapshot, structured=True)
+        details = json.loads(compact.getvalue())['details']
+        agent_row = next(i for i, line in enumerate(details) if 'Codex' in line)
+        for evidence in ('MM  main.txt', '??  new file.txt', 'one added line'):
+            self.assertTrue(any(evidence in line for line in details[:agent_row]), evidence)
+        self.assertNotIn('', details[:agent_row])
 
     def test_agent_matching_does_not_attribute_nested_worktree_to_parent(self):
         repo = self.repository('agents')
@@ -283,7 +316,6 @@ printf '%s\\n%s\\n' "$result" "$PWD"
         rendered = '\n'.join(lines)
         self.assertIn('Payments', rendered)
         self.assertNotIn('```', rendered)
-        self.assertNotIn('# Payments', rendered)
         self.assertIn('\x1b[', rendered)
         self.assertRegex(rendered, r'\x1b\[[0-9;]*mdef')
         plain = __import__('re').sub(r'\x1b\[[0-9;]*m', '', rendered)

@@ -28,7 +28,7 @@ The [directory and worktree picker](docs/directory-picker.md) adds ranked paths,
 
 | Workflow | What’s included |
 | --- | --- |
-| **Navigate projects** | `Ctrl-B` / `zz` searches directory history; `Alt-W` / `zw` searches worktrees, with README and Git previews. [Picker guide →](docs/directory-picker.md) |
+| **Navigate projects** | `gwt [query]`, `zw`, or `Alt-W` switches Git worktrees. `Ctrl-B` or `zz` searches directory history. [Picker guide →](docs/directory-picker.md) |
 | **Manage terminal sessions** | Zellij and tmux share a `Ctrl-f` prefix. Zellij adds attention triage, a command palette, a shared popup, and status for local and SSH sessions. [Terminal workflows →](docs/terminal-workflows.mdx) |
 | **Edit and review code** | Lua-based Neovim configuration, language tooling, [Mermaid diagrams](docs/neovim-mermaid.md), and a GitHub PR review queue with local review worktrees. [Review workflow →](docs/neovim-pr-reviews.md) |
 | **Work with agents** | Studio connects specification, agent execution, isolated worktrees, Neovim editing, and GitHub delivery. [The Studio toolchain →](docs/studio-toolchain.mdx) · [Agent configuration →](docs/agent-configuration.md) · [Studio setup →](docs/pi.md#install) |

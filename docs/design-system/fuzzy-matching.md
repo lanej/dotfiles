@@ -50,6 +50,7 @@ The prompt names the action, and each selector shows the fields needed to distin
 | Shortcut | What you compare in the selector | What the preview adds |
 | --- | --- | --- |
 | `git bp` | Local branch, current branch marker, tip subject | Comparison base, file and line counts, and patch |
+| `gwt [query]`, `zw` | Worktree path, repository, branch, current checkout, lock state | Staged, unstaged, and untracked files, branch changes, and recent commits before jumping to the checkout |
 | `git bpr` | Unmerged remote branch and tip subject | Comparison base, file and line counts, and patch before tracking the branch |
 | `git sa` | Unstaged tracked paths and change kinds | Working-tree patch for the focused path before staging the selection |
 | `git sl` | Short commit hash, subject, refs | Author, date, change summary, and patch |

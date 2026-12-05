@@ -83,10 +83,14 @@ zz() {
     [ -n "$selected" ] && builtin cd -- "$selected"
 }
 
-zw() {
+gwt() {
     local selected
     selected=$("$HOME/.files/bin/directory-picker" --worktrees "$@") || return
     [ -n "$selected" ] && builtin cd -- "$selected"
+}
+
+zw() {
+    gwt "$@"
 }
 
 op_items() {
