@@ -74,7 +74,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: lanej/studio
-          ref: 0f27b052c65a3d440c903a176e9ade5412f8a45e
+          ref: 9c9bc9f4f8f826959bb38b510a451d8c67ce1dae
           path: .theme-syntax-tools/studio
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
