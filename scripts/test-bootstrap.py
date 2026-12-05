@@ -781,6 +781,11 @@ def main():
             'pathlib.Path(sys.argv[sys.argv.index("--output")+1]).write_text(json.dumps({"projects": {}}))\n')
         (checkout / "scripts/install-approval-cli.py").write_text("from pathlib import Path\nimport os, sys\nPath(os.environ['HOME'], sys.argv[1] + '-installed').touch()\n")
         (checkout / "scripts/install-studio.py").write_text("from pathlib import Path\nimport os\nhome = Path(os.environ['HOME'])\n(home / 'studio-installed').touch()\nwith (home / 'events').open('a') as log: log.write('studio install\\n')\n")
+        (checkout / "scripts/install-source-code.py").write_text(
+            "from pathlib import Path\nimport sys\n"
+            "assert sys.argv[1:] == ['install'], sys.argv\n"
+            "(Path.home() / 'source-code-installed').touch()\n"
+        )
         shutil.copyfile(root / "scripts/install-treehouse", checkout / "scripts/install-treehouse")
         (checkout / "scripts/install-worktree-policy").write_text('#!/bin/sh\n[ "$1" = 0.1.1 ] || exit 1\ntouch "$HOME/native-policy-installed"\n')
         manager_version = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["worktree-manager"]["version"]
@@ -1288,6 +1293,7 @@ else:
         assert (home / ".local/bin/python3").is_file()
         assert not (home / "patched-git-installed").exists()
         assert not (home / "studio-installed").exists()
+        assert not (home / "source-code-installed").exists()
         assert not (home / ".nvm").exists()
         assert not (home / ".cargo").exists()
         assert not (home / ".local/bin/codex").exists()
@@ -1325,6 +1331,7 @@ else:
         )
         if result.returncode:
             raise AssertionError(result.stdout + result.stderr)
+        assert (home / "source-code-installed").is_file()
         assert shadow_node.is_symlink() and shadow_node.resolve() == driver.resolve()
         events = (home / "events").read_text().splitlines()
         assert legacy_pi.resolve() == driver.resolve()

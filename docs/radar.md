@@ -107,6 +107,10 @@ Tiling window manager via the macOS Accessibility API. Manages all windows at th
 
 Required correctness lint in the reusable [TypeScript profile](typescript-style.md), alongside typed ESLint and Prettier. Biome findings cannot be added to retrofit baselines.
 
+### zsh-lint
+
+[zsh-lint](https://github.com/z-shell/zsh-lint) checks the shell configuration with Zsh-specific rules. The [shell checks](../sh/README.md#checks) pair it with native Zsh parsing locally and in CI.
+
 ### shfmt
 
 [shfmt](https://github.com/mvdan/sh) formats the Git worktree runtime and its bootstrap/lint entrypoints. The catalog pin is shared by explicit installation and the shell CI check; `make shell-format` applies formatting and `make shell-format-check` checks it. Adoption expands through an explicit file list without reformatting unrelated shell features.
