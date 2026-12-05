@@ -34,6 +34,17 @@ case "$target" in
 esac
 
 case "$target" in
+    theme-cache|delta-theme)
+        # Configuration may run before the selected tools are installed.
+        if [[ $target == delta-theme ]] && ! command -v bat >/dev/null; then
+            printf '%s\n' 'Skipping the Delta syntax cache until Bat is installed.'
+            exit 0
+        fi
+        check_command bat
+        # Delta reads the XDG cache even when a standalone Bat uses another path.
+        unset BAT_CACHE_PATH
+        bat cache --build --source "$dotfiles/bat"
+        ;;
     pi-config|firstmate-retire)
         node "$dotfiles/scripts/retire-firstmate.mjs" "$setup_home"
         ;;
@@ -93,10 +104,6 @@ case "$target" in
         ln -fs "${dotfiles}/bash/bashenv" "${setup_home}/.bashenv"
         ln -fs "${dotfiles}/bash/bashrc" "${setup_home}/.bashrc"
         ln -fs "${dotfiles}/bash/bashprofile" "${setup_home}/.bash_profile"
-        ln -fns "${dotfiles}/bat" "${setup_home}/.config/bat"
-        if command -v bat >/dev/null 2>&1; then
-            BAT_CONFIG_DIR="$setup_home/.config/bat" BAT_CACHE_PATH="$setup_home/.cache/bat" bat cache --build
-        fi
         ln -fs "${setup_home}/.alias" "${setup_home}/.bashalias"
         mkdir -p "${setup_home}/.config/glow"
         ln -fs "${dotfiles}/sh/glow.yml" "${setup_home}/.config/glow/glow.yml"

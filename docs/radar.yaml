@@ -36,12 +36,11 @@ entries:
     icon: atuin.svg
     rationale: |-
       Searchable shell history integrated with the interactive shell.
-  - id: bat
-    name: bat
+  - id: lumis
+    name: Lumis
     ring: adopt
-    icon: bat.svg
     rationale: |-
-      Syntax-highlighted file viewing, manual pages, help output, and picker previews.
+      Tree-sitter syntax highlighting for shell file views and picker previews using the active terminal theme.
   - id: fd
     name: fd
     ring: adopt
@@ -275,3 +274,9 @@ entries:
     ring: adopt
     rationale: |-
       [Source-code profiles](repository-bootstrap.md#optional-project-capabilities) own PR review and merge assessment, optional data-pipeline architecture, and optional UI acceptance. User-level guidance retains authorization, tool operation, and personal feedback. Viewrule installation does not impose application design policy or gates; project profiles preserve their selected lifecycle, authority, adoption, and existing conventions.
+  - id: bat
+    name: bat
+    ring: hold
+    icon: bat.svg
+    rationale: |-
+      Lumis handles interactive source viewing. Delta still uses Bat to compile custom syntax themes and grammars for Git diffs.

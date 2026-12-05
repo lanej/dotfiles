@@ -35,9 +35,9 @@ Shared shell prompt showing directory, repository, runtime, and command context.
 
 Searchable shell history integrated with the interactive shell.
 
-### bat
+### Lumis
 
-Syntax-highlighted file viewing, manual pages, help output, and picker previews.
+Tree-sitter syntax highlighting for shell file views and picker previews using the active terminal theme.
 
 ### fd
 
@@ -219,3 +219,7 @@ A Claude Code plugin packaging four behavioral principles (think before coding, 
 Rust compiler cache. Grows unboundedly on disk — even with `max_cache_size` set, the cache frequently bloats to tens of gigabytes across multiple projects and toolchain versions. The disk pressure outweighs the incremental build-time savings for typical dotfiles/personal project usage.
 
 Revisit if Mozilla ships more aggressive eviction or if a per-project cache isolation story emerges.
+
+### bat
+
+Lumis handles interactive source viewing. Delta still uses Bat to compile custom syntax themes and grammars for Git diffs.

@@ -2,5 +2,3 @@
 # style: "~/.config/glow/theme.json"  # tilde not expanded in YAML, use alias instead
 # mouse support (TUI-mode only)
 mouse: false
-# use pager to display markdown
-pager: 'bat'

@@ -935,7 +935,7 @@ vim.cmd.qa()
             self.assertEqual((home / ".config/btop/themes/dotfiles.theme").resolve(), theme.SOURCE / "generated/btop.theme")
             self.assertEqual((home / ".config/atuin/themes/dotfiles.toml").resolve(), theme.SOURCE / "generated/atuin.toml")
             self.assertEqual((home / ".config/eza/theme.yml").resolve(), theme.SOURCE / "generated/eza.yml")
-            self.assertTrue((home / ".config/bat/themes/Dotfiles.tmTheme").is_file())
+            self.assertTrue((home / ".config/dotfiles/theme/lumis.json").is_file())
             self.assertEqual((home / ".config/glow/theme.json").resolve(), theme.SOURCE / "generated/glow.json")
 
     def test_linux_theme_links_without_generator_or_applications(self):
