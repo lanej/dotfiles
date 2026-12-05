@@ -107,6 +107,10 @@ Tiling window manager via the macOS Accessibility API. Manages all windows at th
 
 Required correctness lint in the reusable [TypeScript profile](typescript-style.md), alongside typed ESLint and Prettier. Biome findings cannot be added to retrofit baselines.
 
+### zsh-lint
+
+[zsh-lint](https://github.com/z-shell/zsh-lint) checks the shell configuration with Zsh-specific rules. The [shell checks](../sh/README.md#checks) pair it with native Zsh parsing locally and in CI.
+
 ### shfmt
 
 [shfmt](https://github.com/mvdan/sh) formats the Git worktree runtime and its bootstrap/lint entrypoints. The catalog pin is shared by explicit installation and the shell CI check; `make shell-format` applies formatting and `make shell-format-check` checks it. Adoption expands through an explicit file list without reformatting unrelated shell features.
@@ -121,11 +125,11 @@ The [project tool-choice policy](../ai/skills/source-code-lifecycle/references/t
 
 ### Connect
 
-[Connect](https://connectrpc.com/docs/introduction/) is the selected protocol for new application APIs we control under the [source-code adoption policy](repository-bootstrap.md#authority-and-tool-adoption), using Protobuf, Buf, generated clients/servers, and Protovalidate where supported. External services retain their protocols, and existing APIs migrate only within an explicitly agreed scope.
+[Connect](https://connectrpc.com/docs/introduction/) is the selected protocol for new application APIs we control under the [source-code adoption policy](https://github.com/lanej/source-code/blob/main/docs/repository-bootstrap.md#authority-and-tool-adoption), using Protobuf, Buf, generated clients/servers, and Protovalidate where supported. External services retain their protocols, and existing APIs migrate only within an explicitly agreed scope.
 
 ### Buf
 
-Strict Protobuf compilation, lint, formatting, and compatibility checks through the reusable [source-code profile](repository-bootstrap.md#protobuf-correctness-profile), with a small native Buf check plugin rejecting string fields ending in `_json`.
+Strict Protobuf compilation, lint, formatting, and compatibility checks through the reusable [source-code profile](https://github.com/lanej/source-code/blob/main/docs/repository-bootstrap.md#protobuf-correctness-profile), with a small native Buf check plugin rejecting string fields ending in `_json`.
 
 ### Ogen
 
@@ -133,7 +137,7 @@ Strict Protobuf compilation, lint, formatting, and compatibility checks through 
 
 ### Project-scoped engineering guidance
 
-[Source-code profiles](repository-bootstrap.md#optional-project-capabilities) own PR review and merge assessment, optional data-pipeline architecture, and optional UI acceptance. User-level guidance retains authorization, tool operation, and personal feedback. Viewrule installation does not impose application design policy or gates; project profiles preserve their selected lifecycle, authority, adoption, and existing conventions.
+[Source-code profiles](https://github.com/lanej/source-code/blob/main/docs/repository-bootstrap.md#optional-project-capabilities) own PR review and merge assessment, optional data-pipeline architecture, and optional UI acceptance. User-level guidance retains authorization, tool operation, and personal feedback. Viewrule installation does not impose application design policy or gates; project profiles preserve their selected lifecycle, authority, adoption, and existing conventions.
 
 ***
 

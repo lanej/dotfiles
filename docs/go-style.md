@@ -1,6 +1,6 @@
 # Josh Lane’s Go style guide
 
-Project lifecycle stages select engineering effort and the generated CI gate. Use `python3 scripts/check-source-code.py go` for the selected stage; beta and production run the full profile described below. Research and alpha defer some added checks while retaining inherited repository gates. See [source-code setup](repository-bootstrap.md#lifecycle-stages).
+Project lifecycle stages select engineering effort and the generated CI gate. Use `python3 scripts/check-source-code.py go` for the selected stage; beta and production run the full profile described below. Research and alpha defer some added checks while retaining inherited repository gates. See [source-code setup](https://github.com/lanej/source-code/blob/main/docs/repository-bootstrap.md#lifecycle-stages).
 
 I want Go code that makes decisions explicit, preserves failure information, and catches routine mistakes before review. Small, understandable changes matter more than satisfying a large collection of stylistic preferences. Use strict defaults for new projects and introduce them into existing projects without bundling a repository-wide cleanup into a feature PR.
 

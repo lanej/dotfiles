@@ -1143,11 +1143,44 @@ chmod +x "$HOME/.local/bin/worktree"
                 self.assertEqual(unavailable["checkpoint"]["state"], "refused")
         self.assertEqual(log.read_bytes(), before, "An incompatible host received a native lifecycle request")
 
+    def test_source_code_project_links_and_verifies_a_fresh_checkout(self):
+        for name in ("source-code", "repo-bootstrap"):
+            entry = self.source / "bin" / name
+            entry.parent.mkdir(exist_ok=True)
+            entry.write_text(f"#!/bin/sh\necho {name}\n")
+            entry.chmod(0o755)
+        registry = self.source / "ai/skills/source-code-versions.json"
+        registry.parent.mkdir(parents=True)
+        registry.write_text("{}\n")
+        self.git(self.source, "add", "bin", "ai")
+        self.git(self.source, "commit", "-m", "Package Source Code")
+        self.git(self.source, "push")
+        checkout = self.base / "fresh source code"
+        adapter = ROOT / "scripts/install-source-code.py"
+        self.config.write_text(f"""[projects.source-code]
+path = {json.dumps(str(checkout))}
+repository = {json.dumps(str(self.origin))}
+branch = "trunk"
+verify_remote = true
+lifecycle = "stateless"
+command = {json.dumps([sys.executable, str(adapter)])}
+""")
+        row, = self.invoke("update", "source-code")
+        self.assertEqual(row["completed"], ["pull", "build", "inventory", "verify"])
+        row, = self.invoke("status", "source-code")
+        self.assertEqual(row["runtime"]["installed_revision"], self.git(self.source, "rev-parse", "HEAD"))
+        commands = self.base / ".local/bin"
+        for name in ("source-code", "repo-bootstrap"):
+            self.assertEqual((commands / name).resolve(), (checkout / "bin" / name).resolve())
+        (commands / "repo-bootstrap").unlink()
+        row, = self.invoke("verify", "source-code", code=3)
+        self.assertFalse(row["targets"][0]["ready"])
+
     def test_update_all_includes_registered_projects(self):
         machine = self.base / "machine.toml"
         env = {**self.env, "DOTFILES_CONFIG": str(machine)}
         workstation = {"octo-manager", "zellij", "intent", "keylease",
-                       "worktree-manager", "studio", "copydesk"}
+                       "worktree-manager", "studio", "copydesk", "source-code"}
         easypost = {"bedrock-router"}
         for sets, expected in (([], set()), (["workstation"], workstation), (["easypost"], easypost),
                                (["workstation", "easypost"], workstation | easypost)):

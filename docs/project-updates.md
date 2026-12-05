@@ -62,7 +62,7 @@ Projects sharing a checkout pull it once per invocation. `pull_sources = true` i
 
 ## Add a native adapter
 
-Projects are part of the dotfiles configuration. The `workstation` set includes Copydesk and the other general project updates. The `easypost` set includes Bedrock Router. Select both sets to update both groups. Run `make config` to see the resolved entries. Add new entries or override individual fields under `[projects.<name>]` in `~/.config/dotfiles/config.toml`. Project Update honors `XDG_CONFIG_HOME` and `DOTFILES_CONFIG` like the rest of dotfiles. If you customized the former `config/project-updates.toml`, move your project additions and overrides into your machine config.
+Projects are part of the dotfiles configuration. The `workstation` set includes Copydesk, Source Code, and the other general project updates. The `easypost` set includes Bedrock Router. Select both sets to update both groups. Run `make config` to see the resolved entries. Add new entries or override individual fields under `[projects.<name>]` in `~/.config/dotfiles/config.toml`. Project Update honors `XDG_CONFIG_HOME` and `DOTFILES_CONFIG` like the rest of dotfiles. If you customized the former `config/project-updates.toml`, move your project additions and overrides into your machine config.
 
 `project-update --config PATH` still accepts a standalone replacement for isolated runs. Paths expand `~` and `{dotfiles}`. Command arguments also expand `{python}` and the configured `{branch}`. The optional `repository` is required to create a missing checkout. Commands execute in the checkout without a shell and receive the action as their final argument.
 

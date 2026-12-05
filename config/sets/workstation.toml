@@ -10,6 +10,16 @@ keylease = true
 
 # Each command receives one action as its last argument, in the project checkout.
 # Add missing projects only after identifying their real build/restart entrypoints.
+[projects.source-code]
+repository = "https://github.com/lanej/source-code.git"
+branch = "main"
+path = "~/src/source-code"
+remote = "origin"
+verify_remote = true
+hydrate_checkout = false
+command = ["{python}", "{dotfiles}/scripts/install-source-code.py"]
+lifecycle = "stateless"
+
 [projects.octo-manager]
 parallel_build = true
 repository = "https://github.com/lanej/octo-manager.git"

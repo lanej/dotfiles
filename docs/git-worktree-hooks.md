@@ -84,7 +84,7 @@ See [worktree policy](git-worktree-policy.md) for global inventory, optional per
 
 ## Source-code guidance
 
-The global `post-worktree` hook invokes `source-code-worktree-hook` when a linked worktree is created. It is disabled by default. `make source-code-config` installs the hook and CLI, enables the worktree integration, and disables the legacy global checkout hook in the local Git configuration include. Ordinary clones and branch checkouts do not install source-code guidance. Automatic worktree setup uses configured-hook support from the patched Git runtime. With older Git, run hydration explicitly or configure it through a repository-specific hook manager.
+The global `post-worktree` hook invokes `source-code-worktree-hook` when a linked worktree is created. It is disabled by default. `make source-code-config` links the standalone CLI and installs the hook, enables the worktree integration, and disables the legacy global checkout hook in the local Git configuration include. Ordinary clones and branch checkouts do not install source-code guidance. Automatic worktree setup uses configured-hook support from the patched Git runtime. With older Git, run hydration explicitly or configure it through a repository-specific hook manager.
 
 On worktree creation, `source-code hydrate --repo PATH` restores a missing installation using the target checkout's `source-code.toml`. When that file is locally excluded, it falls back to the primary checkout's configuration and recorded selections. Configured packages are rendered separately in each worktree; canonical shared resources retain their normal links. Repositories without configuration or an existing installation are skipped. Hydration leaves complete installations alone.
 

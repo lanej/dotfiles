@@ -15,6 +15,8 @@ on:
       - 'scripts/make/project-update.sh'
       - 'scripts/test-project-update.py'
       - 'scripts/install-studio.py'
+      - 'scripts/install-source-code.py'
+      - 'scripts/make/config.sh'
       - 'scripts/install-approval-cli.py'
       - 'scripts/bun_runtime.py'
       - 'scripts/runtime_requirements.py'

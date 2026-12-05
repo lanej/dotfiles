@@ -52,30 +52,12 @@ plan:
 test-dotfiles-config:
 	@python3 "$(DOTFILES)/scripts/test-dotfiles-config.py"
 
-.PHONY: source-code-python-tools source-code-python-check test-python-quality
-source-code-python-tools:
-	@python3 "$(DOTFILES)/scripts/check-python.py" tools
-
-source-code-python-check:
-	@python3 "$(DOTFILES)/scripts/check-python.py" all
-
-test-python-quality:
-	@python3 "$(DOTFILES)/scripts/test-python-quality.py"
-
 .PHONY: test-source-code-hydration
 test-source-code-hydration:
 	@python3 "$(DOTFILES)/scripts/test-source-code-hydration.py"
 
-.PHONY: test-repo-bootstrap
-test-repo-bootstrap:
-	@python3 "$(DOTFILES)/scripts/test-repo-bootstrap.py"
-
 source-code-config:
-	@bash "$(MAKE_SCRIPTS)/config.sh" "$@" "$(DOTFILES)" "$(HOME)" "$(UV)" "$(UNAME_S)"
-
-.PHONY: test-go-quality
-test-go-quality:
-	@python3 "$(DOTFILES)/scripts/test-go-quality.py"
+	@python3 "$(DOTFILES)/scripts/install-source-code.py" configure
 
 test-dotfiles-config-editor:
 	$(call require-command,nvim)

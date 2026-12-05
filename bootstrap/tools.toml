@@ -290,8 +290,8 @@ installer = "config"
 setup = ["python"]
 
 [tools.source-code]
-description = "Install project lifecycle, skill validation, and upgrade commands."
-installer = "config"
+description = "Install the standalone Source Code project and link its commands."
+installer = "source-code"
 requires = ["git", "python"]
 setup = ["source-code-config"]
 

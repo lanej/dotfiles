@@ -45,20 +45,34 @@ case "$target" in
         mkdir -p "${setup_home}/src"
         ;;
     source-code-config)
+        source_code_root=$6
+        if [[ ! -f "$source_code_root/bin/source-code" || ! -x "$source_code_root/bin/source-code" ||
+            ! -f "$source_code_root/bin/repo-bootstrap" || ! -x "$source_code_root/bin/repo-bootstrap" ||
+            ! -f "$source_code_root/ai/skills/source-code-versions.json" ]]; then
+            printf 'Source Code checkout is incomplete: %s\n' "$source_code_root" >&2
+            exit 1
+        fi
+        for name in source-code repo-bootstrap source-code-worktree-hook; do
+            destination="$setup_home/.local/bin/$name"
+            if [[ -e "$destination" && ! -L "$destination" ]]; then
+                printf 'Preserving existing Source Code command: %s\n' "$destination" >&2
+                exit 1
+            fi
+        done
         mkdir -p "$setup_home/.local/bin"
-        ln -fs "$dotfiles/bin/source-code-worktree-hook" "$setup_home/.local/bin/source-code-worktree-hook"
-        ln -fs "$dotfiles/bin/source-code" "$setup_home/.local/bin/source-code"
-        ln -fs "$dotfiles/bin/repo-bootstrap" "$setup_home/.local/bin/repo-bootstrap"
+        ln -fns "$dotfiles/bin/source-code-worktree-hook" "$setup_home/.local/bin/source-code-worktree-hook"
+        ln -fns "$source_code_root/bin/source-code" "$setup_home/.local/bin/source-code"
+        ln -fns "$source_code_root/bin/repo-bootstrap" "$setup_home/.local/bin/repo-bootstrap"
         mkdir -p "$setup_home/.config/dotfiles"
         source_code_config="$setup_home/.config/dotfiles/source-code.gitconfig"
-        git config --file "$source_code_config" hook.source-code-worktree.enabled true
+        git config --file "$source_code_config" --replace-all hook.source-code-worktree.enabled true
         git config --file "$source_code_config" --replace-all hook.source-code-checkout.enabled false
         ;;
     shell)
         mkdir -p "${setup_home}/.local/bin"
         for source in "${dotfiles}"/bin/*; do
             case "${source##*/}" in
-                ep-direnv|source-code|repo-bootstrap) ;;
+                ep-direnv) ;;
                 *) ln -fs "$source" "${setup_home}/.local/bin/" ;;
             esac
         done

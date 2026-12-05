@@ -175,12 +175,26 @@ def main():
         assert (minimal_home / ".gitattributes").resolve() == repo / "git/gitattributes"
         assert not (minimal_home / ".local/bin/source-code").exists()
         assert not (minimal_home / ".local/bin/repo-bootstrap").exists()
+        (executables / "python3").symlink_to(sys.executable)
+        standalone = minimal_home / "src/source-code"
+        (standalone / "bin").mkdir(parents=True)
+        registry = standalone / "ai/skills/source-code-versions.json"
+        registry.parent.mkdir(parents=True)
+        registry.write_text("{}")
+        for name in ("source-code", "repo-bootstrap"):
+            binary = standalone / "bin" / name
+            binary.write_text("#!/bin/sh\nexit 0\n")
+            binary.chmod(0o755)
+        git_fixture = [str(git), "-C", str(standalone)]
+        subprocess.run([*git_fixture, "init", "-q", "-b", "main"], check=True)
+        subprocess.run([*git_fixture, "remote", "add", "origin", "https://github.com/lanej/source-code.git"], check=True)
         source_setup = subprocess.run([*command, "source-code-config"], cwd=repo, env=minimal_env,
                                       capture_output=True, text=True, timeout=30)
         assert source_setup.returncode == 0, source_setup.stdout + source_setup.stderr
-        assert (minimal_home / ".local/bin/source-code").resolve() == repo / "bin/source-code"
-        assert (minimal_home / ".local/bin/repo-bootstrap").resolve() == repo / "bin/repo-bootstrap"
+        for name in ("source-code", "repo-bootstrap"):
+            assert (minimal_home / ".local/bin" / name).resolve() == standalone / "bin" / name
         assert not (minimal_home / ".agents").exists(), "Workstation command setup must not select a project policy"
+        (executables / "python3").unlink()
         merger = executables / "mergiraf"
         merger.write_text("#!/bin/sh\nprintf '%s\\n' '*.toml merge=mergiraf'\n")
         merger.chmod(0o755)
