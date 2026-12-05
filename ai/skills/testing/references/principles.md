@@ -24,12 +24,12 @@ When introducing a detector or changing its runner or reporting, choose one repr
 
 | Claim | Observation that disproves it |
 | --- | --- |
-| The check detects the intended defect in the candidate. | The candidate changes while a stale copy stays valid and the check stays green, or an unrelated setup error accounts for the red result. |
+| The check detects the intended defect in the candidate. | Introduce the fault only in the candidate, leave any older copy valid, and the check still passes. |
 | The assertion matches the contract. | An allowed variation fails, or a value the caller depends on changes and the check still passes. Choose the variation according to the contract. A whitespace edit is significant when exact bytes are promised. |
 | The failure explains what happened. | A reader given only the normal CI failure cannot identify the operation, the expected and observed facts in their correct roles, or a reasonable next step. A filename, byte offset, or echoed test source can leave those questions unanswered. |
-| The case can be reproduced and isolated. | The reported test selector or focused command cannot reproduce the same failure on the same inputs, or the case stays red after the fault is removed. A prerequisite failure leaves dependent behavior unverified. |
+| The case can be reproduced and isolated. | The reported test selector or focused command cannot reproduce the same failure on the same inputs, or the case stays red after the fault is removed. |
 
-Check detection and explanation separately. For a diagnostic regression, try the known inadequate report with the same failing exit status. If it satisfies the acceptance criterion too, tighten the criterion. Where automation earns its cost, compare the facts in the emitted error and their roles across controlled inputs. Allow wording and formatting to vary. A passing trial supplies evidence for that case; an unexercised claim remains unverified.
+Check detection and explanation separately. For a diagnostic regression, try the known inadequate report with the same failing exit status. If it satisfies the acceptance criterion too, tighten the criterion. Where automation earns its cost, compare the facts in the emitted error and their roles across controlled inputs. Allow wording and formatting to vary. A passing trial supplies evidence for that case. If setup fails before the assertion runs, record the claim as untested.
 
 ## Run the checks
 
