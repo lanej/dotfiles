@@ -42,6 +42,7 @@ if [[ $# == 0 ]]; then
 		scripts/worktree-manager-update.sh \
 		scripts/install-shfmt.sh \
 		scripts/make/shell-format.sh \
-		scripts/make/shellcheck.sh
+		scripts/make/shellcheck.sh \
+		scripts/make/shell-syntax.sh
 fi
 "$formatter" -ci -bn "$option" "$@"

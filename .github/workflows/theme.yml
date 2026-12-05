@@ -44,6 +44,7 @@ on:
       - 'scripts/make/claude-theme.py'
       - '.claude/settings.json'
       - 'sh/alias'
+      - 'sh/interactive/display.sh'
       - 'zsh/zlogin'
       - 'bin/tmux-claude-state'
       - 'bat/**'

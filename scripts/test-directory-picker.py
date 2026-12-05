@@ -121,6 +121,41 @@ printf '%s\\n%s\\n' "$result" "$PWD"
             result = subprocess.run([shell, "-c", script, "test", str(ROOT)], env={**env, "CANCEL": "1"}, cwd=self.work, text=True, capture_output=True)
             self.assertEqual(result.stdout.splitlines(), ["130", str(self.work)], result.stderr)
 
+    def test_shared_aliases_load_from_checkout_symlinks_and_copied_rc(self):
+        checkout = self.work / "checkout with spaces"
+        shutil.copytree(ROOT / "sh", checkout / "sh", symlinks=True)
+        (self.home / ".files").unlink()
+        project = self.repository("versioned project")
+        self.git(project, "tag", "v1.2.0")
+        self.git(project, "tag", "v2.0.0")
+        tools = self.work / "shell-tools"
+        tools.mkdir()
+        for name in ("dirname", "git", "readlink", "sed", "sort", "tail", "uname"):
+            (tools / name).symlink_to(shutil.which(name))
+        environment = {"HOME": str(self.home), "PATH": str(tools), "LC_ALL": "C"}
+        for layout in ("direct", "symlink", "copy"):
+            entry = checkout / "sh/alias"
+            if layout == "symlink":
+                links = self.home / "links"
+                links.mkdir()
+                (links / "aliases").symlink_to(os.path.relpath(entry, links))
+                entry = self.home / ".alias"
+                entry.symlink_to("links/aliases")
+            elif layout == "copy":
+                entry = self.home / ".alias"
+                entry.unlink()
+                shutil.copyfile(checkout / "sh/alias", entry)
+                (self.home / ".files").symlink_to(checkout)
+            for shell in ("bash", "zsh"):
+                flags = ["--noprofile", "--norc"] if shell == "bash" else ["-df"]
+                command = [shutil.which(shell), *flags,
+                           "-c", 'source "$1" || exit; source "$1" || exit; current_version', "test", str(entry)]
+                result = subprocess.run(command, cwd=project, env=environment, capture_output=True,
+                                        text=True, timeout=10)
+                self.assertEqual(result.returncode, 0, (layout, shell, result.stderr))
+                self.assertEqual(result.stdout, "2.0.0\n", (layout, shell))
+                self.assertEqual(result.stderr, "", (layout, shell))
+
     def test_repository_changes_keep_committed_and_uncommitted_separate(self):
         repo = self.repository('project')
         (repo / 'main.txt').write_text('first\nsecond\n')
