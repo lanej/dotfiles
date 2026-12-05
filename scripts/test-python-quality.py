@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
@@ -26,6 +27,14 @@ class TestSettings(TypedDict):
 
 
 SOURCE = Path(__file__).resolve().parents[1]
+PROFILE_ASSETS = Path("ai/skills/python/assets")
+PROFILE_COPIES = (
+    ("check-python.py", "scripts/check-python.py"),
+    ("pyproject.toml", ".python-quality/pyproject.toml"),
+    ("uv.lock", ".python-quality/uv.lock"),
+    ("ruff.toml", ".python-quality/ruff.toml"),
+    ("ty.toml", ".python-quality/ty.toml"),
+)
 
 
 def run(root: Path, command: Sequence[str], *, success: bool = True) -> subprocess.CompletedProcess[str]:
@@ -34,27 +43,76 @@ def run(root: Path, command: Sequence[str], *, success: bool = True) -> subproce
     return result
 
 
-def main() -> int:
-    for source, destination in (
-        ("check-python.py", "scripts/check-python.py"),
-        ("pyproject.toml", ".python-quality/pyproject.toml"),
-        ("uv.lock", ".python-quality/uv.lock"),
-        ("ruff.toml", ".python-quality/ruff.toml"),
-        ("ty.toml", ".python-quality/ty.toml"),
-    ):
-        assert (SOURCE / "ai/skills/python/assets" / source).read_bytes() == (SOURCE / destination).read_bytes(), (
-            destination
+def check_profile_copies() -> None:
+    for name, destination in PROFILE_COPIES:
+        canonical = PROFILE_ASSETS / name
+        command = ["diff", "-u", destination, str(canonical)]
+        result = subprocess.run(  # noqa: S603 -- fixed read-only comparison of repository files
+            command, cwd=SOURCE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
         )
+        if result.returncode:
+            lines = result.stdout.decode(errors="backslashreplace").replace("\r", r"\r").splitlines()
+            preview = lines[:16]
+            if len(lines) > len(preview):
+                preview.append("… full diff available with the command above")
+            raise SystemExit(
+                "Python profile copy check failed\n"
+                f"  observed (CI copy): {destination}\n"
+                f"  expected (canonical): {canonical}\n"
+                "  checker behavior was not exercised\n"
+                f"  inspect from the repository root: {' '.join(command)}\n" + "\n".join(preview)
+            )
+
+
+def test_copy_diagnostic(root: Path) -> None:
+    for name, destination in PROFILE_COPIES:
+        for path in (root / PROFILE_ASSETS / name, root / destination):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+    script = Path("scripts/test-python-quality.py")
+    shutil.copyfile(SOURCE / script, root / script)
+    command = [sys.executable, str(script), "--check-copies"]
+    canonical = PROFILE_ASSETS / "uv.lock"
+    destination = Path(".python-quality/uv.lock")
+    lock = '[[package]]\nname = "example"\nversion = "2.0"\nsdist = { hash = "sha256:abcd" }\n'
+    (root / canonical).write_text(lock)
+    (root / destination).write_text(lock)
+    run(root, command)
+    for expected, observed in (
+        ('version = "2.0"', 'version = "1.0"'),
+        ('sdist = { hash = "sha256:abcd" }', 'sdist = { hash = "sha256:dcba" }'),
+    ):
+        (root / destination).write_text(lock.replace(expected, observed))
+        report = run(root, command, success=False).stderr
+        lines = report.splitlines()
+        for facts in (
+            ("CI copy", str(destination)),
+            ("canonical", str(canonical)),
+            ("checker behavior", "not exercised"),
+            (f"diff -u {destination} {canonical}",),
+            ('name = "example"',),
+            (f"-{observed}",),
+            (f"+{expected}",),
+        ):
+            assert any(all(fact in line for fact in facts) for line in lines), (
+                f"Copy failure must report {facts!r} together. Received:\n{report}"
+            )
+    (root / destination).write_text(lock)
+    run(root, command)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check-copies", action="store_true", help="check only the repository's Python profile copies")
+    args = parser.parse_args()
+    check_profile_copies()
+    if args.check_copies:
+        return 0
     with tempfile.TemporaryDirectory(prefix="python-quality-acceptance-") as temporary:
         root = Path(temporary).resolve()
-        assets = SOURCE / "ai/skills/python/assets"
-        for source, destination in (
-            ("check-python.py", "scripts/check-python.py"),
-            ("pyproject.toml", ".python-quality/pyproject.toml"),
-            ("uv.lock", ".python-quality/uv.lock"),
-            ("ty.toml", ".python-quality/ty.toml"),
-            ("ruff.toml", ".python-quality/ruff.toml"),
-        ):
+        test_copy_diagnostic(root / "copy-diagnostic")
+        assets = SOURCE / PROFILE_ASSETS
+        for source, destination in PROFILE_COPIES:
             target = root / destination
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(assets / source, target)

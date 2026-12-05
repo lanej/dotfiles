@@ -4,18 +4,19 @@ Apply the project lifecycle policy and the task’s acceptance contract; these i
 
 ### A lockfile failure that printed only a path
 
-A dependency PR updated the Python profile's canonical lockfile. CI installed its tools from a separate repository copy, then ran a script directly with Python. Its assertion printed `AssertionError: .python-quality/uv.lock`. The path gave the maintainer no way to tell if the lock was missing, invalid, or stale. An actionable diagnostic for that run would read as follows. [Dependency change](https://github.com/lanej/dotfiles/pull/518/files) · [Failed step](https://github.com/lanej/dotfiles/actions/runs/47453425414/job/145460741403#step:6:1)
+A dependency PR updated the Python profile's canonical lockfile. CI installed its tools from a separate repository copy, then ran a script directly with Python. Its assertion printed `AssertionError: .python-quality/uv.lock`. Replaying that failure detected drift but left the package and both versions unknown to a reader of the report. The revised check identified the roles of the two inputs and showed the relevant difference. Excerpts from the replay follow. [Dependency change](https://github.com/lanej/dotfiles/pull/518/files) · [Failed step](https://github.com/lanej/dotfiles/actions/runs/47453425414/job/145460741403#step:6:1)
 
 ```text
-Python profile lockfiles differ for filelock
-  source       ai/skills/python/assets/uv.lock   4.3.0
-  used by CI   .python-quality/uv.lock           4.2.10
-  compatibility with 4.3.0 was not exercised
-  inspect from the repository root
-    diff -u .python-quality/uv.lock ai/skills/python/assets/uv.lock
+  observed (CI copy): .python-quality/uv.lock
+  expected (canonical): ai/skills/python/assets/uv.lock
+  inspect from the repository root: diff -u .python-quality/uv.lock ai/skills/python/assets/uv.lock
+
+ name = "filelock"
+-version = "4.2.10"
++version = "4.3.0"
 ```
 
-If the repository promises to ship an exact copy, compare the installed file with its source and report drift there. To check compatibility, install the proposed profile in a temporary consumer project and run its checker against a program with a known outcome. Two matching locks can contain the same broken version. Two different locks can both yield a working checker. Where the repository controls both copies, first consider consuming one authoritative lock so ordinary upgrades exercise the candidate automatically.
+Apply the same diagnostic criterion to the original and revised reports. A criterion that accepts the original filename alone cannot detect this regression. A second fault can test the comparison itself: leave the version fixed and change only an artifact hash. The copy check must still fail because it promises exact bytes. Restore matching files and the same focused command must pass. Dependency compatibility needs its own consumer operation with the candidate installed.
 
 ### Closing a verification gap without touching a port you don't own
 When mandatory browser/e2e verification is blocked because the project's fixed dev ports are legitimately held by another live worktree/session, don't kill it and don't skip the verification — confirm ownership (`lsof -p <pid> -a -d cwd`), then stand up your own instance on alternate ports (adjusting a dev-proxy target if needed to reach the alternate port), run the verification against it, and revert any temporary config edit before finishing (confirm `git status`/`git diff` clean). This resolves the tension between "never touch a process you didn't spawn" and "a plan's verification step isn't optional" without weakening either. (detail: memory "project_alternate_port_verification_instance")

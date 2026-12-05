@@ -4,7 +4,7 @@
 
 Failures must explain what went wrong in the output a maintainer actually receives. When designing a check, write the failure line you would want to read in CI. Name the operation, the expectation, and what was observed. If two inputs differ, identify their roles and show the smallest difference that explains the failure. Include a safe inspection or reproduction command when the next step would otherwise require reading the test. Give a repair command when the cause and remedy are known.
 
-When choosing or changing a runner, assertion library, or reporter, trigger one representative failure through the same command CI uses. Read its output without opening the test source. Can a maintainer locate the discrepancy and decide what to inspect or fix? Use native comparison diagnostics when they answer that question. Add domain context to the assertion when the framework cannot infer it, and preserve the underlying error through wrappers.
+Use native comparison diagnostics when they explain the discrepancy. Add domain context to the assertion when the framework cannot infer it, and preserve the underlying error through wrappers.
 
 Optimize the full iteration cycle: implementation, test execution, failure diagnosis, review, maintenance, and rework. Choose the smallest set of checks that provides useful confidence in the current change. Each test should earn its reading and maintenance cost; neither test count nor coverage percentage determines adequacy. Preserve repository requirements and retained behavior.
 
@@ -18,6 +18,19 @@ Protect observable outcomes through the real entrypoint where practical. Prefer 
 
 Before adding a drift check, ask whether the consumer can use the authoritative source directly. When a separate copy serves a purpose, show which source governs it and how to inspect or refresh the copy.
 
+## Try to disprove the check
+
+When introducing a detector or changing its runner or reporting, choose one representative case. Before running it, state which valid input should pass, which single fault in the candidate should fail, and which facts a maintainer should be able to recover from the failure output.
+
+| Claim | Observation that disproves it |
+| --- | --- |
+| The check detects the intended defect in the candidate. | The candidate changes while a stale copy stays valid and the check stays green, or an unrelated setup error accounts for the red result. |
+| The assertion matches the contract. | An allowed variation fails, or a value the caller depends on changes and the check still passes. Choose the variation according to the contract. A whitespace edit is significant when exact bytes are promised. |
+| The failure explains what happened. | A reader given only the normal CI failure cannot identify the operation, the expected and observed facts in their correct roles, or a reasonable next step. A filename, byte offset, or echoed test source can leave those questions unanswered. |
+| The case can be reproduced and isolated. | The reported test selector or focused command cannot reproduce the same failure on the same inputs, or the case stays red after the fault is removed. A prerequisite failure leaves dependent behavior unverified. |
+
+Check detection and explanation separately. For a diagnostic regression, try the known inadequate report with the same failing exit status. If it satisfies the acceptance criterion too, tighten the criterion. Where automation earns its cost, compare the facts in the emitted error and their roles across controlled inputs. Allow wording and formatting to vary. A passing trial supplies evidence for that case; an unexercised claim remains unverified.
+
 ## Run the checks
 
 Run the affected checks after relevant changes. Broaden verification when a changed boundary, failure, or unresolved interaction justifies it. Do not repeat passing checks without a reason, mirror production logic in the oracle, or test private structure when an outcome suffices. Meaningful defects and independent expectations should drive assertions. Preserve useful counterexamples in the existing detector.
@@ -30,4 +43,4 @@ Required current-stage profiles still apply at delivery; targeted local passes d
 
 Keep unavailable checks, mocked boundaries, local results, hosted CI, and real external observations distinct. A failed required check remains a failure or explicit limitation. Obtain independent review for complex interactions, concurrency, migrations, security-sensitive logic, or material uncertainty; simple mechanically verifiable edits need no separate dispatch. Reviewers do not recurse. Reassess material fixes and changed evidence.
 
-Establish a new detector's sensitivity once with a task-owned input and restore only that mutation. Do not reset someone else's changes, use a shared stash, or mutate unrelated source. Read [verification lessons](verification-lessons.md) when designing sensitivity checks, accepting delegated evidence, or verifying integrations. Avoid redundant tests and speculative infrastructure that slow future changes without adding useful confidence.
+Use task-owned inputs for sensitivity checks and restore only the change made for the trial. Read [verification lessons](verification-lessons.md) when designing sensitivity checks, accepting delegated evidence, or verifying integrations. Reuse the evidence until a change affects the claim or how its result is reported.
