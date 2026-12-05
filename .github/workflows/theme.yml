@@ -73,7 +73,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: lanej/studio
-          ref: caf0b51abc4cb7ad5a20f54901f7d082ce79b47c
+          ref: c093e42d9a70e279392bdef2d26d9a044c095c3a
           path: .theme-syntax-tools/studio
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
@@ -86,7 +86,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: lanej/charmed
-          ref: d75e88f77a6d9d9bca90236dd2ebdbac11d9c13f
+          ref: 416b86ecf9a6f4f90bf5acd2a03e504f48ac57d9
           path: .theme-syntax-tools/charmed
           persist-credentials: false
       - uses: actions/setup-go@v6
@@ -143,7 +143,7 @@ jobs:
         run: |
           export PATH="$RUNNER_TEMP/theme-tools/bin:$PATH"
           export LUMIS_DATA_DIR="$RUNNER_TEMP/lumis"
-          if ! lumis languages download json toml yaml python typescript; then
+          if ! lumis languages download json toml yaml python typescript bash zsh; then
             echo "::warning::Some syntax parsers are unavailable; required native evidence will fail the audit gate"
           fi
           review="$RUNNER_TEMP/theme-syntax-review"

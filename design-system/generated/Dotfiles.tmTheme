@@ -161,7 +161,7 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>variable.function.go, variable.function.lua, variable.function.python</string>
+        <string>variable.function.go, variable.function.lua, variable.function.python, variable.function.shell</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
@@ -386,11 +386,56 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>punctuation.definition.variable.shell</string>
+        <string>punctuation.definition.variable.shell, punctuation.section.expansion.parameter.begin.shell, punctuation.section.expansion.parameter.end.shell</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
           <string>#8FB9A8</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>meta.group.expansion.command.parens.shell punctuation.section.parens, meta.group.expansion.command.parens.shell punctuation.definition.variable.shell</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#E8C88B</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>meta.group.expansion.parameter.shell punctuation.definition.variable.shell, meta.group.expansion.command.parens.shell meta.group.expansion.parameter.shell punctuation.definition.variable.shell</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#8FB9A8</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>meta.group.expansion.parameter.shell meta.group.expansion.command.parens.shell punctuation.definition.variable.shell</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#E8C88B</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>meta.group.expansion.command.parens.shell meta.function-call.arguments.shell punctuation.section.parens, meta.group.parens.shell punctuation.section.parens, meta.group.expansion.arithmetic.shell punctuation.section.parens, meta.group.expansion.arithmetic.shell punctuation.definition.variable.shell</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#D7DFD9</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>meta.group.expansion.command.parens.shell meta.group.expansion.command.parens.shell punctuation.section.parens</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#E8C88B</string>
         </dict>
       </dict>
       <dict>

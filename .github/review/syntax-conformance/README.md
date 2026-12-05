@@ -9,3 +9,7 @@ Run the [shared native audit](../../../docs/design-system/syntax-conformance.md)
 ## TypeScript review examples
 
 `syntax-review-fixes.png` shows array-contained object keys, private identifiers, and quoted Unicode escapes through native Codex, Charmed source, and Charmed code-block captures. Its companion JSON includes the source text and unmodified native payloads. The Charmed panels use [revision d75e88f](https://github.com/lanej/charmed/commit/d75e88f77a6d9d9bca90236dd2ebdbac11d9c13f); Codex uses the pinned production component and generated Sage theme. Each panel preserves its renderer's observed styles, including the code-block background.
+
+## Shell review examples
+
+[Shell highlighting before and after](shell-syntax-fixes.png) compares the same source excerpts in five native captures. Each side uses the observed terminal cells from that run. The syntax audit artifacts include the complete ANSI output and cell grids for every renderer and both shells.

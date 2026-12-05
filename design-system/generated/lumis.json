@@ -71,6 +71,9 @@
     "keyword.return.bash": {
       "fg": "#DDA783"
     },
+    "keyword.return.zsh": {
+      "fg": "#DDA783"
+    },
     "keyword.return.c": {
       "fg": "#DDA783"
     },
@@ -125,6 +128,9 @@
     "variable.member": {
       "fg": "#8FB9A8"
     },
+    "variable.member.zsh": {
+      "fg": "#8FB9A8"
+    },
     "property": {
       "fg": "#8FB9A8"
     },
@@ -169,6 +175,9 @@
       "fg": "#E8C88B"
     },
     "punctuation.special.bash": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.zsh": {
       "fg": "#E8C88B"
     },
     "markup.heading": {

@@ -765,6 +765,18 @@ link = "Type"
 ["@variable.bash"]
 fg = "@syntax.variable.reference"
 
+[DotfilesShellReference]
+fg = "@syntax.variable.reference"
+
+[zshFunction]
+link = "Function"
+
+[zshKSHFunction]
+link = "Function"
+
+[shTestOpr]
+link = "Operator"
+
 [shDerefSimple]
 fg = "@syntax.variable.reference"
 
@@ -879,6 +891,9 @@ link = "Special"
 
 ["@punctuation.interpolation"]
 link = "DotfilesSyntaxInterpolation"
+
+["@variable.reference"]
+fg = "@syntax.variable.reference"
 
 ["@punctuation.reference"]
 fg = "@syntax.variable.reference"

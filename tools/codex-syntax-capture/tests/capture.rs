@@ -62,6 +62,48 @@ fn native_language_alias_and_plain_text_fallback_remain_observable() {
 }
 
 #[test]
+fn shell_substitutions_and_parameters_keep_their_roles_when_nested() {
+    let theme = include_str!("../../../design-system/generated/sage-midnight.tmTheme");
+    let source = concat!(
+        "result=$(lookup \"${name}\")\n",
+        "printf '%s' \"${name:-$(lookup)}\"\n",
+        "printf '%s' '$(lookup)'\n",
+        "result=$(outer \"${item:-$(fallback)}\" <(reader) \"$((3+1))\")\n",
+    );
+    let output = run(theme, source, "bash", 80);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let payload: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let rows = payload["ansi_rows"].as_array().unwrap();
+    let amber = "\x1b[0;38;2;232;200;139m";
+    let teal = "\x1b[0;38;2;143;185;168m";
+    let cyan = "\x1b[0;38;2;140;197;204m";
+    let neutral = "\x1b[0;38;2;215;223;217m";
+    for row in &rows[..2] {
+        let row = row.as_str().unwrap();
+        // Adjacent native spans can have the same color. Assert the dollars in
+        // context so swapping the two sigils' colors cannot satisfy the test.
+        for expected in [
+            format!("{amber}${amber}({cyan}lookup"),
+            format!("{amber})"),
+            format!("{teal}${teal}{{{teal}name"),
+            format!("{teal}}}"),
+        ] {
+            assert!(row.contains(&expected), "{expected:?}: {row:?}");
+        }
+    }
+    let literal = rows[2].as_str().unwrap();
+    assert!(literal.contains("\x1b[0;38;2;183;203;145m$(lookup)"), "{literal:?}");
+    let nested = rows[3].as_str().unwrap();
+    for expected in [
+        format!("{amber}${amber}({cyan}fallback"),
+        format!("{neutral}({cyan}reader{neutral})"),
+        format!("{neutral}${neutral}(("),
+    ] {
+        assert!(nested.contains(&expected), "{expected:?}: {nested:?}");
+    }
+}
+
+#[test]
 fn invalid_theme_and_insufficient_width_do_not_emit_capture_evidence() {
     for output in [
         run("invalid theme", "true\n", "json", 40),

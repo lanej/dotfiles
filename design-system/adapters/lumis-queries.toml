@@ -1,7 +1,7 @@
 # Lumis 0.8 exposes packaged queries through its native language store, but has
 # no CLI query-directory option. Setup applies these small native refinements.
 # C++/TSX are refined when cached; do not make optional grammars install gates.
-download = ["bash", "c", "go", "javascript", "json", "lua", "markdown", "markdown_inline", "python", "ruby", "rust", "toml", "typescript", "yaml"]
+download = ["bash", "c", "go", "javascript", "json", "lua", "markdown", "markdown_inline", "python", "ruby", "rust", "toml", "typescript", "yaml", "zsh"]
 
 [queries]
 bash = '''
@@ -9,7 +9,9 @@ bash = '''
   (#eq? @keyword.return "return"))
 ((command_name (word) @keyword.repeat)
   (#any-of? @keyword.repeat "break" "continue"))
-(simple_expansion "$" @variable.builtin)
+(simple_expansion ["$" (variable_name)] @variable.builtin)
+(expansion (variable_name) @variable.builtin)
+(expansion (subscript name: (variable_name) @variable.builtin))
 (expansion ["${" "}"] @variable.builtin)
 (expansion operator: _ @operator)
 (process_substitution ["<(" ">(" ")"] @operator)
@@ -95,4 +97,19 @@ yaml = '''
   (#any-of? @boolean.true "true" "True" "TRUE"))
 ((boolean_scalar) @boolean.false
   (#any-of? @boolean.false "false" "False" "FALSE"))
+'''
+zsh = '''
+((command_name (word) @keyword.return)
+  (#eq? @keyword.return "return"))
+((command_name (word) @keyword.repeat)
+  (#any-of? @keyword.repeat "break" "continue"))
+; The engine has a fixed capture registry. Only named-reference parts use
+; variable.member in this grammar; native builtin variable names stay separate.
+(variable_ref ["$" (simple_variable_name)] @variable.member)
+(expansion ["${" "}"] @variable.member)
+(_ name: (simple_variable_name) @variable.member)
+; Reserve punctuation.special for command substitution, as in Bash.
+(process_substitution ["<(" ">(" ")"] @operator)
+(arithmetic_expansion ["$((" "((" "))"] @operator)
+"``" @operator
 '''

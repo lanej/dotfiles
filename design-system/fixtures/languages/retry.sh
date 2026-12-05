@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Inspect the retry budget before dispatch.
-attempt="${1:-0}"
-delays=(100 200 400)
+# Print the delay or return when the retry budget is exhausted.
+retry_delay() {
+  local attempt="${1:-0}"
+  local -a delays
+  delays=(100 200 400)
 
-if (( attempt < ${#delays[@]} )); then
-  delay="${delays[attempt]}"
-  printf 'retry in %s ms\n' "$delay" | tee /dev/stderr
-else
-  printf '%s\n' 'budget exhausted'
-fi
+  if (( attempt >= 0 && attempt < ${#delays[@]} )); then
+    local delay="${delays[attempt]}"
+    printf 'retry in %s ms\n' "$delay" | tee /dev/stderr
+  else
+    local label
+    label=$(basename -- "${BASH_SOURCE[0]}")
+    printf '%s: budget exhausted; return later\n' "${label}"
+    return 1
+  fi
+}
+
+retry_delay "$@"

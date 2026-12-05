@@ -192,8 +192,8 @@ def syntax_cases():
             [("then return 0", {"return": "syntax.exit", "then": "syntax.keyword"}),
              ("break; continue", {"break": "syntax.keyword", "continue": "syntax.keyword"}),
              ('"return throw raise"', {"return throw raise": "syntax.string"}),
-             ("$name", {"$": "syntax.variable.reference"}),
-             ("${name}", {"${": "syntax.variable.reference", "}": "syntax.variable.reference"}),
+             ("$name", {"$name": "syntax.variable.reference"}),
+             ("${name}", {"${name}": "syntax.variable.reference"}),
              ("$(echo ok)", {"$(": "syntax.interpolation", ")": "syntax.interpolation"}),
              ("$((1 + 2))", {"$((": "syntax.operator", "))": "syntax.operator"}),
              ("<(echo ok)", {"<(": "syntax.operator", ")": "syntax.operator"}),
@@ -219,6 +219,13 @@ def syntax_cases():
              ("return 0", {"return": "syntax.exit"}),
              ("if (value)", {"if": "syntax.keyword"})]),
     }
+    source, expectations = cases["bash"]
+    cases["zsh"] = (
+        source + "quoted=${(q)value}\nliteral='${(q)raw}'\n",
+        [*expectations,
+         ("${(q)value}", {"value": "syntax.variable.reference"}),
+         ("'${(q)raw}'", {"${(q)raw}": "syntax.string"})],
+    )
     # Share valid ECMAScript cases; native builtin type scopes are TS-only.
     cases["javascript"] = cases["typescript"]
     source, expectations = cases["typescript"]
