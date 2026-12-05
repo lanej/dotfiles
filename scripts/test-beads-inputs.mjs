@@ -53,7 +53,7 @@ function selected(path, event, source = workflows) {
     return true;
   }).map(([name]) => name).sort();
 }
-const consumers = ["beads-service.yml", "neovim-beads.yml", "paseo-tasks.yml",
+const consumers = ["beads-service.yml", "neovim-beads.yml",
   "pi-resources.yml", "project-updates.yml", "setup.yml", "worktree-manager.yml", "beads-inputs.yml"];
 const unrelated = ["git-worktree-hooks.yml",
   "worktree-policy.yml", "agent-treehouse.yml", "directory-picker.yml"];

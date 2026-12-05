@@ -52,6 +52,8 @@ def load_projects(config):
             raise ValueError(f"{name}: pull_sources must be a boolean")
         if not isinstance(project.get("hydrate_checkout", True), bool):
             raise ValueError(f"{name}: hydrate_checkout must be a boolean")
+        if not isinstance(project.get("machine_opt_in", False), bool):
+            raise ValueError(f"{name}: machine_opt_in must be a boolean")
         repository = project.get("repository")
         if repository is not None and (not isinstance(repository, str) or not repository.strip()
                                        or repository.startswith("-")):
@@ -76,6 +78,23 @@ def load_projects(config):
         project["command"] = [x.replace("{dotfiles}", str(ROOT)).replace("{python}", sys.executable) for x in command]
         if "remote" in project and (not isinstance(project["remote"], str) or not project["remote"] or project["remote"].startswith("-")):
             raise ValueError(f"{name}: invalid remote name")
+    return projects
+
+
+def selectable_projects(projects, requested):
+    gated = {name for name, project in projects.items() if project.get("machine_opt_in")}
+    settings = {}
+    if gated:
+        settings = json.loads(run(
+            [sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--format", "json"],
+            Path.cwd(), capture=True))["settings"]
+    for name in gated:
+        key = f"project_updates.{name}"
+        if settings.get(key) is True:
+            continue
+        if name in requested:
+            raise ValueError(f"{name} is disabled; set {key} = true in the machine configuration")
+        del projects[name]
     return projects
 
 
@@ -428,7 +447,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=ACTIONS)
     parser.add_argument("projects", nargs="*")
-    parser.add_argument("--all", action="store_true", help="select every registered project")
+    parser.add_argument("--all", action="store_true", help="select every enabled project")
     parser.add_argument("--config", type=Path, help="replace the bundled project registry")
     parser.add_argument("--fetch", action="store_true", help="refresh upstream while inspecting status")
     parser.add_argument("--dry-run", action="store_true", help="print the actions without running them")
@@ -454,7 +473,10 @@ def main():
     if args.restart_zellij and args.action not in ("update", "restart"):
         parser.error("--restart-zellij applies only to update or restart")
     try:
-        projects = load_projects(args.config or ROOT / "config/project-updates.toml")
+        projects = selectable_projects(
+            load_projects(args.config or ROOT / "config/project-updates.toml"), args.projects)
+    except subprocess.CalledProcessError as error:
+        parser.error(error.stderr.strip())
     except (OSError, ValueError, tomllib.TOMLDecodeError) as error:
         parser.error(str(error))
     names = list(projects) if args.all else list(dict.fromkeys(args.projects))

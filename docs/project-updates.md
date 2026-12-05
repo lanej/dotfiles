@@ -1,6 +1,6 @@
 # Update projects through verified activation
 
-[`project-update update --all`](../bin/project-update) activates supported projects through verified native controls. Zellij builds and session replacement are deferred by default; its result explicitly reports `activation: "deferred"` and `activation_verified: false`. Services and live consumers verify readiness and restoration. Stateless entries verify the installed artifact. Legacy processes without a trustworthy native checkpoint stay intact and return incomplete activation.
+[`project-update update --all`](../bin/project-update) activates enabled projects through verified native controls. Zellij builds and session replacement are deferred by default; its result explicitly reports `activation: "deferred"` and `activation_verified: false`. Services and live consumers verify readiness and restoration. Stateless entries verify the installed artifact. Legacy processes without a trustworthy native checkpoint stay intact and return incomplete activation.
 
 Use `make project-updates` (also `make update-projects`) for routine updates, or `make update-zellij` to update the Zellij installation for future sessions while preserving running sessions. Make fails on incomplete activation and reports recipe error 3; use the CLI directly when distinguishing exit codes. uv, Python 3.11+, and Git are required. Invoke `./bin/project-update` directly, or run `make shell` to link it after applying the change to the normal dotfiles source.
 
@@ -41,6 +41,7 @@ The command prints the run UUID and `project-update wait RUN_ID` recovery comman
 | `keylease` | `~/src/1password-agent`; native immutable releases and process-bound broker controls. Supported replacement ends the old credential owner and requires fresh approval. Active conversations lacking authoritative admission, input, or checkpoint metadata remain intact. Signing keys and credential values are never written to update records. |
 | `studio` | `~/src/studio`; environment-provided Bun satisfies the project's minimum and builds a versioned extension bundle with its selected Pi host. Native checkpoint metadata captures the transcript/session/branch and recoverable draft. Unowned children, queued input, unsafe active tools, admitted asynchronous commands, or background runtime authority lacking native checkpoints refuse cancellation; managed relaunch verifies the loaded host bytes and bundle. |
 | `copydesk` | `~/src/copydesk` tracks Copydesk’s own `main` branch. Project Update pulls that checkout and installs the fetched commit through Lazy for new Neovim processes. Initial dotfiles installation still uses the bootstrap pin in `nvim/lazy-lock.json`. Machines with Neovim disabled skip plugin installation. An enabled profile requires Neovim and lazy.nvim. |
+| `paseo` | Opt-in [Paseo Tasks](paseo-tasks.md) checkout at `~/src/paseo-tasks`. Builds install the compatible CLI and stage the selected plugin revision with its pinned Pi runtime. Activation of the staged plugin on a running host is an explicit host operation. |
 | `zellij` | Dotfiles' curated runtime and compatible plugins. Routine updates defer builds and session replacement while reporting the current session inventory. Explicit installation updates prepare future sessions. Native automatic restoration remains disabled; running sessions stay intact. See [the activation contract](../zellij/ACTIVATION.md). |
 | `worktree-manager` | Dotfiles plus the existing latest-stable Git selection and pinned manager. Both installed binaries must be selected by PATH on subsequent invocation and match the selected artifacts. There is no persistent service to stop. |
 
@@ -70,6 +71,8 @@ depends_on = ["intent"]
 ```
 
 Adapters implement `build`, `status`, `inventory`, `checkpoint`, `restart`, `restore`, and `verify`. Native activation actions emit the versioned target contract validated by `scripts/project_update_activation.py`, including explicit checkpoint confirmation and restoration dispositions. Establish the owner's authoritative lifecycle contract before adding its adapter. A successful launch request is insufficient evidence of activation. An optional `clean` removes only project-owned build artifacts and never runs automatically; bundled adapters preserve releases, sessions, dependencies, and state.
+
+For a project with `machine_opt_in = true`, declare a machine-only `project_updates.<name>` boolean in the dotfiles resolver. Project Update includes that project when the machine setting is true. Named commands report a disabled project and `--all` skips it.
 
 Terminal projects can set `automatic_restart = false` in the registry. Deferred terminals are inventoried without checkpoint, restart, or restoration requests. The bundled Zellij entry uses this policy; explicit opt-in still requires a supported native restoration contract.
 

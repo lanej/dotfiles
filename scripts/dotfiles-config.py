@@ -20,6 +20,12 @@ except ImportError:
 ROOT = Path(__file__).resolve().parents[1]
 # One field definition drives runtime validation, exports, and the editor schema.
 SETTINGS = {
+    "project_updates.paseo": {
+        "type": bool,
+        "default": False,
+        "machine_only": True,
+        "description": "Include Paseo in project updates. Set this on the machine, independently of sets.",
+    },
     "features.nvim_ghlite": {
         "type": bool,
         "description": "Use ghlite for inline Neovim PR reviews instead of the default Octo review UI.",
@@ -198,12 +204,13 @@ def read(path):
         return tomllib.load(stream)
 
 
-def validate(document, path):
+def validate(document, path, *, machine=False):
     selected = document.get("sets", [])
     if not isinstance(selected, list) or any(
             not isinstance(name, str) or not SET_NAME.fullmatch(name) for name in selected):
         raise ValueError(f"{path}: sets must be an array of simple lowercase set names")
     values = {}
+    legacy_paseo = None
     for section, fields in document.items():
         if section == "sets":
             continue
@@ -213,13 +220,22 @@ def validate(document, path):
             raise ValueError(f"{path}: unknown section {section}")
         for name, value in fields.items():
             key = f"{section}.{name}"
+            if machine and key == "tools.paseo":
+                if type(value) is not bool:
+                    raise ValueError(f"{path}: {key} must be true or false")
+                legacy_paseo = value
+                continue
             if key not in SETTINGS:
                 raise ValueError(f"{path}: unknown setting {key}")
+            if SETTINGS[key].get("machine_only") and not machine:
+                raise ValueError(f"{path}: {key} belongs in the machine configuration, outside sets")
             expected, choices = SETTINGS[key]["type"], SETTINGS[key].get("enum")
             if type(value) is not expected or (choices and value not in choices):
                 allowed = ", ".join(choices) if choices else "true or false"
                 raise ValueError(f"{path}: {key} must be {allowed}")
             values[key] = value
+    if legacy_paseo is not None:
+        values.setdefault("project_updates.paseo", legacy_paseo)
     return selected, values
 
 
@@ -229,6 +245,10 @@ def resolve(path, environment, explicit=False, host="linux"):
             raise ValueError(f"{legacy} is retired; select sets or settings in {path}")
     values = {f"tools.{name}": False for name in TOOLS}
     origins = {key: "not selected" for key in values}
+    for key, definition in SETTINGS.items():
+        if "default" in definition:
+            values[key] = definition["default"]
+            origins[key] = "default"
     applied, visiting, specified = [], [], set()
     repository_sets = ROOT / "config/sets"
     local_sets = path.parent / "sets" if path is not None else None
@@ -271,7 +291,7 @@ def resolve(path, environment, explicit=False, host="linux"):
     document = {}
     if path is not None and (path.exists() or explicit or "DOTFILES_CONFIG" in environment):
         document = read(path)
-    selected, overrides = validate(document, path)
+    selected, overrides = validate(document, path, machine=True)
     for name in selected:
         apply(name)
     merge(overrides, path)
@@ -329,7 +349,7 @@ def editor_schema():
             "description": definition["description"],
         }
         if not key.startswith("tools."):
-            field["default"] = defaults[key]
+            field["default"] = definition["default"] if "default" in definition else defaults[key]
         if "enum" in definition:
             field["enum"] = list(definition["enum"])
         group["properties"][name] = field

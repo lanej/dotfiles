@@ -94,6 +94,28 @@ def main():
         schema = json.loads(run(*command, "--format", "schema").stdout)
         assert json.loads((ROOT / "config/schema.json").read_text()) == schema, "Regenerate config/schema.json from the runtime definitions."
         assert (ROOT / "config/targets.mk").read_text() == run(*command, "--format", "make-targets").stdout, "Regenerate config/targets.mk from the native sets and tool catalog."
+        assert baseline["settings"]["project_updates.paseo"] is False
+        paseo = home / "paseo.toml"
+        paseo.write_text('sets = ["firstmate-mobile"]\n[project_updates]\npaseo = true\n')
+        selected = json.loads(run(*command, "--config", str(paseo), "--format", "json").stdout)
+        assert selected["settings"]["project_updates.paseo"] is True
+        assert "paseo" not in {tool["name"] for tool in selected["tools"]}, selected["tools"]
+        paseo.write_text("[tools]\npaseo = true\n")
+        legacy = json.loads(run(*command, "--config", str(paseo), "--format", "json").stdout)
+        assert legacy["settings"]["project_updates.paseo"] is True
+        with paseo.open("a") as config:
+            config.write("[project_updates]\npaseo = false\n")
+        disabled = json.loads(run(*command, "--config", str(paseo), "--format", "json").stdout)
+        assert disabled["settings"]["project_updates.paseo"] is False
+        sets = home / "sets"
+        sets.mkdir(exist_ok=True)
+        private = sets / "paseo-opt-in.toml"
+        private.write_text("[project_updates]\npaseo = true\n")
+        paseo.write_text('sets = ["paseo-opt-in"]\n')
+        rejected = run(*command, "--config", str(paseo), check=False)
+        assert rejected.returncode != 0 and "outside sets" in rejected.stderr, rejected.stderr
+        private.unlink()
+        paseo.unlink()
         # The editor and installer see the same capability-local recipe.
         recipe = tomllib.loads((ROOT / "tools/beads/tool.toml").read_text())["tools"]["beads"]
         assert "beads" not in tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())["tools"]

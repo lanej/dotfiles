@@ -11,7 +11,7 @@ The optional live Paseo integration check uses a separately built router and its
 ```sh
 PASEO_TASK_ROUTER_BIN="$HOME/src/bedrock-router/bedrock-router" \
 PASEO_TASK_ROUTER_CONFIG="$HOME/src/bedrock-router/config.json" \
-node scripts/test-paseo-task-router.mjs
+npm --prefix "$HOME/src/paseo-tasks" run test:router
 ```
 
 This check starts a temporary instance with isolated session state and requires working Bedrock credentials and Pi. It does not change the installed service.

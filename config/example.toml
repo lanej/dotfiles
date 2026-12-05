@@ -11,3 +11,7 @@ mermaid = true
 
 [zellij]
 source = "patched"
+
+# Opt into the standalone Paseo Tasks project on this machine.
+[project_updates]
+paseo = false

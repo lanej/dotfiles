@@ -61,3 +61,12 @@ verify_remote = true
 hydrate_checkout = false
 command = ["{python}", "{dotfiles}/scripts/project_update_copydesk.py"]
 lifecycle = "stateless"
+
+[projects.paseo]
+repository = "https://github.com/lanej/paseo-tasks.git"
+path = "~/src/paseo-tasks"
+remote = "origin"
+verify_remote = true
+command = ["{python}", "scripts/project-update.py"]
+lifecycle = "stateless"
+machine_opt_in = true

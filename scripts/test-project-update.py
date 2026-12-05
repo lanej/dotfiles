@@ -1122,6 +1122,52 @@ chmod +x "$HOME/.local/bin/worktree"
         self.assertEqual(terminal["activation"], "deferred")
         self.assertEqual(terminal["steps"], ["pull", "inventory"])
 
+    def test_paseo_opt_in_controls_project_selection(self):
+        machine = self.base / "machine.toml"
+        env = {**self.env, "DOTFILES_CONFIG": str(machine)}
+        machine.write_text('sets = ["workstation", "firstmate-mobile"]\n')
+
+        def invoke(*args):
+            return subprocess.run([sys.executable, str(COMMAND), *args], env=env,
+                                  text=True, capture_output=True)
+
+        blocked = invoke("build", "paseo")
+        self.assertEqual(blocked.returncode, 2, blocked.stderr)
+        self.assertIn("project_updates.paseo = true", blocked.stderr)
+        plan = invoke("update", "--all", "--dry-run")
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertNotIn("paseo", {row["project"] for row in json.loads(plan.stdout)})
+
+        with machine.open("a") as config:
+            config.write("\n[project_updates]\npaseo = true\n")
+        plan = invoke("update", "--all", "--dry-run")
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertIn("paseo", {row["project"] for row in json.loads(plan.stdout)})
+
+    def test_paseo_opt_in_allows_cloning_and_building_an_external_project(self):
+        machine = self.base / "machine.toml"
+        machine.write_text("[project_updates]\npaseo = true\n")
+        self.env["DOTFILES_CONFIG"] = str(machine)
+        checkout = self.base / "paseo projects/paseo-tasks"
+        (self.source / "adapter.py").write_text(
+            "import pathlib, sys\n"
+            "assert sys.argv[1] == 'build'\n"
+            "pathlib.Path('built').write_text('standalone project')\n"
+        )
+        self.git(self.source, "add", "adapter.py")
+        self.git(self.source, "commit", "-m", "Project-owned adapter")
+        self.git(self.source, "push")
+        self.config.write_text(
+            f'[projects.paseo]\npath = {json.dumps(str(checkout))}\n'
+            f'repository = {json.dumps(str(self.origin))}\n'
+            'remote = "origin"\nverify_remote = true\nhydrate_checkout = false\n'
+            'command = ["{python}", "adapter.py"]\nlifecycle = "stateless"\n'
+            'machine_opt_in = true\n'
+        )
+        self.invoke("pull", "paseo")
+        self.invoke("build", "paseo")
+        self.assertEqual((checkout / "built").read_text(), "standalone project")
+
     def test_copydesk_skips_a_machine_with_neovim_disabled(self):
         machine = self.base / "machine.toml"
         machine.write_text("[tools]\nneovim = false\n")

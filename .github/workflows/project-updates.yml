@@ -24,6 +24,7 @@ on:
       - 'bootstrap/tools.toml'
       - 'tools/beads/tool.toml'
       - 'config/project-updates.toml'
+      - 'config/sets/firstmate-mobile.toml'
       - '.github/workflows/project-updates.yml'
   push:
     branches:

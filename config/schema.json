@@ -37,6 +37,17 @@
         ]
       }
     },
+    "project_updates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paseo": {
+          "type": "boolean",
+          "description": "Include Paseo in project updates. Set this on the machine, independently of sets.",
+          "default": false
+        }
+      }
+    },
     "features": {
       "type": "object",
       "additionalProperties": false,
@@ -359,10 +370,6 @@
         "pi": {
           "type": "boolean",
           "description": "Enable the pi bootstrap recipe."
-        },
-        "paseo": {
-          "type": "boolean",
-          "description": "Enable the paseo bootstrap recipe."
         },
         "firstmate-mobile": {
           "type": "boolean",

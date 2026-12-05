@@ -21,11 +21,6 @@ await edit(join(home, '.pi/agent/settings.json'), value => {
   if (next.length === value.extensions.length) return false;
   value.extensions = next; return true;
 });
-await edit(join(process.env.PASEO_HOME ?? join(home, '.paseo'), 'config.json'), value => {
-  const provider = value.agents?.providers?.firstmate;
-  if (!Array.isArray(provider?.command) || provider.command[0] !== join(root, 'bin/firstmate')) return false;
-  delete value.agents.providers.firstmate; return true;
-});
 const launcher = join(home, '.local/bin/firstmate');
 try {
   if ((await lstat(launcher)).isSymbolicLink() && await readlink(launcher) === join(root, 'bin/firstmate')) await unlink(launcher);
