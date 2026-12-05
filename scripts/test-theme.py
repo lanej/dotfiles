@@ -1010,7 +1010,7 @@ vim.cmd.qa()
             listing = subprocess.check_output(command, text=True, env=environment)
             plain = re.sub(r"\x1b\[[0-9;]*m", "", listing)
             self.assertRegex(plain, r"12,?288")
-            preview = subprocess.check_output([str(ROOT / "bin/fzf-path-preview"), str(repository)], text=True, env=environment)
+            preview = subprocess.check_output([str(ROOT / "bin/dotfiles-preview"), "path", "--", str(repository)], text=True, env=environment)
             plain = re.sub(r"\x1b\[[0-9;]*m", "", preview)
             self.assertIn("MM", plain)
             self.assertIn("M-", plain)
@@ -1026,10 +1026,19 @@ vim.cmd.qa()
             proxy = work / "fzf"
             proxy.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 130\n')
             proxy.chmod(0o755)
-            result = subprocess.run([str(ROOT / "bin/dotfiles-fzf"), "--header=A name", "--no-multi"], env={**os.environ, "PATH": str(work) + os.pathsep + os.environ["PATH"], "DOTFILES_THEME_DIR": str(theme.SOURCE / "generated")}, text=True, capture_output=True)
-            self.assertEqual(result.returncode, 130)
-            self.assertEqual(result.stdout.splitlines()[-2:], ["--header=A name", "--no-multi"])
-            self.assertTrue(result.stdout.startswith("--color=dark,"))
+            generated = theme.SOURCE / "generated"
+            options = ["--header=A name", "--no-multi"]
+            for theme_dir, inherited, expected in [
+                (generated, "light", [(generated / "fzf.txt").read_text().strip()]),
+                (work, "light", ["--color=light"]),
+                (work, "", []),
+            ]:
+                with self.subTest(theme_dir=theme_dir, inherited=inherited):
+                    env = {**os.environ, "PATH": str(work) + os.pathsep + os.environ["PATH"],
+                           "DOTFILES_THEME_DIR": str(theme_dir), "DOTFILES_FZF_COLOR": inherited}
+                    result = subprocess.run([ROOT / "bin/dotfiles-fzf", *options], env=env, text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 130, result.stderr)
+                    self.assertEqual(result.stdout.splitlines(), [*expected, *options])
 
     def test_picker_shell_defaults_preserve_options_and_follow_preset_changes(self):
         with tempfile.TemporaryDirectory(prefix="theme-picker-shell-") as directory:
@@ -1053,6 +1062,16 @@ done
                     options = shlex.split(observations[step * 2 + offset])
                     self.assertEqual(options[:2], shlex.split(initial))
                     self.assertEqual(options[-1], generated[preset][consumer + ".txt"].strip())
+                    colors = dict(entry.split(":", 1) for entry in options[-1].split(",")[1:])
+                    if consumer == "fzf":
+                        resolved = json.loads(generated[preset]["colors.json"])
+                        preview = resolved["components"]["preview"]
+                        self.assertEqual(colors["preview-fg"], preview["fg"])
+                        self.assertEqual(colors["preview-bg"], preview["bg"])
+                        self.assertEqual(colors["preview-border"], resolved["roles"]["border"])
+                        self.assertEqual(colors["preview-label"], resolved["roles"]["heading"])
+                    else:
+                        self.assertFalse(any(key.startswith("preview-") for key in colors))
             # Re-sourcing a preset is idempotent; returning to a preset must
             # still make it the last color option, even if it appeared earlier.
             self.assertEqual(observations[:2], observations[2:4])

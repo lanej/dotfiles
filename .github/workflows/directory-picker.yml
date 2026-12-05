@@ -4,7 +4,7 @@ on:
     paths: &picker-paths
       - 'tools/directory-picker/**'
       - 'bin/directory-picker'
-      - 'bin/fzf-path-preview'
+      - 'bin/dotfiles-preview'
       - 'scripts/directory_preview.py'
       - 'scripts/test-directory-picker*.py'
       - 'scripts/test-theme-native.py'

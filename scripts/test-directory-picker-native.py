@@ -162,7 +162,7 @@ def main():
                 if select.select([fd], [], [], .03)[0]:
                     stream.feed(decoder.decode(os.read(fd, 65536)))
                     quiet = time.monotonic() + .15
-            top = next(i for i, line in enumerate(screen.display) if line.lstrip().startswith(("Directories >", "Worktrees >"))) if just_panel else 0
+            top = next(i for i, line in enumerate(screen.display) if line.lstrip().startswith(("Directories >", "Switch worktree >"))) if just_panel else 0
             bottom = max(i for i, line in enumerate(screen.display) if line.strip()) + 1
             svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{screen.columns*9+24}" height="{(bottom-top)*20+24}">',
                    f'<rect width="100%" height="100%" fill="{surface}"/>',
@@ -189,24 +189,24 @@ def main():
             os.write(fd, b"git status --short --branch\r")
             until(lambda: "## main" in text())
             os.write(fd, b"\x1bw")
-            until(lambda: "2/2" in header("Worktrees") and "Working tree" in text())
-            until(lambda: any("dirty 3" in row and "Codex" in row for row in panel("Worktrees")))
+            until(lambda: "2/2" in header("Switch worktree") and "Working tree" in text())
+            until(lambda: any("dirty 3" in row and "Codex" in row for row in panel("Switch worktree")))
             capture("worktrees")
             assert "## main" in text(), "The picker took over the shell screen"
             os.write(fd, b"'Codex dirty")
-            until(lambda: "1/2" in header("Worktrees") and "Working tree  3 files" in text())
+            until(lambda: "1/2" in header("Switch worktree") and "Working tree  3 files" in text())
             assert underlines("dirty 3") == "dirty" and underlines("Codex") == "Codex"
             os.write(fd, b"\x15")
-            until(lambda: "2/2" in header("Worktrees"))
+            until(lambda: "2/2" in header("Switch worktree"))
             os.write(fd, b"/pmt")
-            until(lambda: "/pmt" in header("Worktrees") and "2/2" in header("Worktrees") and "return attempts" in text()
+            until(lambda: "/pmt" in header("Switch worktree") and "2/2" in header("Switch worktree") and "return attempts" in text()
                   and "Codex" in text() and underlines("~/worktrees/payment-retries") == "/pmt")
             # The selection and the other result both show the actual fuzzy characters.
             for label, background in (("~/worktrees/payment-retries", "selection.bg"), ("~/src/payments", "surface")):
                 assert underlines(label) == "/pmt"
                 assert all(effective_ink(cell._asdict()) == (roles["match"], roles[background])
                            for cell in matched_cells(label)), label
-            panes = next(row for row in panel("Worktrees") if "README.md" in row and "payment-retries" in row and " │ " in row)
+            panes = next(row for row in panel("Switch worktree") if "README.md" in row and "payment-retries" in row and " │ " in row)
             assert panes.index(" │ ") < panes.index("README.md") < panes.rindex(" │ ") < panes.rindex("payment-retries"), panes
             for phrase in ("1 staged", "1 unstaged", "1 untracked", "src/main.py", "Recent commits",
                            "Retry failed payments", "src/retry.py", "NOTES.md"):
@@ -216,7 +216,11 @@ def main():
             first = next(row for row in screen.display if "Retry payments" in row)
             assert re.search(r"2 files\s+\+3\s+−1", first), first
             if shutil.which("glow"):
-                assert "```" not in text() and "# Payments" not in text(), "README Markdown was not rendered"
+                assert "```" not in text(), "README code fences were not rendered"
+                code_row = next(i for i, row in enumerate(screen.display) if "def retry_payment" in row)
+                keyword = screen.display[code_row].index("def retry_payment")
+                assert screen.buffer[code_row][keyword].fg != screen.buffer[code_row][keyword + len("def ")].fg, (
+                    "Rendered Python keyword and function have identical foregrounds")
             assert "\uf418" in text() and r"\uf418" not in text()
             for attribute, role in (("bg", "status.success"), ("fg", "accent"), ("bg", "selection.bg"), ("fg", "status.warning")):
                 value = roles[role][1:].lower()
@@ -224,30 +228,35 @@ def main():
             assert "ctrl-" not in text()
             capture("wide", just_panel=True)
             os.write(fd, b"\x15")
-            until(lambda: "pmt" not in header("Worktrees"))
+            until(lambda: "pmt" not in header("Switch worktree"))
             os.write(fd, b"payment-retries")
-            until(lambda: "1/2" in header("Worktrees") and "return attempts" in text())
+            until(lambda: "1/2" in header("Switch worktree") and "return attempts" in text())
             os.write(fd, b"\x00")
-            until(lambda: "1/1" in header("Worktrees"))
+            until(lambda: "1/1" in header("Switch worktree"))
             resize(80, 40)
-            until(lambda: "return attempts" in text() and any("Working tree  3 files" in row for row in panel("Worktrees")[:8]))
+            until(lambda: "return attempts" in text() and any("Working tree  3 files" in row for row in panel("Switch worktree")[:8]))
             capture("tall")
             resize(80, 18)
-            until(lambda: "preview 1-" in header("Worktrees") and "Working tree  3 files" in text())
+            until(lambda: "preview 1-" in header("Switch worktree") and "Working tree  3 files" in text())
             capture("compact")
             os.write(fd, b"\n" * 26)  # Ctrl-J scrolls past Git into the README.
             until(lambda: "return attempts" in text())
             os.write(fd, b"\x0b" * 26)
-            until(lambda: "preview 1-" in header("Worktrees"))
+            until(lambda: "preview 1-" in header("Switch worktree"))
             os.write(fd, b"\x1f")
-            until(lambda: "Working tree" not in text() and "1/1" in header("Worktrees"))
+            until(lambda: "Working tree" not in text() and "1/1" in header("Switch worktree"))
             os.write(fd, b"\x1f")
             until(lambda: "Working tree  3 files" in text())
             os.write(fd, b"\r")
             until(lambda: result.exists() and result.read_text().strip() == str(topic))
-            until(lambda: prompt_ready() and not header("Worktrees"))
+            until(lambda: prompt_ready() and not header("Switch worktree"))
             result.unlink()
             resize(204, 54)
+            os.write(fd, b"gwt payments main\r")
+            until(lambda: "payments main" in header("Switch worktree") and "1/2" in header("Switch worktree"))
+            os.write(fd, b"\x1b")
+            until(lambda: prompt_ready() and not header("Switch worktree"))
+            assert not result.exists(), "Escape changed the shell directory"
             os.write(fd, b"clear; git log -2 --oneline --stat --color=never; git status --short --branch\r")
             until(lambda: "## retry-payments" in text())
             os.write(fd, b"\x02")
@@ -299,7 +308,7 @@ def main():
             until(lambda: (home / "preserved").exists())
             assert (home / "preserved").read_text().strip() == target
             os.write(fd, b"exit\r")
-            print("PASS: Ctrl-B and Alt-W reflow, filter, preserve selection and unfinished input, and jump.")
+            print("PASS: gwt opens with its query and cancels in place. Ctrl-B and Alt-W reflow, filter, preserve unfinished input, and jump.")
         finally:
             os.close(fd)
             if os.waitpid(pid, os.WNOHANG)[0] == 0:

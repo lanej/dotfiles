@@ -76,27 +76,7 @@ alias p=pulumi
 alias k=kubectl
 
 phab-clone() {
-	local selected
-	# shellcheck disable=SC2016
-	selected=$(phab repository search --output jsonl 2>&1 |
-		grep -v "^Error:" |
-		jq -r 'select(.fields != null) | .fields.shortName' |
-		fzf --height=100% --reverse -m \
-			--preview 'readme=$(phab file get -r {} README.md 2>/dev/null || phab file get -r {} readme.md 2>/dev/null); if [ -n "$readme" ]; then if command -v glow >/dev/null 2>&1; then echo "$readme" | COLORTERM=truecolor CLICOLOR_FORCE=1 glow --style "${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/glow.json" -; elif command -v bat >/dev/null 2>&1; then echo "$readme" | bat --style=plain --language=markdown --color=always -; else echo "$readme"; fi; else echo "No README found"; fi' \
-			--preview-window "$(fzf_preview_window)")
-
-	if [ -z "$selected" ]; then
-		return 0
-	fi
-
-	echo "$selected" | while IFS= read -r repo; do
-		local clone_uri
-		clone_uri=$(phab repository uri "$repo")
-
-		local clone_dir="${HOME}/src/${repo}"
-		echo "Cloning $repo from $clone_uri to $clone_dir..."
-		git clone "$clone_uri" "$clone_dir"
-	done
+	python3 "$HOME/.files/scripts/clone-picker.py" pick phab "$(fzf_preview_window metadata)"
 }
 
 reauth-gcloud() {

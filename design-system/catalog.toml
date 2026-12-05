@@ -106,7 +106,7 @@ implementations = { Neovim = "syntax / LSP / diagnostic / diff groups", Zellij =
 id = "browse-inspect"
 level = "template"
 composes = ["picker"]
-sources = ["bin/zellij-picker", "bin/fzf-path-preview"]
+sources = ["bin/zellij-picker", "bin/dotfiles-preview"]
 description = "Browse a collection and inspect a preview before accepting."
 implementations = { Neovim = "worktree picker", Zellij = "tab/session pickers with native previews", tmux = "window/session pickers with native previews", CLI = "fzf preview composition" }
 
@@ -138,7 +138,7 @@ implementations = { tmux = "styles, formats and state helpers" }
 id = "file-listing"
 level = "molecule"
 composes = ["text", "git-state"]
-sources = ["design-system/adapters/eza.toml", "sh/interactive/display.sh", "bin/fzf-path-preview"]
+sources = ["design-system/adapters/eza.toml", "sh/interactive/display.sh", "bin/dotfiles-preview"]
 description = "File kinds, exact byte sizes and native index/worktree Git indicators in listings and bounded directory previews."
 implementations = { CLI = "eza listings and fzf directory previews; generated bat theme for files" }
 

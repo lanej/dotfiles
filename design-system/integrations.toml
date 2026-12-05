@@ -67,8 +67,8 @@ id = "fzf"
 owner = "Standalone fzf and fzf subprocesses launched by owned pickers"
 mechanism = "generated fzf.txt through shell.sh, dotfiles-fzf, or the Rust CLI utility"
 reload = "Open a new picker after sourcing the generated shell.sh; run exec zsh -l after updating shell widget definitions or startup options"
-coverage = "Both hl and hl+ use match for plain results; selection foreground/background, pointer, marker, and status retain separate roles. Shell history has an explicit Zsh preview and file pickers have source-path previews; the shared color adapter does not assign a grammar to arbitrary input. The fuzzy-fzf and fuzzy-fzf-empty surfaces exercise populated and empty result sets. Interactive Zsh refreshes managed options in login and non-login shells, and custom directory/file widgets apply the current generated palette at launch. Generic callers can deliberately override colors with later options."
-sources = ["design-system/adapters/fuzzy.toml", "scripts/theme.py", "design-system/generated/fzf.txt", "design-system/generated/shell.sh", "bin/dotfiles-fzf", "bin/zellij-picker", "zellij/cli/src/util.rs", "zsh/fzf-options.zsh", "zsh/interactive/fzf-widgets.zsh", "zsh/interactive/fzf-completion.zsh", "bin/fzf-path-preview"]
+coverage = "Both hl and hl+ use match for plain results; selection foreground/background, pointer, marker, and status retain separate roles. Shell history has an explicit Zsh preview, file pickers use source paths, and process previews use typed fields; the shared color adapter does not assign a grammar to arbitrary input. The fuzzy-fzf and fuzzy-fzf-empty surfaces exercise populated and empty result sets. Interactive Zsh refreshes managed options in login and non-login shells, and custom directory/file widgets apply the current generated palette at launch. Generic callers can deliberately override colors with later options."
+sources = ["design-system/adapters/fuzzy.toml", "scripts/theme.py", "design-system/generated/fzf.txt", "design-system/generated/shell.sh", "bin/dotfiles-fzf", "bin/zellij-picker", "zellij/cli/src/util.rs", "zsh/fzf-options.zsh", "zsh/interactive/fzf-widgets.zsh", "zsh/interactive/fzf-completion.zsh", "sh/interactive/pickers.sh", "bin/dotfiles-preview", "scripts/process-preview.py"]
 
 [[items]]
 id = "skim"
@@ -100,7 +100,7 @@ owner = "Native file metadata, file kinds and Git status styles"
 mechanism = "generated eza YAML adapter linked as ~/.config/eza/theme.yml; legacy ls color variables removed only for eza"
 reload = "Run make shell once to install the theme link; regenerate and open a new listing or picker"
 coverage = "Native listings and fzf previews use semantic file and Git roles. Exact bytes and tree depth remain listing policy. The adapter supplies the shared file glyph for README filenames. Eza owns its other file icons and Git letter pairs, and its single new style cannot color staged-new and untracked states independently; their index/worktree columns remain distinct."
-sources = ["design-system/adapters/eza.toml", "sh/interactive/display.sh", "bin/fzf-path-preview"]
+sources = ["design-system/adapters/eza.toml", "sh/interactive/display.sh", "bin/dotfiles-preview"]
 
 [[items]]
 id = "lumis"

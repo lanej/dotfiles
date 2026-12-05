@@ -17,7 +17,7 @@ import pyte
 
 ROOT = Path(__file__).resolve().parents[1]
 VIEWER = ROOT / "bin/dotfiles-view"
-PREVIEW = ROOT / "bin/fzf-path-preview"
+PREVIEW = ROOT / "bin/dotfiles-preview"
 LUA = ROOT / "design-system/fixtures/code.lua"
 MARKDOWN = ROOT / "design-system/fixtures/languages/review.md"
 SGR = re.compile(rb"\x1b\[[0-9;]*m")
@@ -285,18 +285,20 @@ def main():
             # another color pass or mutating queries during a render.
             assert rendered(env, VIEWER, "--color=always", "--no-pager", "-l", language,
                             "-", data=source.encode()) == native
+            if language == "zsh":
+                assert rendered(env, PREVIEW, "source", "--language", "zsh", data=source.encode()) == native
             if language in ("python", "typescript"):
                 fixture = work / ("exits.py" if language == "python" else "exits.ts")
                 fixture.write_text(source)
                 numbered = rendered(env, "lumis", "highlight", "--theme", str(generated / "lumis.json"),
                                     "--language", language, "--line-numbers", str(fixture))
-                assert rendered(env, PREVIEW, str(fixture)) == numbered
+                assert rendered(env, PREVIEW, "path", "--", str(fixture)) == numbered
         assert configured == {path.name: path.read_bytes() for path in parsers.glob("*.lumis.json")}
         output = rendered(env, VIEWER, "--color=always", "--paging=never", "--", str(LUA))
         assert SGR.sub(b"", output) == LUA.read_bytes()
         assert_color(output, "greet", roles["syntax.function"])
         assert_color(output, "nil", roles["syntax.null"])
-        preview = rendered(env, PREVIEW, str(LUA))
+        preview = rendered(env, PREVIEW, "path", "--", str(LUA))
         assert_color(preview, "greet", roles["syntax.function"])
         assert_color(preview, "nil", roles["syntax.null"])
 
@@ -306,9 +308,10 @@ def main():
                           "--language", "markdown", str(MARKDOWN))
         assert SGR.sub(b"", native) == MARKDOWN.read_bytes()
         assert rendered(env, VIEWER, "--color=always", "--no-pager", "--", str(MARKDOWN)) == native
+        assert rendered(env, PREVIEW, "source", "--", str(MARKDOWN)) == native
         numbered = rendered(env, "lumis", "highlight", "--theme", str(generated / "lumis.json"),
                             "--language", "markdown", "--line-numbers", str(MARKDOWN))
-        assert rendered(env, PREVIEW, str(MARKDOWN)) == numbered
+        assert rendered(env, PREVIEW, "path", "--", str(MARKDOWN)) == numbered
 
         # Italic preserves an enclosing section, strong, or table header color.
         nested = rendered(env, "lumis", "highlight", "--theme", str(generated / "lumis.json"),

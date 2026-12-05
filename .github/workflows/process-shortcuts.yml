@@ -1,0 +1,47 @@
+name: Process shortcuts
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &process-paths
+      - 'sh/alias'
+      - 'sh/functions'
+      - 'sh/interactive/pickers.sh'
+      - 'bin/dotfiles-fzf'
+      - 'bin/dotfiles-preview'
+      - 'bin/dotfiles-view'
+      - 'bin/fzf-path-preview'
+      - 'bin/fzf-process-preview'
+      - 'scripts/process-candidates.awk'
+      - 'scripts/process-preview.py'
+      - 'scripts/preview_style.py'
+      - 'design-system/generated/fzf.txt'
+      - 'design-system/generated/colors.json'
+      - 'scripts/test-process-shortcuts.py'
+      - '.github/workflows/process-shortcuts.yml'
+  push:
+    branches:
+      - master
+    paths: *process-paths
+
+permissions:
+  contents: read
+
+jobs:
+  shortcuts:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Zsh
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y zsh
+      - name: Exercise selectors, previews, and process actions
+        run: python3 scripts/test-process-shortcuts.py

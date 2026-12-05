@@ -1,6 +1,30 @@
 #!/usr/bin/env bash
-# Apply the shared theme without changing fzf's selection or preview behavior.
+# Apply the shared theme and optionally give unused result rows to the preview.
 set -euo pipefail
+case ${1:-} in
+    --fit-preview=detail | --fit-preview=table | --fit-preview=metadata)
+        export DOTFILES_FZF_FIT_MODE=${1#*=}
+        shift
+        # The prompt and border use two rows. Tables also have a pinned column header.
+        # A short match list sits directly above the detail. Metadata always stacks.
+        # shellcheck disable=SC2016
+        fit='[ -n "${FZF_PREVIEW_LINES:-}" ] || exit 0
+room=$((FZF_LINES - FZF_MATCH_COUNT - 2))
+[ "$DOTFILES_FZF_FIT_MODE" = detail ] || room=$((room - 1))
+if [ "$FZF_MATCH_COUNT" -gt 0 ] && [ "$room" -ge 4 ] &&
+    { [ "$DOTFILES_FZF_FIT_MODE" = metadata ] || [ "$((FZF_MATCH_COUNT * 3))" -lt "$FZF_LINES" ]; }; then
+    printf "change-preview-window(default,down,%s,border-top,wrap)" "$room"
+else
+    printf "change-preview-window()"
+fi'
+        set -- --height=85% --min-height=18 --info=inline-right --no-separator \
+            --bind "result:transform:$fit" --bind "resize:transform:$fit" "$@"
+        ;;
+esac
 theme_dir=${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}
-IFS= read -r theme_option < "$theme_dir/fzf.txt"
-exec fzf "$theme_option" "$@"
+theme_option=${DOTFILES_FZF_COLOR:+--color=$DOTFILES_FZF_COLOR}
+if [[ -r $theme_dir/fzf.txt ]]; then
+    theme_option=$(<"$theme_dir/fzf.txt")
+fi
+[[ -z $theme_option ]] || set -- "$theme_option" "$@"
+exec fzf "$@"

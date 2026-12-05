@@ -78,7 +78,7 @@ if ! command -v lumis >/dev/null 2>&1 || [[ ! -r $theme || $color == never ]] \
     fi
     args=()
     ((! numbers)) || args+=(-n)
-    [[ -z $path ]] || args+=(-- "$path")
+    args+=(-- "${path:--}")
     if [[ -n $line_limit ]]; then
         command cat "${args[@]}" | head -n "$line_limit"
     else

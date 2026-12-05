@@ -1,30 +1,10 @@
-__fzf_dynamic_preview_window() {
-	local cols
-	if [ -n "$TMUX" ]; then
-		# A subshell needs tmux to report the active pane width.
-		cols=$(tmux display-message -p '#{pane_width}' 2>/dev/null || echo 80)
-	else
-		cols=$(tput cols 2>/dev/null || echo 80)
-	fi
-	if [ "$cols" -ge 140 ]; then
-		echo "right:60%:border-left:wrap"
-	else
-		echo "down:40%:border-top:wrap"
-	fi
-}
-
-theme_symbols_file="${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/shell-symbols.sh"
-[[ ! -r $theme_symbols_file ]] || source "$theme_symbols_file"
-: ${DOTFILES_DIRECTORY_SYMBOL:=d} ${DOTFILES_SEARCH_SYMBOL:=/}
-unset theme_symbols_file
-
 # Ctrl-U toggles hidden directories. Ctrl-B narrows the query to the selected path.
 fzf-cd-widget() {
 	setopt localoptions pipefail no_aliases 2> /dev/null
 
 	local cmd_normal='fd --type d --follow --exclude .git'
 	local cmd_hidden='fd --type d --hidden --follow --no-ignore --exclude .git'
-	local preview_window="$(__fzf_dynamic_preview_window)"
+	local preview_window="$(fzf_preview_window)"
 
 	local dir
 	dir=$(
@@ -33,10 +13,10 @@ fzf-cd-widget() {
 		FZF_DEFAULT_OPTS_FILE='' \
 		fzf \
 			--color="${DOTFILES_FZF_COLOR:-dark}" \
-			--prompt="$DOTFILES_DIRECTORY_SYMBOL > " \
-			--preview '"$HOME/.files/bin/fzf-path-preview" {}' \
+			--prompt="Change directory > " \
+			--preview '"$HOME/.files/bin/dotfiles-preview" path -- {}' \
 			--preview-window="$preview_window" \
-			--bind="ctrl-u:transform:[[ \$FZF_PROMPT =~ hidden ]] && echo \"reload($cmd_normal)+change-prompt($DOTFILES_DIRECTORY_SYMBOL > )\" || echo \"reload($cmd_hidden)+change-prompt($DOTFILES_DIRECTORY_SYMBOL [hidden] > )\"" \
+			--bind="ctrl-u:transform:[[ \$FZF_PROMPT =~ hidden ]] && echo \"reload($cmd_normal)+change-prompt(Change directory > )\" || echo \"reload($cmd_hidden)+change-prompt(Change directory [hidden] > )\"" \
 			--bind="ctrl-b:replace-query" \
 		< /dev/tty
 	)
@@ -56,9 +36,9 @@ fzf-cd-widget() {
 
 fzf-directory-widget() {
 	local selected_dir
-	selected_dir=$(fd --type d 2>/dev/null | fzf --bind='ctrl-b:replace-query' \
-		--preview '"$HOME/.files/bin/fzf-path-preview" {}' \
-		--preview-window="$(__fzf_dynamic_preview_window)") && LBUFFER+="${(q)selected_dir}"
+	selected_dir=$(fd --type d 2>/dev/null | fzf --prompt='Insert directory > ' --bind='ctrl-b:replace-query' \
+		--preview '"$HOME/.files/bin/dotfiles-preview" path -- {}' \
+		--preview-window="$(fzf_preview_window)") && LBUFFER+="${(q)selected_dir}"
 	let ret=$?
 	zle reset-prompt
 	return $ret
@@ -106,11 +86,11 @@ fzf-file-widget-toggle() {
 		cmd_normal='python3 "$HOME/.files/scripts/file-history.py" files'
 		cmd_hidden="$cmd_normal --hidden --no-ignore"
 	fi
-	local normal_action="reload($cmd_normal)+change-prompt($DOTFILES_SEARCH_SYMBOL > )"
-	local hidden_action="reload($cmd_hidden)+change-prompt($DOTFILES_SEARCH_SYMBOL [hidden] > )"
+	local normal_action="reload($cmd_normal)+change-prompt(Insert files > )"
+	local hidden_action="reload($cmd_hidden)+change-prompt(Insert files [hidden] > )"
 	local toggle_binding="ctrl-o:transform:[[ \$FZF_PROMPT =~ hidden ]] && printf '%s' ${(q)normal_action} || printf '%s' ${(q)hidden_action}"
 
-	local preview_window="$(__fzf_dynamic_preview_window)"
+	local preview_window="$(fzf_preview_window)"
 
 	result=$(
 		FZF_DEFAULT_COMMAND="$cmd_normal" \
@@ -119,7 +99,7 @@ fzf-file-widget-toggle() {
 				--smart-case
 				--tiebreak=index
 				-m
-				--prompt='$DOTFILES_SEARCH_SYMBOL > '
+				--prompt='Insert files > '
 				--preview-window='$preview_window'
 				--bind=${(qqq)toggle_binding}
 			") \

@@ -28,34 +28,55 @@ def git(directory, *args):
 
 def worktrees(directory):
     """Use the enclosing repo, otherwise immediate child repos, once per Git database."""
+    current = None
     try:
-        git(directory, "rev-parse", "--git-common-dir")
+        # A checkout root emits a newline here. A bare repository emits no path.
+        to_root = git(directory, "rev-parse", "--show-cdup")
+        if to_root:
+            current = (directory / os.fsdecode(to_root.removesuffix(b"\n"))).resolve()
         repositories = [directory]
     except RuntimeError:
         repositories = [child for child in sorted(directory.iterdir())
                         if child.is_dir() and (child / ".git").exists()]
     seen = set()
     choices = {}
+    common_args = ("rev-parse", "--path-format=absolute", "--git-common-dir")
     for repository in repositories:
-        common = git(repository, "rev-parse", "--path-format=absolute", "--git-common-dir").rstrip(b"\n")
-        if common in seen:
+        try:
+            git_dir = Path(os.fsdecode(git(repository, *common_args).removesuffix(b"\n"))).resolve()
+            if git_dir in seen:
+                continue
+            records = git(repository, "worktree", "list", "--porcelain", "-z").split(b"\0\0")
+        except RuntimeError:
+            if repository == directory:
+                raise
+            # A stale .git pointer in a sibling must not hide healthy repositories.
             continue
-        seen.add(common)
-        git_dir = Path(os.fsdecode(common))
+        seen.add(git_dir)
         repository_name = git_dir.parent.name if git_dir.name == ".git" else git_dir.name
-        records = git(repository, "worktree", "list", "--porcelain", "-z").split(b"\0\0")
-        for record in records:
+        for index, record in enumerate(records):
             fields = record.split(b"\0")
             values = dict(field.partition(b" ")[::2] for field in fields if field)
-            if b"worktree" not in values or b"bare" in values:
+            if b"worktree" not in values or b"bare" in values or b"prunable" in values:
                 continue
             path = os.fsdecode(values[b"worktree"])
-            if not Path(path).is_dir():
+            checkout = Path(path)
+            if not checkout.is_dir():
                 continue
+            # A locked or reused worktree path can survive in Git's inventory.
+            # Resolve its own .git file so an enclosing or replacement repo cannot match.
+            if index:
+                registered = directory_preview.git(checkout, "--git-dir=.git", *common_args)
+                if not registered or Path(directory_preview.text(registered)).resolve() != git_dir:
+                    continue
             branch = os.fsdecode(values.get(b"branch", b"")).removeprefix("refs/heads/")
             branch = branch or "detached " + os.fsdecode(values.get(b"HEAD", b""))[:8]
-            flags = " · locked" if b"locked" in values else ""
-            choices[path] = f"{repository_name} · {branch}{flags}"
+            details = [repository_name, branch]
+            if current is not None and checkout.resolve() == current:
+                details.append("current")
+            if b"locked" in values:
+                details.append("locked")
+            choices[path] = " · ".join(details)
     return list(choices.items())
 
 
@@ -135,15 +156,17 @@ def summaries(snapshot):
 
 
 def select(choices, mode, query):
+    worktree_mode = mode == "--worktrees"
+    title = "Switch worktree" if worktree_mode else "Directories"
     candidates = rows(choices)
     if not candidates:
-        print("No matching directories.", file=sys.stderr)
+        print("No registered worktrees found." if worktree_mode else "No matching directories.", file=sys.stderr)
         return 1
     with tempfile.TemporaryDirectory(prefix="directory-agents-") as temporary:
         snapshot = Path(temporary) / "agents.json"
         ui = Path.home() / ".local/libexec/dotfiles/directory-picker-ui"
         if ui.is_file() and os.access(ui, os.X_OK):
-            config = {"title": "Worktrees" if mode == "--worktrees" else "Directories",
+            config = {"title": title,
                       "query": query, "rows": candidates, "helper": str(Path(__file__).resolve()),
                       "snapshot": str(snapshot), "theme": directory_preview.theme()}
             result = subprocess.run([ui], input=json.dumps(config).encode(), stdout=subprocess.PIPE)
@@ -151,7 +174,7 @@ def select(choices, mode, query):
                 write_selection(result.stdout.strip())
             return result.returncode
         snapshot.write_text(json.dumps(directory_preview.agent_snapshot()))
-        return select_fzf(candidates, mode, query, snapshot)
+        return select_fzf(candidates, title, query, snapshot)
 
 
 def write_selection(token):
@@ -159,7 +182,7 @@ def write_selection(token):
     sys.stdout.buffer.write(base64.urlsafe_b64decode(token) + b"/\n")
 
 
-def select_fzf(candidates, mode, query, snapshot):
+def select_fzf(candidates, title, query, snapshot):
     command = shlex.join([sys.executable, str(Path(__file__).resolve())])
     resize = f"transform:{command} --layout"
     args = ["fzf", "--read0", "--print0", "--delimiter=\t", "--with-nth=2,3",
@@ -170,7 +193,7 @@ def select_fzf(candidates, mode, query, snapshot):
             "--bind=ctrl-j:preview-down,ctrl-k:preview-up,ctrl-/:toggle-preview",
             f"--bind=start:{resize}", f"--bind=resize:{resize}",
             "--preview-window=right,48%,border-left,nowrap",
-            f"--prompt={'Worktrees' if mode == '--worktrees' else 'Directories'} > ",
+            f"--prompt={title} > ",
             f"--query={query}"]
     theme_file = directory_preview.theme_directory() / 'fzf.txt'
     if not theme_file.is_file():

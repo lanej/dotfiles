@@ -30,6 +30,39 @@ The two Skim outputs are deliberate: the installed `sk` binary and embedded libr
 
 The shell loads `shell.sh` after application defaults. `bin/dotfiles-fzf` reads `fzf.txt` for callers outside that shell setup. Rust fzf subprocesses use the central utility in `zellij/cli/src/util.rs`; the shared component in `zellij/cli/src/components/picker.rs` loads the embedded Skim output. Both paths honor `DOTFILES_THEME_DIR` for isolated generated themes. Individual pickers still own their candidates, previews, and actions.
 
+The fzf shortcuts loaded by `sh/alias` read the active generated theme when opened. If the theme file is missing, `dotfiles-fzf` uses the shell’s exported palette or fzf’s own defaults. Preview text and backgrounds come from the shared `preview` component. Borders and labels use the picker border and heading roles. The shell pickers call `bin/dotfiles-preview`. Its `path` mode shows a shallow directory tree, a type label for binary files, or up to 200 lines from the first 64 KiB of a text file. The `selection` mode used by `f` also accepts arbitrary piped text. Its `source` mode gives Ctrl-T a full, unnumbered text file and Ctrl-R a Zsh-highlighted history entry. Both file views delegate syntax highlighting to `dotfiles-view`. Set `NO_COLOR` to a nonempty value for plain preview output in every mode.
+
+The process picker keeps PID, owner, and command together so similar invocations can be compared and filtered by account. The prompt names the action on the selected rows. Each preview identifies the focused process and its owner, then shows the information needed for that action. Long lists can share a wide screen with the preview. On narrow screens the panes stack. When only a few matches remain, the preview starts directly below the last result. This ordering follows ViewRule’s [decision-centered information pattern](https://github.com/lanej/viewrule/blob/aff4400feed8cfd4e52ce76eeea459044c1f6661/plugins/claude-code/guide/v1/decision-context.md).
+
+| Shortcut | First evidence in the preview | Action on Enter |
+| --- | --- | --- |
+| `fkill [signal]` | Process tree for the focused PID | Send the displayed signal to each selected PID. The default is `SIGKILL`. |
+| `fpstree` | Process tree for the focused PID | Print the tree for each selected PID. |
+| `flsof` | File paths and socket endpoints with their descriptors and types | Print the full `lsof` listing for the selected PIDs. |
+| `fps [query]` | State, CPU, memory, elapsed time, and parent PID | Print the original `ps auxww` rows for the selection. |
+
+The `process` preview accepts `--view tree`, `--view files`, or `--view summary` and a PID. It keeps the full invocation available with the primary evidence. Executable names use the theme’s function color when they can be verified. File paths and socket endpoints use the regular text color. Descriptors and types use muted text. Tab marks multiple rows and Ctrl-R refreshes the list.
+
+Only positive numeric PIDs reach process actions. Cancelling the selector returns its cancellation status without running an action. Process and file previews report unavailable data when a process exits, access is restricted, or the optional inspection command is missing.
+
+The prompt names the action, and each selector shows the fields needed to distinguish candidates. Repository destinations and branch names use text or heading colors. In Sage Midnight, dusty rose identifies the characters that matched the query.
+
+| Shortcut | What you compare in the selector | What the preview adds |
+| --- | --- | --- |
+| `git bp` | Local branch, current branch marker, tip subject | Comparison base, file and line counts, and patch |
+| `gwt [query]`, `zw` | Worktree path, repository, branch, current checkout, lock state | Staged, unstaged, and untracked files, branch changes, and recent commits before jumping to the checkout |
+| `git bpr` | Unmerged remote branch and tip subject | Comparison base, file and line counts, and patch before tracking the branch |
+| `git sa` | Unstaged tracked paths and change kinds | Working-tree patch for the focused path before staging the selection |
+| `git sl` | Short commit hash, subject, refs | Author, date, change summary, and patch |
+| `prco` | PR number, draft status, title, author | Source and target branches, state, description excerpt |
+| `gh-clone`, `phab-clone` | Repository name and description, plus language or status | Local clone destination, existing directory, and available repository metadata. Alt-R requests the README. |
+| `op_items`, `op_password` | Item title, vault, category | Tags, last update, item ID. Item reads only occur after acceptance. |
+| `f` | Input path or piped text | Directory contents, file source, or the literal text being selected |
+
+Git previews use a single file heading and hunk location. Short panes put added and removed line counts directly above the patch. Taller panes also list affected paths. The generated Delta theme supplies file and hunk colors. Source syntax, additions, and deletions retain their own roles. Repository and vault metadata use the full width below the results. Related fields share a line where they fit, and labels wrap with their values.
+
+Shell bindings use the same action vocabulary. File and directory insertion, changing directory, recalling a command to edit, and completing an argument each have a distinct prompt. The fzf history preview starts hidden. When Atuin is active, Ctrl-R opens Atuin’s history search. The shared preview window adjusts its placement when the terminal resizes.
+
 The [directory and worktree picker](../directory-picker.md) uses the native Go/Charmed renderer in `tools/directory-picker/view.go`. Its launcher passes the generated `colors.json` roles through the existing JSON configuration. Matched runes use `match` plus underline, preserving the row's selection background and `NO_COLOR` behavior. When the native binary is absent, the launcher uses fzf with `fzf.txt` and adds only underline attributes to `hl` and `hl+`; that fallback retains the shared match foreground.
 
 Neovim maps `FzfLuaFzfMatch` and `BlinkCmpLabelMatch` to `match`. [The FzfLua configuration](../../nvim/lua/fzfconfig.lua) retains Tree-sitter syntax in result windows and leaves preview syntax enabled. For Tree-sitter results, native fzf `hl` and `hl+` attributes underline matches on selected and unselected rows. The syntax decoration owns the foreground; the underline remains the match signal. Providers without Tree-sitter retain the shared match foreground. This uses the native match positions without adding a second matcher.
@@ -47,8 +80,8 @@ Syntax needs a declared source type. A buffer's filetype, a source file, or an e
 | Active path | Available source information | Current syntax behavior and extension boundary |
 | --- | --- | --- |
 | FzfLua buffer lines, grep/live grep, and source-location providers | Buffer filetype or source path and line | Native result syntax uses that metadata; matches remain underlined. Live grep requires ripgrep; all source syntax requires its grammar. |
-| Shell fzf command history | The configured shell-history provider is Zsh | `zsh/fzf-options.zsh` supplies a Zsh preview through `dotfiles-view` in every interactive shell. Inline syntax would need to preserve history identity, query matching, and selection output. |
-| Shell file pickers and completion | The selected filesystem path | `bin/fzf-path-preview` and `dotfiles-view` provide typed file previews. Result labels remain paths, not source-code snippets. |
+| Shell fzf command history | The configured shell-history provider is Zsh | `dotfiles-preview source --language zsh` reads the history entry from standard input. Inline syntax would need to preserve history identity, query matching, and selection output. |
+| Shell file pickers and completion | The selected filesystem path | `dotfiles-preview path` delegates source highlighting to `dotfiles-view`. Result labels remain paths, not source-code snippets. |
 | Standalone Skim | Caller-provided standard input | The shared adapter supplies colors. A caller must provide real source metadata or preformatted content before adding syntax. |
 | Embedded Skim clipboard history | Stored strings, without language or source-file metadata | Results and previews remain text. Do not assign a grammar by guessing what a copied string resembles. A future source-aware caller can supply a typed display separately from its selectable identity. |
 | Go/Charmed directory picker | Paths, branches, status, agent labels, and a selected README file | Result fields retain their semantic roles outside matches. README previews use Glow/Bat. These fields are not treated as code; a future code-result provider would need source metadata. |

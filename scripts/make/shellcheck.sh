@@ -34,7 +34,7 @@ shellcheck -x \
 	"$dotfiles/scripts/build-zellij-helpers.sh" \
 	"$dotfiles/scripts/build-kitty-native-hints.sh" \
 	"$dotfiles/sh/ssh-rc" \
-	"$dotfiles/bin/fzf-path-preview" \
+	"$dotfiles/bin/dotfiles-preview" \
 	"$dotfiles/bin/git-ssh" \
 	"$dotfiles/bin/git-worktree-policy-hook" \
 	"$dotfiles/bin/source-code-worktree-hook" \

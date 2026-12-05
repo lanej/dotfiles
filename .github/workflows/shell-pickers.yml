@@ -1,0 +1,74 @@
+name: Git, repository, and item pickers
+
+on:
+  pull_request:
+    paths: &picker-paths
+      - 'git/gitconfig'
+      - 'sh/alias'
+      - 'sh/functions'
+      - 'sh/interactive/git.sh'
+      - 'sh/interactive/work.sh'
+      - 'sh/interactive/pickers.sh'
+      - 'bin/dotfiles-fzf'
+      - 'bin/dotfiles-preview'
+      - 'bin/dotfiles-view'
+      - 'scripts/git-picker.py'
+      - 'scripts/clone-picker.py'
+      - 'scripts/onepassword-picker.py'
+      - 'scripts/preview_style.py'
+      - 'scripts/test-git-pickers.py'
+      - 'scripts/test-git-picker-screen.py'
+      - 'scripts/test-theme-native.py'
+      - 'scripts/theme-ci-tools.py'
+      - 'scripts/theme_review.py'
+      - 'scripts/theme_review_contract.py'
+      - 'zsh/fzf-options.zsh'
+      - 'design-system/generated/delta.gitconfig'
+      - 'design-system/generated/Dotfiles.tmTheme'
+      - 'scripts/test-git-stage-picker.py'
+      - 'scripts/test-clone-pickers.py'
+      - 'scripts/test-onepassword-picker.py'
+      - 'design-system/generated/fzf.txt'
+      - 'design-system/generated/shell.sh'
+      - 'design-system/generated/colors.json'
+      - '.github/workflows/shell-pickers.yml'
+  push:
+    branches: [master]
+    paths: *picker-paths
+
+permissions:
+  contents: read
+
+jobs:
+  pickers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Zsh
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y zsh
+      - name: Git branches, commits and pull requests
+        run: python3 scripts/test-git-pickers.py
+      - name: Stage selected tracked paths
+        run: python3 scripts/test-git-stage-picker.py
+      - name: GitHub and Phabricator repositories
+        run: python3 scripts/test-clone-pickers.py
+      - name: 1Password item selection
+        run: python3 scripts/test-onepassword-picker.py
+      - name: Install native picker fixtures
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m pip install pyte==0.8.2
+          python3 scripts/theme-ci-tools.py "$RUNNER_TEMP/picker-tools" --tools bat delta fzf
+          echo "$RUNNER_TEMP/picker-tools/bin" >> "$GITHUB_PATH"
+      - name: Verify the first screen of the branch picker
+        if: runner.os == 'Linux'
+        run: python3 scripts/test-git-picker-screen.py

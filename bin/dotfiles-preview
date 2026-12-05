@@ -1,0 +1,166 @@
+#!/bin/sh
+# Render typed fzf previews with the active dotfiles theme.
+set -eu
+
+# The installer links each bin entry separately into ~/.local/bin.
+entry=$0
+while [ -L "$entry" ]; do
+    link=$(readlink "$entry")
+    case "$link" in
+        /*) entry=$link ;;
+        *) entry=$(dirname "$entry")/$link ;;
+    esac
+done
+bin=$(dirname "$entry")
+color=always
+[ -z "${NO_COLOR:-}" ] || color=never
+
+usage() {
+    cat >&2 <<'USAGE'
+usage: dotfiles-preview path -- PATH
+       dotfiles-preview selection -- VALUE
+       dotfiles-preview git {branch,remote,commit,pr,unstaged} VALUE
+       dotfiles-preview repository {github,phab} [--readme] -- RECORD
+       dotfiles-preview item -- METADATA_JSON
+       dotfiles-preview process --view {tree,files,summary} PID
+       dotfiles-preview source [--language LANGUAGE] [-- PATH]
+USAGE
+    exit 2
+}
+
+directory_preview() {
+    label=$target
+    case "$target" in
+        "$HOME"|"$HOME"/*) label="~${target#"$HOME"}" ;;
+    esac
+    printf '%s' "$label"
+    if command -v git >/dev/null 2>&1; then
+        branch=$(git -C "$target" symbolic-ref --quiet --short HEAD 2>/dev/null ||
+            git -C "$target" rev-parse --short HEAD 2>/dev/null || :)
+        [ -z "$branch" ] || printf '  ·  %s' "$branch"
+    fi
+    printf '\n'
+    depth=2
+    case ${FZF_PREVIEW_LINES:-24} in
+        ''|*[!0-9]*) ;;
+        *) [ "${FZF_PREVIEW_LINES:-24}" -ge 20 ] || depth=1 ;;
+    esac
+    if command -v eza >/dev/null 2>&1; then
+        # rationale: Shallow previews keep short panes useful without wrapping long rows.
+        if (cd -- "$target" && env -u LS_COLORS -u EZA_COLORS \
+            EZA_CONFIG_DIR="${EZA_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/eza}" \
+            eza --tree --long --git --no-permissions --no-filesize --no-user --no-time \
+            --level="$depth" --width="${FZF_PREVIEW_COLUMNS:-80}" --all --ignore-glob=.git \
+            --group-directories-first --icons=always --color="$color" -- .) 2>/dev/null; then
+            exit 0
+        fi
+    fi
+    if [ "$color" = never ]; then
+        unset CLICOLOR CLICOLOR_FORCE
+    fi
+    exec ls -1Ap -- "$target"
+}
+
+file_preview() (
+    # Probe a bounded prefix under its original basename so the renderer can infer the syntax.
+    sample_dir=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-preview.XXXXXXXX") || exit 1
+    trap 'rm -rf -- "$sample_dir"' EXIT
+    trap 'exit 1' HUP INT TERM
+    sample=$sample_dir/${target##*/}
+    format=$(python3 - "$target" "$sample" <<'PY'
+import codecs
+import sys
+
+with open(sys.argv[1], "rb") as source:
+    data = source.read(65536)
+if len(data) == 65536:
+    # Keep complete UTF-8 characters at the input boundary without transcoding other data.
+    decoder = codecs.getincrementaldecoder("utf-8")("surrogateescape")
+    decoder.decode(data)
+    pending, _ = decoder.getstate()
+    data = data[:len(data) - len(pending)]
+with open(sys.argv[2], "wb") as sample:
+    sample.write(data)
+controls = bytes(range(9)) + b"\x0b" + bytes(range(14, 32)) + b"\x7f"
+print("binary" if data.translate(None, controls) != data else "text")
+PY
+    ) || exit 1
+    if [ "$format" = binary ]; then
+        mime=$(file -b --mime-type -- "$sample" 2>/dev/null) || mime=
+        printf 'Binary file%s\n' "${mime:+  $mime}"
+    elif [ "$kind" = source ]; then
+        "$bin/dotfiles-view" "$@"
+    elif command -v lumis >/dev/null 2>&1 || command -v bat >/dev/null 2>&1; then
+        "$bin/dotfiles-view" --theme="${BAT_THEME:-Dotfiles}" --color="$color" \
+            --style=numbers --paging=never --line-range=:200 -- "$sample"
+    else
+        head -n 200 -- "$sample"
+    fi
+)
+
+source_preview() {
+    language=
+    target=
+    if [ "${1:-}" = --language ]; then
+        [ "$#" -ge 2 ] && [ -n "$2" ] || usage
+        language=$2
+        shift 2
+    fi
+    if [ "$#" -gt 0 ]; then
+        [ "$#" -eq 2 ] && [ "$1" = -- ] || usage
+        [ "$2" != - ] || set -- -- ./-
+        target=$2
+    fi
+    if [ -n "$language" ]; then
+        set -- --language "$language" "$@"
+    fi
+    set -- --plain --theme="${BAT_THEME:-Dotfiles}" --color="$color" --paging=never "$@"
+    if [ -f "$target" ]; then
+        file_preview "$@"
+    else
+        exec "$bin/dotfiles-view" "$@"
+    fi
+}
+
+case "${0##*/}" in
+    fzf-path-preview) set -- path -- "${1:-}" ;;
+    fzf-process-preview)
+        [ "$#" -eq 2 ] || usage
+        set -- process --view "$1" "$2"
+        ;;
+esac
+[ "$#" -gt 0 ] || usage
+kind=$1
+shift
+case "$kind" in
+    path|selection)
+        [ "$#" -eq 2 ] && [ "$1" = -- ] || usage
+        target=$2
+        [ "$target" != - ] || target=./-
+        if [ -d "$target" ]; then
+            directory_preview
+        elif [ -f "$target" ]; then
+            file_preview
+        elif [ "$kind" = selection ]; then
+            # Piped candidates can be arbitrary text, including terminal controls.
+            printf '%s\n' "$2" | awk '{ gsub(/[[:cntrl:]]/, " "); print }'
+        fi
+        ;;
+    git)
+        DOTFILES_PREVIEW_COLOR=$color exec python3 "$bin/../scripts/git-picker.py" "$@"
+        ;;
+    repository)
+        DOTFILES_PREVIEW_COLOR=$color exec python3 "$bin/../scripts/clone-picker.py" preview "$@"
+        ;;
+    item)
+        [ "$#" -eq 2 ] && [ "$1" = -- ] || usage
+        DOTFILES_PREVIEW_COLOR=$color exec python3 "$bin/../scripts/onepassword-picker.py" preview "$2"
+        ;;
+    process)
+        DOTFILES_PREVIEW_COLOR=$color exec python3 "$bin/../scripts/process-preview.py" "$@"
+        ;;
+    source)
+        source_preview "$@"
+        ;;
+    *) usage ;;
+esac

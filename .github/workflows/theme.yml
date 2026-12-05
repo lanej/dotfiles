@@ -35,7 +35,6 @@ on:
       - 'sh/starship.toml'
       - 'nvim/lazy-lock.json'
       - 'bin/dotfiles-*'
-      - 'bin/fzf-path-preview'
       - 'sh/atuin.toml'
       - 'zellij/Cargo.toml'
       - 'zellij/Cargo.lock'
