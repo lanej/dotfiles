@@ -16,7 +16,7 @@
     "check": "npm run format:check && npm run lint && npm run typecheck"
   },
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "1.4.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
     "@getpaseo/client": "0.15.1",
     "@getpaseo/plugin": "0.15.1",
     "@lanej/task-runtime": "file:../tools/task-runtime",
