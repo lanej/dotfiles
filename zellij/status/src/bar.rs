@@ -244,12 +244,12 @@ impl State {
         let mut kinds = panes
             .filter(|p| p.attention.effective_status() == NeedsYou)
             .filter_map(|p| p.attention.detail.kind);
-        let status =
-            if tab.has_bell_notification && !tab.attention.muted && tab.attention.status == Idle {
-                NeedsYou
-            } else {
-                tab.attention.status
-            };
+        let status = match tab.attention.status {
+            Idle if !tab.attention.muted && tab.has_bell_notification => NeedsYou,
+            // Native tab aggregation counts unread output without promoting it to a tab status.
+            Idle if !tab.attention.muted && tab.attention.counts.new_output > 0 => NewOutput,
+            status => status,
+        };
         let mark = match status {
             NeedsYou if kinds.clone().any(|k| k == BlockedKind::Question) => {
                 crate::glyphs::QUESTION_MARK
@@ -472,6 +472,27 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unread_output_marks_only_unmuted_tabs_without_a_stronger_signal() {
+        use AttentionStatus::*;
+        let state = State::default();
+        let mut tab = TabInfo::default();
+        assert_eq!(state.bar_tab(&tab).mark, "");
+
+        tab.attention.counts.new_output = 1;
+        assert_eq!(state.bar_tab(&tab).mark, crate::glyphs::NEW_OUTPUT_MARK);
+
+        tab.has_bell_notification = true;
+        assert_eq!(state.bar_tab(&tab).mark, crate::glyphs::ATTENTION_MARK);
+
+        tab.attention.status = Working;
+        assert_eq!(state.bar_tab(&tab).mark, crate::glyphs::RUNNING_MARK);
+
+        tab.attention.status = Idle;
+        tab.attention.muted = true;
+        assert_eq!(state.bar_tab(&tab).mark, "");
+    }
 
     #[test]
     fn selected_and_failed_tabs_take_their_colors_from_the_running_theme() {

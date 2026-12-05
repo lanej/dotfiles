@@ -320,8 +320,19 @@ def main():
             other.until("background work completes", lambda: state(first, done_pane, "Done"))
             other.until("both requests reach the attention bar", lambda:
                         running + "2" in top_line(other) and question_mark in top_line(other))
+
+            origin_position = next(tab["position"] for tab in other.tabs() if tab["tab_id"] == origin)
+            output_badge = re.compile(rf"·\s*{origin_position}(?!\d)")
+            other.action("paste", "--pane-id", f"terminal_{first_pane}", "printf 'new output\\n'\n")
+            other.until("unfocused shell records unread output", lambda:
+                        any(tab["tab_id"] == origin and tab["attention"]["counts"]["new_output"] > 0
+                            for tab in other.tabs()))
+            other.until("unread output marks the unfocused tab number", lambda:
+                        output_badge.search(top_line(other)))
             other.prefix(b"0")
             other.until("triage starts on the original tab", lambda: focused_tab() == origin)
+            other.until("viewing output clears the tab's unread mark", lambda:
+                        not output_badge.search(top_line(other)))
             positions = {tab["tab_id"]: tab["position"] for tab in other.tabs()}
             status_labels = {
                 busy_tab: (running, roles["accent"]),
