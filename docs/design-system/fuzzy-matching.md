@@ -58,7 +58,7 @@ The other shell selectors use the same layout. The prompt names the action, the 
 | `op_items`, `op_password` | Item title, vault, category | Tags, last update, item ID. Item reads only occur after acceptance. |
 | `f` | Input path or piped text | Directory contents, file source, or the literal text being selected |
 
-Shell bindings use the same action vocabulary. File and directory insertion, changing directory, recalling a command to edit, and completing an argument each have a distinct prompt. The history preview starts hidden. The shared preview window adjusts its placement when the terminal resizes.
+Shell bindings use the same action vocabulary. File and directory insertion, changing directory, recalling a command to edit, and completing an argument each have a distinct prompt. The fzf history preview starts hidden. When Atuin is active, Ctrl-R opens Atuin’s history search. The shared preview window adjusts its placement when the terminal resizes.
 
 The [directory and worktree picker](../directory-picker.md) uses the native Go/Charmed renderer in `tools/directory-picker/view.go`. Its launcher passes the generated `colors.json` roles through the existing JSON configuration. Matched runes use `match` plus underline, preserving the row's selection background and `NO_COLOR` behavior. When the native binary is absent, the launcher uses fzf with `fzf.txt` and adds only underline attributes to `hl` and `hl+`; that fallback retains the shared match foreground.
 
