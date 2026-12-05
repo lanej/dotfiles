@@ -4,7 +4,7 @@ f() {
 	local prompt='Print selection > '
 	[ ! -t 0 ] || prompt='Print path > '
 	# shellcheck disable=SC2016
-	dotfiles-fzf --height 62% --reverse --prompt="$prompt" --bind alt-j:preview-down,alt-k:preview-up \
+	dotfiles-fzf --fit-preview=detail --reverse --prompt="$prompt" --bind alt-j:preview-down,alt-k:preview-up \
 		--preview-window="$(fzf_preview_window)" \
 		--preview '"$HOME/.files/bin/dotfiles-preview" selection -- {}' "$@"
 }
@@ -14,7 +14,7 @@ _dotfiles_process_select() {
 	local candidates='ps auxww | awk -f "$HOME/.files/scripts/process-candidates.awk"'
 	shift 2
 	# The projection keeps selection and action data independent of column formatting.
-	selected=$(sh -c "$candidates" | dotfiles-fzf --multi --reverse --height=80% --header-lines=1 \
+	selected=$(sh -c "$candidates" | dotfiles-fzf --fit-preview=table --multi --reverse --header-lines=1 \
 		--delimiter='\t' --with-nth=1 --prompt="$prompt" \
 		--bind "ctrl-r:reload($candidates),alt-j:preview-down,alt-k:preview-up" \
 		--preview-window="$(fzf_preview_window)" \
@@ -90,9 +90,9 @@ zw() {
 }
 
 op_items() {
-	python3 "$HOME/.files/scripts/onepassword-picker.py" items "$(fzf_preview_window)"
+	python3 "$HOME/.files/scripts/onepassword-picker.py" items "$(fzf_preview_window metadata)"
 }
 
 op_password() {
-	python3 "$HOME/.files/scripts/onepassword-picker.py" password "$(fzf_preview_window)"
+	python3 "$HOME/.files/scripts/onepassword-picker.py" password "$(fzf_preview_window metadata)"
 }

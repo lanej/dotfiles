@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 
-from preview_style import painter, safe
+from preview_style import pack_fields, painter, safe
 
 GH_FIELDS = 'fullName,description,language,defaultBranch,pushedAt,visibility,isArchived,isFork,isDisabled'
 PREVIEW = '"$HOME/.files/bin/dotfiles-preview" repository'
@@ -89,23 +89,8 @@ def preview(provider, item, show_readme):
     title = item.get('title')
     if title and title != name:
         heading += '  ' + paint(' '.join(title.split()), 'text.muted')
-    print(heading)
-    description = item.get('description')
-    if description and description != name:
-        print(paint(' '.join(description.split())))
-    target = Path.home() / 'src' / name.rsplit('/', 1)[-1]
-    print(paint('Clone to  ', 'text.muted') + paint('~/src/' + target.name, 'markup.link') +
-          (paint('  (already exists)', 'status.warning') if os.path.lexists(target) else ''))
-    fields = [('Branch', 'branch'), ('Language', 'language'), ('Last push', 'pushed'),
-              ('Visibility', 'visibility'), ('Status', 'status'), ('VCS', 'vcs'), ('Callsign', 'callsign')]
-    print('  '.join(paint(label + ' ', 'text.muted') + paint(item[key])
-                    for label, key in fields if item.get(key)))
-    flags = [label for key, label in [('archived', 'Archived'), ('disabled', 'Disabled'), ('fork', 'Fork')]
-             if item.get(key)]
-    if flags:
-        print(paint(' · '.join(flags), 'text.muted'))
     if show_readme:
-        print('\n' + paint('README', 'heading', bold=True), flush=True)
+        print(pack_fields(heading, paint('README', 'text.muted')), flush=True)
         try:
             body = readme(provider, name)
         except subprocess.CalledProcessError:
@@ -116,12 +101,35 @@ def preview(provider, item, show_readme):
                             'source', '--language', 'markdown'], input=source, text=True, check=True)
         else:
             print(paint('README unavailable.', 'text.muted'))
+        return
+
+    target = Path.home() / 'src' / name.rsplit('/', 1)[-1]
+    destination = paint('Clone to ', 'text.muted') + paint('~/src/' + target.name)
+    if os.path.lexists(target):
+        destination += paint('  (already exists)', 'status.warning')
+    flags = []
+    for key in ('archived', 'disabled', 'fork'):
+        if item.get(key):
+            flags.append(paint(key.capitalize(), 'text.muted' if key == 'fork' else 'status.warning'))
+    print(pack_fields(heading, destination, *flags))
+    description = item.get('description')
+    if description and description not in (name, title):
+        print(paint(' '.join(description.split())))
+    fields = [('Branch', 'branch'), ('Language', 'language'), ('Last push', 'pushed'),
+              ('Visibility', 'visibility'), ('Status', 'status'), ('VCS', 'vcs'), ('Callsign', 'callsign')]
+    facts = [paint(label + ' ', 'text.muted') + paint(item[key])
+             for label, key in fields if item.get(key)]
+    if facts:
+        print(pack_fields(*facts))
 
 
 def pick(provider, window, query):
     label = 'GitHub' if provider == 'github' else 'Phabricator'
-    command = ['dotfiles-fzf', '--reverse', '--multi', '--info=inline-right', '--delimiter=\t',
-               '--with-nth=1', '--header-lines=1', '--prompt', f'Clone {label} repositories > ',
+    listing = candidates(provider, query)
+    # Keep room for six results on an empty GitHub search. Adaptive height freezes at startup.
+    height = '13' if provider == 'github' and listing.count('\n') < 7 else '~85%'
+    command = ['dotfiles-fzf', '--fit-preview=metadata', '--reverse', '--multi', '--height', height,
+               '--delimiter=\t', '--with-nth=1', '--header-lines=1', '--prompt', f'Clone {label} repositories > ',
                '--preview-window', window, '--preview', f'{PREVIEW} {provider} -- {{3}}',
                '--bind', f'alt-r:preview({PREVIEW} {provider} --readme -- {{3}})']
     if provider == 'github':
@@ -131,7 +139,7 @@ def pick(provider, window, query):
         command += ['--bind', 'ctrl-r:' + reload_action,
                     '--bind', 'enter:transform:if [ "$FZF_MATCH_COUNT" = 0 ] && [ "$FZF_SELECT_COUNT" = 0 ] '
                     f'&& [ -n {{q}} ]; then {emit_reload}; else printf accept; fi']
-    selected = subprocess.run(command, input=candidates(provider, query), stdout=subprocess.PIPE, text=True)
+    selected = subprocess.run(command, input=listing, stdout=subprocess.PIPE, text=True)
     if selected.returncode:
         return selected.returncode
     status = 0

@@ -17,10 +17,19 @@ on:
       - 'scripts/onepassword-picker.py'
       - 'scripts/preview_style.py'
       - 'scripts/test-git-pickers.py'
+      - 'scripts/test-git-picker-screen.py'
+      - 'scripts/test-theme-native.py'
+      - 'scripts/theme-ci-tools.py'
+      - 'scripts/theme_review.py'
+      - 'scripts/theme_review_contract.py'
+      - 'zsh/fzf-options.zsh'
+      - 'design-system/generated/delta.gitconfig'
+      - 'design-system/generated/Dotfiles.tmTheme'
       - 'scripts/test-git-stage-picker.py'
       - 'scripts/test-clone-pickers.py'
       - 'scripts/test-onepassword-picker.py'
       - 'design-system/generated/fzf.txt'
+      - 'design-system/generated/shell.sh'
       - 'design-system/generated/colors.json'
       - '.github/workflows/shell-pickers.yml'
   push:
@@ -54,3 +63,12 @@ jobs:
         run: python3 scripts/test-clone-pickers.py
       - name: 1Password item selection
         run: python3 scripts/test-onepassword-picker.py
+      - name: Install native picker fixtures
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m pip install pyte==0.8.2
+          python3 scripts/theme-ci-tools.py "$RUNNER_TEMP/picker-tools" --tools bat delta fzf
+          echo "$RUNNER_TEMP/picker-tools/bin" >> "$GITHUB_PATH"
+      - name: Verify the first screen of the branch picker
+        if: runner.os == 'Linux'
+        run: python3 scripts/test-git-picker-screen.py

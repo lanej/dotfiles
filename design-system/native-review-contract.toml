@@ -119,7 +119,10 @@ anchors = ["code.lua", "local retries = 3", "print(greet"]
 
 [surfaces.delta]
 anchors = ["service.lua", "local retries = 2", "local retries = 3"]
-primitives = [{ kind = "change-markers", patterns = ["-\\s*local retries = 2", "\\+\\s*local retries = 3"] }]
+primitives = [
+  { kind = "text-style", name = "diff-file-heading", anchor = "service.lua", fg = "heading", bold = true },
+  { kind = "change-markers", patterns = ["-\\s*local retries = 2", "\\+\\s*local retries = 3"] },
+]
 
 [surfaces.glow]
 anchors = ["Service architecture","Separate policy from mechanism.","Decision","Keep the runtime independent.","runbook","Release checklist","Verify the release inputs.","retry_budget","Retain","context","Evidence","Current","Implementation details may change.","local retries = 3","return retries"]

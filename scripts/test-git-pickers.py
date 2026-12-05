@@ -3,6 +3,8 @@
 
 import json
 import os
+import re
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -96,6 +98,38 @@ class GitPickers(unittest.TestCase):
                 self.assertLess(preview.index("report 2.md"), preview.index("+Reconcile"))
                 self.assertNotIn("\x1b", preview)
                 self.git("switch", "-q", "main")
+
+    def test_short_previews_keep_file_changes_visible_and_literal(self):
+        example = self.repo / "00.patch"
+        example.write_text("-- old source line\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Before")
+        example.write_text("++ new source line\n")
+        self.git("mv", "base.txt", "renamed.txt")
+        (self.repo / "binary.dat").write_bytes(b"\0binary fixture")
+        (self.repo / "empty").touch()
+        self.git("add", ".")
+        self.git("commit", "-qm", "Files with different change types")
+        key = self.git("rev-parse", "HEAD").strip()
+        for mode in ("plain", "delta") if shutil.which("delta") else ("plain",):
+            with self.subTest(renderer=mode):
+                env = {**self.env, "NO_COLOR": "1" if mode == "plain" else "",
+                       "XDG_CACHE_HOME": str(self.home / ".cache"), "FZF_PREVIEW_LINES": "7"}
+                result = subprocess.run([ROOT / "bin/dotfiles-preview", "git", "commit", key],
+                                        env=env, cwd=self.repo, text=True, capture_output=True, check=True)
+                text = re.sub(r"\x1b\[[0-9;]*[mK]", "", result.stdout)
+                rows = text.splitlines()
+                self.assertIn("4 files  +1 −1  1 binary", rows)
+                self.assertLess(rows.index("+++ new source line"), 7, text)
+                self.assertIn("--- old source line", rows)
+                for name in ("renamed.txt", "binary.dat", "empty"):
+                    self.assertIn(name, text)
+                self.assertNotIn("Unknown theme", result.stderr)
+                if mode == "plain":
+                    self.assertNotIn("\x1b", result.stdout)
+                else:
+                    self.assertNotIn("─", text)
+                    self.assertNotIn("\n\n", text)
 
     def test_pr_number_is_independent_of_title_and_preview_uses_list_data(self):
         prs = json.dumps([{"number": 72, "draft": True, "title": "Fix 500 and 404 $(touch marker)",

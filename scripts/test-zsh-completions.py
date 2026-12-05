@@ -95,7 +95,7 @@ bindkey '^X^T' _fixture_buffer
                 return "\n".join(line[:divider] for line in rows)
             borders = [index for index, line in enumerate(rows)
                        if line.count("─") > 10 and not line.strip(" ─│")]
-            return "\n".join(rows[:borders[1] if len(borders) > 1 else screen.lines])
+            return "\n".join(rows[:borders[0] if borders else screen.lines])
 
         def has_base_candidate(location):
             candidate = "." if location == "current" else "project with spaces"

@@ -165,6 +165,7 @@ def terminal(command, env, ready, *, columns=76, lines=24, capture_lines=10, raw
         os.chdir(env["HOME"])
         os.execvpe(command[0], command, env)
     screen = NativeScreen(columns, lines)
+    screen.write_process_input = lambda data: os.write(fd, data.encode())
     stream = (ReviewStream if raw_path else NativeStream)(screen)
     decoder = codecs.getincrementaldecoder("utf-8")("replace")
     raw = bytearray()

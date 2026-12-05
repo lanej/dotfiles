@@ -12,7 +12,7 @@ _dotfiles_git_select() {
 		preview_key='{3}'
 	fi
 	# shellcheck disable=SC2016
-	dotfiles-fzf --reverse +m --delimiter='\t' --with-nth="$visible" --tiebreak=index \
+	dotfiles-fzf --fit-preview=detail --reverse +m --delimiter='\t' --with-nth="$visible" --tiebreak=index \
 		--prompt="$prompt" --bind alt-j:preview-down,alt-k:preview-up \
 		--preview-window="$(fzf_preview_window)" \
 		--preview '"$HOME/.files/bin/dotfiles-preview" git '"$kind $preview_key"
@@ -84,5 +84,5 @@ grm() {
 }
 
 gh-clone() {
-	python3 "$HOME/.files/scripts/clone-picker.py" pick github "$(fzf_preview_window)" -- "${1:-}"
+	python3 "$HOME/.files/scripts/clone-picker.py" pick github "$(fzf_preview_window metadata)" -- "${1:-}"
 }

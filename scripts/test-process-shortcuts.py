@@ -235,8 +235,8 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
             ('tree', {}, linux, [(linux, '41002', 'syntax.number'), (linux, '---', 'border')]),
             ('tree', {'TREE': bsd}, bsd, [(bsd, '00012', 'syntax.number'),
                                          (bsd, 'node', 'syntax.function'), (bsd, '--inspect', 'text')]),
-            ('files', {}, '127.0.0.1:8432', [('/tmp/worker log.txt', '/tmp/worker log.txt', 'markup.link'),
-                                             ('127.0.0.1:8432', '127.0.0.1:8432', 'markup.link')]),
+            ('files', {}, '127.0.0.1:8432', [('/tmp/worker log.txt', '/tmp/worker log.txt', 'text'),
+                                             ('127.0.0.1:8432', '127.0.0.1:8432', 'text')]),
             ('summary', {}, 'CPU', [('0.3%', '0.3%', 'syntax.number'),
                                      ('1.2%', '1.2%', 'syntax.number')]),
         ):
@@ -254,7 +254,8 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
                 self.assertIn('fixture', lines[0])
                 self.assertLess(plain.index(first_detail), plain.index('python -m worker'))
                 if view == 'files':
-                    self.assertIn('LISTEN', next(row for row in lines if '127.0.0.1:8432' in row))
+                    self.assertIn('127.0.0.1:8432', lines[2])
+                    self.assertIn('LISTEN', lines[2])
                     self.assertIn('3r', next(row for row in lines if '/tmp/worker log.txt' in row))
                     self.assertLess(plain.index('127.0.0.1:8432'), plain.index('/tmp/worker log.txt'))
                     self.assertEqual(plain.count('41001'), 1)
@@ -280,7 +281,7 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
         preview = self.process_preview('files', NO_COLOR='1', LSOF_ERROR='1', LSOF_PARTIAL='1')
         self.assertIn('/tmp/worker log.txt', preview.stdout)
         self.assertIn('permission denied', preview.stdout.lower())
-        self.assertIn('partial', preview.stdout.splitlines()[1].lower())
+        self.assertIn('Open files (partial)', preview.stdout.splitlines()[0])
         failed = self.process_preview('files', NO_COLOR='1', LSOF_ERROR='1')
         self.assertIn('permission denied', failed.stdout.lower())
         self.assertNotIn('/tmp/worker log.txt', failed.stdout)

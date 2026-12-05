@@ -7,8 +7,7 @@ import re
 import subprocess
 import sys
 
-
-from preview_style import cell_width, painter, safe
+from preview_style import cell_width, pack_fields, painter, preview_columns, safe
 
 
 def command(arguments):
@@ -144,8 +143,7 @@ def file_table(rows, paint):
     fd_width = max(len("FD"), max(len(row[2]) for row in rows))
     type_width = max(len("TYPE"), max(len(kind) + (len(state) + 3 if state else 0)
                                       for _, _, _, kind, state in rows))
-    available = os.environ.get("FZF_PREVIEW_COLUMNS", "")
-    columns = int(available) if available.isascii() and available.isdigit() else 80
+    columns = preview_columns()
     resource_width = max(len("RESOURCE"), min(max(cell_width(row[1]) for row in rows),
                                               columns - fd_width - type_width - 4))
     header = f'{"RESOURCE":<{resource_width}}  {"FD":<{fd_width}}  TYPE'
@@ -153,12 +151,11 @@ def file_table(rows, paint):
     for _, target, fd, kind, state in rows:
         lines = resource_lines(target, resource_width)
         first = next(lines)
-        role = "markup.link" if target.startswith("/") or kind in ("TCP", "UDP") else "text"
-        print(paint(first, role) + " " * (resource_width - cell_width(first) + 2) +
-              paint(fd.ljust(fd_width)) + "  " + paint(kind, "syntax.type") +
+        print(paint(first) + " " * (resource_width - cell_width(first) + 2) +
+              paint(fd.ljust(fd_width), "text.muted") + "  " + paint(kind, "text.muted") +
               (paint(" (" + state + ")") if state else ""))
         for part in lines:
-            print(paint(part, role))
+            print(paint(part))
 
 
 STATE_NAMES = {"D": "Uninterruptible sleep", "I": "Idle", "R": "Runnable", "S": "Sleeping",
@@ -176,12 +173,8 @@ def main():
 
     paint = painter()
 
-    def heading(text):
-        print(paint(text, "heading", bold=True))
-
-    def fields(*items):
-        print("  ".join(paint(label + " ", "text.muted") + paint(value, role)
-                        for label, value, role in items))
+    def field(label, value, role="text"):
+        return paint(label + " ", "text.muted") + paint(value, role)
 
     info, error = command(["ps", "-ww", "-p", args.pid, "-o", "pid=,ppid=,user=,stat=,pcpu=,pmem=,etime=,command="])
     if not info:
@@ -208,24 +201,23 @@ def main():
     names = executable_names(pids)
     executable = executable_prefix(invocation, pid, names)
     name = os.path.basename(executable or names.get(pid, ""))
-    if name:
-        print(paint(name, "syntax.function", bold=True), end="  ")
-    fields(("PID", pid, "syntax.number"), ("User", owner, "text"))
-
+    identity = [paint(name, "heading", bold=True), field("PID", pid, "syntax.number"), field("User", owner)]
     if args.view == "files":
         output, error = command(["lsof", "-nP", "-p", args.pid, "-F0fatPnT"])
         rows = file_records(output)
+        label = "Open files"
         if rows:
-            heading("Open files (partial)" if error else f"Open files ({len(rows)})")
+            label += " (partial)" if error else f" ({len(rows)})"
+        print(pack_fields(*identity, paint(label, "text.muted")))
+        if rows:
             file_table(rows, paint)
-        else:
-            heading("Open files")
         if error:
             print(paint(error, "status.warning"))
         elif not rows:
             print(paint("No open files are visible for this process.", "text.muted"))
     elif args.view == "tree":
-        heading("Process tree (partial)" if tree_rows and tree_error else "Process tree")
+        label = "Process tree (partial)" if tree_rows and tree_error else "Process tree"
+        print(pack_fields(*identity, paint(label, "text.muted")))
         for line in tree_rows:
             print(tree_line(line, names, paint))
         if tree_error:
@@ -233,15 +225,14 @@ def main():
         elif not tree_rows:
             print(paint("Process tree is no longer available.", "text.muted"))
     else:
+        print(pack_fields(*identity))
         state_label = STATE_NAMES.get(state[0])
-        fields(("State", f"{state_label} ({state})" if state_label else state, "text"),
-               ("CPU", cpu + "%", "syntax.number"), ("Memory", memory + "%", "syntax.number"))
-        fields(("Elapsed", elapsed, "syntax.number"), ("Parent", parent, "syntax.number"))
+        print(pack_fields(field("State", f"{state_label} ({state})" if state_label else state),
+                          field("CPU", cpu + "%", "syntax.number"), field("Memory", memory + "%", "syntax.number"),
+                          field("Elapsed", elapsed, "syntax.number"), field("Parent", parent, "syntax.number")))
 
     if not command_in_tree:
-        print()
-        heading("Command")
-        print(command_line(invocation, executable, paint))
+        print(paint("Command ", "text.muted") + command_line(invocation, executable, paint))
 
 
 if __name__ == "__main__":

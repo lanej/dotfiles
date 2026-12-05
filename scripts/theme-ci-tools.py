@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Install pinned native fixture tools into a disposable CI directory."""
 
+import argparse
 import json
 from pathlib import Path
 import platform
 import shutil
 import subprocess
-import sys
 import tarfile
 import tempfile
 import tomllib
@@ -16,7 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    destination = Path(sys.argv[1]).resolve()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--tools", nargs="+", help="Install only these binaries and skip editor plugin setup.")
+    args = parser.parse_args()
+    destination = args.destination.resolve()
     destination.mkdir(parents=True, exist_ok=True)
     system, machine = platform.system(), platform.machine()
     targets = {("Linux", "x86_64"): ("x86_64-unknown-linux-gnu", "linux_amd64", "Linux_x86_64", "linux-x86_64"), ("Darwin", "arm64"): ("aarch64-apple-darwin", "darwin_arm64", "Darwin_arm64", "macos-arm64"), ("Darwin", "x86_64"): ("x86_64-apple-darwin", "darwin_amd64", "Darwin_x86_64", "macos-x86_64")}
@@ -38,6 +42,11 @@ def main():
         ("neovim/neovim", "v0.12.6", f"nvim-{nvim_platform}.tar.gz", "nvim"),
         ("starship/starship", "v1.27.0", f"starship-{triple}.tar.gz", "starship"),
     ]
+    if args.tools:
+        unknown = set(args.tools) - {release[3] for release in releases}
+        if unknown:
+            parser.error("unknown tools: " + ", ".join(sorted(unknown)))
+        releases = [release for release in releases if release[3] in args.tools]
     binaries = destination / "bin"
     binaries.mkdir(exist_ok=True)
     for repo, tag, asset, executable in releases:
@@ -55,6 +64,8 @@ def main():
                 binary = next(p for p in work.rglob(executable) if p.is_file())
                 shutil.copy2(binary, binaries / executable)
                 (binaries / executable).chmod(0o755)
+    if args.tools:
+        return
     locks = json.loads((ROOT / "nvim/lazy-lock.json").read_text())
     for plugin, repo in {"gitsigns.nvim": "lewis6991/gitsigns.nvim", "lualine.nvim": "nvim-lualine/lualine.nvim", "fzf-lua": "ibhagwan/fzf-lua"}.items():
         path = destination / "plugins" / plugin

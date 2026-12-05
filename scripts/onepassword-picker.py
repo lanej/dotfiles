@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from preview_style import cell_width, pad_cells, painter, safe
+from preview_style import cell_width, pack_fields, pad_cells, painter, safe
 
 
 BIN = Path(__file__).resolve().parents[1] / 'bin'
@@ -29,16 +29,22 @@ def metadata(item):
 
 def preview(item):
     paint = painter()
-    print(paint(item['title'], 'heading', bold=True))
-    fields = [('Vault', item['vault']), ('Category', item['category'])]
+
+    def field(label, value):
+        return paint(label + ' ', 'text.muted') + paint(value)
+
+    print(pack_fields(paint(item['title'], 'heading', bold=True),
+                      field('Vault', item['vault']), field('Category', item['category'])))
+    details = []
     if item['tags']:
-        fields.append(('Tags', ', '.join(item['tags'])))
+        details.append(field('Tags', ', '.join(item['tags'])))
     if item['updated']:
-        fields.append(('Updated', item['updated'].replace('T', ' ', 1).removesuffix('Z') +
-                       (' UTC' if item['updated'].endswith('Z') else '')))
-    fields.append(('Item ID', item['id']))
-    for label, value in fields:
-        print(paint(label.ljust(9), 'text.muted') + paint(value))
+        updated = item['updated'].replace('T', ' ', 1)
+        if updated.endswith('Z'):
+            updated = updated[:-1] + ' UTC'
+        details.append(field('Updated', updated))
+    details.append(field('Item ID', item['id']))
+    print(pack_fields(*details))
 
 
 def candidates(items):
@@ -68,7 +74,7 @@ def pick(mode, window):
     references = {(item['id'], item['vault_id']) for item in items}
     prompt = 'Show items > ' if mode == 'items' else 'Print passwords > '
     result = subprocess.run(
-        [BIN / 'dotfiles-fzf', '--multi', '--reverse', '--height=80%', '--info=inline-right',
+        [BIN / 'dotfiles-fzf', '--fit-preview=metadata', '--multi', '--reverse', '--height=~85%',
          '--delimiter=\t', '--with-nth=1', '--header-lines=1', '--prompt', prompt,
          '--preview-window', window,
          '--preview', '"$HOME/.files/bin/dotfiles-preview" item -- {2}'],

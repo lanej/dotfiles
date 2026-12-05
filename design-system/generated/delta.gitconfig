@@ -7,6 +7,11 @@
     line-numbers-zero-style = "#909F95"
     line-numbers-minus-style = "#F18C96"
     line-numbers-plus-style = "#A6CD82"
+    file-style = bold "#ACC8B7"
+    file-decoration-style = "#6B8575" ul
+    hunk-header-file-style = "#ACC8B7"
+    hunk-header-line-number-style = "#909F95"
+    hunk-header-decoration-style = "#6B8575" box
     plus-style = syntax "#253225"
     plus-non-emph-style = syntax "#253225"
     plus-emph-style = bold syntax "#2C3A29"

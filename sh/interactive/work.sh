@@ -76,7 +76,7 @@ alias p=pulumi
 alias k=kubectl
 
 phab-clone() {
-	python3 "$HOME/.files/scripts/clone-picker.py" pick phab "$(fzf_preview_window)"
+	python3 "$HOME/.files/scripts/clone-picker.py" pick phab "$(fzf_preview_window metadata)"
 }
 
 reauth-gcloud() {

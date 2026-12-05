@@ -10,7 +10,9 @@ if command -v fzf >/dev/null; then
 	--cycle
 	--tiebreak=length,pathname
 	--no-info
-	--height=62%
+	--height=85%
+	--min-height=18
+	--no-separator
 	--smart-case
 	--bind ctrl-j:preview-down,ctrl-k:preview-up
 	--bind ctrl-/:toggle-preview

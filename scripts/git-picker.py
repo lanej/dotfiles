@@ -1,5 +1,6 @@
 """Select and preview Git revisions, pull requests, and unstaged changes."""
 
+from itertools import chain
 import json
 import os
 import re
@@ -7,7 +8,7 @@ import shutil
 import subprocess
 import sys
 
-from preview_style import painter, safe
+from preview_style import pack_fields, painter, safe, theme_directory
 
 
 def git_value(*args):
@@ -16,32 +17,125 @@ def git_value(*args):
     return os.fsdecode(result.stdout).rstrip("\n") if result.returncode == 0 else ""
 
 
-def diff(args, paint, paths=()):
-    # Treat repository content as text before a renderer adds any terminal styling.
-    command = ["git", "--literal-pathspecs", "--no-pager", *args,
-               "--no-ext-diff", "--no-textconv", "--color=never", "--", *paths]
-    use_delta = os.environ.get("DOTFILES_PREVIEW_COLOR") == "always" and shutil.which("delta")
-    delta = subprocess.Popen(["delta", "--paging=never"], stdin=subprocess.PIPE) if use_delta else None
+def preview_height():
+    rows = os.environ.get("FZF_PREVIEW_LINES", "")
+    return int(rows) if rows.isdecimal() else 24
+
+
+def delta_command():
+    if os.environ.get("DOTFILES_PREVIEW_COLOR") != "always" or not shutil.which("delta"):
+        return None
+    config = theme_directory() / "delta.gitconfig"
+    if not config.is_file():
+        return None
+    # Old or missing Bat caches otherwise cause Delta to silently use another syntax palette.
+    themes = subprocess.run(["delta", "--list-syntax-themes"], capture_output=True)
+    syntax = "Dotfiles" if b"Dotfiles" in themes.stdout.split() else "none"
+    return ["delta", "--config", str(config), "--features=dotfiles", "--true-color=always",
+            "--paging=never", "--keep-plus-minus-markers", "--syntax-theme=" + syntax,
+            "--file-decoration-style=none", "--hunk-header-decoration-style=none",
+            "--hunk-header-style=raw", "--line-numbers-left-format=", "--line-numbers-right-format="]
+
+
+def render_stats(source, paint, limit):
+    # --numstat emits tab-separated rows, followed by an empty line before the patch.
+    files = added = removed = binaries = 0
+    rows = []
+    first_patch_line = None
+    for raw in source:
+        if raw == b"\n":
+            break
+        fields = raw.rstrip(b"\n").split(b"\t", 2)
+        if len(fields) != 3:
+            first_patch_line = raw
+            break
+        ins, dels, name = fields
+        binary = ins == b"-" and dels == b"-"
+        if not binary and not (ins.isdigit() and dels.isdigit()):
+            first_patch_line = raw
+            break
+        files += 1
+        if binary:
+            binaries += 1
+        else:
+            added += int(ins)
+            removed += int(dels)
+        if len(rows) < limit:
+            counts = (paint("binary", "text.muted") if binary else
+                      paint("+" + ins.decode(), "diff.add") + " " + paint("−" + dels.decode(), "diff.delete"))
+            rows.append(paint(os.fsdecode(name)) + "  " + counts)
+    if files:
+        print(paint(f"{files} file" + ("s" if files != 1 else ""), "text.strong") + "  " +
+              paint(f"+{added}", "diff.add") + " " + paint(f"−{removed}", "diff.delete") +
+              (paint(f"  {binaries} binary", "text.muted") if binaries else ""))
+        for row in rows:
+            print(row)
+    return chain((first_patch_line,), source) if first_patch_line else source
+
+
+def diff(args, paint, paths=(), summary=False):
+    short = preview_height() < 16
+    command = ["git", "--literal-pathspecs", "--no-pager", *args, "--no-ext-diff", "--no-textconv",
+               "--color=never", "--patch"]
+    if short:
+        command.append("--unified=1")
+    if summary:
+        command.append("--numstat")
+    command.extend(["--", *paths])
+    native = delta_command()
     with subprocess.Popen(command, stdout=subprocess.PIPE) as source:
+        patch = source.stdout
+        if summary:
+            patch = render_stats(patch, paint, 0 if short else min(3, preview_height() // 8))
+        first = next(patch, None)
+        if paths and (not native or first is None):
+            print(paint(paths[0], "heading", bold=True))
+        if first is None:
+            if paths:
+                print(paint("No unstaged changes.", "text.muted"))
+            return source.wait()
+        sys.stdout.flush()
+        # Delta inserts empty separator rows before file headings. Retain all actual
+        # diff lines, including added/removed blank lines and blank context with its space.
+        compact = subprocess.Popen(["sed", "/^$/d"], stdin=subprocess.PIPE) if native else None
+        delta = subprocess.Popen(native, stdin=subprocess.PIPE, stdout=compact.stdin) if native else None
+        in_hunk = False
         try:
-            for raw in source.stdout:
+            for raw in chain((first,), patch):
                 line = safe(os.fsdecode(raw.removesuffix(b"\n")).expandtabs(4))
-                if delta:
-                    delta.stdin.write((line + "\n").encode())
+                if line.startswith("diff --"):
+                    in_hunk = False
+                if line.startswith("@@"):
+                    in_hunk = True
+                    # Keep combined-diff ranges intact when a long function signature would wrap.
+                    ranges = re.match(r"^(@@+)( .*? )\1", line) if short else None
+                    rendered = paint(ranges.group() if ranges else line, "text.muted")
+                elif delta:
+                    rendered = line
+                elif not in_hunk and line.startswith("diff --"):
+                    if paths:
+                        continue
+                    rendered = paint(line, "heading", bold=True)
+                elif not in_hunk and line.startswith(("index ", "--- ", "+++ ")):
+                    continue
                 else:
-                    if line.startswith(("diff --git ", "--- ", "+++ ")):
-                        role = "markup.link"
-                    elif line.startswith("@@"):
-                        role = "text.muted"
-                    else:
-                        role = {"+": "diff.add", "-": "diff.delete"}.get(line[:1], "text")
-                    print(paint(line, role))
+                    role = {"+": "diff.add", "-": "diff.delete"}.get(line[:1], "text")
+                    rendered = paint(line, role)
+                if delta:
+                    delta.stdin.write((rendered + "\n").encode())
+                else:
+                    print(rendered)
         finally:
             source.stdout.close()
             if delta:
                 delta.stdin.close()
                 delta.wait()
-        return source.wait() or (delta.returncode if delta else 0)
+                compact.stdin.close()
+                compact.wait()
+        status = source.wait()
+        if delta and not status:
+            return delta.returncode or compact.returncode
+        return status
 
 
 def commit_details(ref):
@@ -66,7 +160,7 @@ def stage_files(window):
         label = labels.get(code, code)
         display = safe(path.replace("\\", "\\\\"))
         rows.setdefault(path, f"{json.dumps(path)}\t{display}  ·  {label}\n")
-    command = ["dotfiles-fzf", "--reverse", "--multi", "--delimiter=\t", "--with-nth=2", "--tiebreak=index",
+    command = ["dotfiles-fzf", "--fit-preview=detail", "--reverse", "--multi", "--delimiter=\t", "--with-nth=2", "--tiebreak=index",
                "--prompt", "Stage changes > ", "--bind", "alt-j:preview-down,alt-k:preview-up",
                "--preview-window", window, "--preview", '"$HOME/.files/bin/dotfiles-preview" git unstaged {1}']
     selected = subprocess.run(command, input="".join(rows.values()), text=True, stdout=subprocess.PIPE)
@@ -80,8 +174,7 @@ def stage_files(window):
 def unstaged_preview(record):
     path = json.loads(record)
     paint = painter()
-    print(paint(path, "heading", bold=True), end="\n\n", flush=True)
-    return diff(["diff", "--patch"], paint, paths=(path,))
+    return diff(["diff"], paint, paths=(path,))
 
 
 def git_preview(kind, key, paint):
@@ -99,12 +192,9 @@ def git_preview(kind, key, paint):
     if kind == "commit":
         print(paint(subject or "(no subject)", "heading", bold=True))
         print(paint(short, "syntax.number"), paint(author), paint(date, "text.muted"), sep="  ")
-        print(flush=True)
-        return diff(["show", "--format=", "--no-notes", "--no-show-signature", "--stat", "--patch", ref], paint)
+        return diff(["show", "--format=", "--no-notes", "--no-show-signature", ref], paint, summary=True)
 
-    print(paint(key.removeprefix("refs/remotes/") if kind == "remote" else key, "heading", bold=True))
-    print(paint(short, "syntax.number"), paint(subject or "(no subject)"), sep="  ")
-    print()
+    name = key.removeprefix("refs/remotes/") if kind == "remote" else key
     base = git_value("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
     # Repositories without an advertised default still have a useful local comparison.
     if not base or not git_value("rev-parse", "--verify", base):
@@ -112,15 +202,21 @@ def git_preview(kind, key, paint):
     base_label = base.removeprefix("refs/remotes/")
     if base == "HEAD":
         base_label = git_value("symbolic-ref", "--quiet", "--short", "HEAD") or "HEAD"
+    comparison = f"Changes since {base_label}"
+    if preview_height() < 16:
+        print(paint(name, "heading", bold=True), paint(comparison, "text.muted"), sep="  ·  ")
+    else:
+        print(paint(name, "heading", bold=True))
+        print(paint(short, "syntax.number"), paint(subject or "(no subject)"), sep="  ")
+        print(paint(comparison, "text.muted"))
     ancestor = git_value("merge-base", base, ref)
     if not ancestor:
         print(paint(f"No common base with {base_label}.", "text.muted"))
         return 0
-    print(paint(f"Changes since {base_label}", "heading"), flush=True)
     if subprocess.run(["git", "diff", "--quiet", "--no-ext-diff", ancestor, ref, "--"]).returncode == 0:
         print(paint("No file changes.", "text.muted"))
         return 0
-    return diff(["diff", "--stat", "--patch", ancestor, ref], paint)
+    return diff(["diff", ancestor, ref], paint, summary=True)
 
 
 def pull_requests(data):
@@ -155,10 +251,9 @@ def pr_candidates(client):
 def pr_preview(record, paint):
     number, title, author, state, source, target, body = json.loads(record)
     print(paint(f"#{number}", "syntax.number"), paint(title, "heading", bold=True), sep="  ")
-    print(paint(source, "markup.link"), "→", paint(target, "markup.link"))
-    print(paint(state), paint("@" + author, "text.muted"), sep="  ")
+    branches = paint(source, "text.strong") + " → " + paint(target, "text.strong")
+    print(pack_fields(branches, paint(state), paint("@" + author, "text.muted")))
     if body:
-        print()
         for line in body.splitlines():
             print(paint(line))
     return 0

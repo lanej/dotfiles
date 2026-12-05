@@ -16,7 +16,12 @@ zssh() {
 
 # Let fzf switch placement on resize using the space available to the preview.
 fzf_preview_window() {
+	if [ "${1:-}" = metadata ]; then
+		# A bounded bottom pane lets fzf fit the list to its input, even on narrow screens.
+		printf '%s\n' 'down,4,border-top,wrap'
+		return
+	fi
 	local visibility=""
 	[ "${1:-}" != hidden ] || visibility=",hidden"
-	printf '%s\n' "right,58%,border-left,wrap$visibility,<80(down,60%,border-top,wrap$visibility)"
+	printf '%s\n' "right,55%,border-left,wrap$visibility,<58(down,45%,border-top,wrap$visibility)"
 }

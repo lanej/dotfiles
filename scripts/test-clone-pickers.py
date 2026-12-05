@@ -97,9 +97,9 @@ class ClonePickers(unittest.TestCase):
                 self.assertIn('\x1b[', colored.stdout)
                 self.assertEqual(re.sub(r'\x1b\[[\d;]*m', '', colored.stdout), plain.stdout)
                 lines = plain.stdout.splitlines()
-                self.assertEqual(lines[0], key)
+                self.assertTrue(lines[0].startswith(key))
+                self.assertIn('~/src/worker  (already exists)', lines[0])
                 self.assertIn("Labels and queues $(touch INJECTED) with 'quotes'", lines[1])
-                self.assertIn('~/src/worker  (already exists)', lines[2])
                 self.assertIn('2026-12-01', plain.stdout)
                 self.assertEqual(self.calls('gh'), remote)
                 self.assertFalse((self.home / 'INJECTED').exists())
@@ -120,7 +120,7 @@ class ClonePickers(unittest.TestCase):
                 self.assertEqual(len(self.calls('phab')), 3)
                 extra = self.run_command([*args, '--readme', '--', row.split('\t')[2]], NO_COLOR='1')
                 self.assertEqual(extra.returncode, 0, extra.stderr)
-                self.assertIn('# Dispatch README', extra.stdout)
+                self.assertIn('# Dispatch README', extra.stdout.splitlines()[:3])
                 self.assertEqual(self.calls('phab')[-1], ['file', 'get', '-r', 'worker', 'README.md'])
 
     def test_one_failed_uri_does_not_drop_other_selections(self):

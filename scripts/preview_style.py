@@ -7,13 +7,16 @@ import re
 import unicodedata
 
 
-def read_colors():
-    directory = Path(os.environ.get(
+def theme_directory():
+    return Path(os.environ.get(
         "DOTFILES_THEME_DIR",
         str(Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "dotfiles/theme"),
-    ))
+    )).resolve()
+
+
+def read_colors():
     try:
-        return json.loads((directory / "colors.json").read_text())["roles"]
+        return json.loads((theme_directory() / "colors.json").read_text())["roles"]
     except (OSError, ValueError, KeyError):
         return {}
 
@@ -30,6 +33,28 @@ def cell_width(text):
 
 def pad_cells(text, width):
     return text + " " * max(0, width - cell_width(text))
+
+
+def preview_columns():
+    value = os.environ.get("FZF_PREVIEW_COLUMNS", "")
+    return max(1, int(value)) if value.isascii() and value.isdigit() else 80
+
+
+def pack_fields(*fields):
+    """Keep each label with its value and fit related fields on the same line."""
+    width = preview_columns()
+    lines, line, used = [], [], 0
+    for field in filter(None, fields):
+        # Field values have been escaped by painter; only its SGR sequences remain.
+        size = cell_width(re.sub(r"\x1b\[[0-9;]*m", "", field))
+        if line and used + 2 + size > width:
+            lines.append("  ".join(line))
+            line, used = [], 0
+        used += (2 if line else 0) + size
+        line.append(field)
+    if line:
+        lines.append("  ".join(line))
+    return "\n".join(lines)
 
 
 def painter():

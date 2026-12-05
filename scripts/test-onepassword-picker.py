@@ -115,6 +115,19 @@ class OnePasswordPicker(unittest.TestCase):
             'Cafe\u0301    EU      Login',
         ])
 
+    def test_preview_packs_metadata_without_separating_labels_and_values(self):
+        fields = ("O'Brien registry", 'Vault Production', 'Category Login',
+                  'Tags build', 'Updated 2026-10-05', 'Item ID prod-item')
+        for width in (32, 80):
+            with self.subTest(width=width):
+                result, _ = self.shortcut('zsh', 'op_items', FZF_PREVIEW_COLUMNS=str(width), CANCEL='1')
+                self.assertEqual(result.returncode, 130, result.stderr)
+                lines = Path(self.env['PREVIEW']).read_text().splitlines()
+                self.assertTrue(all(len(line) <= width for line in lines))
+                self.assertTrue(all(any(field in line for line in lines) for field in fields))
+                if width == 80:
+                    self.assertEqual(len(lines), 2)
+
     def test_empty_list_and_list_failure_do_not_read_items(self):
         for extra, status in [({'ITEMS':'[]'},0), ({'LIST_STATUS':'42'},42)]:
             with self.subTest(extra=extra):
