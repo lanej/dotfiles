@@ -1,12 +1,12 @@
 # Minimum effective testing
 
-A test makes a claim about behavior someone relies on. Name the caller, the circumstances, and the observable outcome. A pass is evidence for that claim under the conditions exercised. A failure should give someone who did not write the test enough information to say which expectation the observation contradicted.
+A test makes a claim about behavior someone relies on. Someone reading a passing test should be able to say what the caller can count on, under which conditions, and which observation supports that conclusion. Someone reading its failure should be able to point to the observation that contradicted the claim.
 
 ## Design the failure first
 
-Failures must explain what went wrong. Before writing the assertion, describe a plausible failure in the caller's own terms. For example, a declined withdrawal must leave the account balance unchanged. A test that checks only the decline can pass even if money was debited. “Withdrawal declined, expected the balance to stay at $80, observed $60” tells the reader exactly which promise broke. Finding the line of code that caused the debit is a separate investigation.
+Failures must explain what went wrong. Before choosing an assertion, finish the sentence “This would be wrong if …” in terms the caller would recognize. Suppose a frozen account must decline a withdrawal and preserve the balance. It could return “declined” and still debit the account. That possibility tells you to observe both the decision and the balance after the call.
 
-Let the test name, case inputs, and native assertion output carry that meaning together. Supply the roles, units, or underlying error when the framework cannot infer them. Include a way to reproduce or inspect the discrepancy when the next step would otherwise require reconstructing the test.
+Write for the maintainer encountering that failure for the first time. Together, the case name, inputs, and assertion output should identify the operation, the expectation, and the discrepancy. Label roles or units if the values are ambiguous. A balance falling from $80 to $60 after a decline gives the maintainer a place to start. Naming the faulty line or prescribing a repair requires further evidence.
 
 ## Choose what to observe
 

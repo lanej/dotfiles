@@ -31,11 +31,32 @@ this file covers only the defaults to hold to and the traps that have actually c
 
 ## Python test framework
 
-Choose **pytest** for new Python suites. Its native comparisons show the values on each side of an assertion, and named parameter cases identify the circumstances. Declare it in the application's development dependencies and run `uv run --locked pytest` from the project root. Retain an established unittest suite when its runner explains failures and preserves the project's discovery rules.
+Choose **pytest** for new Python suites. It shows the operands of a failed comparison and identifies each collected case by name. Declare it in the project's development dependencies and run `uv run --locked pytest` from the project root. Retain an established unittest suite when its comparisons explain failures and its discovery rules suit the project.
 
-- **Express the caller's promise directly.** In a test named `test_declined_withdrawal_preserves_balance`, capture the starting balance, exercise a withdrawal that should be declined, and check the decision and `assert account.balance == starting_balance`. A maintainer can see both the rule and the observed amounts. Use an independently known outcome and add context when the test name and displayed values leave their meaning unclear.
-- **Make each case identifiable.** Give parameter cases meaningful IDs and keep independent behaviors selectable. Rerun a failure with `uv run --locked pytest '<node-id>'` using the identifier displayed by pytest. For a generated counterexample, replay its inputs too.
-- **Try a failure through pytest.** When choosing a runner or changing its reporting, introduce a fault in the behavior, read the ordinary failure, then remove the fault and rerun that case. A collection or fixture error can leave the test body unexercised. Run collected tests through pytest to get its assertion output. Add a plugin when a representative case demonstrates a gap in the built-in reporter.
+Suppose a ledger promises that a frozen account declines withdrawals and preserves its balance. This example uses whole dollars.
+
+```python
+from ledger import Account
+
+
+def test_frozen_account_declines_withdrawal_and_keeps_balance():
+    account = Account(balance=80, frozen=True)
+    starting_balance = account.balance
+
+    decision = account.withdraw(20)
+
+    assert decision == "declined"
+    assert account.balance == starting_balance
+```
+
+If the ledger returns `"declined"` and still debits the account, pytest reaches the second assertion and prints both amounts.
+
+```text
+    assert account.balance == starting_balance
+E   assert 60 == 80
+```
+
+Use descriptive IDs for parameterized cases so the failing inputs are recognizable. Rerun one case with `uv run --locked pytest '<node-id>'` using the identifier in the report. If collection or fixture setup fails, say which behavior remains unexercised. Use the [shared testing principles](../../testing/SKILL.md) to evaluate the explanation before adding a custom matcher or reporter.
 
 ## One-off scripts: PEP 723 inline metadata
 
