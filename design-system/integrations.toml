@@ -19,8 +19,16 @@ id = "neovim"
 owner = "Owned colorscheme, standard groups and explicit plugin groups"
 mechanism = "generated Lua mappings; reapplied after LazyLoad/VeryLazy"
 reload = ":colorscheme dotfiles"
-coverage = "Real Gitsigns, lualine and fzf-lua loads plus colorscheme reload checked. Other plugins have mappings or inherit core groups; full interactive coverage remains incomplete. Presentation checks exercise heading emphasis, Gitsigns extmarks, branch gutter symbols and lualine separators; colorscheme reload refreshes the token consumers. Gutter symbols are limited by Neovim to two display cells; actual glyph width depends on the font."
-sources = ["nvim/lua/dotfiles-theme.lua", "design-system/adapters/neovim.toml"]
+coverage = "Real Gitsigns, lualine and fzf-lua loads plus colorscheme reload checked. FzfLuaFzfMatch and BlinkCmpLabelMatch map plain results to the shared match foreground. FzfLua retains native result and preview syntax; Tree-sitter results use matched-character underlines on selected and unselected rows so syntax foregrounds remain meaningful. The highlights and history providers retain shared fzf colors before the native syntax path composes its attributes. Live grep enables result syntax when ripgrep is available and uses ripgrep match underlines. The fuzzy profile covers actual command-history, source-buffer-line, and live-grep providers; Blink has highlight mappings, not a completion-menu capture in that profile. Telescope is disabled and its compatibility mappings are not evidence of an active integration. Ten language fixtures run through locked Tree-sitter grammars. Markdown is captured with legacy syntax, Tree-sitter and the locked Markview plugin using production configuration. Other plugins have mappings or inherit core groups; full interactive coverage remains incomplete. Presentation checks exercise heading emphasis, Gitsigns extmarks, branch gutter symbols and lualine separators; colorscheme reload refreshes the token consumers. Gutter symbols are limited by Neovim to two display cells; actual glyph width depends on the font."
+sources = ["nvim/lua/dotfiles-theme.lua", "design-system/adapters/neovim.toml", "nvim/lua/fzfconfig.lua", "nvim/init.lua"]
+
+[[items]]
+id = "mermaid"
+owner = "Sage Midnight diagram appearance"
+mechanism = "named generated native Mermaid JSON; Neovim consumes it directly and Studio bundles a pinned copy"
+reload = "Regenerate the theme and restart Neovim. Refresh Studio's bundled snapshot and start a new session."
+coverage = "Flowchart groups, edge labels, and sequence actors, loops, messages, notes and activations use explicit roles. Other diagram families inherit Mermaid's base theme and are not individually verified. Renderers own browser discovery, security, limits, canvas opacity and cache identity. Neovim retains a transparent canvas and namespaces Snacks' whole image cache by theme contents; restarting after a theme change preserves prior caches and creates fresh conversions."
+sources = ["design-system/adapters/mermaid.toml", "design-system/generated/sage-midnight.mermaid.json", "nvim/lua/mermaid.lua", "nvim/lua/dotfiles-theme.lua"]
 
 [[items]]
 id = "zellij"
@@ -29,6 +37,14 @@ mechanism = "generated KDL colors and generated Rust glyphs"
 reload = "Zellij watches managed config; use a new session if a native theme-file edit is not picked up. Rebuild/install the status plugin once for this migration."
 coverage = "Native status/prefix and picker workflow checks exercise the pinned runtime. No synchronized live-switch guarantee."
 sources = ["design-system/adapters/zellij.toml", "zellij/status/src/theme.rs"]
+
+[[items]]
+id = "zellij-command-prompt"
+owner = "Native command prompt and completion suggestions"
+mechanism = "native Text styling with matched grapheme underlines"
+reload = "Rebuild/install the command-prompt plugin and open a new prompt"
+coverage = "Matched characters are underlined while retaining native text colors and the selection background. This path has no independent match-foreground mapping and is separate from the embedded Skim pickers."
+sources = ["zellij/command-prompt/src/palette.rs", "zellij/command-prompt/README.md"]
 
 [[items]]
 id = "studio"
@@ -48,11 +64,35 @@ sources = ["design-system/adapters/tmux.conf.in", "bin/tmux-claude-state", "desi
 
 [[items]]
 id = "fzf"
-owner = "fzf options; fzf-lua highlights inside Neovim"
-mechanism = "generated options through shell settings or dotfiles-fzf"
-reload = "Open a new picker; source the generated shell.sh for an existing shell"
-coverage = "Actual fzf frame captured. Caller-supplied --color or later FZF_DEFAULT_OPTS can deliberately override the theme."
-sources = ["bin/dotfiles-fzf", "bin/zellij-picker", "nvim/lua/fzfconfig.lua"]
+owner = "Standalone fzf and fzf subprocesses launched by owned pickers"
+mechanism = "generated fzf.txt through shell.sh, dotfiles-fzf, or the Rust CLI utility"
+reload = "Open a new picker after sourcing the generated shell.sh; run exec zsh -l after updating shell widget definitions or startup options"
+coverage = "Both hl and hl+ use match for plain results; selection foreground/background, pointer, marker, and status retain separate roles. Shell history has an explicit Zsh preview and file pickers have source-path previews; the shared color adapter does not assign a grammar to arbitrary input. The fuzzy-fzf and fuzzy-fzf-empty surfaces exercise populated and empty result sets. Interactive Zsh refreshes managed options in login and non-login shells, and custom directory/file widgets apply the current generated palette at launch. Generic callers can deliberately override colors with later options."
+sources = ["design-system/adapters/fuzzy.toml", "scripts/theme.py", "design-system/generated/fzf.txt", "design-system/generated/shell.sh", "bin/dotfiles-fzf", "bin/zellij-picker", "zellij/cli/src/util.rs", "zsh/fzf-options.zsh", "zsh/interactive/fzf-widgets.zsh", "zsh/interactive/fzf-completion.zsh", "bin/fzf-path-preview"]
+
+[[items]]
+id = "skim"
+owner = "Standalone sk installed by the tool catalog"
+mechanism = "generated skim.txt exported through SKIM_DEFAULT_OPTIONS in shell.sh"
+reload = "Source the generated shell.sh or start a new shell, then open sk"
+coverage = "The adapter targets standalone Skim 0.16.0 and gives selected and unselected matches the shared match foreground. Its color syntax is separate from embedded Skim 5.9.0. The fuzzy-sk and fuzzy-sk-empty surfaces use the pinned standalone binary. Later SKIM_DEFAULT_OPTIONS or explicit color arguments can override the theme."
+sources = ["bootstrap/tools.toml", "design-system/adapters/fuzzy.toml", "scripts/theme.py", "design-system/generated/shell.sh"]
+
+[[items]]
+id = "skim-embedded"
+owner = "Skim embedded in the Rust Zellij CLI pickers"
+mechanism = "generated skim-5.txt loaded by the shared Rust picker component"
+reload = "Rebuild/install after Rust changes; open a new picker after regenerating colors"
+coverage = "The adapter targets the locked Skim 5.9.0 API. matched and current_match use match with their respective normal and selected backgrounds. The current clipboard-history caller stores strings without language metadata; it does not guess a syntax grammar. The fuzzy-embedded and fuzzy-embedded-empty surfaces exercise the shared picker component. Candidate formatting, previews, ranking, and actions remain owned by each picker."
+sources = ["design-system/adapters/fuzzy.toml", "scripts/theme.py", "zellij/cli/src/components/picker.rs", "zellij/cli/src/clipboard.rs", "zellij/Cargo.lock"]
+
+[[items]]
+id = "directory-picker"
+owner = "Charmed directory-history and Git-worktree picker"
+mechanism = "generated colors.json passed by bin/directory-picker to the native Go renderer"
+reload = "Rebuild with make directory-picker after Go changes; open a new picker after regenerating colors"
+coverage = "Matched runes use match plus underline in selected and unselected results, retaining the selection background and NO_COLOR behavior. The existing directory-picker native fixture checks exact matched glyphs and their foregrounds. A missing native binary falls back to fzf, which reads fzf.txt and adds underline attributes without replacing match colors. This workflow has its own native fixture, separate from the common fuzzy comparison profile."
+sources = ["bin/directory-picker", "scripts/directory_preview.py", "tools/directory-picker/view.go", "scripts/test-directory-picker-native.py", "docs/directory-picker.md"]
 
 [[items]]
 id = "eza"
@@ -67,7 +107,7 @@ id = "lumis"
 owner = "Tree-sitter source viewing in the local shell and file previews"
 mechanism = "generated Lumis JSON theme passed by the dotfiles viewer"
 reload = "Regenerate the theme and open a new login shell"
-coverage = "Interactive cat and bat aliases and fzf file previews use Lumis for supported invocations. Bat handles unsupported options, man and help formats, and Delta's syntax assets."
+coverage = "Interactive cat and bat aliases and fzf file previews use Lumis for supported invocations. Direct native Markdown captures check semantic ink and typography; the shell viewer and fzf preview must match direct Lumis output. Table header text uses a separate role from numbered section headings. Nested italic emphasis preserves enclosing heading, strong, or table header colors. Bat handles unsupported options, man and help formats, and Delta's syntax assets."
 sources = ["design-system/adapters/lumis.toml", "bin/dotfiles-view", "sh/alias"]
 
 [[items]]
@@ -83,7 +123,7 @@ id = "glow"
 owner = "Native Glamour style"
 mechanism = "generated JSON and existing shell wrapper"
 reload = "Run glow again"
-coverage = "Real Markdown output captured. Verbatim embedded images and arbitrary upstream ANSI are outside theme ownership."
+coverage = "Real Markdown output captured. Glamour exposes one table style for headers and body, so Glow retains neutral table text rather than coloring data cells with the header role. Verbatim embedded images and arbitrary upstream ANSI are outside theme ownership."
 sources = ["design-system/adapters/glow.toml", "sh/alias"]
 
 [[items]]
@@ -93,6 +133,30 @@ mechanism = "generated native TOML"
 reload = "Restart btm"
 coverage = "Configuration accepted by bottom 0.15.0; CPU0 label styling captured independently of resource values and CPU count. Other widget states and hardware-specific series remain unexercised."
 sources = ["design-system/adapters/bottom.toml.in"]
+
+[[items]]
+id = "btop"
+owner = "Native dashboard, selection, graph and process-state colors"
+mechanism = "generated native theme linked as ~/.config/btop/themes/dotfiles.theme"
+reload = "Run make shell once to install the theme link, then restart btop"
+coverage = "Btop 1.4.7 loads the named theme through its native discovery path. CPU, memory and selected-process colors are captured; network rendering is unverified because the isolated runtime cannot enumerate network interfaces."
+sources = ["design-system/adapters/btop.toml", "btop/btop.conf"]
+
+[[items]]
+id = "xresources"
+owner = "X11 foreground, background, cursor, selection and ANSI colors"
+mechanism = "generated Xresources linked by the existing X11 configuration target"
+reload = "Run xrdb -merge ~/.Xresources, then restart consumers such as Polybar"
+coverage = "Native libX11 resource parsing and lookup accept both presets through the installed resource link. Live X server and desktop rendering remain unverified."
+sources = ["design-system/adapters/xresources.toml", "rc/Xresources"]
+
+[[items]]
+id = "bspwm"
+owner = "Desktop background, window borders, preselection feedback and lock dim color"
+mechanism = "generated shell palette sourced by bspwmrc without a startup generator"
+reload = "Run make bspwm once to install the theme link, then restart the bspwm session"
+coverage = "The real launcher passes both presets to controlled xsetroot, bspc and xss-lock boundaries, preserving layout and locker settings. Explicit overrides, XDG lookup, repository fallback and a missing palette are exercised. Live window-manager rendering remains unverified."
+sources = ["design-system/adapters/bspwm.toml", "bspwm/bspwmrc"]
 
 [[items]]
 id = "shell-cli"
@@ -147,8 +211,8 @@ id = "external-color-owners"
 owner = "Filetype icons, literal-color previews, other plugins and optional tools"
 mechanism = "explicit gaps"
 reload = "Application specific"
-coverage = "Devicons may assign filetype colors; nvim-highlight-colors intentionally displays data colors; Markview, Snacks, Noice, Octo and other enabled plugin surfaces need interactive audits. Optional presenterm, btop, Xresources, NeoMutt and graphical apps are outside this daily-theme migration."
-sources = ["nvim/init.lua", "presenterm/themes/nord.yaml", "btop/btop.conf", "wezterm.lua", "rc/Xresources", "mail/neomuttrc"]
+coverage = "Devicons may assign filetype colors; nvim-highlight-colors intentionally displays data colors; Snacks, Noice, Octo and other enabled plugin surfaces need interactive audits. Optional presenterm themes, NeoMutt and other graphical apps remain outside this migration."
+sources = ["nvim/init.lua", "presenterm/themes/nord.yaml", "mail/neomuttrc"]
 
 
 [[items]]
@@ -161,24 +225,24 @@ sources = ["design-system/generated/terminal-ui.json"]
 
 [[items]]
 id = "wezterm"
-owner = "WezTerm palette and tab, SSH and battery symbols"
+owner = "WezTerm palette, workspace and tab colors, SSH and battery symbols"
 mechanism = "generated Lua data read by the owned config"
 reload = "Reload the WezTerm configuration"
-coverage = "The configuration reads shared palette and glyph data with a native fallback for a standalone installation."
+coverage = "The configuration reads shared palette and glyph data with a native fallback for a standalone installation. Workspace badges use the active-tab roles. Lua syntax is checked; a live GUI session remains unverified."
 sources = ["wezterm.lua", "design-system/generated/terminal-ui.lua"]
 
 [[items]]
 id = "polybar"
-owner = "Polybar workspace, battery and network glyphs"
-mechanism = "generated modules include"
-reload = "Restart Polybar"
+owner = "Polybar inherited palette and workspace, battery and network glyphs"
+mechanism = "Xresources palette and generated modules include"
+reload = "Reload Xresources and restart Polybar"
 coverage = "Workspace occupancy, battery level and network glyphs are mapped. Hardware-dependent rendering requires a Linux session."
-sources = ["polybar/modules.ini", "design-system/adapters/polybar-modules.ini.in"]
+sources = ["polybar/colors.ini", "polybar/modules.ini", "design-system/adapters/polybar-modules.ini.in", "design-system/adapters/xresources.toml"]
 
 [[items]]
 id = "atuin"
 owner = "Atuin history and syntax color roles"
 mechanism = "generated TOML theme"
 reload = "Open a new history picker"
-coverage = "Atuin exposes semantic colors in its theme. The history UI owns its glyphs."
-sources = ["sh/atuin.toml", "design-system/adapters/atuin.toml"]
+coverage = "Atuin 18.21.0 accepts foreground colors but has no independent match, selected-text, or selected-background theme roles. Its normal history mode uses AlertWarn for selected matches, AlertError for other selected command text, and bold syntax/Base text for unselected matches. The adapter preserves warning/error semantics; pink-match parity is unsupported. The indicator uses the terminal default style and Vim normal mode reverses selected cells. The fuzzy-atuin and fuzzy-atuin-empty surfaces capture this native exception using disposable history. See docs/design-system/fuzzy-matching.md for version-pinned upstream sources."
+sources = ["bootstrap/tools.toml", "sh/atuin.toml", "design-system/adapters/atuin.toml", "docs/design-system/fuzzy-matching.md"]

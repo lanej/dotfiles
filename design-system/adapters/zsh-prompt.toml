@@ -3,3 +3,6 @@ DOTFILES_PROMPT_SELECTED = "@surface.selected"
 DOTFILES_PROMPT_BORDER = "@border"
 DOTFILES_PROMPT_CHEVRON = { token = "symbol.separator.section.left" }
 DOTFILES_PROMPT_OUTLINE = { token = "symbol.separator.component.left" }
+DOTFILES_PROMPT_MERGE = { token = "symbol.git.operation.merge" }
+DOTFILES_PROMPT_REBASE = { token = "symbol.git.operation.rebase" }
+DOTFILES_PROMPT_CHERRY_PICK = { token = "symbol.git.operation.cherry_pick" }

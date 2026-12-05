@@ -21,10 +21,10 @@
       "underscore": false
     },
     {
-      "bg": "88c0d0",
+      "bg": "default",
       "bold": true,
-      "data": " Service inspection ",
-      "fg": "2e3440",
+      "data": "# Service inspection",
+      "fg": "88c0d0",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -166,7 +166,16 @@
     {
       "bg": "default",
       "bold": false,
-      "data": "\u2022 OK: complete                                                      ",
+      "data": "\u2022 ",
+      "fg": "ebcb8b",
+      "italics": false,
+      "reverse": false,
+      "underscore": false
+    },
+    {
+      "bg": "default",
+      "bold": false,
+      "data": "OK: complete                                                      ",
       "fg": "d8dee9",
       "italics": false,
       "reverse": false,
@@ -195,7 +204,16 @@
     {
       "bg": "default",
       "bold": false,
-      "data": "\u2022 ERROR: failed                                                     ",
+      "data": "\u2022 ",
+      "fg": "ebcb8b",
+      "italics": false,
+      "reverse": false,
+      "underscore": false
+    },
+    {
+      "bg": "default",
+      "bold": false,
+      "data": "ERROR: failed                                                     ",
       "fg": "d8dee9",
       "italics": false,
       "reverse": false,
@@ -253,8 +271,17 @@
     {
       "bg": "default",
       "bold": false,
-      "data": "\u2502 Missing data remains unknown.                                     ",
+      "data": "\u2502 ",
       "fg": "d8dee9",
+      "italics": false,
+      "reverse": false,
+      "underscore": false
+    },
+    {
+      "bg": "default",
+      "bold": false,
+      "data": "Missing data remains unknown.                                     ",
+      "fg": "81a1c1",
       "italics": false,
       "reverse": false,
       "underscore": false

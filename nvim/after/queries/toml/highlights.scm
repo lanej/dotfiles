@@ -1,5 +1,7 @@
 ; extends
 
+(quoted_key) @property
+
 ([
   (table . [(bare_key) (quoted_key) (dotted_key)] @markup.heading)
   (table_array_element . [(bare_key) (quoted_key) (dotted_key)] @markup.heading)

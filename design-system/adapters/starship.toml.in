@@ -21,11 +21,11 @@ deleted = "{{git.file.deleted}}"
 renamed = "{{git.file.renamed}}"
 modified = "{{git.file.modified}}"
 staged = "{{git.file.staged}}"
-untracked = "{{git.file.untracked}}"
-typechanged = "{{git.file.typechanged}}"
-ahead = "{{git.file.ahead}}"
-diverged = "{{git.file.ahead.diverged}}{{git.file.behind.diverged}}"
-behind = "{{git.file.behind}}"
+untracked = "[{{git.file.untracked.symbol}} ${count}]({{git.file.untracked.style}}) "
+typechanged = "[{{git.file.typechanged.symbol}}${count}]({{git.file.typechanged.style}}) "
+ahead = "[{{git.file.ahead.symbol}}${count}]({{git.file.ahead.style}}) "
+diverged = "[{{git.file.ahead.symbol}}${ahead_count}]({{git.file.ahead.style}}) [{{git.file.behind.symbol}}${behind_count}]({{git.file.behind.style}}) "
+behind = "[{{git.file.behind.symbol}}${count}]({{git.file.behind.style}}) "
 
 [git_metrics]
 disabled = true

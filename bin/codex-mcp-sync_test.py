@@ -66,12 +66,10 @@ def test_make_codex_preserves_curated_servers_and_local_configuration(tmp_path):
     (repo / "scripts").mkdir()
     (repo / "scripts/install-software-standard.py").symlink_to(ROOT / "scripts/install-software-standard.py")
     (repo / "scripts/install-agent-status-broker").symlink_to(ROOT / "scripts/install-agent-status-broker")
-    (repo / "bin/sync-agent-status-hooks").symlink_to(ROOT / "bin/sync-agent-status-hooks")
     # The external project's installer is a package boundary for this MCP
     # configuration workflow; its own tests exercise real installation.
     broker = executables / "agent-status-broker"
-    # Keep the external installation in flight while make can schedule other
-    # prerequisites; the hook installer must wait for the subsequent migration.
+    # Keep the external installation in flight while make can schedule other prerequisites.
     broker.write_text("#!/bin/sh\n[ \"$1\" = install ] && [ \"$2\" = --no-start ] || exit 1\nsleep 1\n")
     broker.chmod(0o755)
     # Exercise macOS's bundled Bash too; the Codex CLI boundary is simulated below.
@@ -83,8 +81,7 @@ def test_make_codex_preserves_curated_servers_and_local_configuration(tmp_path):
                             f'  exec "{shutil.which("uname")}" "$@"\nfi\n')
     uname.write_text(unavailable_hostname)
     uname.chmod(0o755)
-    # At the hook-installation boundary, migration must already have removed
-    # Paseo's old handlers. Exercise that invariant with parallel make enabled.
+    # Exercise retained hook settings with parallel make enabled.
     uv = executables / "uv"
     uv.write_text(f"#!{sys.executable}\n" + f'''
 import os
@@ -92,8 +89,6 @@ from pathlib import Path
 if any(argument.endswith("/sync-codex-permissions") for argument in os.sys.argv):
     enabled = os.sys.argv[os.sys.argv.index("--github-enabled") + 1]
     (Path.home() / ".codex/install-github-enabled").write_text(enabled)
-else:
-    assert "PASEO_HOOK_CLI" not in (Path.home() / ".codex/hooks.json").read_text(), "hook installation overlapped broker migration"
 os.execv({shutil.which("uv")!r}, [{shutil.which("uv")!r}, *os.sys.argv[1:]])
 ''')
     uv.chmod(0o755)
@@ -246,10 +241,10 @@ else:
     assert "# local Slack setting" in installed_config
     assert "# Local settings" in installed_config
     assert json.loads((home / ".paseo/config.json").read_text())["daemon"] == {
-        "enableTerminalAgentHooks": False, "retained": "kept"}
-    assert (home / "paseo-reloaded").exists()
+        "enableTerminalAgentHooks": True, "retained": "kept"}
+    assert not (home / "paseo-reloaded").exists()
     installed_hooks = (home / ".codex/hooks.json").read_text()
-    assert "printf retained" in installed_hooks and "PASEO_HOOK_CLI" not in installed_hooks
+    assert "printf retained" in installed_hooks and "PASEO_HOOK_CLI" in installed_hooks
     desired_hooks = json.loads((repo / "codex/tmux-hooks.json").read_text())["hooks"]
     actual_hooks = json.loads(installed_hooks)["hooks"]
     assert all(group in actual_hooks[event]

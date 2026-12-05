@@ -4,8 +4,10 @@ import fcntl
 import os
 from pathlib import Path
 import pty
+import pwd
 import re
 import select
+import shlex
 import shutil
 import signal
 import struct
@@ -18,22 +20,116 @@ import time
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def test_picker_options(env, executables):
+    script = '''
+# The picker is cancelled at the external fzf boundary; redraws need no live ZLE.
+zle() { :; }
+printf '%s\\0' "$FZF_ALT_C_OPTS" "$FZF_CTRL_T_OPTS" "$FZF_CTRL_R_OPTS" > "$TMPDIR/widget-defaults"
+capture_picker() {
+    local -a binding
+    binding=(${(z)$(bindkey "$1")})
+    export FZF_OPTIONS_CAPTURE="$TMPDIR/$2"
+    rm -f "$FZF_OPTIONS_CAPTURE"
+    "${binding[2]}"
+    [[ -s $FZF_OPTIONS_CAPTURE ]] || exit 40
+}
+# Common options can change after login, including a theme reload.
+export FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --height=47% --header='Live options'"
+capture_picker '^U' directory-fresh
+capture_picker '^O' file-fresh
+# Old exported widget options survive into non-login child shells.
+export FZF_ALT_C_OPTS="$FZF_ALT_C_OPTS --color=dark,fg:#D8DEE9,bg:#2E3440"
+export FZF_CTRL_T_OPTS="$FZF_CTRL_T_OPTS --color=dark,fg:#D8DEE9,bg:#2E3440"
+capture_picker '^U' directory-stale
+capture_picker '^O' file-stale
+'''
+
+    def controlling_terminal():
+        os.setsid()
+        fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+    def values(options, flag):
+        return [option.partition("=")[2] if option.startswith(flag + "=")
+                else options[index + 1]
+                for index, option in enumerate(options)
+                if option == flag or option.startswith(flag + "=")]
+
+    active_color = (ROOT / "design-system/generated/fzf.txt").read_text().strip().removeprefix("--color=")
+    inherited = {variable: "--color=dark,fg:#D8DEE9,bg:#2E3440"
+                 for variable in ("FZF_DEFAULT_OPTS", "FZF_ALT_C_OPTS", "FZF_CTRL_T_OPTS", "FZF_CTRL_R_OPTS")}
+    for login, previews in ((True, True), (False, True), (False, False)):
+        for name in ("eza", "bat"):
+            executable = executables / name
+            if previews:
+                executable.write_text("#!/bin/sh\nexit 0\n")
+                executable.chmod(0o755)
+            else:
+                executable.unlink()
+        master, slave = pty.openpty()
+        try:
+            result = subprocess.run(
+                [shutil.which("zsh"), "-d", "-i", *(["-l"] if login else []), "-c", script],
+                cwd=env["HOME"], env={**env, **inherited}, stdin=slave, capture_output=True, text=True,
+                preexec_fn=controlling_terminal, timeout=15,
+            )
+        finally:
+            os.close(master)
+            os.close(slave)
+        assert result.returncode == 0 and result.stderr == "", (login, previews, result)
+        defaults = (Path(env["TMPDIR"]) / "widget-defaults").read_bytes().decode().split("\0")[:-1]
+        for options in defaults:
+            assert all(color == active_color for color in values(shlex.split(options), "--color")), options
+            assert bool(values(shlex.split(options), "--preview")) == previews, options
+        for name in ("directory-fresh", "file-fresh", "directory-stale", "file-stale"):
+            recorded = (Path(env["TMPDIR"]) / name).read_bytes().decode().split("\0")[:-1]
+            options = shlex.split(recorded[0]) + recorded[1:]
+            assert values(options, "--color")[-1] == active_color, (name, options)
+            assert values(options, "--height")[-1] == "47%", (name, options)
+            assert values(options, "--header")[-1] == "Live options", (name, options)
+            bindings = ",".join(values(options, "--bind"))
+            for binding in ("ctrl-j:preview-down", "ctrl-k:preview-up", "ctrl-/:toggle-preview"):
+                assert binding in bindings, (name, bindings)
+            assert bool(values(options, "--preview")) == (previews or name.startswith("directory-")), (name, options)
+            if name.startswith("file-"):
+                assert values(options, "--tiebreak")[-1] == "index", (name, options)
+                assert "ctrl-o:transform:" in bindings, (name, bindings)
+            else:
+                assert "ctrl-u:transform:" in bindings, (name, bindings)
+
+
 def test_transient_prompt(temporary, env, executables):
     home = temporary / "prompt-home"
     project = home / "projects" / "field-notes"
     project.mkdir(parents=True)
     (home / ".zshrc").symlink_to(ROOT / "zsh/zshrc")
     git = shutil.which("git")
-    (executables / "git").symlink_to(git)
+    git_gate = temporary / "hold-prompt-git"
+    git_gate.touch()
+    git_scans = temporary / "prompt-git-scans"
+    git_scans.touch()
+    git_command = executables / "git"
+    git_command.write_text(
+        "#!/bin/sh\n"
+        f"gate={shlex.quote(str(git_gate))}\n"
+        f"scans={shlex.quote(str(git_scans))}\n"
+        'if [ "$1 $2" = "--no-optional-locks status" ]; then\n'
+        '    printf "%s\\n" "$PWD" >> "$scans"\n'
+        '    while [ -e "$gate" ]; do /bin/sleep 0.02; done\n'
+        "fi\n"
+        f'exec {shlex.quote(git)} "$@"\n'
+    )
+    git_command.chmod(0o755)
     shortpath = executables / "shortpath"
     shortpath.write_text("#!/bin/sh\n"
                          '[ "$PWD" = "$HOME" ] && [ "$*" = "--null -- projects/field-notes" ] || exit 1\n'
                          "printf 'proj/field-notes\\0'\n")
     shortpath.chmod(0o755)
 
-    def git_run(*args):
-        subprocess.run([git, "-c", "user.name=Prompt fixture", "-c", "user.email=fixture@example.invalid", *args],
-                       cwd=project, check=True, capture_output=True)
+    def git_run(*args, cwd=project, check=True):
+        return subprocess.run(
+            [git, "-c", "user.name=Prompt fixture", "-c", "user.email=fixture@example.invalid", *args],
+            cwd=cwd, check=check, capture_output=True,
+        )
 
     git_run("init", "-qb", "main")
     (project / "changed.md").write_text("Original\n")
@@ -50,6 +146,8 @@ def test_transient_prompt(temporary, env, executables):
     (project / "mixed.md").write_text("Working copy\n")
     (project / "changed.md").write_text("Updated\n")
     (project / "another\nline.md").write_text("New\n")
+    other = home / "other"
+    git_run("init", "-qb", "other", str(other))
     shell = shutil.which("zsh")
     child, terminal = pty.fork()
     if child == 0:
@@ -59,10 +157,11 @@ def test_transient_prompt(temporary, env, executables):
             "DOTFILES_THEME_DIR": str(ROOT / "design-system/generated"),
         })
 
-    def read_until(marker=b"\x1b[?2004h"):
-        output = b""
+    escape = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\([A-Za-z0-9])")
+
+    def read_until(marker=b"\x1b[?2004h", *, output=b"", plain=False):
         deadline = time.monotonic() + 5
-        while marker not in output:
+        while marker not in (escape.sub(b"", output) if plain else output):
             remaining = deadline - time.monotonic()
             assert remaining > 0 and select.select([terminal], [], [], remaining)[0], output
             chunk = os.read(terminal, 65536)
@@ -73,30 +172,45 @@ def test_transient_prompt(temporary, env, executables):
     def has_error_color(output):
         return b"\x1b[91m" in output or b"\x1b[38;5;9m" in output
 
-    escape = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\([A-Za-z0-9])")
+    def refresh_git(expected):
+        os.write(terminal, b"true\r")
+        ready = read_until()
+        return read_until(expected.encode(), output=ready.split(b"\x1b[?2004h", 1)[1], plain=True)
+
     try:
         fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 18, 84, 0, 0))
-        initial = read_until()
-        expected = "~/proj/field-notes   main 1 1  1+ 2 1 ".encode()
-        assert expected in escape.sub(b"", initial), initial
+        waiting = read_until()
+        assert b"~/proj/field-notes" in waiting and b"main" not in waiting, waiting
+        os.write(terminal, b"print pending-fixture")
+        read_until(b"print pending-fixture")
+        git_gate.unlink()
+        expected = "~/proj/field-notes  main 1 1 1+ 2 1".encode()
+        initial = read_until(expected, plain=True)
+        username = pwd.getpwuid(os.geteuid()).pw_name.encode() + b"@"
+        plain = escape.sub(b"", initial)
+        assert expected in plain and username not in plain, initial
         assert b"\x1b[48;" not in initial.split(b"~/proj/field-notes", 1)[0], initial
         branch_boundary = initial.split(b"~/proj/field-notes", 1)[1]
         assert re.match(
-            rb"(?:\x1b\[[0-9;]*m)* \x1b\[38;(?P<fill>[0-9;]+)m\x1b\[7m"
+            rb"(?:\x1b\[[0-9;]*m)*\x1b\[38;(?P<fill>[0-9;]+)m\x1b\[7m"
             + "".encode() + rb"\x1b\[27m(?:\x1b\[[0-9;]*m)*\x1b\[48;(?P=fill)m ",
             branch_boundary,
         ), initial
         assert not has_error_color(initial), initial
+        os.write(terminal, b"\r")
+        pending = read_until()
+        assert b"\npending-fixture\n" in escape.sub(b"", pending).replace(b"\r", b""), pending
+        read_until(expected, output=pending, plain=True)
+
         os.write(terminal, b"false\r")
-        after_failure = read_until()
-        assert after_failure.count(b"~/proj/field-notes") == 1, after_failure
+        after_failure = read_until(expected, output=read_until(), plain=True)
         plain = escape.sub(b"", after_failure)
         assert b"$ false" in plain, after_failure
         assert plain.count(expected) == 1, after_failure
         assert has_error_color(after_failure.rsplit(b"~/proj/field-notes", 1)[-1]), after_failure
         shortpath.unlink()
         os.write(terminal, b"true\r")
-        after_success = read_until()
+        after_success = read_until(" main".encode(), output=read_until(), plain=True)
         assert b"~/projects/field-notes" in after_success, after_success
         live_prompt = after_success.rsplit(b"~/projects/field-notes", 1)[-1]
         assert b"main" in live_prompt and not has_error_color(live_prompt), after_success
@@ -105,17 +219,120 @@ def test_transient_prompt(temporary, env, executables):
         os.write(terminal, b"\x03")
         read_until()
         os.write(terminal, b'print -r -- "$ZLE_LINE_ABORTED"\r')
-        after_abort = read_until()
+        after_abort = read_until(" main".encode(), output=read_until(), plain=True)
         plain = escape.sub(b"", after_abort)
         assert b'$ print -r -- "$ZLE_LINE_ABORTED"' in plain, after_abort
         assert b"print aborted-fixture" in plain, after_abort
-        assert plain.count(b"~/projects/field-notes") == 1, after_abort
+        assert b"~/projects/field-notes" in plain, after_abort
         os.write(terminal, b"cd ~\r")
         outside_git = read_until()
         plain = escape.sub(b"", outside_git)
         assert b"\r~\r\n$ " in plain, outside_git
         assert all(glyph.encode() not in plain for glyph in ("", "", "")), outside_git
+
+        git_run("branch", "synced", "HEAD")
+        git_run("branch", "--set-upstream-to=synced")
+        fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 18, 52, 0, 0))
+        os.write(terminal, b"SSH_CONNECTION=fixture; cd ~/projects/field-notes\r")
+        files = " main 1+ 2 1".encode()
+        remote = read_until(files, output=read_until(), plain=True)
+        plain = escape.sub(b"", remote)
+        ahead = "".encode()
+        behind = "".encode()
+        remote_line = next((line for line in plain.splitlines() if files in line), b"")
+        assert remote_line.startswith(username), remote
+        assert remote_line[len(username):len(username) + 1] not in (b"", b" "), remote
+        assert ahead not in remote_line and behind not in remote_line, remote
+        os.write(terminal, b"unset SSH_CONNECTION\r")
+        local = read_until(files, output=read_until(), plain=True)
+        assert username not in escape.sub(b"", local), local
+
+        git_gate.touch()
+        os.write(terminal, b"true\r")
+        read_until()
+        os.write(terminal, b"cd ~/other\r")
+        waiting = read_until()
+        assert b"~/other" in waiting and b"main" not in waiting, waiting
+        git_gate.unlink()
+        newest = read_until(" other".encode(), output=waiting, plain=True)
+        assert " main".encode() not in newest, newest
+
+        conflict = other / "conflict.md"
+        conflict.write_text("Original\n")
+        git_run("add", "conflict.md", cwd=other)
+        git_run("commit", "-qm", "Initial content", cwd=other)
+        git_run("switch", "-qc", "topic", cwd=other)
+        conflict.write_text("Topic\n")
+        git_run("commit", "-qam", "Topic edit", cwd=other)
+        (other / "second.md").write_text("Second topic edit\n")
+        git_run("add", "second.md", cwd=other)
+        git_run("commit", "-qm", "Second topic commit", cwd=other)
+        git_run("switch", "-q", "other", cwd=other)
+        conflict.write_text("Main\n")
+        git_run("commit", "-qam", "Main edit", cwd=other)
+
+        merge = git_run("merge", "topic", cwd=other, check=False)
+        assert merge.returncode == 1, merge
+        refresh_git(" other  1 1+")
+        conflict.write_text("Resolved\n")
+        git_run("add", "conflict.md", cwd=other)
+        refresh_git(" other  2+")
+        git_run("merge", "--abort", cwd=other)
+        refresh_git(" other")
+
+        git_run("switch", "-q", "topic", cwd=other)
+        rebase = git_run("rebase", "other", cwd=other, check=False)
+        assert rebase.returncode == 1, rebase
+        refresh_git(" 󱓍 1")
+        git_run("rebase", "--abort", cwd=other)
+        refresh_git(" topic")
+
+        git_run("switch", "-q", "other", cwd=other)
+        pick = git_run("cherry-pick", "topic~2..topic", cwd=other, check=False)
+        assert pick.returncode == 1, pick
+        refresh_git(" other 󱁂 1")
+        conflict.write_text("Resolved\n")
+        git_run("add", "conflict.md", cwd=other)
+        git_run("commit", "--no-edit", cwd=other)
+        refresh_git(" other 󱁂")
+        git_run("cherry-pick", "--continue", cwd=other)
+        refresh_git(" other")
+
+        bulk = other / "bulk"
+        bulk.mkdir()
+        for index in range(999):
+            (bulk / str(index)).touch()
+        refresh_git(" other 999")
+        (bulk / "999").touch()
+        refresh_git(" other 1K")
+        (bulk / "1000").touch()
+        refresh_git(" other 1K+")
+        git_run("add", "bulk", cwd=other)
+        refresh_git(" other 1K+ +")
+
+        scans_before_burst = len(git_scans.read_text().splitlines())
+        (other / "new.md").touch()
+        git_gate.touch()
+        for _ in range(3):
+            os.write(terminal, b"true\r")
+            ready = read_until()
+            assert " other 1K+ +".encode() in escape.sub(b"", ready), ready
+        git_gate.unlink()
+        read_until(" other 1K+ + 1".encode(), plain=True)
+        scans = git_scans.read_text().splitlines()
+        assert scans[scans_before_burst:] == [str(other)], scans[scans_before_burst:]
+
+        os.write(terminal, b"GIT_DIR=''\r")
+        unexported = read_until()
+        assert " other".encode() in escape.sub(b"", unexported), unexported
+        os.write(terminal, b"export GIT_DIR\r")
+        override = read_until()
+        assert " other".encode() not in escape.sub(b"", override), override
+        (other / "newer.md").touch()
+        os.write(terminal, b"unset GIT_DIR\r")
+        read_until(" other 1K+ + 2".encode(), output=read_until(), plain=True)
     finally:
+        git_gate.unlink(missing_ok=True)
         os.close(terminal)
         try:
             os.kill(child, signal.SIGTERM)
@@ -174,7 +391,25 @@ print -r -- READY
         assert early.returncode == 0, early.stderr
         assert early.stdout == "READY\n" and early.stderr == "", early
 
-        (home / ".files").symlink_to(ROOT)
+        # A copied rc can arrive before the rest of the checkout on a new host.
+        (home / ".zshrc").unlink()
+        shutil.copyfile(ROOT / "zsh/zshrc", home / ".zshrc")
+        (home / ".env").write_text('export DOTFILES_LOCAL_SETTING=available\n')
+        # A regular ~/.zshrc must never load modules from an unrelated ~/interactive.
+        (home / "interactive").mkdir()
+        (home / "interactive/prompt.zsh").write_text('print -u2 "unexpected prompt module"\n')
+        for checkout in (False, True):
+            if checkout:
+                (home / ".files").symlink_to(ROOT)
+            copied_probe = probe + '[[ $DOTFILES_LOCAL_SETTING == available ]] || exit 30\n'
+            if checkout:
+                copied_probe += '(( $+functions[recomp] )) || exit 31\n'
+            copied = subprocess.run([*shell, copied_probe], cwd=home, env=env,
+                                    capture_output=True, text=True, timeout=15)
+            assert copied.returncode == 0, (checkout, copied)
+            assert copied.stdout == "READY\n" and copied.stderr == "", (checkout, copied)
+        (home / ".env").unlink()
+
         subprocess.run([shutil.which("make"), "zsh-config", f"HOME={home}"],
                        cwd=ROOT, check=True, capture_output=True, text=True)
         # Machine-wide package prefixes are external boundaries. Keep macOS's
@@ -201,9 +436,14 @@ print -r -- READY
         # Once fzf and fd become available, startup should activate the widgets
         # rather than suppressing output by disabling all optional integrations.
         fzf = executables / "fzf"
-        fzf.write_text('''#!/bin/sh
-[ "$*" = --zsh ] || exit 1
-printf '%s\n' 'fzf-completion() { :; }' 'zle -N fzf-completion' 'fzf-cd-widget() { :; }' 'zle -N fzf-cd-widget' '__fzf_defaults() { print -r -- "$*"; }'
+        fzf.write_text(r'''#!/bin/sh
+if [ "$*" = --zsh ]; then
+    printf '%s\n' 'fzf-completion() { :; }' 'zle -N fzf-completion' 'fzf-cd-widget() { :; }' 'zle -N fzf-cd-widget' '__fzf_defaults() { print -r -- "$1 ${FZF_DEFAULT_OPTS-} $2"; }'
+    exit 0
+fi
+[ -n "${FZF_OPTIONS_CAPTURE-}" ] || exit 1
+printf '%s\0' "$FZF_DEFAULT_OPTS" "$@" > "$FZF_OPTIONS_CAPTURE"
+exit 130
 ''')
         fzf.chmod(0o755)
         fd = executables / "fd"
@@ -246,11 +486,17 @@ zzz
         assert enabled.returncode == 0, enabled.stderr
         assert enabled.stdout == "READY\n" and enabled.stderr == "", enabled
         assert (home / ".zsh/cache/fzf-init.zsh").is_file()
+        test_picker_options(env, executables)
         test_transient_prompt(temporary, env, executables)
         print("PASS: noninteractive remote Zsh resolves installed Intent and its approval endpoint; "
               "partial zsh setup starts silently; installed fzf activates its widgets; "
+              "login/non-login Ctrl-U/Ctrl-O preserve live defaults and the active theme with stale widget colors; "
+              "optional preview tools can appear or disappear without retaining inherited widget colors "
+              "(controlled fzf boundary); "
               "Ctrl-B updates automatic tmux titles after Vim and preserves manual names and cancellation "
-              "(controlled tmux and ZLE boundaries); native Zsh collapses accepted prompts and shows failures.")
+              "(controlled tmux and ZLE boundaries); native Zsh collapses accepted prompts, shows failures, "
+              "and refreshes Git status and operation labels without blocking input or showing results "
+              "from the previous directory. A burst of commands keeps cached counts and triggers one refresh.")
 
 
 if __name__ == "__main__":

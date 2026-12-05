@@ -16,16 +16,13 @@ try:
 except ImportError:
     sys.exit("dotfiles-config: Python 3.11+ is required; run bash bootstrap.sh first")
 
+from dotfiles_project_config import (BASE_CONFIG, PROJECT_SCHEMA, SET_NAME, configuration_documents,
+                                     machine_config_path, read_toml, resolve_machine_projects)
+
 
 ROOT = Path(__file__).resolve().parents[1]
 # One field definition drives runtime validation, exports, and the editor schema.
 SETTINGS = {
-    "project_updates.paseo": {
-        "type": bool,
-        "default": False,
-        "machine_only": True,
-        "description": "Include Paseo in project updates. Set this on the machine, independently of sets.",
-    },
     "features.nvim_ghlite": {
         "type": bool,
         "description": "Use ghlite for inline Neovim PR reviews instead of the default Octo review UI.",
@@ -47,28 +44,11 @@ SETTINGS = {
         "description": "Runtime source: patched installs the pinned lanej/zellij fork with native fixes; release uses upstream stable; main builds pinned upstream without the fork's fixes.",
     },
 }
-SET_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 TOOL_FILE = ROOT / "bootstrap/tools.toml"
-# Capability recipes stay beside their consumers; all other tools remain legacy.
-TOOL_FILES = (TOOL_FILE, ROOT / "tools/beads/tool.toml")
-
-
-def load_tools():
-    tools, sources = {}, {}
-    for source in TOOL_FILES:
-        recipes = tomllib.loads(source.read_text())["tools"]
-        if source != TOOL_FILE and set(recipes) != {"beads"}:
-            raise ValueError(f"{source}: expected only the Beads recipe")
-        for name, recipe in recipes.items():
-            if name in tools:
-                raise ValueError(f"{source}: duplicate tool {name!r}; already defined in {sources[name]}")
-            tools[name], sources[name] = recipe, source
-    return tools, sources
-
-
-TOOLS, TOOL_SOURCES = load_tools()
-INSTALLERS = {"studio", "approval-cli", "beads", "package", "system", "config", "build", "rust", "go", "zellij", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "treehouse", "firstmate", "macos-window-tool", "npm", "octo-manager"}
-HOOKS = {"directory-picker", "github-auth", "bedrock-credentials", "bedrock-router", "agent-status-broker", "kitty-terminfo", "neovim", "atuin-sync", "sql-formatters", "zellij-status", "zellij-copy-hop"}
+TOOLS = tomllib.loads(TOOL_FILE.read_text())["tools"]
+TOOL_SOURCES = {name: TOOL_FILE for name in TOOLS}
+INSTALLERS = {"studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "treehouse", "firstmate", "macos-window-tool", "npm", "octo-manager"}
+HOOKS = {"directory-picker", "github-auth", "bedrock-credentials", "bedrock-router", "agent-status-broker", "kitty-terminfo", "kitty-native-hints", "neovim", "lumis-queries", "atuin-sync", "sql-formatters", "zellij-status", "zellij-copy-hop"}
 NPM_PACKAGE = r"(?:@[a-z0-9_.-]+/)?[a-z0-9_.-]+"
 NATIVE_MANAGERS = {"apt-get", "brew", "dnf", "pacman", "yay"}
 NATIVE_PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+@-]*(?:/[A-Za-z0-9][A-Za-z0-9_.+@-]*)*")
@@ -199,20 +179,10 @@ def tool_plan(values, origins, specified, host, requirements=None):
     return plan, phase("setup"), phase("prepare"), phase("post")
 
 
-def read(path):
-    with path.open("rb") as stream:
-        return tomllib.load(stream)
-
-
-def validate(document, path, *, machine=False):
-    selected = document.get("sets", [])
-    if not isinstance(selected, list) or any(
-            not isinstance(name, str) or not SET_NAME.fullmatch(name) for name in selected):
-        raise ValueError(f"{path}: sets must be an array of simple lowercase set names")
+def validate(document, path):
     values = {}
-    legacy_paseo = None
     for section, fields in document.items():
-        if section == "sets":
+        if section in {"sets", "projects", "project_updates"}:
             continue
         if not isinstance(fields, dict):
             raise ValueError(f"{path}: unknown setting {section}")
@@ -220,23 +190,16 @@ def validate(document, path, *, machine=False):
             raise ValueError(f"{path}: unknown section {section}")
         for name, value in fields.items():
             key = f"{section}.{name}"
-            if machine and key == "tools.paseo":
-                if type(value) is not bool:
-                    raise ValueError(f"{path}: {key} must be true or false")
-                legacy_paseo = value
-                continue
+            if key == "tools.paseo":
+                continue  # The project resolver validates this legacy machine option.
             if key not in SETTINGS:
                 raise ValueError(f"{path}: unknown setting {key}")
-            if SETTINGS[key].get("machine_only") and not machine:
-                raise ValueError(f"{path}: {key} belongs in the machine configuration, outside sets")
             expected, choices = SETTINGS[key]["type"], SETTINGS[key].get("enum")
             if type(value) is not expected or (choices and value not in choices):
                 allowed = ", ".join(choices) if choices else "true or false"
                 raise ValueError(f"{path}: {key} must be {allowed}")
             values[key] = value
-    if legacy_paseo is not None:
-        values.setdefault("project_updates.paseo", legacy_paseo)
-    return selected, values
+    return values
 
 
 def resolve(path, environment, explicit=False, host="linux"):
@@ -245,56 +208,25 @@ def resolve(path, environment, explicit=False, host="linux"):
             raise ValueError(f"{legacy} is retired; select sets or settings in {path}")
     values = {f"tools.{name}": False for name in TOOLS}
     origins = {key: "not selected" for key in values}
-    for key, definition in SETTINGS.items():
-        if "default" in definition:
-            values[key] = definition["default"]
-            origins[key] = "default"
-    applied, visiting, specified = [], [], set()
-    repository_sets = ROOT / "config/sets"
-    local_sets = path.parent / "sets" if path is not None else None
+    specified = set()
+    baseline, applied, machine = configuration_documents(
+        path, host, explicit=explicit or "DOTFILES_CONFIG" in environment)
 
-    def merge(settings, source):
+    baseline_keys = set()
+    documents = [*applied.values(), machine]
+    for index, (source, document) in enumerate(documents, start=1):
+        settings = validate(document, source)
         values.update(settings)
         origins.update({key: str(source) for key in settings})
         specified.update(settings)
+        if index == len(baseline):
+            baseline_keys = {key for key in specified if key.startswith("tools.")}
 
-    def apply(name):
-        if name in visiting:
-            raise ValueError("configuration set cycle: " + " -> ".join([*visiting, name]))
-        if name in applied:
-            return
-        # The repository baseline always supplies the defaults. Local sets may
-        # override other names, or compose them into a machine/role preset.
-        source = repository_sets / f"{name}.toml"
-        if name != "base" and local_sets is not None and (local_sets / f"{name}.toml").exists():
-            source = local_sets / f"{name}.toml"
-        if not source.is_file():
-            raise ValueError(f"unknown configuration set {name!r} (requested by {visiting[-1] if visiting else path})")
-        selected, settings = validate(read(source), source)
-        visiting.append(name)
-        for parent in selected:
-            apply(parent)
-        visiting.pop()
-        merge(settings, source)
-        applied.append(name)
-
-    apply("base")
-    apply(host)
-    baseline_sets = applied.copy()
-    baseline_keys = {key for key in specified if key.startswith("tools.")}
-    # rationale: Shell and terminal tools are installation defaults; the Python-free
-    # baseline remains usable before optional binaries and plugins are installed.
-    apply("shell")
-    apply("terminal")
-    # A missing conventional file uses the defaults. An explicitly selected
-    # DOTFILES_CONFIG must exist, so a typo cannot silently change policy.
-    document = {}
-    if path is not None and (path.exists() or explicit or "DOTFILES_CONFIG" in environment):
-        document = read(path)
-    selected, overrides = validate(document, path, machine=True)
-    for name in selected:
-        apply(name)
-    merge(overrides, path)
+    projects, paseo = resolve_machine_projects(applied.values(), machine)
+    values["project_updates.paseo"] = paseo
+    machine_tools = machine[1].get("tools", {})
+    explicit_paseo = ("paseo" in machine[1].get("project_updates", {}) or "paseo" in machine_tools)
+    origins["project_updates.paseo"] = str(path) if explicit_paseo else "default"
     missing = SETTINGS.keys() - values.keys()
     if missing:
         raise ValueError("missing settings: " + ", ".join(sorted(missing)))
@@ -315,16 +247,16 @@ def resolve(path, environment, explicit=False, host="linux"):
     all_setup = list(dict.fromkeys(target for recipe in TOOLS.values() for target in recipe.get("setup", [])))
     if any(not isinstance(target, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", target) for target in all_setup):
         raise ValueError(f"{TOOL_FILE}: invalid setup target")
-    return {"sets": applied, "settings": values, "sources": origins, "config": str(path) if path is not None else None,
+    return {"sets": list(applied), "settings": values, "sources": origins, "config": str(path) if path is not None else None,
             "tools": plan, "setup": setup, "prepare": prepare, "post": post,
-            "runtime_requirements": runtime_requirements,
+            "runtime_requirements": runtime_requirements, "projects": projects,
             "all_setup": all_setup,
-            "baseline": {"sets": baseline_sets, "tools": baseline_plan, "setup": baseline_setup,
+            "baseline": {"sets": list(baseline), "tools": baseline_plan, "setup": baseline_setup,
                          "prepare": baseline_prepare, "post": baseline_post}}
 
 
 def editor_schema():
-    _, defaults = validate(read(ROOT / "config/sets/base.toml"), ROOT / "config/sets/base.toml")
+    defaults = validate(read_toml(BASE_CONFIG), BASE_CONFIG)
     properties = {
         "sets": {
             "type": "array",
@@ -338,6 +270,21 @@ def editor_schema():
                 ],
             },
         },
+        "projects": {
+            "type": "object",
+            "description": "Add project update entries or override fields of bundled projects.",
+            "additionalProperties": {
+                "type": "object",
+                "properties": PROJECT_SCHEMA,
+                "additionalProperties": False,
+            },
+        },
+    }
+    properties["project_updates"] = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {"paseo": {"type": "boolean", "default": False,
+                                 "description": "Include Paseo in project updates on this machine."}},
     }
     for key, definition in SETTINGS.items():
         section, name = key.split(".")
@@ -349,10 +296,14 @@ def editor_schema():
             "description": definition["description"],
         }
         if not key.startswith("tools."):
-            field["default"] = definition["default"] if "default" in definition else defaults[key]
+            field["default"] = defaults[key]
         if "enum" in definition:
             field["enum"] = list(definition["enum"])
         group["properties"][name] = field
+    properties["tools"]["properties"]["paseo"] = {
+        "type": "boolean",
+        "description": "Legacy machine alias for project_updates.paseo. Use the project setting for new configurations.",
+    }
     return {
         "$schema": "http://json-schema.org/draft-04/schema#",
         "title": "Dotfiles configuration",
@@ -389,8 +340,7 @@ def main():
             print(f"DOTFILES_NATIVE_TARGETS_{uname} := {' '.join(native['baseline']['setup'])}")
         print(f".PHONY: {' '.join(native['all_setup'])}")
         return
-    directory = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
-    path = Path(options.config or os.environ.get("DOTFILES_CONFIG", str(directory / "dotfiles/config.toml"))).expanduser().resolve()
+    path = machine_config_path(os.environ, options.config)
     platform = (options.platform or sys.platform).lower()
     host = "macos" if platform == "darwin" else platform
     if host not in {"macos", "linux"}:
@@ -449,6 +399,11 @@ def main():
                 section = group
             print(f"# From {result['sources'][key]}")
             print(f"{name} = {literal(value)}")
+        for project, fields in result["projects"].items():
+            table_name = project if SET_NAME.fullmatch(project) else literal(project)
+            print(f"\n[projects.{table_name}]")
+            for name, value in fields.items():
+                print(f"{name} = {literal(value)}")
 
 
 if __name__ == "__main__":

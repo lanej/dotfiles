@@ -2,10 +2,10 @@ local api = require("beads.api")
 local M = {}
 
 function M.local_project()
-	-- The service controller uses this path independently of XDG_STATE_HOME.
+	-- Legacy endpoint records use this fixed path independently of XDG_STATE_HOME.
 	local state = vim.fn.expand("~/.local/state/beads-service")
 	local file = state .. "/endpoint.json"
-	assert(vim.fn.filereadable(file) == 1, "No local Beads endpoint. Check `beads-service status`.")
+	assert(vim.fn.filereadable(file) == 1, "No local Beads endpoint. Check your Beads endpoint configuration.")
 	local ok, endpoint = pcall(function()
 		return vim.json.decode(table.concat(vim.fn.readfile(file), "\n"))
 	end)
@@ -18,7 +18,7 @@ function M.local_project()
 			and type(endpoint.database) == "string"
 			and endpoint.database:match("^[%w_%-]+$")
 			and endpoint.workspace == state .. "/workspace",
-		"Invalid local Beads endpoint record. Check `beads-service status`."
+		"Invalid local Beads endpoint record. Check your Beads endpoint configuration."
 	)
 	local context = api.discover_context(endpoint.url)
 	assert(
@@ -28,7 +28,7 @@ function M.local_project()
 			and context.repo_root == endpoint.workspace
 			and context.beads_dir == endpoint.workspace .. "/.beads"
 			and vim.tbl_contains(context.capabilities, "project.enforce"),
-		"Beads context differs from the local service record. Check `beads-service status`."
+		"Beads context differs from the local service record. Check your Beads endpoint configuration."
 	)
 	return { name = endpoint.database, settings = { url = endpoint.url, project_id = context.project_id } }
 end

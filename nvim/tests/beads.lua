@@ -134,6 +134,176 @@ vim.cmd("doautocmd WinResized")
 vim.cmd.colorscheme("default")
 assert(vim.api.nvim_get_hl(0, { name = "BeadsBlocked", link = false }).fg, "Colorscheme reload removed Beads colors")
 vim.cmd.colorscheme("dotfiles")
+
+-- Exercise a shared horizontal viewport, including selected connectors and clipped ancestry.
+do
+	local ui = require("beads.ui")
+	local guide_buf = vim.api.nvim_create_buf(false, true)
+	local guide_win = vim.api.nvim_open_win(guide_buf, true, { split = "below", height = 12 })
+	ui.window(guide_win)
+	vim.api.nvim_win_set_width(guide_win, 42)
+	local project = {
+		name = "Guide review",
+		tree_buf = guide_buf,
+		settings = {},
+		expanded = {},
+		graph = { items = {}, edges = {} },
+	}
+	for depth = 0, 11 do
+		local id = "guide-" .. depth
+		project.graph.items[#project.graph.items + 1] = { id = id, title = "A level " .. depth, status = "open" }
+		project.expanded[id] = true
+		if depth > 0 then
+			local sibling = "guide-sibling-" .. depth
+			project.graph.items[#project.graph.items + 1] =
+				{ id = sibling, title = "Z sibling " .. depth, status = "open" }
+			for _, child_id in ipairs({ id, sibling }) do
+				project.graph.edges[#project.graph.edges + 1] =
+					{ issue_id = child_id, depends_on_id = "guide-" .. (depth - 1), type = "parent-child" }
+			end
+		end
+	end
+	project.graph.items[1].title = "123456789界é tail"
+	project.selection = "guide-10"
+	ui.render(project)
+	ui.select(project, guide_win)
+	local selected_node, selected_row = project.widget:get_node("task:guide-10")
+	assert(vim.fn.strdisplaywidth(selected_node.guides) == 27, "The model discarded ancestor columns")
+	local function rendered(id)
+		local _, row = project.widget:get_node("task:" .. id)
+		return vim.api.nvim_buf_get_lines(guide_buf, row - 1, row, false)[1]
+	end
+	local function branch_column(id)
+		local text = rendered(id)
+		local byte = assert(text:find("├", 1, true) or text:find("└", 1, true), "Visible branch is missing")
+		return vim.fn.strdisplaywidth(text:sub(1, byte - 1))
+	end
+	for depth = 8, 10 do
+		local parent = branch_column("guide-" .. depth)
+		local child = rendered("guide-" .. (depth + 1))
+		assert(branch_column("guide-" .. (depth + 1)) == parent + 3, "A deeper branch changed column phase")
+		assert(vim.fn.strcharpart(child, parent, 1) == "│", "A child rail no longer meets its parent branch")
+	end
+	assert(branch_column("guide-sibling-10") == branch_column("guide-10"), "Sibling branches lost alignment")
+	assert(rendered("guide-0") == "  …  é tail", "Left clipping reanchored a shallow row or split a wide character")
+	assert(rendered("guide-10"):find("A level 10", 1, true), "The selected title is not readable")
+	local rail_span, structural = nil, ""
+	local function span_text(span)
+		return vim.api.nvim_buf_get_text(guide_buf, span[2], span[3], span[2], span[4].end_col, {})[1]
+	end
+	for _, span in
+		ipairs(
+			vim.api.nvim_buf_get_extmarks(
+				guide_buf,
+				vim.api.nvim_get_namespaces()["beads-sidebar"],
+				0,
+				-1,
+				{ details = true }
+			)
+		)
+	do
+		if span[2] == selected_row - 1 then
+			if span[4].hl_group == "BeadsRail" then
+				rail_span = span
+				local text = span_text(span)
+				assert(
+					text:find("│", 1, true)
+						and text:sub(-#"├─ ") == "├─ "
+						and text:gsub("│", ""):gsub("├─", ""):match("^ *$"),
+					"Connector span lost its branch or contains a broken Unicode glyph"
+				)
+				assert(vim.fn.strdisplaywidth(text) <= 18, "The gutter left no useful title width")
+			elseif span[4].hl_group == "BeadsGuide" then
+				structural = structural .. span_text(span)
+			end
+		end
+	end
+	assert(
+		rail_span and structural:find("…", 1, true) and not structural:find("├─", 1, true),
+		"Truncation lost its structural highlight or the branch kept a separate tone"
+	)
+	assert(
+		structural:find(require("dotfiles-theme").tokens()["symbol.ui.collapse"], 1, true),
+		"Disclosure control inherited the passive rail style"
+	)
+	assert(
+		vim.api.nvim_get_hl(0, { name = "BeadsRail", link = false }).fg
+			== tonumber(colors["annotation.guide"]:sub(2), 16)
+	)
+	assert(
+		vim.api.nvim_get_hl(0, { name = "BeadsGuide", link = false }).fg == tonumber(colors["text.muted"]:sub(2), 16)
+	)
+	local function selected_rail()
+		for _, span in
+			ipairs(
+				vim.api.nvim_buf_get_extmarks(
+					guide_buf,
+					vim.api.nvim_get_namespaces()["beads-selection"],
+					0,
+					-1,
+					{ details = true }
+				)
+			)
+		do
+			if span[4].hl_group == "BeadsRailSelected" then
+				return span
+			end
+		end
+	end
+	local active = assert(selected_rail(), "Selected row did not adjust rail contrast")
+	assert(
+		active[2] == rail_span[2] and active[3] == rail_span[3] and active[4].end_col == rail_span[4].end_col,
+		"Selected connector style does not match the gutter boundaries"
+	)
+	assert(
+		vim.api.nvim_get_hl(0, { name = "BeadsRailSelected", link = false }).fg
+			== tonumber(colors["annotation.guide.selected"]:sub(2), 16)
+	)
+	-- The first inspection enables highlight-state tracking; redraw before reading a row.
+	vim.api.nvim__inspect_cell(1, 0, 0)
+	vim.cmd("redraw!")
+	local position = vim.fn.screenpos(guide_win, selected_row, rail_span[3] + 1)
+	for index, glyph in ipairs(vim.fn.split(span_text(rail_span), "\\zs")) do
+		if glyph ~= " " then
+			local cell = vim.api.nvim__inspect_cell(1, position.row - 1, position.col + index - 2)
+			assert(cell[1] == glyph, "Selected connector is not visible in the native grid")
+			assert(
+				cell[2].foreground == tonumber(colors["annotation.guide.selected"]:sub(2), 16)
+					and cell[2].background == tonumber(colors["selection.bg"]:sub(2), 16),
+				string.format(
+					"Selected %s connector at column %d has fg #%06X/bg #%06X; expected %s/%s",
+					glyph,
+					index,
+					cell[2].foreground or 0,
+					cell[2].background or 0,
+					colors["annotation.guide.selected"],
+					colors["selection.bg"]
+				)
+			)
+		end
+	end
+	vim.cmd.colorscheme("dotfiles")
+	assert(selected_rail(), "Colorscheme reload lost selected rail contrast")
+	project.settings.attention = function(task)
+		return task.id == "guide-10" and "Reconcile the task before closing" or nil
+	end
+	ui.render(project)
+	ui.select(project, guide_win)
+	assert(rendered("guide-10"):find("A level 10", 1, true), "An attention badge hid the selected title")
+	assert(
+		rendered("guide-10"):find(require("dotfiles-theme").tokens()["symbol.diagnostic.warning"], 1, true),
+		"Keeping the title visible removed the attention indicator"
+	)
+	local _, root_row = project.widget:get_node("task:guide-0")
+	vim.api.nvim_win_set_cursor(guide_win, { root_row, 0 })
+	ui.select(project, guide_win)
+	assert(not selected_rail(), "Moving selection retained the previous row's rail overlay")
+	assert(rendered("guide-0"):find("123456789界é tail", 1, true), "Selecting a clipped parent did not reveal it")
+	vim.api.nvim_win_close(guide_win, true)
+	vim.api.nvim_buf_delete(guide_buf, { force = true })
+	vim.api.nvim_set_current_win(tree_win)
+end
+
 -- A task arriving after graph load is absent from completion, but explicit IDs
 -- must still reach HTTP and remain valid parent arguments.
 control({ add_task = "trial-uncached" })

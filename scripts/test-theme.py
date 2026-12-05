@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import shlex
 from pathlib import Path
 import shutil
 import subprocess
@@ -50,6 +51,7 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(colors["diff.add.bg"], "#414A4C")
         self.assertEqual(colors["git.file.modified"], "#EBCB8B")
         self.assertEqual(colors["git.file.stashed"], "#E5E9F0")
+        self.assertEqual(colors["syntax.exit"], colors["syntax.keyword"])
 
     def test_sage_preset_contrast_and_native_outputs(self):
         def linear_srgb(color):
@@ -88,6 +90,23 @@ class ThemeTests(unittest.TestCase):
                 self.assertEqual(colors["surface.raised"], "#17231E")
                 self.assertEqual(colors["surface.selected"], "#26352D")
                 self.assertEqual(colors["accent"], "#ACC8B7")
+                self.assertEqual(colors["syntax.keyword"], colors["accent"])
+                self.assertEqual(colors["syntax.exit"], "#DDA783")
+                for role in ("syntax.variable", "syntax.operator", "syntax.special"):
+                    self.assertEqual(colors[role], colors["text"])
+                for role, semantic_peer in (("syntax.annotation", "syntax.function"),
+                                            ("syntax.lifetime", "syntax.type"),
+                                            ("syntax.symbol", "syntax.string"),
+                                            ("syntax.interpolation", "syntax.escape")):
+                    self.assertEqual(colors[role], colors[semantic_peer])
+                # These accents have narrow code meanings; other UI namespaces
+                # may legitimately reuse their colors for unrelated reading tasks.
+                for accent, expected_roles in (
+                    ("syntax.exit", {"syntax.exit"}),
+                    ("syntax.escape", {"syntax.escape", "syntax.interpolation"}),
+                ):
+                    self.assertEqual({role for role in colors if role.startswith("syntax.")
+                                      and colors[role] == colors[accent]}, expected_roles)
                 self.assertEqual(colors["focus"], "#C4B2D9")
                 self.assertEqual(colors["status.error"], "#F18C96")
                 self.assertEqual(colors["text.subtle"], "#909F95")
@@ -116,7 +135,7 @@ class ThemeTests(unittest.TestCase):
                                        "accent.secondary", "focus", "status.success",
                                        "status.warning", "status.error", "status.info",
                                        "status.attention", "status.idle",
-                                       *(r for r in colors if r.startswith("syntax."))):
+                                       *(r for r in colors if r.startswith(("syntax.", "markup.")))):
                         with self.subTest(background=background, foreground=foreground):
                             self.assertGreaterEqual(contrast(colors[background], colors[foreground]), 4.5)
                 self.assertGreaterEqual(contrast(colors["tab.active.bg"], colors["tab.active.fg"]), 4.5)
@@ -128,7 +147,7 @@ class ThemeTests(unittest.TestCase):
                     self.assertGreaterEqual(contrast(colors["border"], colors[background]), 3)
                 for background in ("diff.add.bg", "diff.delete.bg", "diff.change.bg",
                                    "diff.add.emph.bg", "diff.delete.emph.bg"):
-                    for foreground in ("text", "status.error", *(r for r in colors if r.startswith("syntax."))):
+                    for foreground in ("text", "status.error", *(r for r in colors if r.startswith(("syntax.", "markup.")))):
                         with self.subTest(diff_background=background, foreground=foreground):
                             self.assertGreaterEqual(contrast(colors[background], colors[foreground]), 4.5)
                 for group in theme.read(theme.SOURCE / "semantic-states.toml"):
@@ -137,12 +156,102 @@ class ThemeTests(unittest.TestCase):
                             with self.subTest(state=state["id"], background=background):
                                 self.assertGreaterEqual(contrast(colors[state["role"]], colors[background]), 4.5)
 
-    def test_named_agent_themes_keep_sage_colors_across_preset_changes(self):
+    def test_markdown_roles_and_native_adapter_exports(self):
+        import plistlib
+
+        source = theme.SOURCE
+        expected = {
+            "markup.heading": "#ACC8B7",
+            "markup.table.header": "#DDA783",
+            "markup.link": "#95B5D3",
+            "markup.strong": "#D89DAE",
+            "markup.code": "#B7CB91",
+            "markup.list": "#E8C88B",
+            "markup.quote": "#9CAB9F",
+            "markup.link.destination": "#A3B1A7",
+        }
+        for preset in ("sage", "nord"):
+            with self.subTest(preset=preset):
+                outputs = theme.compile_theme(source, preset)
+                colors = json.loads(outputs["colors.json"])["roles"]
+                if preset == "sage":
+                    self.assertEqual({role: colors[role] for role in expected}, expected)
+                    self.assertEqual(len({colors[role] for role in expected}), len(expected))
+                    self.assertNotEqual(colors["markup.link"], colors["link"])
+                    self.assertNotEqual(colors["markup.strong"], colors["status.error"])
+                    self.assertNotEqual(colors["markup.strong"], colors["text"])
+                self.assertEqual(colors["link"], colors["accent"])
+                glow = json.loads(outputs["glow.json"])
+                for group, role in (("heading", "markup.heading"), ("strong", "markup.strong"),
+                                    ("link", "markup.link"), ("link_text", "markup.link"),
+                                    ("code", "markup.code"), ("block_quote", "markup.quote")):
+                    self.assertEqual(glow[group]["color"], colors[role])
+                self.assertTrue(glow["strong"]["bold"])
+                self.assertTrue(glow["link"]["underline"])
+                self.assertTrue(glow["link_text"]["underline"])
+                self.assertEqual(glow["h1"]["color"], colors["markup.heading"])
+                self.assertNotIn("background_color", glow["h1"])
+                pi = json.loads(outputs["pi.json"])["colors"]
+                for token, role in (("mdHeading", "markup.heading"), ("mdLink", "markup.link"),
+                                    ("mdCode", "markup.code"), ("mdListBullet", "markup.list"),
+                                    ("mdQuote", "markup.quote"), ("mdLinkUrl", "markup.link.destination")):
+                    self.assertEqual(pi[token], colors[role])
+                self.assertEqual(json.loads(outputs["pi.json"])["vars"]["mdTableHeader"],
+                                 colors["markup.table.header"])
+                for token, role in (("syntaxBooleanTrue", "syntax.boolean.true"),
+                                    ("syntaxBooleanFalse", "syntax.boolean.false"),
+                                    ("syntaxAnnotation", "syntax.annotation"),
+                                    ("syntaxSymbol", "syntax.symbol"),
+                                    ("syntaxSpecial", "syntax.special"),
+                                    ("syntaxMember", "syntax.member"),
+                                    ("syntaxReference", "syntax.variable.reference"),
+                                    ("syntaxSection", "syntax.section"),
+                                    ("syntaxEscape", "syntax.escape")):
+                    self.assertEqual(json.loads(outputs["pi.json"])["vars"][token], colors[role])
+                lumis = json.loads(outputs["lumis.json"])["highlights"]
+                for scope, style in {
+                    "markup.heading": {"fg": colors["markup.heading"], "bold": True},
+                    "markup.heading.markdown": {"fg": colors["markup.table.header"], "bold": True},
+                    "markup.link": {"fg": colors["markup.link"]},
+                    "markup.link.label": {"fg": colors["markup.link"], "underline": True},
+                    "markup.link.url": {"fg": colors["markup.link.destination"], "underline": "none"},
+                    "markup.strong": {"fg": colors["markup.strong"], "bold": True},
+                    "markup.italic": {"italic": True},
+                    "markup.raw": {"fg": colors["markup.code"]},
+                    "markup.list": {"fg": colors["markup.list"]},
+                    "markup.quote": {"fg": colors["markup.quote"]},
+                }.items():
+                    self.assertEqual(lumis[scope], style)
+                for name in ("Dotfiles.tmTheme", "sage-midnight.tmTheme"):
+                    palette = expected if name == "sage-midnight.tmTheme" else colors
+                    scopes = {item.get("scope"): item["settings"] for item in
+                              plistlib.loads(outputs[name].encode())["settings"]}
+                    for scope, definition in theme.read(source / "adapters/syntax.toml").items():
+                        role = definition if isinstance(definition, str) else definition["role"]
+                        if role.startswith("markup."):
+                            self.assertEqual(scopes[scope]["foreground"], palette[role])
+                        if isinstance(definition, dict) and "font_style" in definition:
+                            self.assertEqual(scopes[scope]["fontStyle"], definition["font_style"])
+                # Resolve actual generated Neovim groups, including links used by Markview.
+                native = outputs["neovim.lua"]
+                for group, role in (("@markup.heading", "markup.heading"),
+                                    ("@markup.strong", "markup.strong"),
+                                    ("@markup.link", "markup.link"),
+                                    ("@markup.raw", "markup.code"),
+                                    ("@markup.list", "markup.list"),
+                                    ("@markup.quote", "markup.quote"),
+                                    ("MarkviewInlineCode", "markup.code")):
+                    self.assertIn(f'["{group}"] = {{\n["fg"] = "{colors[role]}",', native)
+                self.assertIn('["MarkviewHyperlink"] = {\n["link"] = "@markup.link",', native)
+                self.assertIn('["markdownBold"] = {\n["link"] = "@markup.strong",', native)
+                self.assertIn('["@markup.link.label.markdown_inline"] = {\n["link"] = "@markup.link",', native)
+
+    def test_named_sage_themes_keep_colors_across_preset_changes(self):
         import plistlib
 
         sage = theme.compile_theme(theme.SOURCE, "sage")
         nord = theme.compile_theme(theme.SOURCE, "nord")
-        for name in ("sage-midnight.json", "sage-midnight.tmTheme"):
+        for name in ("sage-midnight.json", "sage-midnight.tmTheme", "sage-midnight.mermaid.json"):
             self.assertEqual(sage[name], nord[name])
         colors = json.loads(sage["colors.json"])["roles"]
         claude = json.loads(nord["sage-midnight.json"])["overrides"]
@@ -171,6 +280,50 @@ class ThemeTests(unittest.TestCase):
                     self.assertEqual("gutter" in settings, explicit)
                     self.assertEqual("gutterForeground" in settings, explicit)
 
+    @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
+    def test_mermaid_theme_changes_refresh_native_image_cache(self):
+        with tempfile.TemporaryDirectory(prefix="mermaid theme ") as directory:
+            work = Path(directory)
+            config = work / "sage-midnight.mermaid.json"
+            config.write_text(theme.compile_theme(theme.SOURCE, "nord")[config.name])
+            observations, script = work / "options.json", work / "options.lua"
+            script.write_text('''
+local mermaid = require("mermaid")
+local first = mermaid.image_options(vim.env.THEME_TEST_CACHE)
+local unchanged = mermaid.image_options(vim.env.THEME_TEST_CACHE)
+vim.fn.mkdir(first.cache, "p")
+vim.fn.writefile({"retained"}, first.cache .. "/previous.png")
+local config = require("dotfiles-theme").mermaid_config()
+local theme = vim.json.decode(table.concat(vim.fn.readfile(config), "\\n"))
+theme.themeVariables.primaryColor = "#18241F"
+vim.fn.writefile({vim.json.encode(theme)}, config)
+local changed = mermaid.image_options(vim.env.THEME_TEST_CACHE)
+vim.fn.writefile({vim.json.encode({
+  first = first, unchanged = unchanged.cache, changed = changed.cache,
+  retained = vim.fn.filereadable(first.cache .. "/previous.png") == 1,
+})}, vim.env.THEME_TEST_OBSERVATIONS)
+vim.cmd.qa()
+''')
+            result = subprocess.run([
+                "nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n",
+                "--cmd", "set rtp^=" + str(ROOT / "nvim"), "-l", str(script),
+            ], text=True, capture_output=True, timeout=15, env={
+                **os.environ, "DOTFILES_THEME_DIR": str(work),
+                "THEME_TEST_CACHE": str(work / "custom cache"),
+                "THEME_TEST_OBSERVATIONS": str(observations),
+            })
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            observed = json.loads(observations.read_text())
+            first = observed["first"]
+            arguments = first["convert"]["mermaid"]
+            self.assertEqual(arguments[arguments.index("-c") + 1], str(config))
+            self.assertEqual(arguments[arguments.index("-b") + 1], "transparent")
+            self.assertNotIn("-t", arguments)
+            self.assertEqual(Path(first["cache"]).parent, work / "custom cache")
+            self.assertEqual(first["cache"], observed["unchanged"])
+            self.assertNotEqual(first["cache"], observed["changed"])
+            self.assertTrue(observed["retained"])
+
     def test_sage_native_contrast_contract(self):
         """Check actual filled styles, text roles and essential non-text indicators."""
         def luminance(color):
@@ -186,6 +339,42 @@ class ThemeTests(unittest.TestCase):
         outputs = theme.compile_theme(theme.SOURCE, "sage")
         resolved = json.loads(outputs["colors.json"])
         c = resolved["roles"]
+        mermaid = json.loads(outputs["sage-midnight.mermaid.json"])
+        self.assertEqual(mermaid["theme"], "base")
+        self.assertEqual(mermaid["look"], "classic")
+        diagram = mermaid["themeVariables"]
+        self.assertTrue(diagram["darkMode"])
+        self.assertFalse(diagram["useGradient"])
+        self.assertEqual(diagram["dropShadow"], "none")
+        self.assertEqual(diagram["background"], c["surface"])
+        for label, foreground, background in (
+            ("flow node", "primaryTextColor", "primaryColor"),
+            ("secondary node", "secondaryTextColor", "secondaryColor"),
+            ("tertiary node", "tertiaryTextColor", "tertiaryColor"),
+            ("flow group", "titleColor", "clusterBkg"),
+            ("edge label", "textColor", "edgeLabelBackground"),
+            ("sequence actor", "actorTextColor", "actorBkg"),
+            ("sequence message", "signalTextColor", "background"),
+            ("sequence loop", "labelTextColor", "labelBoxBkgColor"),
+            ("sequence note", "noteTextColor", "noteBkgColor"),
+            ("sequence number", "sequenceNumberColor", "signalColor"),
+        ):
+            check(label, diagram[foreground], diagram[background])
+        for foreground, background in (
+            ("primaryBorderColor", "primaryColor"),
+            ("secondaryBorderColor", "secondaryColor"),
+            ("tertiaryBorderColor", "tertiaryColor"),
+            ("lineColor", "background"),
+            ("arrowheadColor", "background"),
+            ("clusterBorder", "clusterBkg"),
+            ("actorBorder", "actorBkg"),
+            ("actorLineColor", "background"),
+            ("signalColor", "background"),
+            ("labelBoxBorderColor", "labelBoxBkgColor"),
+            ("activationBorderColor", "activationBkgColor"),
+            ("noteBorderColor", "noteBkgColor"),
+        ):
+            check(f"diagram {foreground}", diagram[foreground], diagram[background], 3)
         surfaces = [c[name] for name in ("surface", "surface.raised", "surface.selected")]
         for bg in surfaces:
             check("readable off/trace/metadata", c["status.off"], bg)
@@ -234,7 +423,7 @@ class ThemeTests(unittest.TestCase):
         glow = json.loads(outputs["glow.json"])
         for label, style in (("Glow h1", glow["h1"]), ("Glow inline code", glow["code"]),
                              ("Glow error", glow["code_block"]["chroma"]["error"])):
-            check(label, style["color"], style["background_color"])
+            check(label, style["color"], style.get("background_color", c["surface"]))
 
         kitty = dict(line.split() for line in outputs["kitty.conf"].splitlines() if not line.startswith("#"))
         check("Kitty selection ink", kitty["selection_foreground"], kitty["selection_background"])
@@ -332,6 +521,8 @@ class ThemeTests(unittest.TestCase):
                                          ("directory", "directory"), ("contextUsage", "model.context_usage")):
                     self.assertEqual(statusline[field], components[f"statusline.{component}"]["symbol"])
                 self.assertEqual(pi["vars"]["syntaxNull"], roles["syntax.null"])
+                self.assertEqual(pi["vars"]["syntaxExit"], roles["syntax.exit"])
+                self.assertNotIn("syntaxExit", pi["colors"])
                 self.assertEqual(pi["vars"]["footerBg"], "#1C2B23")
                 self.assertEqual(pi["vars"]["footerDirectoryBg"], "#35493E")
                 self.assertEqual(pi["vars"]["footerModelBg"], "#2A4034")
@@ -378,6 +569,8 @@ class ThemeTests(unittest.TestCase):
                 self.assertEqual(ui["states"]["execution.running"], running)
                 self.assertEqual(ui["symbols"]["git.summary.branch"], branch)
                 self.assertIn(f'RUNNING: &str = "{running}";', outputs["zellij-states.rs"])
+                fullscreen_mark = f'"{ui["symbols"]["ui.fullscreen"]} "'
+                self.assertEqual(outputs["zellij-fullscreen.patch"].count(fullscreen_mark), 2)
                 self.assertIn(f'animation-charging-0 = {ui["symbols"]["battery.empty"]}', outputs["polybar-modules.ini"])
                 eza = json.loads(outputs["eza.yml"].split("\n", 1)[1])
                 self.assertEqual(eza["filenames"]["README.md"]["icon"]["glyph"], ui["symbols"]["file.regular"])
@@ -643,7 +836,9 @@ class ThemeTests(unittest.TestCase):
             self.assertIn("\x1b[38;2;116;184;122m", colored)
             self.assertIn("\x1b[38;2;195;165;104m", colored)
             for artifact in output.iterdir():
-                self.assertNotIn("nord", artifact.read_text().lower())
+                # Native Markdown syntax has an unrelated group name containing "nOrd".
+                text = artifact.read_text().replace("markdownOrderedListMarker", "")
+                self.assertNotIn("nord", text.lower())
 
     def test_ascii_representation_and_validation_preserve_outputs(self):
         with tempfile.TemporaryDirectory(prefix="theme-ascii-") as directory:
@@ -736,10 +931,22 @@ class ThemeTests(unittest.TestCase):
                 subprocess.run(["bash", str(ROOT / "scripts/make/config.sh"), target, str(ROOT), str(home), "uv", "Darwin"], check=True, capture_output=True)
             self.assertEqual((home / ".config/dotfiles/theme").resolve(), theme.SOURCE / "generated")
             self.assertEqual((home / ".config/bottom/bottom.toml").resolve(), theme.SOURCE / "generated/bottom.toml")
+            self.assertEqual((home / ".config/btop/btop.conf").resolve(), ROOT / "btop/btop.conf")
+            self.assertEqual((home / ".config/btop/themes/dotfiles.theme").resolve(), theme.SOURCE / "generated/btop.theme")
             self.assertEqual((home / ".config/atuin/themes/dotfiles.toml").resolve(), theme.SOURCE / "generated/atuin.toml")
             self.assertEqual((home / ".config/eza/theme.yml").resolve(), theme.SOURCE / "generated/eza.yml")
             self.assertTrue((home / ".config/bat/themes/Dotfiles.tmTheme").is_file())
             self.assertEqual((home / ".config/glow/theme.json").resolve(), theme.SOURCE / "generated/glow.json")
+
+    def test_linux_theme_links_without_generator_or_applications(self):
+        with tempfile.TemporaryDirectory(prefix="theme-linux-config-") as directory:
+            home = Path(directory)
+            for target in ("X", "bspwm"):
+                subprocess.run(["bash", str(ROOT / "scripts/make/config.sh"), target, str(ROOT), str(home), "uv", "Linux"], check=True, capture_output=True)
+            for name in (".Xresources", ".Xdefaults"):
+                self.assertEqual((home / name).resolve(), theme.SOURCE / "generated/Xresources")
+            self.assertEqual((home / ".config/bspwm/bspwmrc").resolve(), ROOT / "bspwm/bspwmrc")
+            self.assertEqual((home / ".config/dotfiles/theme/bspwm-colors.sh").resolve(), theme.SOURCE / "generated/bspwm-colors.sh")
 
     def test_claude_theme_selection_preserves_alternate_profile_settings(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -824,6 +1031,32 @@ class ThemeTests(unittest.TestCase):
             self.assertEqual(result.stdout.splitlines()[-2:], ["--header=A name", "--no-multi"])
             self.assertTrue(result.stdout.startswith("--color=dark,"))
 
+    def test_picker_shell_defaults_preserve_options_and_follow_preset_changes(self):
+        with tempfile.TemporaryDirectory(prefix="theme-picker-shell-") as directory:
+            work = Path(directory)
+            generated = {preset: theme.compile_theme(theme.SOURCE, preset) for preset in ("sage", "nord")}
+            for preset, outputs in generated.items():
+                (work / f"{preset}.sh").write_text(outputs["shell.sh"])
+            initial = "--reverse --prompt='Find a command > '"
+            script = '''
+for preset in sage sage nord sage; do
+    . "$1/$preset.sh"
+    printf '%s\n' "$FZF_DEFAULT_OPTS" "$SKIM_DEFAULT_OPTIONS"
+done
+'''
+            output = subprocess.check_output(
+                ["sh", "-c", script, "fixture", str(work)], text=True,
+                env={**os.environ, "FZF_DEFAULT_OPTS": initial, "SKIM_DEFAULT_OPTIONS": initial})
+            observations = output.splitlines()
+            for step, preset in enumerate(("sage", "sage", "nord", "sage")):
+                for consumer, offset in (("fzf", 0), ("skim", 1)):
+                    options = shlex.split(observations[step * 2 + offset])
+                    self.assertEqual(options[:2], shlex.split(initial))
+                    self.assertEqual(options[-1], generated[preset][consumer + ".txt"].strip())
+            # Re-sourcing a preset is idempotent; returning to a preset must
+            # still make it the last color option, even if it appeared earlier.
+            self.assertEqual(observations[:2], observations[2:4])
+
     def test_native_review_uses_observed_cell_geometry(self):
         from theme_review import render_svg
         theme_data = json.loads(theme.compile_theme(theme.SOURCE, "sage")["colors.json"])
@@ -852,6 +1085,185 @@ class ThemeTests(unittest.TestCase):
         full = ET.fromstring(render_svg("full", rows, theme_data, trim=False))
         self.assertEqual(full.get("width"), str(8 * 9 + 24))
         self.assertEqual(full.get("height"), str(2 * 20 + 24))
+
+    @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
+    def test_legacy_syntax_refinements_preserve_neighboring_roles(self):
+        fixtures = {
+            "json": [(r'{"message": "true null left\nright"}', [("message", "syntax.member"), ("true null left", "syntax.string"), (r"\n", "syntax.escape"), ("right", "syntax.string")])],
+            "toml": [
+                ('[service]', [("[", "text"), ("service", "syntax.section"), ("]", "text")]),
+                ('["bracket]name"]', [("bracket]name", "syntax.section")]),
+                ('"return" = "raise"', [("return", "syntax.member"), ("raise", "syntax.string"), ("=", "text")]),
+                ('limits.maximum = true', [("limits", "syntax.member"), (".", "text"), ("maximum", "syntax.member"), ("true", "syntax.boolean.true")]),
+                ('literal = "true false return"', [("true false return", "syntax.string")]),
+                ('# true return', [("true return", "syntax.comment")]),
+            ],
+            "yaml": [
+                ('service: &defaults', [("service", "syntax.member"), (":", "text"), ("&", "text"), ("defaults", "syntax.variable.reference")]),
+                ('  "return": "raise"', [("return", "syntax.member"), ("raise", "syntax.string")]),
+                ('  truth: true', [("truth", "syntax.member"), ("true", "syntax.boolean.true")]),
+                ('  absent: null', [("null", "syntax.null")]),
+                ('  literal: "true false null"', [("true false null", "syntax.string")]),
+                ('  plain: true false null', [("true", "syntax.string"), ("false", "syntax.string"), ("null", "syntax.string")]),
+                ('  comma: ~, trailing', [("~", "syntax.string"), ("trailing", "syntax.string")]),
+                ('  bracket: ~]', [("~", "syntax.string")]),
+                ('  brace: ~}', [("~", "syntax.string")]),
+                ('  items: [true, false, null, "True"]', [("true", "syntax.boolean.true"), ("false", "syntax.boolean.false"), ("null", "syntax.null"), ("True", "syntax.string")]),
+                ('  flow: {empty: ~, enabled: true}', [("~", "syntax.null"), ("true", "syntax.boolean.true")]),
+                ('copy: *defaults', [("*", "text"), ("defaults", "syntax.variable.reference")]),
+                ('weird: &a*b', [("&", "text"), ("a*b", "syntax.variable.reference")]),
+                ('note: |', [("|", "text")]),
+                ('  true false null', [("true false null", "syntax.string")]),
+                ('# true return', [("true return", "syntax.comment")]),
+            ],
+            "python": [
+                ('def describe(policy: Policy, attempt: int) -> Policy:', [("policy", "syntax.variable"), ("int", "syntax.type")]),
+                ('    return policy.remaining(attempt)', [("return", "syntax.exit"), ("policy", "syntax.variable"), ("remaining", "syntax.function"), (".", "text")]),
+                ('values = (True, False, None, int, instance.int)', [("True", "syntax.boolean.true"), ("False", "syntax.boolean.false"), ("None", "syntax.null"), ("instance", "syntax.variable")]),
+                ('member = instance.int', [("int", "syntax.variable")]),
+                ('mapping = {key: Value}', [("Value", "syntax.variable")]),
+                ('part = values[lo:Hi]', [("Hi", "syntax.variable")]),
+                ('def default(arg={key: Value, other: Another}):', [("Value", "syntax.variable"), ("Another", "syntax.variable")]),
+                ('def typed(policy: Policy):', [("Policy", "syntax.type")]),
+                ('def qualified(arg: pkg.Policy):', [("Policy", "syntax.type"), (".", "text")]),
+                ('def result() -> pkg.Result:', [("Result", "syntax.type"), (".", "text")]),
+                ('def expression(arg: choose(value)) -> build(flag):', [("choose", "syntax.function"), ("value", "syntax.variable"), ("build", "syntax.function"), ("flag", "syntax.variable")]),
+                ('literal = "True None int return raise remaining()"', [("True None int return raise remaining()", "syntax.string")]),
+                ('# True None int return remaining()', [("True None int return remaining()", "syntax.comment")]),
+                ('message = f"left {len(policy.delays)} right"', [("left ", "syntax.string"), ("{", "syntax.interpolation"), ("policy", "syntax.variable"), ("}", "syntax.interpolation"), (" right", "syntax.string")]),
+            ],
+            "typescript": [
+                ('const record = { return: "raise", "throw": "return" };', [("raise", "syntax.string"), ("throw", "syntax.member")]),
+                ('const flag = true; const missing = null;', [("true", "syntax.boolean.true"), ("null", "syntax.null")]),
+                ('function read(policy: Policy, n: number) { return policy.delay(n); }', [("Policy", "syntax.type"), ("number", "syntax.type"), ("return", "syntax.exit"), ("delay", "syntax.function")]),
+                ('const literal = "true null return delay()";', [("true null return delay()", "syntax.string")]),
+                ('// true null return delay()', [("true null return delay()", "syntax.comment")]),
+            ],
+        }
+        for language, interpreter in (("sh", "bash"), ("zsh", "zsh")):
+            fixtures[language] = [
+                (f"#!/usr/bin/env {interpreter}", []),
+                ('x=$(printf hi)', [("$(", "syntax.interpolation"), (")", "syntax.interpolation")]),
+                ("printf '%s' '${name} $(literal)'", [("${name} $(literal)", "syntax.string")]),
+                ('printf "%s" "${name}"', [("${name}", "syntax.variable.reference")]),
+                ("printf '%s' custom_call", [("custom_call", "text")]),
+                ("printf '%s' return", [("return", "!syntax.exit")]),
+                ("printf '%s' \\", []),
+                ("    return", [("return", "!syntax.exit")]),
+            ]
+        fixtures["sh"].append(('x=$((1 + 2))', [("$((", "syntax.operator"), ("))", "syntax.operator")]))
+        fixtures["zsh"].extend([
+            ("function custom_call() { :; }", [("custom_call", "syntax.function"), ("()", "text")]),
+            ('flag=${(q)name}', [("name", "syntax.variable.reference")]),
+            ("literal='${(q)name}'", [("${(q)name}", "syntax.string")]),
+            (r'literal="\${(q)name}"', [("name", "syntax.string")]),
+        ])
+        with tempfile.TemporaryDirectory(prefix="theme-native-syntax-") as directory:
+            work = Path(directory)
+            generated = theme.compile_theme(theme.SOURCE, "sage")
+            for name in ("neovim.lua", "colors.json"):
+                (work / name).write_text(generated[name])
+            probes = []
+            for language, lines in fixtures.items():
+                source = work / ("sample." + language)
+                source.write_text("\n".join(line for line, _ in lines) + "\n")
+                for row, (line, expected) in enumerate(lines, 1):
+                    for token, role in expected:
+                        self.assertEqual(line.count(token), 1, (language, line, token))
+                        probes.append({"file": str(source), "language": language, "row": row,
+                                       "column": line.index(token) + 1, "length": len(token), "role": role})
+            (work / "probes.json").write_text(json.dumps(probes))
+            (work / "observe.lua").write_text('''
+vim.cmd('colorscheme dotfiles')
+vim.cmd('syntax on')
+local output, current = {}, nil
+for _, probe in ipairs(vim.json.decode(table.concat(vim.fn.readfile(vim.env.THEME_TEST_PROBES)))) do
+  if current ~= probe.file then
+    vim.cmd.edit(probe.file)
+    vim.bo.filetype = probe.language
+    vim.bo.syntax = probe.language
+    vim.cmd('syntax sync fromstart')
+    current = probe.file
+  end
+  local cells = {}
+  for column = probe.column, probe.column + probe.length - 1 do
+    local group = vim.fn.synIDtrans(vim.fn.synID(probe.row, column, 1))
+    local color = vim.fn.synIDattr(group, 'fg#')
+    table.insert(cells, {fg = color ~= '' and color or vim.fn.synIDattr(vim.fn.hlID('Normal'), 'fg#'),
+      bold = vim.fn.synIDattr(group, 'bold'), italic = vim.fn.synIDattr(group, 'italic'),
+      underline = vim.fn.synIDattr(group, 'underline')})
+  end
+  table.insert(output, cells)
+end
+vim.fn.writefile({vim.json.encode(output)}, vim.env.THEME_TEST_OBSERVATIONS)
+vim.cmd('qa!')
+''')
+            result = subprocess.run(
+                ["nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n",
+                 "--cmd", "set rtp^=" + str(ROOT / "nvim"),
+                 "--cmd", "set rtp+=" + str(ROOT / "nvim/after"),
+                 "-l", str(work / "observe.lua")], capture_output=True, text=True, timeout=20,
+                env={**os.environ, "DOTFILES_THEME_DIR": str(work),
+                     "THEME_TEST_PROBES": str(work / "probes.json"),
+                     "THEME_TEST_OBSERVATIONS": str(work / "styles.json")})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            colors = json.loads(generated["colors.json"])["roles"]
+            actual = json.loads((work / "styles.json").read_text())
+            self.assertEqual(len(actual), len(probes))
+            for probe, cells in zip(probes, actual):
+                with self.subTest(language=probe["language"], row=probe["row"], column=probe["column"]):
+                    self.assertEqual(len(cells), probe["length"])
+                    for cell in cells:
+                        # Negative controls may acquire a more precise native role as the grammar evolves.
+                        role = probe["role"]
+                        if role.startswith("!"):
+                            self.assertNotEqual(cell["fg"].lower(), colors[role[1:]].lower())
+                        else:
+                            self.assertEqual(cell["fg"].lower(), colors[role].lower())
+                        self.assertTrue(all(cell[flag] in ("", "0") for flag in ("bold", "italic", "underline")))
+
+    @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
+    def test_legacy_javascript_keeps_ambiguous_exit_words_structural(self):
+        lines = [
+            "const object = { return() { return 1; }, throw() { throw new Error(); } };",
+            "class Policy { return /* method */ () { return (1); } throw = () => {}; }",
+            "class Iterator { return; }",
+            "function end() { return; }",
+            "const record = { return: 1, throw: 2 };",
+            "object . return();",
+        ]
+        positions = [[row, match.start() + 1] for row, line in enumerate(lines, 1)
+                     for match in re.finditer(r"\b(?:return|throw)\b", line)]
+        with tempfile.TemporaryDirectory(prefix="theme-javascript-") as directory:
+            work = Path(directory)
+            source, observations, script = work / "scope.js", work / "styles.json", work / "scope.lua"
+            source.write_text("\n".join(lines) + "\n")
+            script.write_text('''
+local styles = {}
+for _, position in ipairs(vim.json.decode(vim.env.THEME_TEST_POSITIONS)) do
+  local group = vim.fn.synIDtrans(vim.fn.synID(position[1], position[2], 1))
+  table.insert(styles, vim.fn.synIDattr(group, "fg#"))
+end
+vim.fn.writefile({vim.json.encode(styles)}, vim.env.THEME_TEST_OBSERVATIONS)
+vim.cmd.qa()
+''')
+            command = ["nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n",
+                       "--cmd", "set rtp^=" + str(ROOT / "nvim"),
+                       "--cmd", "set rtp+=" + str(ROOT / "nvim/after"),
+                       "-c", "colorscheme dotfiles", "-c", "syntax on",
+                       "-c", "set filetype=javascript", str(source),
+                       "-c", "luafile " + str(script)]
+            result = subprocess.run(command, text=True, capture_output=True, timeout=15,
+                                    env={**os.environ, "DOTFILES_THEME_DIR": str(theme.SOURCE / "generated"),
+                                         "THEME_TEST_POSITIONS": json.dumps(positions),
+                                         "THEME_TEST_OBSERVATIONS": str(observations)})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            colors = json.loads((theme.SOURCE / "generated/colors.json").read_text())["roles"]
+            actual = json.loads(observations.read_text())
+            self.assertEqual(len(actual), len(positions))
+            for position, color in zip(positions, actual):
+                with self.subTest(line=lines[position[0] - 1], column=position[1]):
+                    self.assertEqual(color.lower(), colors["syntax.keyword"].lower())
 
     def test_terminal_color_queries_across_split_reads(self):
         from theme_review import TerminalColorQueries

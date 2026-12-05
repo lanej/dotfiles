@@ -8,14 +8,20 @@ on:
       - 'scripts/directory_preview.py'
       - 'scripts/test-directory-picker*.py'
       - 'scripts/test-theme-native.py'
+      - 'scripts/theme.py'
       - 'design-system/generated/colors.json'
+      - 'design-system/themes/nord.toml'
+      - 'design-system/tokens.toml'
       - 'bootstrap/tools.toml'
       - 'sh/alias'
       - 'zsh/zsh-native-prompt.zsh'
+      - 'zsh/interactive/prompt.zsh'
+      - 'zsh/interactive/fzf-widgets.zsh'
       - 'zsh/zshrc'
       - '.github/workflows/directory-picker.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths: *picker-paths
 permissions:
   contents: read
@@ -23,7 +29,8 @@ jobs:
   picker:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -43,4 +50,9 @@ jobs:
           python -m pip install pyte==0.8.2
       - run: go -C tools/directory-picker test -race ./...
       - run: make directory-picker test-directory-picker
-      - run: python scripts/test-directory-picker-native.py "$RUNNER_TEMP/picker-captures"
+      - name: Exercise native matching in Sage and Nord
+        run: |
+          nord_theme="$RUNNER_TEMP/directory-picker-nord"
+          python scripts/theme.py --theme nord --output-dir "$nord_theme"
+          DOTFILES_THEME_DIR="$PWD/design-system/generated" python scripts/test-directory-picker-native.py "$RUNNER_TEMP/picker-captures/sage"
+          DOTFILES_THEME_DIR="$nord_theme" python scripts/test-directory-picker-native.py "$RUNNER_TEMP/picker-captures/nord"

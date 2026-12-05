@@ -15,6 +15,14 @@ description = "Readable normal, strong and muted text."
 implementations = { Neovim = "Normal / NormalFloat / Comment", Zellij = "text_unselected / text_selected", tmux = "status-style / message-style", CLI = "text role and inherited terminal foreground" }
 
 [[items]]
+id = "diagram"
+level = "molecule"
+composes = ["theme", "text"]
+sources = ["design-system/adapters/mermaid.toml", "design-system/generated/sage-midnight.mermaid.json"]
+description = "Sage Midnight diagram surfaces, labels, boundaries, arrows and notes, with flat presentation."
+implementations = { Mermaid = "generated native themeVariables for flowchart and sequence diagrams", Neovim = "Snacks image conversion with a transparent canvas", Studio = "bundled generated theme with an opaque canvas" }
+
+[[items]]
 id = "heading"
 level = "atom"
 composes = ["theme"]
@@ -74,9 +82,9 @@ implementations = { Neovim = "TabLine / TabLineSel", Zellij = "owned status plug
 id = "picker"
 level = "organism"
 composes = ["metadata-row", "keyhint"]
-sources = ["bin/zellij-picker", "nvim/lua/fzfconfig.lua"]
-description = "Search, results, selection, preview and cancellation."
-implementations = { Neovim = "fzf-lua and Telescope highlight mappings", Zellij = "existing tab/session picker", tmux = "existing window/session picker", CLI = "fzf wrapper" }
+sources = ["design-system/adapters/fuzzy.toml", "bin/dotfiles-fzf", "zellij/cli/src/util.rs", "zellij/cli/src/components/picker.rs", "tools/directory-picker/view.go", "nvim/lua/fzfconfig.lua", "docs/design-system/fuzzy-matching.md"]
+description = "Search results with shared match emphasis, selection, optional preview and cancellation."
+implementations = { Neovim = "FzfLua; Telescope compatibility mappings are inactive", Zellij = "embedded Skim and shared fzf subprocesses", tmux = "existing window/session fzf picker", CLI = "themed fzf, standalone sk, and Charmed directory picker; Atuin has native styling limits" }
 
 [[items]]
 id = "status-bar"
@@ -140,5 +148,5 @@ level = "interface"
 composes = ["code-and-diff", "git-state", "file-listing"]
 sources = ["sh/alias", "git/gitconfig"]
 description = "Pagers, Markdown rendering and ordinary command output."
-implementations = { CLI = "bat, delta, Glow, bottom and shell inheritance; Starship Git modules; eza native file metadata and Git status" }
+implementations = { CLI = "bat, delta, Glow, bottom, btop and shell inheritance; Starship Git modules; eza native file metadata and Git status" }
 

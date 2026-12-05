@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise worktree hydration through Git's real checkout hook."""
+"""Exercise worktree hydration and verify ordinary clones need no guidance setup."""
 import os
 import json
 from pathlib import Path
@@ -38,13 +38,15 @@ with tempfile.TemporaryDirectory(prefix="source-code-hydration-") as temporary:
     git("add", "README.md")
     git("commit", "-qm", "fixture")
     # Global Git configuration is safe before the optional integration is installed.
-    assert git("config", "--get", "hook.source-code-checkout.enabled").strip() == "false"
     unconfigured = root / "unconfigured"
     git("worktree", "add", "-qb", "unconfigured", str(unconfigured))
     git("worktree", "remove", str(unconfigured))
+    legacy_config = home / ".config/dotfiles/source-code.gitconfig"
+    legacy_config.parent.mkdir(parents=True)
+    git("config", "--file", str(legacy_config), "hook.source-code-checkout.enabled", "true")
     run("bash", str(SOURCE / "scripts/make/config.sh"), "source-code-config", str(SOURCE), str(home),
         "uv", "Darwin", cwd=repo, env=env)
-    assert git("config", "--get", "hook.source-code-checkout.enabled").strip() == "true"
+    assert git("config", "--get", "hook.source-code-checkout.enabled").strip() == "false"
     # An unrelated repository receives no installation.
     hydrate(repo)
     assert not (repo / ".agents").exists()
@@ -71,12 +73,14 @@ enabled = false
     hook = hooks / "post-checkout"
     hook.write_text('#!/bin/sh\nexec "' + str(SOURCE / "bin/source-code-worktree-hook") + '" post-checkout "$@"\n')
     hook.chmod(0o755)
-    supported = subprocess.run(["git", "hook", "list", "post-checkout"], cwd=repo, env=env,
+    supported = subprocess.run(["git", "hook", "list", "post-worktree"], cwd=repo, env=env,
                                text=True, capture_output=True).returncode == 0
     if not supported:
         git("config", "core.hooksPath", str(hooks))
     work = root / "work"
     git("worktree", "add", "-qb", "task", str(work))
+    if not supported:
+        git("config", "--unset", "core.hooksPath")
     assert (work / ".agents/source-code.md").is_file()
     assert (work / ".claude/skills/builder/SKILL.md").is_file()
     assert json.loads((work / ".source-code.json").read_text())["stage"] == "alpha"
@@ -93,7 +97,6 @@ enabled = false
     assert before == (work / "source-code.toml").read_bytes()
     # Target configuration wins over the primary checkout's shadow configuration.
     # Explicitly suppress global hooks when preparing manual hydration cases.
-    git("config", "hook.source-code-checkout.enabled", "false")
     git("config", "hook.source-code-worktree.enabled", "false")
     second = root / "second"
     git("-c", "core.hooksPath=/dev/null", "worktree", "add", "-qb", "second", str(second))
@@ -109,7 +112,6 @@ enabled = false
     hydrate(third, expected=1)
     assert (third / "AGENTS.override.md").read_text() == "custom guidance\n"
     assert not (third / ".agents/repo-bootstrap.json").exists()
-    git("config", "hook.source-code-checkout.enabled", "true")
     git("config", "hook.source-code-worktree.enabled", "true")
     deferred = root / "deferred"
     git("worktree", "add", "--no-checkout", "-qb", "deferred", str(deferred))
@@ -118,8 +120,9 @@ enabled = false
         cwd=repo, env=env)
     assert not (deferred / ".agents").exists()
     git("checkout", "HEAD", cwd=deferred)
+    assert not (deferred / ".agents").exists(), "Ordinary checkout installed source-code guidance"
+    hydrate(deferred)
     assert (deferred / ".agents/source-code.md").is_file()
-    git("config", "hook.source-code-checkout.enabled", "false")
     git("config", "hook.source-code-worktree.enabled", "false")
     lifecycle = root / "lifecycle"
     git("-c", "core.hooksPath=/dev/null", "worktree", "add", "-qb", "lifecycle", str(lifecycle))
@@ -128,4 +131,11 @@ enabled = false
     assert (lifecycle / ".agents/source-code.md").is_file()
     for path in (work, second, third, deferred, lifecycle):
         git("worktree", "remove", "--force", str(path))
+
+    git("add", "-f", "source-code.toml")
+    git("commit", "-qm", "Publish the fixture's source-code configuration")
+    clone = root / "clone"
+    git("clone", "-q", str(repo), str(clone), cwd=root)
+    assert (clone / "source-code.toml").is_file()
+    assert not (clone / ".agents").exists(), "Ordinary clone installed source-code guidance"
 print("source-code worktree hydration acceptance passed")

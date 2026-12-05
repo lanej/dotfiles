@@ -14,6 +14,7 @@ The orange window outline means **Ctrl-f** is waiting for a key. The tab bar sta
 | Split below / right | **Ctrl-f s** / **Ctrl-f v** |
 | [Move through editor splits and panes](zellij/smart-navigation.mdx) | **Ctrl-h/j/k/l** |
 | Zoom / restore the pane | **Ctrl-f z** |
+| Swap this pane with a neighbor | **Ctrl-f H/J/K/L** |
 | [Find a tab](zellij/tab-picker.mdx) | **Ctrl-f Ctrl-f** |
 | Return to the last-focused tab | **Ctrl-f Ctrl-p** |
 | [Move this pane to a tab](zellij/move-pane.mdx) | **Ctrl-f m** |
@@ -21,6 +22,7 @@ The orange window outline means **Ctrl-f** is waiting for a key. The tab bar sta
 | [Open or hide the shared popup](zellij/shared-popup.mdx) | **Ctrl-f P** |
 | [Copy text from scrollback](zellij/copy-paste.mdx) | **Ctrl-f e** |
 | Paste the session's last Neovim yank | **Ctrl-f p** |
+| [Search and paste an earlier yank](zellij/copy-paste.mdx) | **Ctrl-f Y** |
 | [Jump to the highest-ranked activity tab](zellij/attention.mdx) | **Ctrl-f a** |
 | [Open attention and notifications](zellij/notifications.mdx) | **Ctrl-f B** |
 | Detach, leaving programs running | **Ctrl-f d** |
@@ -42,7 +44,7 @@ The complete prefix map follows. Keys in the [mode tables](#keys-inside-modes) a
 | `z` | Zoom or restore the focused pane |
 | `Z` | Zoom or restore without the surrounding UI |
 | `x` | Close the focused pane and its program |
-| `J` / `K` | Move the pane down / up within the tab |
+| `H` / `J` / `K` / `L` | Swap the focused pane left / down / up / right |
 | `!` | [Move the pane directly to a new tab](zellij/move-pane.mdx) |
 | `m` | [Choose a new or existing destination tab](zellij/move-pane.mdx) |
 | `M` | [Gather all live panes into an existing tab](zellij/gather-panes.mdx) |
@@ -108,6 +110,7 @@ To tile the shared popup's outer pane, first press **Ctrl-f u** to focus the con
 | --- | --- |
 | `e` | [Enter native keyboard copy mode](zellij/copy-paste.mdx) |
 | `p` | Paste the session's last Neovim yank |
+| `Y` | Search previous session yanks with multiline previews |
 | `[` | Enter native keyboard copy mode |
 | `/` | Enter a scrollback search query |
 | `a` | [Jump to the highest-ranked local activity tab](zellij/attention.mdx) |
@@ -119,7 +122,7 @@ To tile the shared popup's outer pane, first press **Ctrl-f u** to focus the con
 | `f` | Send a literal Ctrl-f to the application |
 | `Esc` / `Enter` / `Ctrl-c` | Cancel the prefix |
 
-**Ctrl-f p** uses the session buffer. The terminal's normal paste shortcut uses the system clipboard. See [copy and paste](zellij/copy-paste.mdx) for selecting text and choosing the paste source.
+**Ctrl-f p** pastes the latest session yank; **Ctrl-f Y** searches its history. The terminal's normal paste shortcut uses the system clipboard. See [copy and paste](zellij/copy-paste.mdx) for selecting text and choosing the paste source.
 
 ## Keys inside modes
 
@@ -207,7 +210,7 @@ If your installed keys differ, you may be using the older configuration. Modern-
 | Inbox / history / watch / mute: `b` / `B` / `A` / `U` | Available | Unbound |
 | Session card: `I` | Available | Unbound |
 | Client chooser: `D` | Available | Unbound |
-| Session paste: `p` | Available | Unbound |
+| Session paste and clipboard history: `p` / `Y` | Available | Unbound |
 | Gather panes: `M` | Available | Unbound |
 | Scrollback selection: `e` | Native keyboard copy mode | Opens a plain-text editor |
 | Mouse interaction | Disabled | Enabled |
@@ -216,7 +219,7 @@ The legacy configuration still assigns `m` and `W`, but their custom pickers req
 
 ## tmux habits that do not transfer
 
-- **Cross-session pane movement:** `m`, `M`, and `!` move panes between tabs in this session only. `H` and `S` are unbound.
+- **Cross-session pane movement:** `m`, `M`, and `!` move panes between tabs in this session only. `S` is unbound.
 - **Reload shortcuts:** `R`, `Ctrl-l`, and `*` are unbound.
 - **Timed repeats:** use **Ctrl-f Ctrl-r** for repeated resizing. Most other prefix commands return immediately to the application.
 - **Stock Zellij defaults:** use this map rather than the upstream default shortcut sheet.

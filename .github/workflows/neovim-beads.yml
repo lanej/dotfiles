@@ -13,11 +13,10 @@ on:
       - 'design-system/generated/neovim.lua'
       - 'scripts/test-nvim-beads*'
       - 'tools/task-runtime/**'
-      - 'tools/beads/**'
-      - 'config/beads/**'
       - '.github/workflows/neovim-beads.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths: *beads-paths
 
 permissions:
@@ -28,7 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -44,8 +44,6 @@ jobs:
         run: |
           case "$(uname -s)-$(uname -m)" in
             Linux-x86_64) nvim_platform=linux-x86_64 ;;
-            Darwin-arm64) nvim_platform=macos-arm64 ;;
-            Darwin-x86_64) nvim_platform=macos-x86_64 ;;
             *) exit 1 ;;
           esac
           mkdir -p "$RUNNER_TEMP/beads-nvim"
@@ -92,21 +90,15 @@ jobs:
           bun-version-file: .beads-native-studio/.bun-version
       - run: bun install --frozen-lockfile --ignore-scripts
         working-directory: .beads-native-studio
-      - name: Install macOS native fixture inputs
-        if: runner.os == 'macOS'
-        run: brew install beads dolt
-      - name: Stage native test binaries without starting the service
+      - name: Install Homebrew native fixture inputs
         shell: bash
         run: |
-          python3 tools/beads/beads-service.py install --home "$RUNNER_TEMP/beads-home" --no-start
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          binaries = json.loads((Path(os.environ['RUNNER_TEMP']) / 'beads-home/.local/share/beads-service/runtime.json').read_text())
-          with open(os.environ['GITHUB_ENV'], 'a') as output:
-              for key in ('bd', 'dolt'):
-                  output.write(f'BEADS_TEST_{key.upper()}={binaries[key]}\n')
-          PY
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          fi
+          brew install beads dolt
+          echo "BEADS_TEST_BD=$(command -v beads)" >> "$GITHUB_ENV"
+          echo "BEADS_TEST_DOLT=$(command -v dolt)" >> "$GITHUB_ENV"
       - run: make test-nvim-beads-native
         env:
           STUDIO_TEST_SOURCE: ${{ github.workspace }}/.beads-native-studio

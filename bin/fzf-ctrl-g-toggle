@@ -14,9 +14,12 @@ icon="$2"
 typeflag="$3"
 base="$(cat "$dirfile" 2>/dev/null || echo .)"
 qbase="'${base//\'/\'\\\'\'}'"
+# Path completion initially includes its base directory as a selectable candidate.
+prefix=""
+[[ -n "$typeflag" ]] || prefix="printf '%s\\n' $qbase; "
 
 if [[ "$FZF_PROMPT" == *hidden* ]]; then
-	echo "reload(fd $typeflag --follow --exclude .git . $qbase 2>/dev/null | sed 's@^\\./@@')+change-prompt($icon > )"
+	echo "reload(${prefix}fd $typeflag --follow --exclude .git . $qbase 2>/dev/null | sed 's@^\\./@@')+change-prompt($icon > )"
 else
-	echo "reload(fd $typeflag --hidden --no-ignore --follow --exclude .git . $qbase 2>/dev/null | sed 's@^\\./@@')+change-prompt($icon [hidden] > )"
+	echo "reload(${prefix}fd $typeflag --hidden --no-ignore --follow --exclude .git . $qbase 2>/dev/null | sed 's@^\\./@@')+change-prompt($icon [hidden] > )"
 fi

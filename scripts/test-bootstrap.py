@@ -2,13 +2,17 @@
 """One fresh-box bootstrap workflow; downloads and package managers are fixtures."""
 from pathlib import Path
 import argparse
+import fcntl
 import hashlib
 import json
 import os
+import select
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import termios
 import tomllib
 
 
@@ -34,9 +38,10 @@ if name == "uv":
     assert args[:3] == ["run", "--no-project", "python"], args
     os.execv(sys.executable, [sys.executable, *args[3:]])
 elif name == "git":
-    if args[:2] == ["clone", "--"]:
-        assert args[2] == "https://github.com/lanej/bedrock-router.git", args
-        checkout = Path(args[3])
+    if args[:1] == ["clone"]:
+        assert args[:-1] == ["clone", "--origin", "origin", "--branch", "main", "--",
+                             "https://github.com/lanej/bedrock-router.git"], args
+        checkout = Path(args[-1])
         checkout.mkdir(parents=True)
         (checkout / "config.json").write_text('{"port":18081}\n')
         builder = checkout / "scripts/build-lifecycle.py"
@@ -52,6 +57,8 @@ elif name == "git":
             "with (home/'events').open('a') as events:events.write('build\\n')\n"
         )
         record("clone")
+    elif args[2:] == ["symbolic-ref", "--quiet", "HEAD"]:
+        print("refs/heads/main")
     elif args == ["rev-parse", "HEAD"]:
         print("a" * 40)
     elif args[:2] == ["status", "--porcelain"]:
@@ -382,6 +389,52 @@ install_stylua_from_release 2.6.0
         assert result.stdout.strip() == f"install --global --prefix {home}/.local @johnnymorganz/stylua-bin@2.6.0"
         print("PASS source-built Linux StyLua replaces the incompatible npm wrapper; macOS retains npm")
 
+        mermaid_install = r'''
+package_semver() { return 1; }
+mmdc() { [ -n "${PATH_MMDC_VERSION:-}" ] && echo "$PATH_MMDC_VERSION"; }
+node() {
+    if [ "$1" = --version ]; then echo v24.1.0; return; fi
+    [ "$1" = install.mjs ] && [ -f install.mjs ] && [ -z "${FAIL_BROWSER:-}" ]
+}
+npm() {
+    local prefix=$4 version=${6##*@}
+    case "$1" in
+        root) echo "$prefix/lib/node_modules" ;;
+        install)
+            echo "$version" >> "$HOME/mermaid-installs"
+            local browser="$prefix/lib/node_modules/@mermaid-js/mermaid-cli/node_modules/puppeteer"
+            mkdir -p "$browser" "$prefix/bin" || return 1
+            touch "$browser/install.mjs" || return 1
+            printf '#!/bin/sh\necho %s\n' "$version" > "$prefix/bin/mmdc" || return 1
+            chmod +x "$prefix/bin/mmdc" ;;
+        *) return 1 ;;
+    esac
+}
+install_package_version mmdc "$VERSION"
+'''
+        managed_cli = home / ".local/share/mermaid-cli/bin/mmdc"
+        run(mermaid_install, extra={"VERSION": "12.0.0"})
+        run(mermaid_install, extra={"VERSION": "12.1.0", "FAIL_BROWSER": "yes"}, success=False)
+        assert subprocess.check_output([managed_cli, "--version"], text=True).strip() == "12.0.0"
+        run(mermaid_install, extra={"VERSION": "12.1.0"})
+        run(mermaid_install, extra={"VERSION": "12.1.0"})
+        assert subprocess.check_output([managed_cli, "--version"], text=True).strip() == "12.1.0"
+        assert (home / "mermaid-installs").read_text().splitlines() == ["12.0.0", "12.1.0", "12.1.0"]
+        mixed = home / "mixed"
+        legacy = mixed / ".local/lib/node_modules/@mermaid-js/mermaid-cli/src/cli.js"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("#!/bin/sh\necho 11.0.0\n")
+        legacy.chmod(0o755)
+        mixed_env = {"HOME": str(mixed), "VERSION": "12.0.0", "PATH_MMDC_VERSION": "13.0.0"}
+        run(mermaid_install, extra=mixed_env)
+        assert not (mixed / "mermaid-installs").exists(), "An unlinked npm package shadowed the CLI on PATH"
+        launcher = mixed / ".local/bin/mmdc"
+        launcher.parent.mkdir(parents=True)
+        launcher.symlink_to(legacy)
+        run(mermaid_install, extra=mixed_env)
+        assert (mixed / "mermaid-installs").read_text().strip() == "12.0.0"
+        print("PASS managed Mermaid installs before configure and preserves the working CLI on failed upgrades")
+
         luacheck_fixtures = '''
 load_native_packages || exit
 command() {
@@ -594,6 +647,86 @@ if [ -n "${NVM_BIN:-}" ]; then node --version; fi
         print("PASS selected NVM and installed tools precede older Go binaries; default GOPATH and custom GOBIN remain available")
 
 
+def test_bootstrap_output(root):
+    script = r'''
+source "$1"
+make() { printf 'fixture config chatter\n'; }
+install_config_runtime() {
+    printf 'fixture runtime chatter\n'
+    if [ "${FAIL_RUNTIME:-0}" = 1 ]; then
+        printf 'fixture runtime failed\n' >&2
+        return 1
+    fi
+}
+install_dependencies() {
+    DOTFILES_TOOLS=gh
+    bootstrap_tool_progress 'Install GitHub CLI'
+    printf 'fixture installer chatter\n' >&2
+}
+run_configured_hooks() { :; }
+gh() {
+    [ "$*" = "auth status" ] && return 1
+    printf 'fixture unexpected GitHub action\n' >&2
+    return 1
+}
+bootstrap_dotfiles "$2"
+'''
+    with tempfile.TemporaryDirectory(prefix="dotfiles-bootstrap-output-") as temporary:
+        env = {**os.environ, "HOME": temporary, "TERM": "xterm-256color", "LC_ALL": "C.UTF-8"}
+        for name in ("NO_COLOR", "DOTFILES_BOOTSTRAP_VERBOSE", "FAIL_RUNTIME"):
+            env.pop(name, None)
+        command = ["/bin/bash", "-c", script, "bootstrap-output-test", str(root / "bootstrap.sh")]
+
+        result = subprocess.run([*command, "bootstrap"], env=env, capture_output=True, text=True, timeout=5)
+        assert result.returncode == 0, result.stderr
+        assert "[2/2] Complete" in result.stderr and "\x1b" not in result.stderr, result.stderr
+        assert "chatter" not in result.stdout + result.stderr, result
+
+        verbose = subprocess.run([*command, "bootstrap"], env={**env, "DOTFILES_BOOTSTRAP_VERBOSE": "1"},
+                                 capture_output=True, text=True, timeout=5)
+        assert verbose.returncode == 0, verbose.stderr
+        assert "fixture runtime chatter" in verbose.stdout, verbose.stdout
+
+        failed = subprocess.run([*command, "bootstrap"], env={**env, "FAIL_RUNTIME": "1"},
+                                capture_output=True, text=True, timeout=5)
+        assert failed.returncode == 1, failed
+        assert "Failed: Install uv & Python" in failed.stderr, failed.stderr
+        assert "fixture runtime failed" in failed.stderr and "config chatter" not in failed.stderr, failed.stderr
+        assert "Complete" not in failed.stderr, failed.stderr
+
+        nvm = Path(temporary) / ".nvm"
+        nvm.mkdir()
+        nvm_init = nvm / "nvm.sh"
+        nvm_init.write_text("printf 'fixture NVM initialization failed\\n' >&2\nexit 7\n")
+        aborted = subprocess.run(["/bin/bash", str(root / "bootstrap.sh"), "install"],
+                                 env={**env, "TMPDIR": temporary}, capture_output=True, text=True, timeout=5)
+        assert aborted.returncode == 7, aborted
+        assert "Failed: Prepare environment" in aborted.stderr, aborted.stderr
+        assert "fixture NVM initialization failed" in aborted.stderr, aborted.stderr
+        assert not list(Path(temporary).glob("dotfiles-bootstrap.*")), aborted.stderr
+        nvm_init.unlink()
+
+        master, slave = os.openpty()
+        try:
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 42, 0, 0))
+            os.write(master, b"n\n")
+            terminal = subprocess.run([*command, "install"], env={**env, "NO_COLOR": "1"},
+                                      stdin=slave, stderr=slave, stdout=subprocess.PIPE, text=True, timeout=5)
+            transcript = bytearray()
+            while select.select([master], [], [], 0)[0]:
+                transcript.extend(os.read(master, 4096))
+        finally:
+            os.close(slave)
+            os.close(master)
+        rendered = transcript.decode()
+        assert terminal.returncode == 0, rendered
+        assert "▸ ▱" in rendered and "Install GitHub CLI" in rendered, rendered
+        assert "Authenticate with GitHub now?" in rendered and "unexpected GitHub action" not in rendered, rendered
+        assert "✓ ▰" in rendered and "5/5 Complete" in rendered and "\x1b[32m" not in rendered, rendered
+        assert "fixture installer chatter" not in rendered, rendered
+    print("PASS bootstrap reports phases, preserves live prompts, and shows failed or verbose installer output")
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
@@ -607,6 +740,7 @@ def main():
         test_bedrock(root)
     test_compatibility(root)
     test_go_path_precedence(root)
+    test_bootstrap_output(root)
     if options.compatibility_only:
         return
     with tempfile.TemporaryDirectory(prefix="dotfiles-bootstrap-") as temporary:
@@ -633,12 +767,15 @@ def main():
         shutil.copyfile(root / "Makefile", checkout / "Makefile")
         shutil.copytree(root / "config", checkout / "config")
         shutil.copytree(root / "bootstrap", checkout / "bootstrap")
-        (checkout / "tools/beads").mkdir(parents=True)
-        shutil.copyfile(root / "tools/beads/tool.toml", checkout / "tools/beads/tool.toml")
         (checkout / "scripts").mkdir()
         shutil.copyfile(root / "scripts/install-pi", checkout / "scripts/install-pi")
         shutil.copyfile(root / "scripts/dotfiles-config.py", checkout / "scripts/dotfiles-config.py")
+        shutil.copyfile(root / "scripts/dotfiles_project_config.py", checkout / "scripts/dotfiles_project_config.py")
         shutil.copyfile(root / "scripts/runtime_requirements.py", checkout / "scripts/runtime_requirements.py")
+        shutil.copyfile(root / "scripts/lumis-queries.py", checkout / "scripts/lumis-queries.py")
+        (checkout / "design-system/adapters").mkdir(parents=True)
+        shutil.copyfile(root / "design-system/adapters/lumis-queries.toml",
+                        checkout / "design-system/adapters/lumis-queries.toml")
         (checkout / "scripts/prepare-project-runtimes.py").write_text(
             'import json, pathlib, sys\n'
             'pathlib.Path(sys.argv[sys.argv.index("--output")+1]).write_text(json.dumps({"projects": {}}))\n')
@@ -659,25 +796,25 @@ def main():
         shutil.copytree(root / "scripts/make", checkout / "scripts/make")
         shutil.copyfile(root / "scripts/install-zellij", checkout / "scripts/install-zellij")
         shutil.copyfile(root / "scripts/zellij-artifacts.py", checkout / "scripts/zellij-artifacts.py")
+        fullscreen_patch = checkout / "design-system/generated/zellij-fullscreen.patch"
+        fullscreen_patch.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / fullscreen_patch.relative_to(checkout), fullscreen_patch)
         # Control the native build boundary; the wrapper selects real immutable artifacts.
         (checkout / "scripts/build-zellij-activation.py").write_text(
             "import hashlib,json,os,pathlib,subprocess,sys,tempfile\n"
             "home=pathlib.Path.home()\n"
-            "revision,toolchain,host=sys.argv[1:]\n"
+            "revision,toolchain,host,patch=sys.argv[1:]\n"
+            "patch_digest=hashlib.sha256(pathlib.Path(patch).read_bytes()).hexdigest()\n"
             "assert toolchain=='1.95.0' and host=='aarch64-unknown-linux-gnu'\n"
             "assert os.environ['CARGO_PROFILE_RELEASE_LTO']=='true'\n"
             "assert os.environ['CARGO_PROFILE_RELEASE_CODEGEN_UNITS']=='1'\n"
-            "target=home/'.cache/dotfiles/zellij/target'/(revision+'-curated')\n"
-            "with (home/'zellij-installs').open('a') as log:log.write(json.dumps({'revision':revision,'target_dir':str(target),'patch':None})+'\\n')\n"
+            "target=home/'.cache/dotfiles/zellij/target'/f'{revision}-{patch_digest}'\n"
+            "with (home/'zellij-installs').open('a') as log:log.write(json.dumps({'revision':revision,'target_dir':str(target),'patch':patch_digest})+'\\n')\n"
             "if os.environ.get('FIXTURE_FAIL_ZELLIJ_INSTALL'):sys.exit('fixture native build failed')\n"
             "with tempfile.TemporaryDirectory() as stage:\n"
             " out=pathlib.Path(stage)/'zellij'\n"
             " out.write_bytes((home/'fixture/driver').read_bytes()+('\\n# revision '+revision+'\\n').encode());out.chmod(0o755)\n"
-            " subprocess.run([sys.executable,str(pathlib.Path(__file__).with_name('zellij-artifacts.py')),'runtime',str(out)],check=True)\n"
-            " selected=(home/'.local/bin/zellij').resolve()\n"
-            " receipt=selected.parent/'build.json'\n"
-            " if not receipt.exists():\n"
-            "  receipt.write_text(json.dumps({'schema_version':1,'base_revision':revision,'activation_patch':None,'toolchain':toolchain,'host':host,'sha256':hashlib.sha256(selected.read_bytes()).hexdigest()}));receipt.chmod(0o444)\n"
+            " subprocess.run([sys.executable,str(pathlib.Path(__file__).with_name('zellij-artifacts.py')),'runtime',str(out),revision,toolchain,host,patch_digest],check=True)\n"
             "(home/'zellij-owned').write_text(revision)\n"
             "with (home/'events').open('a') as log:log.write('zellij\\n')\n"
         )
@@ -696,6 +833,13 @@ def main():
         source.write_text(json.dumps({"bearer_token": token, "region": "us-east-1", "expiration": 4102444800}))
         (checkout / "kitty").mkdir()
         shutil.copyfile(root / "kitty/kitty.terminfo", checkout / "kitty/kitty.terminfo")
+        (checkout / "scripts/build-kitty-native-hints.sh").write_text(
+            '#!/bin/bash\nset -eu\n'
+            'go version >/dev/null\n'
+            'printf "kitty hints build\\n" >> "$HOME/events"\n'
+            'printf "#!/bin/sh\\nexit 0\\n" > "$HOME/.local/bin/hint-native"\n'
+            'chmod +x "$HOME/.local/bin/hint-native"\n'
+        )
         driver = fixture / "driver"
         driver.write_text(f"#!{sys.executable}\n" + r'''
 import os
@@ -914,6 +1058,8 @@ elif name == "make" and "bedrock-router" in args:
 elif name == "make" and args[-1:] == ["base"]:
     subprocess.run(["/usr/bin/make", *args], check=True)
     record("base")
+elif name == "make" and args[-1:] == ["kitty-native-hints"]:
+    subprocess.run(["/usr/bin/make", *args], check=True)
 elif name == "make" and args[-1:] == ["zellij-helpers"]:
     assert shutil.which("cargo"), "native helpers require Rust"
     record("zellij helpers")
@@ -1068,6 +1214,13 @@ elif name == "glow":
 elif name == "gopls":
     assert args == ["version"], args
     print("golang.org/x/tools/gopls v0.23.0")
+elif name == "lumis":
+    if args == ["--version"]:
+        print("lumis-cli 99.0.0")
+    else:
+        assert args[:4] == ["--data-dir", str(home / ".local/share/lumis"), "languages", "download"], args
+        assert {"python", "typescript", "lua"} <= set(args[4:]), args
+        record("lumis queries")
 elif name == "treehouse":
     print("dev")
 elif name == "gh" and args == ["auth", "status"]:
@@ -1138,6 +1291,7 @@ else:
         assert not (home / ".nvm").exists()
         assert not (home / ".cargo").exists()
         assert not (home / ".local/bin/codex").exists()
+        assert not (home / ".local/bin/hint-native").exists()
         assert not (home / ".config/bedrock/env").exists()
 
         # An up-to-date npm launcher must not satisfy the standalone Pi install.
@@ -1190,6 +1344,9 @@ else:
         assert events.index("eza direct install left no executable") < events.index("eza package"), events
         assert "treehouse build" in events
         assert "directory-picker build" in events
+        hint_helper = home / ".local/bin/hint-native"
+        assert os.access(hint_helper, os.X_OK), "Full installation did not install hint-native"
+        assert events.count("kitty hints build") == 1, events
         treehouse_command = ["/bin/bash", str(checkout / "scripts/install-treehouse")]
         for replaced in (False, True):
             if replaced:
@@ -1217,8 +1374,9 @@ else:
             return [json.loads(line) for line in (home / "zellij-installs").read_text().splitlines()]
         first_call, = runtime_calls()
         revision = first_call["revision"]
-        assert first_call["target_dir"] == str(home / ".cache/dotfiles/zellij/target" / (revision + "-curated"))
-        assert first_call["patch"] is None
+        patch_digest = hashlib.sha256(fullscreen_patch.read_bytes()).hexdigest()
+        assert first_call["target_dir"] == str(home / ".cache/dotfiles/zellij/target" / f"{revision}-{patch_digest}")
+        assert first_call["patch"] == patch_digest
         repeated = subprocess.run(runtime_command, env=runtime_env, capture_output=True, text=True)
         assert repeated.returncode == 0, repeated.stdout + repeated.stderr
         assert installed.resolve() == selected and installed.read_bytes() == previous
@@ -1275,6 +1433,12 @@ else:
         assert restored.returncode == 0, restored.stdout + restored.stderr
         assert installed.resolve() == selected and runtime_calls()[-1]["target_dir"] == isolated_target
         assert (home / "zellij-owned").read_text() == revision
+        fullscreen_patch.write_bytes(fullscreen_patch.read_bytes() + b"\n")
+        changed_patch = subprocess.run(runtime_command, env=runtime_env, capture_output=True, text=True)
+        assert changed_patch.returncode == 0, changed_patch.stdout + changed_patch.stderr
+        assert runtime_calls()[-1]["target_dir"] != isolated_target
+        assert runtime_calls()[-1]["patch"] == hashlib.sha256(fullscreen_patch.read_bytes()).hexdigest()
+        assert installed.resolve() == selected and installed.read_bytes() == previous
         font_dir = home / ".local/share/fonts"
         assert (font_dir / "HackNerdFontMono-Regular.ttf").read_bytes() == b"fixture font"
         assert not (font_dir / "HackNerdFont-Regular.ttf").exists()
@@ -1331,10 +1495,9 @@ else:
         assert not (checkout / "selected-token-executed").exists()
         assert "Dotfiles installation completed!" in result.stdout
 
-        # A local property removes the editor from the same composed bundles.
-        # Keep an older system editor present: installation must leave it alone
-        # and skip both the source install and Neovim's post-install setup.
-        machine_config.write_text(machine_config.read_text() + "neovim = false\nstudio = false\n")
+        # Disabling tools skips their installers and hooks without removing
+        # the system editor or the previously installed Kitty helper.
+        machine_config.write_text(machine_config.read_text() + "neovim = false\nstudio = false\nkitty = false\nlumis = false\n")
         (home / ".local/bin/nvim").unlink()
         (home / "pi-version").write_text("1.5.0")
         previous_events = len((home / "events").read_text().splitlines())
@@ -1344,6 +1507,9 @@ else:
         new_events = (home / "events").read_text().splitlines()[previous_events:]
         assert "neovim build" not in new_events and "neovim setup" not in new_events
         assert "studio install" not in new_events
+        assert "lumis queries" in (home / "events").read_text().splitlines()[:previous_events]
+        assert "lumis queries" not in new_events
+        assert "kitty hints build" not in new_events and os.access(hint_helper, os.X_OK)
         assert "pi" not in new_events
         assert "mergiraf" not in new_events
         assert "system packages: zsh tmux" not in new_events

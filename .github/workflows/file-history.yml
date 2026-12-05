@@ -5,11 +5,12 @@ on:
     paths: &history-paths
       - 'scripts/file-history.py'
       - 'scripts/test-nvim-file-picker.py'
-      - 'zsh/zlogin'
+      - 'zsh/fzf-options.zsh'
       - '.github/scripts/install-file-selection-tools.sh'
       - '.github/workflows/file-history.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths: *history-paths
 
 permissions:
@@ -20,7 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:

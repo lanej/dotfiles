@@ -394,7 +394,7 @@ function _G.SourceEnvOnDirChange()
 	if vim.tbl_contains(vim.tbl_keys(vim.v.event), "cwd") then
 		local sources = _G.SourceEnv()
 		if sources then
-			print("reloaded env")
+			require("noice").notify("reloaded env", "debug")
 		end
 	end
 end
@@ -481,6 +481,9 @@ vim.api.nvim_create_autocmd("FileType", {
 })
 
 -- Markdown settings
+-- Legacy Markdown syntax uses the same language grammars inside fences.
+vim.g.markdown_fenced_languages = require("markdown-fenced-languages")
+
 vim.api.nvim_create_augroup("filetype_markdown", { clear = true })
 vim.api.nvim_create_autocmd("FileType", {
 	group = "filetype_markdown",
@@ -1381,29 +1384,6 @@ require("lazy").setup({
 		end,
 	},
 	{
-		"sindrets/diffview.nvim",
-		config = function()
-			require("diffview").setup({})
-
-			vim.keymap.set("n", "<leader>gs", ":DiffviewOpen<CR>", { silent = true, noremap = true })
-			vim.keymap.set("n", "<leader>gS", ":DiffviewClose<CR>", { silent = true, noremap = true })
-			vim.keymap.set("n", "<leader>gd", ":DiffviewOpen origin/master<CR>", { silent = true, noremap = true })
-			vim.keymap.set("n", "<leader>fh", ":DiffviewFileHistory %<CR>", { silent = true, noremap = true })
-			vim.keymap.set("v", "<leader>gh", ":DiffviewFileHistory<CR>", { silent = true, noremap = true })
-
-			-- use an autocmd to set the keymap only when the buffer is a diffview buffer
-			-- vim.keymap.set("n", "<leader>hs", ":diffput",
-			--   { buffer = 0, expr = "bufname(bufnr('')):match('^diffview://') ~= nil", silent = true })
-			vim.api.nvim_create_autocmd({ "BufEnter", "BufRead", "BufWinEnter" }, {
-				pattern = "diffview://*",
-				callback = function()
-					vim.keymap.set("n", "<leader>hs", ":diffput<CR>", { buffer = 0, silent = true })
-					vim.keymap.set("n", "<leader>hr", ":diffget<CR>", { buffer = 0, silent = true })
-				end,
-			})
-		end,
-	},
-	{
 		"mbbill/undotree",
 		config = function()
 			vim.keymap.set("n", "<leader>bu", ":UndotreeToggle<CR>", { silent = true, noremap = true })
@@ -1703,7 +1683,9 @@ require("lazy").setup({
 			"nvim-treesitter/nvim-treesitter",
 			"nvim-tree/nvim-web-devicons",
 		},
-		opts = require("markview-config"),
+		opts = function()
+			return require("markview-config")
+		end,
 	},
 	{
 		"stevearc/conform.nvim",
@@ -1866,93 +1848,19 @@ require("lazy").setup({
 		},
 	},
 	{
-		"epwalsh/obsidian.nvim",
-		version = "*", -- recommended, use latest release instead of latest commit
-		lazy = true,
-		enabled = false,
-		ft = "markdown",
-		-- Replace the above line with this if you only want to load obsidian.nvim for markdown files in your vault:
-		-- event = {
-		--   -- If you want to use the home shortcut '~' here you need to call 'vim.fn.expand'.
-		--   -- E.g. "BufReadPre " .. vim.fn.expand "~" .. "/my-vault/*.md"
-		--   -- refer to `:h file-pattern` for more examples
-		--   "BufReadPre path/to/my-vault/*.md",
-		--   "BufNewFile path/to/my-vault/*.md",
-		-- },
-		dependencies = {
-			-- Required.
-			"nvim-lua/plenary.nvim",
-
-			-- see below for full list of optional dependencies 👇
-		},
-		completion = {
-			-- Enables completion using nvim_cmp
-			nvim_cmp = false,
-			-- Enables completion using blink.cmp
-			blink = true,
-			-- Trigger completion at 2 chars.
-			min_chars = 3,
-		},
-		opts = {
-			disable_frontmatter = false,
-			workspaces = {
-				{
-					name = "work",
-					path = "~/share/work",
-				},
-			},
-		},
-		config = function(opts)
-			require("obsidian").setup(opts)
-
-			local function generate_identifier()
-				local date = os.date("%Y%m%d")
-				local random = ""
-				for _ = 1, 6 do
-					local r = math.random(0, 35)
-					random = random .. string.char(r < 10 and (r + 48) or (r + 87))
-				end
-				return date .. "-" .. random
-			end
-
-			vim.keymap.set("n", "<leader>ni", function()
-				vim.print(vim.inspect(generate_identifier()))
-				local inbox_dir = vim.fn.getcwd() .. "/inbox"
-				local filename = generate_identifier() .. ".md"
-				local full_path = inbox_dir .. "/" .. filename
-
-				if vim.fn.filereadable(full_path) == 0 then
-					local f = io.open(full_path, "w")
-					if f then
-						f:close()
-					end
-				end
-
-				vim.cmd("edit " .. full_path)
-			end, { desc = "New inbox note" })
-		end,
-	},
-	{
-		"ravitemer/mcphub.nvim",
-		dependencies = {
-			"nvim-lua/plenary.nvim", -- Required for Job and HTTP requests
-		},
-		-- comment the following line to ensure hub will be ready at the earliest
-		cmd = "MCPHub", -- lazy load by default
-		build = "npm install -g mcp-hub@latest", -- Installs required mcp-hub npm module
-		-- uncomment this if you don't want mcp-hub to be available globally or can't use -g
-		-- build = "bundled_build.lua",  -- Use this and set use_bundled_binary = true in opts  (see Advanced configuration)
-		config = function()
-			require("mcphub").setup()
-		end,
-	},
-	{
 		"folke/snacks.nvim",
 		priority = 1000,
 		lazy = false,
-		opts = {
-			image = { enabled = true },
-		},
+		init = function()
+			require("mermaid").setup()
+		end,
+		opts = function(_, opts)
+			opts.image = vim.tbl_deep_extend(
+				"force",
+				opts.image or {},
+				require("mermaid").image_options(opts.image and opts.image.cache)
+			)
+		end,
 	},
 	{
 		"brenoprata10/nvim-highlight-colors",

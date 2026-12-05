@@ -101,10 +101,8 @@ keybinds clear-defaults=true {
             SwitchToMode "Locked"
         }
         bind "Ctrl a" {
-            // The consented background receiver installs a client-private target.
-            MessagePlugin "file:~/.config/zellij/plugins/lane-status.wasm" {
-                name "attention-next-tab"
-            }
+            // The ready receiver installs client-private attention/paste keys.
+            // Startup keys stay inert so they cannot launch another status pane.
             SwitchToMode "Locked"
         }
         bind "b" { SwitchToMode "Locked"; ToggleSessionCard; }
@@ -119,9 +117,6 @@ keybinds clear-defaults=true {
             SwitchToMode "Locked"
         }
         bind "a" {
-            MessagePlugin "file:~/.config/zellij/plugins/lane-status.wasm" {
-                name "attention-highest-tab"
-            }
             SwitchToMode "Locked"
         }
         bind "A" { WatchPane; SwitchToMode "Locked"; }
@@ -150,8 +145,10 @@ keybinds clear-defaults=true {
         bind "x" { CloseFocus; SwitchToMode "Locked"; }
         bind "z" { ToggleFocusFullscreen; SwitchToMode "Locked"; }
         bind "Z" { ToggleFocusNoUiFullscreen; SwitchToMode "Locked"; }
+        bind "H" { MovePane "Left"; SwitchToMode "Locked"; }
         bind "J" { MovePane "Down"; SwitchToMode "Locked"; }
         bind "K" { MovePane "Up"; SwitchToMode "Locked"; }
+        bind "L" { MovePane "Right"; SwitchToMode "Locked"; }
         bind "<" { Resize "Increase Left"; SwitchToMode "Locked"; }
         bind ">" { Resize "Increase Right"; SwitchToMode "Locked"; }
         bind "+" { Resize "Increase Up"; SwitchToMode "Locked"; }
@@ -216,10 +213,14 @@ keybinds clear-defaults=true {
         bind "w" { SwitchToMode "RenameSession"; SessionNameInput 0; }
         bind "e" { SwitchToMode "Copy"; }
         bind "p" {
-            // After visible-bar consent, the background clipboard receiver
-            // replaces this marker with a client-specific MessagePluginId.
-            MessagePlugin "file:~/.config/zellij/plugins/lane-status.wasm" {
-                name "clipboard-paste"
+            SwitchToMode "Locked"
+        }
+        bind "Y" {
+            Run "zellij-picker" "yanks" {
+                floating true
+                close_on_exit true
+                width "90%"
+                height "90%"
             }
             SwitchToMode "Locked"
         }

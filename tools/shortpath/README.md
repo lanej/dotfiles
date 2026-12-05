@@ -98,4 +98,4 @@ cargo clippy --locked --manifest-path tools/shortpath/Cargo.toml --all-targets -
 cargo fmt --manifest-path tools/shortpath/Cargo.toml --check
 ```
 
-CI runs these checks on macOS and Linux. Tests exercise the real CLI with temporary directories, including sibling collisions, Unicode, hidden names, symlinks, and NUL-delimited input.
+CI runs these checks on Linux. Tests exercise the real CLI with temporary directories, including sibling collisions, Unicode, hidden names, symlinks, and NUL-delimited input.

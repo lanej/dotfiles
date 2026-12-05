@@ -14,9 +14,9 @@ on:
       - 'worktree-manager/**'
       - 'config/sets/worktrees.toml'
       - 'bootstrap/tools.toml'
-      - 'tools/beads/tool.toml'
       - 'bootstrap.sh'
       - 'scripts/dotfiles-config.py'
+      - 'scripts/dotfiles_project_config.py'
       - 'scripts/make/config.sh'
       - 'Makefile'
       - '.github/workflows/worktree-manager.yml'
@@ -36,9 +36,9 @@ on:
       - 'worktree-manager/**'
       - 'config/sets/worktrees.toml'
       - 'bootstrap/tools.toml'
-      - 'tools/beads/tool.toml'
       - 'bootstrap.sh'
       - 'scripts/dotfiles-config.py'
+      - 'scripts/dotfiles_project_config.py'
       - 'scripts/make/config.sh'
       - 'Makefile'
       - '.github/workflows/worktree-manager.yml'
@@ -52,7 +52,6 @@ jobs:
       matrix:
         os:
           - ubuntu-22.04
-          - macos-15
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:

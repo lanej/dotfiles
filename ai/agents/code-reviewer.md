@@ -20,6 +20,8 @@ Report specific requirement violations, affected behavior, and supporting
 observations; separate established facts, assumptions, and verification gaps.
 Project instructions control review procedure and testing scope.
 
+Judge findings against the requested construction target. For a blocker, identify the failed acceptance criterion, the observation that would be misleading, or the existing obligation the change violates. Treat improvements beyond this pass as advisory.
+
 Evaluate whether retained behavior has meaningful, proportionate protection.
 Missing protection is a review concern; writing tests after the initial
 implementation is not, unless the project explicitly requires test-first work.

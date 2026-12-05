@@ -17,6 +17,9 @@
     "string.escape": {
       "fg": "#E8C88B"
     },
+    "string.special.symbol": {
+      "fg": "#B7CB91"
+    },
     "character": {
       "fg": "#B7CB91"
     },
@@ -41,11 +44,68 @@
     "constant.builtin.lua": {
       "fg": "#D89DAE"
     },
+    "constant.builtin.javascript": {
+      "fg": "#D89DAE"
+    },
+    "constant.builtin.json": {
+      "fg": "#D89DAE"
+    },
+    "constant.builtin.python": {
+      "fg": "#D89DAE"
+    },
+    "constant.builtin.typescript": {
+      "fg": "#D89DAE"
+    },
+    "constant.builtin.tsx": {
+      "fg": "#D89DAE"
+    },
+    "constant.builtin.yaml": {
+      "fg": "#D89DAE"
+    },
     "keyword": {
-      "fg": "#95B5D3"
+      "fg": "#ACC8B7"
+    },
+    "keyword.operator": {
+      "fg": "#D7DFD9"
+    },
+    "keyword.return.bash": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.zsh": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.c": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.cpp": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.go": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.javascript": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.lua": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.python": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.ruby": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.rust": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.typescript": {
+      "fg": "#DDA783"
+    },
+    "keyword.return.tsx": {
+      "fg": "#DDA783"
     },
     "operator": {
-      "fg": "#95B5D3"
+      "fg": "#D7DFD9"
     },
     "function": {
       "fg": "#8CC5CC"
@@ -62,11 +122,21 @@
     "variable.builtin": {
       "fg": "#ACC8B7"
     },
+    "variable.builtin.bash": {
+      "fg": "#8FB9A8"
+    },
     "variable.member": {
+      "fg": "#8FB9A8"
+    },
+    "variable.member.zsh": {
       "fg": "#8FB9A8"
     },
     "property": {
       "fg": "#8FB9A8"
+    },
+    "property.toml": {},
+    "punctuation.delimiter.toml": {
+      "fg": "#D7DFD9"
     },
     "module": {
       "fg": "#B7BDE3"
@@ -74,14 +144,76 @@
     "label": {
       "fg": "#ACC8B7"
     },
+    "label.yaml": {
+      "fg": "#8FB9A8"
+    },
     "attribute": {
+      "fg": "#8CC5CC"
+    },
+    "attribute.rust": {
+      "fg": "#B7BDE3"
+    },
+    "character.special": {
+      "fg": "#D7DFD9"
+    },
+    "punctuation.special": {
+      "fg": "#D7DFD9"
+    },
+    "punctuation.special.javascript": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.typescript": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.tsx": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.python": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.ruby": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.bash": {
+      "fg": "#E8C88B"
+    },
+    "punctuation.special.zsh": {
       "fg": "#E8C88B"
     },
     "markup.heading": {
-      "fg": "#ACC8B7"
+      "fg": "#ACC8B7",
+      "bold": true
+    },
+    "markup.heading.markdown": {
+      "fg": "#DDA783",
+      "bold": true
     },
     "markup.link": {
-      "fg": "#ACC8B7"
+      "fg": "#95B5D3"
+    },
+    "markup.link.label": {
+      "fg": "#95B5D3",
+      "underline": true
+    },
+    "markup.link.url": {
+      "fg": "#A3B1A7",
+      "underline": "none"
+    },
+    "markup.strong": {
+      "fg": "#D89DAE",
+      "bold": true
+    },
+    "markup.italic": {
+      "italic": true
+    },
+    "markup.raw": {
+      "fg": "#B7CB91"
+    },
+    "markup.list": {
+      "fg": "#E8C88B"
+    },
+    "markup.quote": {
+      "fg": "#9CAB9F"
     },
     "diff.plus": {
       "fg": "#A6CD82"

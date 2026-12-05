@@ -1,0 +1,65 @@
+name: Set up the pinned Zellij runtime
+description: Reuse a verified immutable runtime and share it with integration jobs.
+
+runs:
+  using: composite
+  steps:
+    - name: Install the pinned Rust toolchain
+      shell: bash
+      run: rustup toolchain install 1.95.0 --profile minimal --target wasm32-wasip1
+    - name: Identify the runner image
+      id: platform
+      shell: bash
+      run: printf 'image=%s\n' "${ImageOS:?The hosted runner image must be identified}" >> "$GITHUB_OUTPUT"
+    - name: Restore the installed runtime
+      id: runtime-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ~/.local/bin/zellij
+          ~/.local/.dotfiles-zellij-install
+          ~/.local/lib/zellij/runtimes
+        key: zellij-runtime-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.platform.outputs.image }}-${{ hashFiles('scripts/install-zellij', 'scripts/build-zellij-activation.py', 'scripts/zellij-artifacts.py', 'design-system/generated/zellij-fullscreen.patch') }}
+    # Source caches alone still rebuild and link the runtime. Restore them only
+    # when the small immutable installation is unavailable.
+    - name: Install native build dependencies
+      if: steps.runtime-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y build-essential cmake pkg-config libssl-dev
+    - name: Restore the fallback source build
+      if: steps.runtime-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          ~/.cache/dotfiles/zellij
+        key: zellij-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij', 'scripts/build-zellij-activation.py', 'design-system/generated/zellij-fullscreen.patch') }}
+        restore-keys: zellij-${{ runner.os }}-${{ runner.arch }}-
+    - name: Install or verify the pinned runtime
+      shell: bash
+      run: |
+        bash scripts/install-zellij
+        "$HOME/.local/bin/zellij" --version
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+    - name: Save the installed runtime
+      if: success() && steps.runtime-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/.local/bin/zellij
+          ~/.local/.dotfiles-zellij-install
+          ~/.local/lib/zellij/runtimes
+        key: ${{ steps.runtime-cache.outputs.cache-primary-key }}
+    - name: Package the verified runtime
+      shell: bash
+      run: |
+        tar -C "$HOME" -cf "$RUNNER_TEMP/zellij-runtime.tar" \
+          .local/bin/zellij .local/.dotfiles-zellij-install .local/lib/zellij/runtimes
+    - name: Share the runtime with integration jobs
+      uses: actions/upload-artifact@v4
+      with:
+        name: zellij-runtime
+        path: ${{ runner.temp }}/zellij-runtime.tar
+        if-no-files-found: error
+        retention-days: 7

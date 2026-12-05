@@ -97,7 +97,7 @@ export IRCSERVER='irc.freenode.net'
 export EDITORD=${EDITORD:-$EDITOR}
 # Named ANSI colors inherit the terminal palette.
 export JQ_COLORS="1;37:0;31:0;35:0;36:0;32:1;37:1;37"
-export XDG_CONFIG_HOME="$HOME/.config"
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export GIT_SSH="$HOME/.local/bin/git-ssh"
 
 if [[ $OSTYPE =~ 'darwin' && -t 0 ]] && command -v tty >/dev/null 2>&1; then
@@ -200,6 +200,6 @@ fi
 [ -f "$HOME/.atuin/bin/env" ] && . "$HOME/.atuin/bin/env"
 
 # SEE: Generated native theme settings do not require a generator at shell startup.
-if [ -r "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme/shell.sh" ]; then
-    . "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme/shell.sh"
+if [ -r "${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/shell.sh" ]; then
+    . "${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/shell.sh"
 fi

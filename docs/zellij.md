@@ -25,7 +25,7 @@ Press **Ctrl-f**, release it, then press the next key. While Zellij waits for th
 
 ![Normal focus, the orange window outline after Ctrl-f, and the orange pane border in copy mode](images/zellij-mode-frames.png)
 
-The [keybinding map](zellij-keybinds.mdx) lists shortcuts, aliases, and keys inside modes. **Ctrl-f p** pastes copied session text; **Ctrl-f Ctrl-p** switches tabs.
+The [keybinding map](zellij-keybinds.mdx) lists shortcuts, aliases, and keys inside modes. **Ctrl-f p** pastes copied session text; **Ctrl-f Y** searches earlier yanks; **Ctrl-f Ctrl-p** switches tabs. The shared popup uses **Ctrl-f P**.
 
 <span id="smart-pane-navigation"></span>
 
@@ -42,6 +42,8 @@ The [keybinding map](zellij-keybinds.mdx) lists shortcuts, aliases, and keys ins
 <span id="equalize-layout"></span>
 
 ## Pane arrangement
+
+Inactive panes have a subtle gray border from the theme's `border.passive` role, with readable pane titles. The focused pane keeps its focus color, and prefix and copy modes keep their existing indicators.
 
 | Feature | Use it to… |
 | --- | --- |

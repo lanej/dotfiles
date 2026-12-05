@@ -1,0 +1,23 @@
+name: macOS setup
+
+on:
+  pull_request:
+    paths:
+      - 'config/sets/macos.toml'
+      - 'yabai/**'
+      - '.github/workflows/macos-setup.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: make test-setup

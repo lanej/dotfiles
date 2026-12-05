@@ -1,0 +1,38 @@
+diff --git a/default-plugins/bars/src/tab_bar/tab.rs b/default-plugins/bars/src/tab_bar/tab.rs
+--- a/default-plugins/bars/src/tab_bar/tab.rs
++++ b/default-plugins/bars/src/tab_bar/tab.rs
+@@ -139,7 +139,14 @@
+     let separator = tab_separator(capabilities);
+
+     if tab.is_fullscreen_active {
+-        tabname.push_str(" (FULLSCREEN)");
++        tabname.insert_str(
++            0,
++            if separator.is_empty() {
++                "⛶ "
++            } else {
++                {{fullscreen_mark}}
++            },
++        );
+     } else if tab.is_sync_panes_active {
+         tabname.push_str(" (SYNC)");
+     }
+diff --git a/default-plugins/bars/src/compact_bar/tab.rs b/default-plugins/bars/src/compact_bar/tab.rs
+--- a/default-plugins/bars/src/compact_bar/tab.rs
++++ b/default-plugins/bars/src/compact_bar/tab.rs
+@@ -139,7 +139,14 @@
+     let separator = tab_separator(capabilities);
+
+     if tab.is_fullscreen_active {
+-        tabname.push_str(" (FULLSCREEN)");
++        tabname.insert_str(
++            0,
++            if separator.is_empty() {
++                "⛶ "
++            } else {
++                {{fullscreen_mark}}
++            },
++        );
+     } else if tab.is_sync_panes_active {
+         tabname.push_str(" (SYNC)");
+     }

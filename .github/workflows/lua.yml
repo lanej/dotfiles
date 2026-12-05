@@ -14,7 +14,8 @@ on:
       - 'Makefile'
       - '.github/workflows/lua.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths: *lua-paths
 
 permissions:

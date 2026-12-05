@@ -2,16 +2,22 @@
 """Exercise the public command with real local Git remotes and bounded adapters."""
 
 import json
+import errno
 import fcntl
 import hashlib
 
 import os
+import pty
+import re
+import select
 import shutil
 import shlex
+import struct
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import termios
 import time
 import unittest
 
@@ -31,6 +37,7 @@ class LifecycleTests(unittest.TestCase):
                     "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
                     "GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.test",
                     "GIT_COMMITTER_NAME": "Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.test"}
+        self.env.pop("DOTFILES_CONFIG", None)
         tools = self.base / "fixture-bin"
         tools.mkdir()
         go = tools / "go"
@@ -103,6 +110,132 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(self.git(self.checkout, "rev-parse", "HEAD"), self.git(self.source, "rev-parse", "HEAD"))
         self.assertEqual([json.loads(line) for line in self.log.read_text().splitlines()],
                          [[action] for action in ("build", "inventory", "checkpoint", "restart", "restore", "verify")])
+
+    def test_terminal_update_shows_live_progress_then_human_summary(self):
+        (self.checkout / "pause-build").touch()
+        terminal, streams = pty.openpty()
+        try:
+            fcntl.ioctl(streams, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 62, 0, 0))
+            command = [sys.executable, str(COMMAND), "update", "fixture", "--config", str(self.config)]
+            env = {**self.env, "TERM": "xterm-256color", "PYTHONIOENCODING": "utf-8"}
+            env.pop("NO_COLOR", None)
+            with subprocess.Popen(command, stdout=streams, stderr=streams, env=env) as process:
+                output = bytearray()
+                deadline = time.monotonic() + 12
+                try:
+                    while time.monotonic() < deadline:
+                        if not select.select([terminal], [], [], 0.2)[0]:
+                            if process.poll() is not None:
+                                break
+                            continue
+                        try:
+                            chunk = os.read(terminal, 4096)
+                        except OSError as error:
+                            if error.errno != errno.EIO:
+                                raise
+                            break
+                        if not chunk:
+                            break
+                        output.extend(chunk)
+                        if b"Building" in output:
+                            (self.checkout / "continue-build").touch()
+                        if process.poll() is not None and b"1 completed" in output:
+                            break
+                finally:
+                    (self.checkout / "continue-build").touch()
+                    if process.poll() is None and time.monotonic() >= deadline:
+                        process.terminate()
+                transcript = output.decode(errors="replace")
+                self.assertEqual(process.wait(timeout=5), 0, transcript)
+                self.assertIn("\x1b[36m▸\x1b[0m", transcript)
+                plain = re.sub(r"\x1b\[[0-9;]*m", "", transcript)
+                self.assertIn("▸ fixture", plain)
+                self.assertIn("Overall", plain)
+                self.assertIn("1/4 milestones", plain)
+                self.assertIn("Building", plain)
+                self.assertIn("1 completed", transcript)
+                self.assertLess(transcript.index("\x1b[?1049l"), transcript.index("1 completed"))
+        finally:
+            os.close(streams)
+            os.close(terminal)
+
+    def test_parallel_builds_serialize_shared_checkouts_and_prerequisites(self):
+        linked = self.base / "linked"
+        self.git(self.checkout, "worktree", "add", "--detach", str(linked))
+        second, dependent = self.base / "second", self.base / "dependent"
+        for path in (second, dependent):
+            self.git(self.base, "clone", str(self.origin), str(path))
+        gate = self.base / "release-first"
+        adapter = self.base / "build-order.py"
+        adapter.write_text(
+            "from pathlib import Path\nimport os, sys, time\n"
+            f"state = Path({str(self.base)!r})\n"
+            "name, action = sys.argv[1:]\n"
+            "assert action == 'build'\n"
+            "(state / (name + '.started')).touch()\n"
+            "if name == 'first':\n"
+            "    while not (state / 'release-first').exists(): time.sleep(0.02)\n"
+            "    (state / 'first.completed').touch()\n"
+            "if name != 'second' and name != 'first':\n"
+            "    assert (state / 'first.completed').exists()\n"
+            "if name == 'second' and os.environ.get('FAIL_SECOND'):\n"
+            "    print('second project needs its runtime', file=sys.stderr); sys.exit(5)\n")
+        projects = (("first", self.checkout), ("linked", linked), ("second", second), ("dependent", dependent))
+        self.config.write_text("\n".join(
+            f"[projects.{name}]\npath = {json.dumps(str(path))}\nparallel_build = true\n"
+            f"command = {json.dumps([sys.executable, str(adapter), name])}\n"
+            + ('depends_on = ["first"]\n' if name == "dependent" else "") for name, path in projects))
+        command = [sys.executable, str(COMMAND), "build", "--config", str(self.config)]
+        with subprocess.Popen([*command, "--all", "--jobs", "2"], env=self.env,
+                              text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+            try:
+                deadline = time.monotonic() + 8
+                while not all((self.base / f"{name}.started").exists() for name in ("first", "second")):
+                    self.assertIsNone(process.poll(), "Independent builds did not reach the barrier")
+                    self.assertLess(time.monotonic(), deadline, "Independent builds did not overlap")
+                    time.sleep(0.02)
+                self.assertFalse((self.base / "linked.started").exists())
+                self.assertFalse((self.base / "dependent.started").exists())
+                conflicting = subprocess.run([*command, "linked", "--jobs", "1"], env=self.env,
+                                             capture_output=True, text=True, timeout=5)
+                self.assertNotEqual(conflicting.returncode, 0)
+                self.assertFalse((self.base / "linked.started").exists())
+            finally:
+                gate.touch()
+            output, errors = process.communicate(timeout=10)
+            self.assertEqual(process.returncode, 0, errors)
+            self.assertEqual([row["project"] for row in json.loads(output)], [name for name, _ in projects])
+        failed = subprocess.run([*command, "first", "second", "--jobs", "2"],
+                                env={**self.env, "FAIL_SECOND": "1"}, capture_output=True, text=True, timeout=8)
+        self.assertEqual(failed.returncode, 1, failed.stderr)
+        first, second = json.loads(failed.stdout)
+        self.assertEqual(first["outcome"], "ok")
+        self.assertIn("see grouped stderr", second["error"])
+        self.assertIn("second: build output\nsecond project needs its runtime", failed.stderr)
+        self.assertNotIn("second project needs its runtime", failed.stdout)
+
+    def test_tracks_configured_branch_when_remote_default_differs(self):
+        self.git(self.source, "switch", "-c", "main")
+        self.commit("main content")
+        self.git(self.source, "push", "-u", "origin", "main")
+        main = self.git(self.source, "rev-parse", "HEAD")
+        with self.config.open("a") as output:
+            output.write(f'branch = "main"\nrepository = {json.dumps(str(self.origin))}\n')
+        status = self.invoke("status", "fixture", "--fetch")[0]
+        self.assertEqual(status["upstream_ref"], "refs/remotes/origin/main")
+        self.assertEqual(status["upstream_revision"], main)
+        refused = self.invoke("pull", "fixture", code=1)[0]
+        self.assertIn("switch to main explicitly", refused["error"])
+        self.assertEqual(self.git(self.checkout, "symbolic-ref", "--short", "HEAD"), "trunk")
+        new_checkout = self.base / "main checkout"
+        self.config.write_text(self.config.read_text().replace(str(self.checkout), str(new_checkout)))
+        self.invoke("pull", "fixture")
+        self.assertEqual(self.git(new_checkout, "symbolic-ref", "--short", "HEAD"), "main")
+        self.assertEqual(self.git(new_checkout, "rev-parse", "HEAD"), main)
+        self.commit("next main revision")
+        self.git(self.source, "push")
+        self.invoke("pull", "fixture")
+        self.assertEqual((new_checkout / "content").read_text(), "next main revision")
 
     def test_update_clones_missing_checkout_from_registered_repository(self):
         shutil.rmtree(self.checkout)
@@ -302,10 +435,14 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse(self.log.exists())
 
     def test_executable_entrypoint(self):
-        result = subprocess.run([str(COMMAND), "status", "fixture", "--config", str(self.config)],
-                                env=self.env, text=True, capture_output=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout)[0]["outcome"], "ok")
+        installed = self.base / "project-update"
+        installed.symlink_to(COMMAND)
+        for executable in (COMMAND, installed):
+            with self.subTest(executable=executable):
+                result = subprocess.run([str(executable), "status", "fixture", "--config", str(self.config)],
+                                        cwd=self.base, env=self.env, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout)[0]["outcome"], "ok")
 
     def test_make_update_targets_propagate_incomplete_activation(self):
         fixture = self.base / "make fixture"
@@ -328,6 +465,46 @@ class LifecycleTests(unittest.TestCase):
                     self.assertEqual(result.returncode == 0, code == 0, result.stderr)
                     if code:
                         self.assertIn(f"Error {code}", result.stderr)
+
+    def test_default_make_installs_before_updating_projects(self):
+        fixture = self.base / "make fixture"
+        (fixture / "bin").mkdir(parents=True)
+        (fixture / "bootstrap.sh").write_text(
+            'test "$*" = install || exit 7\nprintf "install\\n" >> "$SYNC_LOG"\nexit "$INSTALL_RESULT"\n')
+        update = fixture / "bin/project-update"
+        update.write_text('#!/bin/sh\ntest "$*" = "update --all" || exit 8\n'
+                          'printf "update\\n" >> "$SYNC_LOG"\nexit "$UPDATE_RESULT"\n')
+        update.chmod(0o755)
+        command = ["make", "--no-print-directory", "-j4", "-f", str(ROOT / "Makefile"), f"DOTFILES={fixture}"]
+        log = self.base / "sync.log"
+        for install, update_code, expected, preview in (
+            (0, 0, [], True), (0, 0, ["install", "update"], False),
+            (1, 0, ["install"], False), (0, 3, ["install", "update"], False),
+        ):
+            with self.subTest(install=install, update=update_code, preview=preview):
+                log.unlink(missing_ok=True)
+                env = {**self.env, "SYNC_LOG": str(log), "INSTALL_RESULT": str(install),
+                       "UPDATE_RESULT": str(update_code)}
+                result = subprocess.run([*command, *(["-n"] if preview else [])],
+                                        env=env, text=True, capture_output=True)
+                self.assertEqual(result.returncode == 0, install == update_code == 0,
+                                 result.stdout + result.stderr)
+                self.assertEqual(log.read_text().splitlines() if log.exists() else [], expected)
+
+    def test_status_tracks_declared_and_checked_out_semantic_versions(self):
+        self.git(self.checkout, "tag", "v1.2.3")
+        self.git(self.checkout, "tag", "-am", "candidate", "2.0.0-rc.1+build.5")
+        self.git(self.checkout, "tag", "nightly")
+        configuration = self.config.read_text()
+        self.config.write_text(configuration + 'version = "2.0.0"\n')
+        status = self.invoke("status", "fixture")[0]
+        self.assertEqual(status["version"], "2.0.0")
+        self.assertEqual(status["checkout_versions"], ["1.2.3", "2.0.0-rc.1+build.5"])
+        self.config.write_text(configuration + 'version = "2.0.0-rc.01"\n')
+        result = subprocess.run([sys.executable, str(COMMAND), "status", "fixture", "--config", str(self.config)],
+                                env=self.env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("version must be a semantic version", result.stderr)
 
     def test_concurrent_mutation_is_rejected(self):
         cache = self.base / "cache/dotfiles/project-update"
@@ -767,163 +944,6 @@ print(json.dumps({'schema_version':1,'targets':values}))
                 arguments = json.loads(log.read_text().splitlines()[-1])
                 self.assertEqual(arguments, ["-C", str(ROOT.resolve()), *targets])
 
-    def test_beads_stages_then_restarts_only_matching_artifacts(self):
-        scripts = self.checkout / "tools/beads"
-        scripts.mkdir(parents=True)
-        adapter = scripts / "project-update.py"
-        shutil.copyfile(ROOT / "tools/beads/project-update.py", adapter)
-        (scripts / "beads_config.py").write_text("# Fixture config reader\n")
-        (scripts / "beads_lifecycle.py").write_text('''import hashlib, json
-from pathlib import Path
-def artifact_identity(home):
-    share=home/'.local/share/beads-service'
-    return hashlib.sha256((share/'beads-service.py').read_bytes()).hexdigest()
-def inspect(home, action):
-    state=home/'beads-runtime.json'
-    target=json.loads(state.read_text()) if state.exists() else {
-        'target':'local','running_identity':None,'ready':False,'process':None,'sessions':[]}
-    target['expected_identity']=artifact_identity(home)
-    return {'schema_version':1,'targets':[target]}
-''')
-        catalog = scripts / "tool.toml"
-        catalog.write_text('[tools.beads]\nversion="1.3.4"\ndolt_version="2.7.4"\n')
-        profile = self.checkout / "config/beads/trial.toml"
-        profile.parent.mkdir(parents=True)
-        profile.write_text('profile="trial"\n')
-        controller = scripts / "beads-service.py"
-        controller.write_text('''import fcntl, json, os, shutil, sys
-from pathlib import Path
-from beads_lifecycle import inspect
-home=Path.home()
-share=home/'.local/share/beads-service'
-action=sys.argv[1]
-if action in ('install','restart'):
-    assert '--install-lock-fd' in sys.argv
-    with (share/'install.lock').open('a') as contender:
-        try:
-            fcntl.flock(contender,fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            pass
-        else:
-            raise AssertionError('The parent deployment lock must remain held')
-if action=='install':
-    assert '--no-start' in sys.argv
-    share.mkdir(parents=True,exist_ok=True)
-    shutil.copyfile(__file__,share/'beads-service.py')
-    shutil.copyfile(Path(__file__).with_name('beads_config.py'),share/'beads_config.py')
-    shutil.copyfile(Path(__file__).with_name('beads_lifecycle.py'),share/'beads_lifecycle.py')
-    binaries={}
-    for name, version in (('bd','9.8.7'),('dolt','8.7.6')):
-        binary=share/name
-        binary.write_text('#!'+sys.executable+'\\nimport sys\\n'
-                          'assert sys.argv[1:] == ["version"]\\n'
-                          'print('+repr(name+' version '+version)+')\\n')
-        binary.chmod(0o755)
-        binaries[name]=str(binary)
-    (share/'runtime.json').write_text(json.dumps(binaries))
-elif action=='restart':
-    if (home/'beads-native-refusal').exists():
-        print('Registered Beads service owner differs',file=sys.stderr)
-        sys.exit(3)
-    with (home/'beads-restarts').open('a') as output: output.write('restart\\n')
-    target=inspect(home,'inventory')['targets'][0]
-    target.update(running_identity=target['expected_identity'],ready=True)
-    target.pop('checkpoint',None)
-    (home/'beads-runtime.json').write_text(json.dumps(target))
-elif action=='status':
-    print(json.dumps({'ready':True}))
-elif action in ('inventory','checkpoint','verify','restore'):
-    value=inspect(home,action)
-    if action=='checkpoint':
-        value['targets'][0]['checkpoint']={'state':'confirmed','run_id':os.environ['PROJECT_UPDATE_RUN_ID']}
-        (home/'beads-runtime.json').write_text(json.dumps(value['targets'][0]))
-    print(json.dumps(value))
-''')
-        self.git(self.checkout, "add", ".")
-        self.git(self.checkout, "commit", "-m", "Beads adapter fixture")
-        revision = self.git(self.checkout, "rev-parse", "HEAD")
-        self.config.write_text(f'[projects.beads]\npath={json.dumps(str(self.checkout))}\n'
-                               f'command={json.dumps([sys.executable, str(adapter)])}\n')
-        persistent = self.base / ".local/state/beads-service/workspace/valuable"
-        persistent.parent.mkdir(parents=True)
-        persistent.write_text("retained task data")
-        local_config = self.base / ".config/beads-service/config.toml"
-        local_config.parent.mkdir(parents=True)
-        local_config.write_text("# retained operator settings\n")
-        self.invoke("restart", "beads", code=3)
-        self.invoke("build", "beads")
-        self.assertFalse((self.base / "beads-restarts").exists())
-        status = self.invoke("status", "beads")[0]["runtime"]
-        self.assertEqual(status["installed_revision"], revision)
-        self.assertIsNone(status["running_revision"])
-        # Darwin receipts report staged native versions, not the catalog pins.
-        expected_versions = ({"beads": "9.8.7", "dolt": "8.7.6"} if sys.platform == "darwin"
-                             else {"beads": "1.3.4", "dolt": "2.7.4"})
-        receipt = json.loads((self.base / ".local/share/beads-service/project-update.json").read_text())
-        self.assertEqual(receipt["versions"], expected_versions)
-        self.assertEqual(status["installed_versions"], expected_versions)
-        self.invoke("restart", "beads")
-        self.git(self.checkout, "commit", "--allow-empty", "-m", "Unrelated source revision")
-        self.assertEqual(self.invoke("status", "beads")[0]["runtime"]["installed_revision"], revision)
-        # Unrelated legacy pins are not Beads artifacts; its local recipe is.
-        legacy = self.checkout / "bootstrap/tools.toml"
-        legacy.parent.mkdir()
-        legacy.write_text('[tools.fzf]\nversion="0.99.0"\n')
-        before = json.loads((self.base / ".local/share/beads-service/project-update.json").read_text())
-        self.invoke("restart", "beads")
-        after = json.loads((self.base / ".local/share/beads-service/project-update.json").read_text())
-        self.assertEqual(after, before, "Unrelated catalog edit invalidated Beads staging")
-        current = subprocess.check_output([sys.executable, "-c",
-            "import json,runpy,sys; print(json.dumps(runpy.run_path(sys.argv[1])['beads_source']()))", str(adapter)],
-            env=self.env, text=True)
-        self.assertEqual(json.loads(current)["fingerprint"], before["source"]["fingerprint"],
-                         "Legacy catalog participates in Beads source identity")
-        catalog.write_text(catalog.read_text() + "# changed Beads recipe\n")
-        rejected = subprocess.run([sys.executable, str(adapter), "restart"], env=self.env, text=True, capture_output=True)
-        self.assertNotEqual(rejected.returncode, 0, rejected.stdout + rejected.stderr)
-        self.assertIn("Build this Beads source before restarting", rejected.stdout + rejected.stderr)
-        self.invoke("build", "beads")
-        changed = json.loads((self.base / ".local/share/beads-service/project-update.json").read_text())
-        self.assertNotEqual(changed["source"]["fingerprint"], before["source"]["fingerprint"])
-        profile.write_text(profile.read_text() + "# local configuration edit\n")
-        self.invoke("restart", "beads")  # the selected installation is already running
-        controller.write_text(controller.read_text() + "# updated controller image\n")
-        self.invoke("build", "beads")
-        status = self.invoke("status", "beads")[0]["runtime"]
-        self.assertIsNone(status["installed_revision"])
-        self.assertTrue(status["installed_source_dirty"])
-        self.invoke("restart", "beads")
-        state = self.base / "beads-runtime.json"
-        runtime = json.loads(state.read_text())
-        restarts_before = (self.base / "beads-restarts").read_text().splitlines()
-        runtime["ready"] = False
-        state.write_text(json.dumps(runtime))
-        self.invoke("restart", "beads")
-        self.assertTrue(json.loads(state.read_text())["ready"])
-        self.assertEqual(len((self.base / "beads-restarts").read_text().splitlines()),
-                         len(restarts_before) + 1)
-        self.invoke("restart", "beads")
-        self.assertEqual(len((self.base / "beads-restarts").read_text().splitlines()),
-                         len(restarts_before) + 1, "A healthy current owner was replaced")
-        runtime = json.loads(state.read_text())
-        runtime["running_identity"] = "previous-native-image"
-        state.write_text(json.dumps(runtime))
-        (self.base / "beads-native-refusal").touch()
-        refused = self.invoke("restart", "beads", code=3)
-        self.assertIn("Registered Beads service owner differs", refused[0]["reason"])
-        (self.base / "beads-native-refusal").unlink()
-        runtime["running_identity"] = runtime["expected_identity"]
-        runtime.pop("checkpoint", None)
-        state.write_text(json.dumps(runtime))
-        installed_helper = self.base / ".local/share/beads-service/beads_config.py"
-        installed_helper.write_text("modified outside staging\n")
-        self.assertIsNone(self.invoke("status", "beads")[0]["runtime"]["installed_versions"])
-        self.invoke("restart", "beads", code=3)
-        self.assertEqual((self.base / "beads-restarts").read_text().splitlines(),
-                         [*restarts_before, "restart"])
-        self.assertEqual(persistent.read_text(), "retained task data")
-        self.assertEqual(local_config.read_text(), "# retained operator settings\n")
-
     def test_worktree_manager_pulls_sources_then_builds_and_activates(self):
         scripts = self.checkout / "scripts"
         scripts.mkdir()
@@ -1007,6 +1027,19 @@ chmod +x "$HOME/.local/bin/worktree"
                 self.assertEqual(target["reason"], "zellij-session-restoration-not-supported")
                 self.assertFalse(target["session_replacement_supported"])
                 self.assertEqual(target["sessions"], [])
+        permissions = self.base / ("Library/Caches/org.Zellij-Contributors.Zellij/permissions.kdl"
+                                   if sys.platform == "darwin" else "zellij-cache/zellij/permissions.kdl")
+        grants = permissions.read_text()
+        for plugin in ("lane-status.wasm", "pane-navigation.wasm", "command-prompt.wasm", "copy-hop.wasm"):
+            self.assertIn(plugin, grants)
+        self.assertIn("FullHdAccess", grants)
+        permissions.write_text('"broken" {')
+        result = subprocess.run([sys.executable, str(ADAPTER), "zellij", "restart"],
+                                env=env, text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("left unchanged", result.stderr)
+        self.assertEqual(result.stdout, "", "Activation ran after permission setup failed")
+        self.assertEqual(permissions.read_text(), '"broken" {')
 
     def test_octo_staging_preserves_legacy_cli_and_requires_native_activation(self):
         (self.checkout / "package.json").write_text(json.dumps({"engines": {"bun": ">=1.4.4"}}))
@@ -1111,16 +1144,46 @@ chmod +x "$HOME/.local/bin/worktree"
         self.assertEqual(log.read_bytes(), before, "An incompatible host received a native lifecycle request")
 
     def test_update_all_includes_registered_projects(self):
-        result = subprocess.run([sys.executable, str(COMMAND), "update", "--all", "--dry-run"],
-                                env=self.env, text=True, capture_output=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        plan = {row["project"]: row for row in json.loads(result.stdout)}
-        self.assertEqual(set(plan),
-                         {"octo-manager", "zellij", "beads", "bedrock-router", "intent",
-                          "keylease", "worktree-manager", "studio", "copydesk"})
-        terminal = plan["zellij"]
-        self.assertEqual(terminal["activation"], "deferred")
-        self.assertEqual(terminal["steps"], ["pull", "inventory"])
+        machine = self.base / "machine.toml"
+        env = {**self.env, "DOTFILES_CONFIG": str(machine)}
+        workstation = {"octo-manager", "zellij", "intent", "keylease",
+                       "worktree-manager", "studio", "copydesk"}
+        easypost = {"bedrock-router"}
+        for sets, expected in (([], set()), (["workstation"], workstation), (["easypost"], easypost),
+                               (["workstation", "easypost"], workstation | easypost)):
+            with self.subTest(sets=sets):
+                machine.write_text(f"sets = {json.dumps(sets)}\n")
+                result = subprocess.run([sys.executable, str(COMMAND), "update", "--all", "--dry-run"],
+                                        env=env, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                plan = {row["project"]: row for row in json.loads(result.stdout)}
+                self.assertEqual(set(plan), expected)
+                for name, row in plan.items():
+                    branch = "master" if name in {"zellij", "worktree-manager"} else "main"
+                    self.assertEqual(row["branch"], branch, name)
+                resolved = subprocess.run([sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--format", "json"],
+                                          env=env, text=True, capture_output=True)
+                self.assertEqual(resolved.returncode, 0, resolved.stderr)
+                self.assertEqual(set(json.loads(resolved.stdout)["projects"]), expected)
+                if "workstation" in sets:
+                    terminal = plan["zellij"]
+                    self.assertEqual(terminal["activation"], "deferred")
+                    self.assertEqual(terminal["steps"], ["pull", "inventory"])
+
+    def test_replacement_adapter_needs_its_own_parallel_build_opt_in(self):
+        machine = self.base / "machine.toml"
+        common = 'sets = ["workstation"]\n[projects.copydesk]\npath = "~/src/custom-copydesk"\n'
+        replacement = 'command = ["custom-copydesk-adapter"]\n'
+        command = [sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--config", str(machine),
+                   "--format", "json"]
+        for fields, parallel in (("", True), (replacement, False),
+                                 (replacement + "parallel_build = true\n", True)):
+            with self.subTest(fields=fields):
+                machine.write_text(common + fields)
+                result = subprocess.run(command, env=self.env, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                entry = json.loads(result.stdout)["projects"]["copydesk"]
+                self.assertIs(entry.get("parallel_build", False), parallel)
 
     def test_paseo_opt_in_controls_project_selection(self):
         machine = self.base / "machine.toml"
@@ -1143,6 +1206,30 @@ chmod +x "$HOME/.local/bin/worktree"
         plan = invoke("update", "--all", "--dry-run")
         self.assertEqual(plan.returncode, 0, plan.stderr)
         self.assertIn("paseo", {row["project"] for row in json.loads(plan.stdout)})
+        resolved = subprocess.run([sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--format", "json"],
+                                  env=env, text=True, capture_output=True)
+        self.assertEqual(resolved.returncode, 0, resolved.stderr)
+        config = json.loads(resolved.stdout)
+        self.assertTrue(config["settings"]["project_updates.paseo"])
+        self.assertIn("paseo", config["projects"])
+        self.assertNotIn("paseo", {row["name"] for row in config["tools"]})
+        private = self.base / "sets"
+        private.mkdir()
+        machine.write_text('sets = ["private-paseo"]\n[project_updates]\npaseo = true\n')
+        for content in ("[project_updates]\npaseo = true\n", "[projects.paseo]\npath = 'checkout'\n"):
+            (private / "private-paseo.toml").write_text(content)
+            rejected = invoke("update", "--all", "--dry-run")
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("outside sets", rejected.stderr)
+        machine.write_text("[tools]\npaseo = true\n")
+        self.assertEqual(invoke("build", "paseo", "--dry-run").returncode, 0)
+        with machine.open("a") as config:
+            config.write("[project_updates]\npaseo = false\n")
+        self.assertEqual(invoke("build", "paseo", "--dry-run").returncode, 2)
+        with machine.open("a") as config:
+            config.write('[projects.paseo]\npath = "~/src/retained-paseo"\n')
+        self.assertEqual(json.loads(invoke("update", "--all", "--dry-run").stdout), [])
+
 
     def test_paseo_opt_in_allows_cloning_and_building_an_external_project(self):
         machine = self.base / "machine.toml"
@@ -1157,33 +1244,48 @@ chmod +x "$HOME/.local/bin/worktree"
         self.git(self.source, "add", "adapter.py")
         self.git(self.source, "commit", "-m", "Project-owned adapter")
         self.git(self.source, "push")
-        self.config.write_text(
-            f'[projects.paseo]\npath = {json.dumps(str(checkout))}\n'
-            f'repository = {json.dumps(str(self.origin))}\n'
-            'remote = "origin"\nverify_remote = true\nhydrate_checkout = false\n'
-            'command = ["{python}", "adapter.py"]\nlifecycle = "stateless"\n'
-            'machine_opt_in = true\n'
-        )
-        self.invoke("pull", "paseo")
-        self.invoke("build", "paseo")
+        with machine.open("a") as config:
+            config.write(
+                f'[projects.paseo]\npath = {json.dumps(str(checkout))}\n'
+                f'repository = {json.dumps(str(self.origin))}\n'
+                'branch = "trunk"\nhydrate_checkout = false\n'
+                'command = ["{python}", "adapter.py"]\n'
+            )
+        for action in ("pull", "build"):
+            result = subprocess.run([sys.executable, str(COMMAND), action, "paseo"],
+                                    env=self.env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertEqual((checkout / "built").read_text(), "standalone project")
 
     def test_copydesk_skips_a_machine_with_neovim_disabled(self):
-        machine = self.base / "machine.toml"
-        machine.write_text("[tools]\nneovim = false\n")
+        machine = self.base / ".config/dotfiles/config.toml"
+        machine.parent.mkdir(parents=True)
+        configuration = ('sets = ["workstation"]\n\n[tools]\nneovim = false\n\n[projects.copydesk]\n'
+                         f"path = {json.dumps(str(self.checkout))}\n")
+        machine.write_text(configuration)
         data = self.base / "editor-data"
-        env = {**self.env, "DOTFILES_CONFIG": str(machine), "XDG_DATA_HOME": str(data)}
-        (self.base / "src/copydesk").mkdir(parents=True)
+        env = {**self.env, "XDG_DATA_HOME": str(data)}
+        resolved = subprocess.run([sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--format", "json"],
+                                  env=env, text=True, capture_output=True)
+        self.assertEqual(resolved.returncode, 0, resolved.stderr)
+        settings = json.loads(resolved.stdout)
+        self.assertFalse(settings["settings"]["tools.neovim"])
+        self.assertEqual(settings["projects"]["copydesk"]["path"], str(self.checkout))
+        plan = subprocess.run([sys.executable, str(COMMAND), "build", "copydesk", "--dry-run"],
+                              env=env, text=True, capture_output=True)
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertEqual(json.loads(plan.stdout)[0]["path"], str(self.checkout.resolve()))
         for action in ("build", "verify"):
             result = subprocess.run([sys.executable, str(COMMAND), action, "copydesk"],
                                     env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(result.stdout)[0]["outcome"], "ok")
+        self.assertEqual(machine.read_text(), configuration)
         self.assertFalse(data.exists(), "Disabled Neovim still created editor data")
 
     def test_copydesk_selects_its_fetched_main_revision(self):
         machine = self.base / "machine.toml"
-        machine.write_text("[tools]\nneovim = true\n")
+        machine.write_text('sets = ["workstation"]\n\n[tools]\nneovim = true\n')
         data = self.base / "editor-data"
         env = {**self.env, "DOTFILES_CONFIG": str(machine), "XDG_DATA_HOME": str(data)}
         source = self.base / "src/copydesk"
@@ -1201,6 +1303,9 @@ chmod +x "$HOME/.local/bin/worktree"
         self.assertFalse(data.exists(), "Status created editor data")
 
     def test_copydesk_refuses_to_pull_an_unrelated_checkout(self):
+        machine = self.base / "machine.toml"
+        machine.write_text('sets = ["workstation"]\n')
+        env = {**self.env, "DOTFILES_CONFIG": str(machine)}
         source = self.base / "src/copydesk"
         source.parent.mkdir()
         self.checkout.rename(source)
@@ -1209,13 +1314,14 @@ chmod +x "$HOME/.local/bin/worktree"
         self.git(self.source, "push", "origin", "trunk")
         for args in (("pull", "copydesk"), ("status", "copydesk", "--fetch")):
             result = subprocess.run([sys.executable, str(COMMAND), *args],
-                                    env=self.env, text=True, capture_output=True)
+                                    env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 1)
             self.assertIn("does not match the registered repository URL", result.stdout + result.stderr)
         self.assertEqual(self.git(source, "rev-parse", "HEAD"), before)
         self.assertEqual(self.git(source, "rev-parse", "origin/trunk"), before)
 
     def test_dotfiles_install_clones_and_preserves_both_tools(self):
+        self.git(self.source, "switch", "-c", "main")
         for project, directory in (("intent", "intent"), ("keylease", "1password-agent")):
             with self.subTest(project=project):
                 fixture = (f"#!{sys.executable}\n"
@@ -1232,7 +1338,7 @@ chmod +x "$HOME/.local/bin/worktree"
                     f"\tcp payload bin/{project}\n\tcp bin/{project} $(PREFIX)/bin/{project}\n\tchmod +x bin/{project} $(PREFIX)/bin/{project}\n")
                 self.git(self.source, "add", ".")
                 self.git(self.source, "commit", "-m", project)
-                self.git(self.source, "push")
+                self.git(self.source, "push", "-u", "origin", "main")
                 env = {**self.env, "GIT_CONFIG_COUNT": "1",
                        "GIT_CONFIG_KEY_0": f"url.{self.origin}.insteadOf",
                        "GIT_CONFIG_VALUE_0": f"https://github.com/lanej/{project}.git"}
@@ -1242,6 +1348,7 @@ chmod +x "$HOME/.local/bin/worktree"
                 result = install()
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 checkout = self.base / "src" / directory
+                self.assertEqual(self.git(checkout, "symbolic-ref", "--short", "HEAD"), "main")
                 head = self.git(checkout, "rev-parse", "HEAD")
                 self.git(self.source, "commit", "--allow-empty", "-m", "new remote source")
                 self.git(self.source, "push")
@@ -1258,13 +1365,27 @@ chmod +x "$HOME/.local/bin/worktree"
                 self.assertEqual(valuable.read_text(), "preserve")
                 self.assertEqual((self.base / ".local/bin" / project).read_text(), fixture)
 
+    def test_approval_install_retries_refuse_tag_in_place_of_branch(self):
+        self.git(self.source, "tag", "main")
+        self.git(self.source, "push", "origin", "refs/tags/main")
+        env = {**self.env, "GIT_CONFIG_COUNT": "1",
+               "GIT_CONFIG_KEY_0": f"url.{self.origin}.insteadOf",
+               "GIT_CONFIG_VALUE_0": "https://github.com/lanej/intent.git"}
+        for _ in range(2):
+            result = subprocess.run([sys.executable, str(ROOT / "scripts/install-approval-cli.py"), "intent"],
+                                    env=env, text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("switch to branch main before building", result.stderr)
+            self.assertNotIn("intent: build", result.stderr)
+
     def test_studio_bootstrap_installs_selected_source_with_shared_runtime(self):
+        self.git(self.source, "switch", "-c", "main")
         (self.source / "package.json").write_text(json.dumps({"engines": {"bun": ">=1.4.5"}}))
         (self.source / "scripts").mkdir()
         (self.source / "scripts/lifecycle.mjs").write_text("// Controlled Studio boundary\n")
         self.git(self.source, "add", ".")
         self.git(self.source, "commit", "-m", "Studio fixture")
-        self.git(self.source, "push")
+        self.git(self.source, "push", "-u", "origin", "main")
         runtime = self.base / ".local/bin/bun"
         runtime.parent.mkdir(parents=True)
         calls = self.base / "studio-calls"

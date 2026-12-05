@@ -6,7 +6,8 @@ on:
       - 'tools/pi-components/**'
       - '.github/workflows/pi-components.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths:
       - 'tools/pi-components/**'
       - '.github/workflows/pi-components.yml'

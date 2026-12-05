@@ -72,8 +72,10 @@ emphasis_2 = "selection.content.success"
 emphasis_3 = "selection.content.number"
 
 [frame_unselected]
-base = "surface"
-background = "surface"
+# Matching colors keep the runtime's readable inactive-title fallback.
+# Pane frames paint only the base foreground, leaving their background unchanged.
+base = "border.passive"
+background = "border.passive"
 emphasis_0 = "status.attention"
 emphasis_1 = "accent"
 emphasis_2 = "status.success"

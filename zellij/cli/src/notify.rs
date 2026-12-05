@@ -505,7 +505,6 @@ fn browse(combined: bool) -> Result<()> {
         "--with-nth=2..".into(),
         "--no-sort".into(),
         "--ansi".into(),
-        fzf_theme()?,
         format!("--prompt={}", glyphs::PROMPT),
         "--bind=ctrl-/:toggle-preview".into(),
         "--preview".into(),
@@ -621,12 +620,16 @@ fn send(args: &[String]) -> Result<()> {
         String::new()
     };
 
-    status_pipe(
+    let request = nonce()?;
+    let reply = status_pipe(
         &session,
         "lane-notification",
-        &json!({"id": nonce()?, "time_ms": now_ms(), "session": session,
+        &json!({"id": request, "time_ms": now_ms(), "session": session,
                 "pane_id": pane, "level": level, "title": title, "message": message}),
     )?;
+    if !reply.lines().any(|line| line == request) {
+        bail!("Notification delivery was not acknowledged; update the running Zellij session before retrying");
+    }
     Ok(())
 }
 

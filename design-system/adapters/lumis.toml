@@ -1,6 +1,7 @@
 comment = "syntax.comment"
 string = "syntax.string"
-"string.escape" = "syntax.special"
+"string.escape" = "syntax.escape"
+"string.special.symbol" = "syntax.symbol"
 character = "syntax.string"
 number = "syntax.number"
 boolean = "syntax.boolean.false"
@@ -9,20 +10,71 @@ boolean = "syntax.boolean.false"
 constant = "syntax.constant"
 "constant.null" = "syntax.null"
 "constant.builtin.lua" = "syntax.null"
+# These grammars use builtin constants for absence; Python booleans are
+# separated by its native query refinement before this mapping is applied.
+"constant.builtin.javascript" = "syntax.null"
+"constant.builtin.json" = "syntax.null"
+"constant.builtin.python" = "syntax.null"
+"constant.builtin.typescript" = "syntax.null"
+"constant.builtin.tsx" = "syntax.null"
+"constant.builtin.yaml" = "syntax.null"
 keyword = "syntax.keyword"
+"keyword.operator" = "syntax.operator"
+# Only configured native grammars get the narrow exit role. Their query
+# refinements separate yield and exception handlers from these captures.
+"keyword.return.bash" = "syntax.exit"
+"keyword.return.zsh" = "syntax.exit"
+"keyword.return.c" = "syntax.exit"
+"keyword.return.cpp" = "syntax.exit"
+"keyword.return.go" = "syntax.exit"
+"keyword.return.javascript" = "syntax.exit"
+"keyword.return.lua" = "syntax.exit"
+"keyword.return.python" = "syntax.exit"
+"keyword.return.ruby" = "syntax.exit"
+"keyword.return.rust" = "syntax.exit"
+"keyword.return.typescript" = "syntax.exit"
+"keyword.return.tsx" = "syntax.exit"
 operator = "syntax.operator"
 function = "syntax.function"
 type = "syntax.type"
 constructor = "syntax.type"
 variable = "syntax.variable"
 "variable.builtin" = "syntax.receiver"
+"variable.builtin.bash" = "syntax.variable.reference"
 "variable.member" = "syntax.member"
+"variable.member.zsh" = "syntax.variable.reference"
 property = "syntax.member"
+# TOML key segments inherit their pair/header capture; dotted headers nest.
+"property.toml" = {}
+"punctuation.delimiter.toml" = "text"
 module = "syntax.type"
 label = "syntax.section"
-attribute = "syntax.special"
-"markup.heading" = "syntax.section"
-"markup.link" = "link"
+# YAML labels are anchor definitions and alias references, not section names.
+"label.yaml" = "syntax.variable.reference"
+attribute = "syntax.annotation"
+"attribute.rust" = "syntax.lifetime"
+"character.special" = "syntax.special"
+"punctuation.special" = "syntax.special"
+# These configured native queries leave this scope only on interpolation boundaries.
+"punctuation.special.javascript" = "syntax.interpolation"
+"punctuation.special.typescript" = "syntax.interpolation"
+"punctuation.special.tsx" = "syntax.interpolation"
+"punctuation.special.python" = "syntax.interpolation"
+"punctuation.special.ruby" = "syntax.interpolation"
+"punctuation.special.bash" = "syntax.interpolation"
+"punctuation.special.zsh" = "syntax.interpolation"
+"markup.heading" = { fg = "@markup.heading", bold = true }
+# Markdown table cells use the unnumbered heading capture. Section headings
+# use markup.heading.1 through .6 and retain the generic heading fallback.
+"markup.heading.markdown" = { fg = "@markup.table.header", bold = true }
+"markup.link" = "markup.link"
+"markup.link.label" = { fg = "@markup.link", underline = true }
+"markup.link.url" = { fg = "@markup.link.destination", underline = "none" }
+"markup.strong" = { fg = "@markup.strong", bold = true }
+"markup.italic" = { italic = true }
+"markup.raw" = "markup.code"
+"markup.list" = "markup.list"
+"markup.quote" = "markup.quote"
 "diff.plus" = "diff.add"
 "diff.minus" = "diff.delete"
 error = "status.error"

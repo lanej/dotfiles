@@ -5,3 +5,10 @@ easypost = true
 [tools]
 ep-direnv = true
 bedrock = true
+
+[projects.bedrock-router]
+parallel_build = true
+repository = "https://github.com/lanej/bedrock-router.git"
+branch = "main"
+path = "~/src/bedrock-router"
+command = ["{python}", "{dotfiles}/scripts/project-lifecycle.py", "bedrock-router"]

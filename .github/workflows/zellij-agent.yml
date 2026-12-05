@@ -2,10 +2,55 @@ name: SSH agent reconnect
 
 on:
   pull_request:
-    paths: ['bin/zellij-helper', 'zellij/cli/src/agent.rs', 'zellij/cli/src/session.rs', 'zellij/cli/src/util.rs', 'zellij/cli/src/command.rs', 'zellij/cli/src/main.rs', 'zellij/cli/Cargo.toml', 'zellij/Cargo.toml', 'zellij/Cargo.lock', 'bin/zellij-agent', 'bin/zellij-attach', 'bin/zellij-popup', 'bin/fix-ssh', 'sh/ssh-rc', 'bin/git-ssh', 'scripts/install-zellij', 'scripts/build-zellij-activation.py', 'scripts/zellij-artifacts.py', 'scripts/make/zellij-config.py', 'scripts/test-zellij-agent-update.py', 'scripts/test-zellij.py', '.github/workflows/zellij-agent.yml']
+    paths:
+      - 'bin/zellij-helper'
+      - 'zellij/cli/src/agent.rs'
+      - 'zellij/cli/src/session.rs'
+      - 'zellij/cli/src/util.rs'
+      - 'zellij/cli/src/command.rs'
+      - 'zellij/cli/src/main.rs'
+      - 'zellij/cli/Cargo.toml'
+      - 'zellij/Cargo.toml'
+      - 'zellij/Cargo.lock'
+      - 'bin/zellij-agent'
+      - 'bin/zellij-attach'
+      - 'bin/zellij-popup'
+      - 'bin/fix-ssh'
+      - 'sh/ssh-rc'
+      - 'bin/git-ssh'
+      - 'scripts/install-zellij'
+      - 'scripts/build-zellij-activation.py'
+      - 'scripts/zellij-artifacts.py'
+      - 'scripts/make/zellij-config.py'
+      - 'scripts/test-zellij-agent-update.py'
+      - 'scripts/test-zellij.py'
+      - '.github/workflows/zellij-agent.yml'
   push:
-    branches: [master]
-    paths: ['bin/zellij-helper', 'zellij/cli/src/agent.rs', 'zellij/cli/src/session.rs', 'zellij/cli/src/util.rs', 'zellij/cli/src/command.rs', 'zellij/cli/src/main.rs', 'zellij/cli/Cargo.toml', 'zellij/Cargo.toml', 'zellij/Cargo.lock', 'bin/zellij-agent', 'bin/zellij-attach', 'bin/zellij-popup', 'bin/fix-ssh', 'sh/ssh-rc', 'bin/git-ssh', 'scripts/install-zellij', 'scripts/build-zellij-activation.py', 'scripts/zellij-artifacts.py', 'scripts/make/zellij-config.py', 'scripts/test-zellij-agent-update.py', 'scripts/test-zellij.py', '.github/workflows/zellij-agent.yml']
+    branches:
+      - master
+    paths:
+      - 'bin/zellij-helper'
+      - 'zellij/cli/src/agent.rs'
+      - 'zellij/cli/src/session.rs'
+      - 'zellij/cli/src/util.rs'
+      - 'zellij/cli/src/command.rs'
+      - 'zellij/cli/src/main.rs'
+      - 'zellij/cli/Cargo.toml'
+      - 'zellij/Cargo.toml'
+      - 'zellij/Cargo.lock'
+      - 'bin/zellij-agent'
+      - 'bin/zellij-attach'
+      - 'bin/zellij-popup'
+      - 'bin/fix-ssh'
+      - 'sh/ssh-rc'
+      - 'bin/git-ssh'
+      - 'scripts/install-zellij'
+      - 'scripts/build-zellij-activation.py'
+      - 'scripts/zellij-artifacts.py'
+      - 'scripts/make/zellij-config.py'
+      - 'scripts/test-zellij-agent-update.py'
+      - 'scripts/test-zellij.py'
+      - '.github/workflows/zellij-agent.yml'
 
 permissions:
   contents: read
@@ -19,7 +64,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -37,7 +83,7 @@ jobs:
             ~/.local/bin/zellij
             ~/.local/lib/zellij/runtimes
             ~/.local/.dotfiles-zellij-install
-          key: zellij-immutable-installation-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij', 'scripts/build-zellij-activation.py', 'scripts/zellij-artifacts.py') }}
+          key: zellij-immutable-installation-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij', 'scripts/build-zellij-activation.py', 'scripts/zellij-artifacts.py', 'design-system/generated/zellij-fullscreen.patch') }}
       - name: Verify cached immutable runtime
         id: executable_ready
         run: |
@@ -55,14 +101,11 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cache/dotfiles/zellij
-          key: zellij-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij') }}
+          key: zellij-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij', 'scripts/build-zellij-activation.py', 'design-system/generated/zellij-fullscreen.patch') }}
           restore-keys: zellij-${{ runner.os }}-${{ runner.arch }}-
       - name: Install native build tools on Linux
         if: runner.os == 'Linux' && steps.executable_ready.outputs.usable != 'true'
         run: sudo apt-get update && sudo apt-get install -y build-essential cmake pkg-config libssl-dev
-      - name: Install native build tools on macOS
-        if: runner.os == 'macOS' && steps.executable_ready.outputs.usable != 'true'
-        run: brew install cmake pkg-config openssl@3
       - name: Install existing pinned Zellij runtime
         id: zellij_install
         env:

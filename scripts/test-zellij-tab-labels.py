@@ -107,6 +107,10 @@ def main(fixed_titles=False, native_bar=False):
             env.pop(key, None)
         if fixed_titles:
             env.pop("ZELLIJ_SOCKET_DIR", None)
+        data = (home / "Library/Application Support/org.Zellij-Contributors.Zellij"
+                if sys.platform == "darwin" else work / "data/zellij")
+        data.mkdir(parents=True)
+        (data / "desktop_integration.json").write_text('{"flags":["SetupNeverShow"]}\n')
         subprocess.run(["make", "--no-print-directory", "zellij-status", "zellij"], cwd=ROOT,
                        env=env, check=True, capture_output=True, text=True)
         if native_bar:
@@ -145,6 +149,18 @@ def main(fixed_titles=False, native_bar=False):
             terminal.until("first tab is ready", lambda:
                            PROMPT in terminal.output and
                            ("Tab #1" if native_bar else "0:Tab #0") in top_line())
+            if native_bar:
+                terminal.prefix(b"v")
+                terminal.until("split before zooming", lambda: len(terminal.terminals()) == 2)
+                terminal.prefix(b"z")
+                terminal.until("native tab shows the zoom glyph beside its title", lambda:
+                               fullscreen + " Tab #1" in top_line() and "FULLSCREEN" not in top_line())
+                terminal.prefix(b"z")
+                terminal.until("native tab clears the zoom glyph when the split returns", lambda:
+                               "Tab #1" in top_line() and fullscreen not in top_line()
+                               and len(terminal.terminals()) == 2)
+                terminal.prefix(b"x")
+                terminal.until("restore one pane for title controls", lambda: len(terminal.terminals()) == 1)
             if fixed_titles:
                 fixed_title_controls(terminal, env, name, home, top_line, lock_mark, native_bar)
                 return
@@ -240,8 +256,8 @@ def main(fixed_titles=False, native_bar=False):
             terminal.until("focused pane title and full border use the focus color", lambda:
                            frame_title_color() == roles["focus"] and frame_border_colors() == {roles["focus"]})
             terminal.prefix(b"h")
-            terminal.until("unfocused pane title stays readable with a background-colored border", lambda:
-                           frame_title_color() == roles["text"] and frame_border_colors() == {roles["surface"]})
+            terminal.until("unfocused pane title stays readable with a passive border", lambda:
+                           frame_title_color() == roles["text"] and frame_border_colors() == {roles["border.passive"]})
             terminal.prefix(b"l")
             terminal.until("returning to the pane restores the focus color", lambda:
                            frame_title_color() == roles["focus"] and frame_border_colors() == {roles["focus"]})

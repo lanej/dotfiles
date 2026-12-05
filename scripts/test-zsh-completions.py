@@ -1,12 +1,181 @@
 #!/usr/bin/env python3
-"""Configure installed completions, safely refresh them, then use recomp in Zsh."""
+"""Check completion installation and independently exercise native Ctrl-G completion."""
+import argparse
+import codecs
+import fcntl
+import importlib.util
+import json
+import os
 from pathlib import Path
+import pty
+import select
+import shlex
 import shutil
+import struct
 import subprocess
 import tempfile
+import termios
+import time
+import tomllib
 
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def check_fzf_completion(capture_dir):
+    """Use the installed bindings and real pinned fzf/fd through a native terminal."""
+    for executable in ("zsh", "fzf", "fd"):
+        if not shutil.which(executable):
+            raise SystemExit(f"Native Ctrl-G check requires {executable} on PATH")
+    pinned = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())["tools"]["fzf"]["version"]
+    actual = subprocess.check_output(["fzf", "--version"], text=True).split()[0]
+    if actual != pinned:
+        raise SystemExit(f"Native Ctrl-G check requires pinned fzf {pinned}; found {actual}")
+    spec = importlib.util.spec_from_file_location("native", ROOT / "scripts/test-theme-native.py")
+    native = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(native)
+    palette = json.loads((ROOT / "design-system/generated/colors.json").read_text())
+    if capture_dir:
+        capture_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="fzf-completion-") as temporary:
+        work = Path(temporary)
+        home, tools = work / "home with spaces", work / "bin"
+        home.mkdir()
+        tools.mkdir()
+        for name in ("zsh", "fzf", "fd", "bash", "awk", "cat", "dirname", "head",
+                     "ls", "mkdir", "mktemp", "mv", "rm", "sed", "sort", "tput", "uname"):
+            (tools / name).symlink_to(shutil.which(name))
+        (home / ".files").symlink_to(ROOT)
+        (home / ".profile").write_text('source "$HOME/.files/design-system/generated/shell.sh"\n')
+        # The user's fd alias must not show hidden entries before the Ctrl-G toggle.
+        (home / ".fzf.zsh").write_text("alias fd='fd --hidden'\n")
+        (home / ".zshrc").write_text('''source "$HOME/.files/zsh/zshrc"
+PS1='READY> '
+RPS1=''
+export FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --height=100%"
+_fixture_buffer() { print -r -- "$BUFFER" > "$HOME/buffer"; }
+zle -N _fixture_buffer
+bindkey '^X^T' _fixture_buffer
+''')
+        project = home / "project"
+        spaced = project / "project with spaces"
+        for base in (project, spaced):
+            base.mkdir(parents=True, exist_ok=True)
+            for name in ("visible.txt", ".hidden.txt", "ignored.txt"):
+                (base / name).write_text(name + "\n")
+            for name in ("visible-dir", ".hidden-dir", "ignored-dir", ".git"):
+                (base / name).mkdir()
+            (base / ".ignore").write_text("ignored.txt\nignored-dir/\n")
+        (project / "outside-only.txt").touch()
+        (project / "outside-only-dir").mkdir()
+        env = {"HOME": str(home), "ZDOTDIR": str(home), "TMPDIR": str(work),
+               "PATH": str(tools), "SHELL": shutil.which("zsh"), "TERM": "xterm-256color",
+               "COLORTERM": "truecolor", "LC_ALL": "C.UTF-8",
+               "DOTFILES_ZSH_PROMPT": "starship",
+               "DOTFILES_THEME_DIR": str(ROOT / "design-system/generated")}
+        pid, descriptor = pty.fork()
+        if pid == 0:
+            fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 32, 130, 0, 0))
+            os.chdir(project)
+            os.execvpe("zsh", ["zsh", "-d", "-i"], env)
+        screen = native.NativeScreen(130, 32)
+        screen.write_process_input = lambda data: os.write(descriptor, data.encode())
+        stream = native.NativeStream(screen)
+        decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        queries = native.TerminalColorQueries(palette)
+
+        def text():
+            return "\n".join(screen.display)
+
+        def choices():
+            # The bottom preview deliberately lists hidden files independently.
+            borders = [index for index, line in enumerate(screen.display)
+                       if line.count("─") > 10 and not line.strip(" ─│")]
+            return "\n".join(screen.display[:borders[1] if len(borders) > 1 else screen.lines])
+
+        def has_base_candidate(location):
+            candidate = "." if location == "current" else "project with spaces"
+            return any(line.lstrip(" >▌").strip() == candidate for line in choices().splitlines())
+
+        def until(predicate, description):
+            deadline, stable = time.monotonic() + 10, None
+            while time.monotonic() < deadline:
+                if select.select([descriptor], [], [], .02)[0]:
+                    try:
+                        chunk = os.read(descriptor, 65536)
+                    except OSError:
+                        break
+                    for reply in queries.feed(chunk):
+                        os.write(descriptor, reply)
+                    stream.feed(decoder.decode(chunk))
+                if predicate():
+                    stable = stable or time.monotonic()
+                    if time.monotonic() - stable > .1:
+                        return
+                else:
+                    stable = None
+            raise AssertionError(description + "\n" + text())
+
+        def save_frame(name):
+            if capture_dir:
+                (capture_dir / (name + ".svg")).write_text(
+                    native.render_svg(name, native.cells(screen, screen.lines), palette))
+
+        def buffer():
+            destination = home / "buffer"
+            destination.unlink(missing_ok=True)
+            os.write(descriptor, b"\x18\x14")
+            until(destination.exists, "Read the shell buffer after completion")
+            return destination.read_text().rstrip("\n")
+
+        try:
+            until(lambda: "READY> " in text(), "Wait for the real interactive shell")
+            for mode in ("path", "directory"):
+                for location, prefix in (("current", "./"), ("spaced", "project\\ with\\ spaces/")):
+                    command = ("cat " if mode == "path" else "cd ") + prefix
+                    visible = "visible.txt" if mode == "path" else "visible-dir"
+                    hidden = ".hidden.txt" if mode == "path" else ".hidden-dir"
+                    ignored = "ignored.txt" if mode == "path" else "ignored-dir"
+                    forbidden = [".git"] + (["outside-only"] if location == "spaced" else [])
+                    if mode == "directory":
+                        forbidden.append(".txt")
+                    os.write(descriptor, command.encode() + b"\x07")
+                    until(lambda: visible in choices() and hidden not in choices() and ignored not in choices(),
+                          f"Open {mode} completion from {location}")
+                    assert all(name not in choices() for name in forbidden), text()
+                    assert mode != "path" or has_base_candidate(location), text()
+                    save_frame(f"{mode}-{location}-normal")
+                    os.write(descriptor, b"\x07")
+                    until(lambda: "[hidden]" in choices() and hidden in choices() and ignored in choices(),
+                          f"Show hidden and ignored {mode} candidates from {location}")
+                    assert all(name not in choices() for name in forbidden), text()
+                    assert mode != "path" or has_base_candidate(location), text()
+                    save_frame(f"{mode}-{location}-hidden")
+                    os.write(descriptor, b"\x07")
+                    until(lambda: "[hidden]" not in choices() and visible in choices()
+                          and hidden not in choices() and ignored not in choices(),
+                          f"Hide hidden and ignored {mode} candidates again")
+                    assert mode != "path" or has_base_candidate(location), text()
+                    if mode == "path" and location == "spaced":
+                        # Native filtering is asynchronous; accept only its completed frame.
+                        os.write(descriptor, b"visible.txt")
+                        until(lambda: "project with spaces/visible.txt" in choices()
+                              and "visible-dir" not in choices() and not has_base_candidate(location),
+                              "Filter to the single visible file before accepting")
+                        os.write(descriptor, b"\r")
+                        until(lambda: "READY> " in text(), "Accept the path with spaces")
+                        assert shlex.split(buffer()) == ["cat", "project with spaces/visible.txt"], text()
+                    else:
+                        os.write(descriptor, b"\x1b")
+                        until(lambda: "READY> " in text(), "Cancel completion")
+                        assert buffer() == command, text()
+                    os.write(descriptor, b"\x03")
+                    until(lambda: screen.display[screen.cursor.y].rstrip() == "READY>", "Clear fixture input")
+        finally:
+            os.close(descriptor)
+            native.stop_child_group(pid)
+    print("PASS: native Ctrl-G opens and toggles hidden/ignored candidates both ways for paths and directories; "
+          "current/spaced base paths, directory filtering, cancellation and literal acceptance are preserved.")
 
 
 def check_registration(home, executables, env, make):
@@ -130,6 +299,13 @@ printf '#compdef literal\\nprint -r -- literal-loaded\\n'
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", choices=("installed", "fzf"), default="installed")
+    parser.add_argument("--capture-dir", type=Path)
+    options = parser.parse_args()
+    if options.check == "fzf":
+        check_fzf_completion(options.capture_dir)
+        return
     with tempfile.TemporaryDirectory(prefix="dotfiles-completions-") as temporary:
         temporary = Path(temporary).resolve()
         home = temporary / "home with spaces"

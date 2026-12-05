@@ -1,0 +1,115 @@
+# Lumis 0.8 exposes packaged queries through its native language store, but has
+# no CLI query-directory option. Setup applies these small native refinements.
+# C++/TSX are refined when cached; do not make optional grammars install gates.
+download = ["bash", "c", "go", "javascript", "json", "lua", "markdown", "markdown_inline", "python", "ruby", "rust", "toml", "typescript", "yaml", "zsh"]
+
+[queries]
+bash = '''
+((command_name (word) @keyword.return)
+  (#eq? @keyword.return "return"))
+((command_name (word) @keyword.repeat)
+  (#any-of? @keyword.repeat "break" "continue"))
+(simple_expansion ["$" (variable_name)] @variable.builtin)
+(expansion (variable_name) @variable.builtin)
+(expansion (subscript name: (variable_name) @variable.builtin))
+(expansion ["${" "}"] @variable.builtin)
+(expansion operator: _ @operator)
+(process_substitution ["<(" ">(" ")"] @operator)
+(arithmetic_expansion ["$((" "((" "))"] @operator)
+"``" @operator
+'''
+c = '''
+"return" @keyword.return
+'''
+cpp = '''
+["return" "throw"] @keyword.return
+'''
+go = '''
+"return" @keyword.return
+'''
+javascript = '''
+["return" "throw"] @keyword.return
+"yield" @keyword.coroutine
+(true) @boolean.true
+(false) @boolean.false
+'''
+json = '''
+(true) @boolean.true
+(false) @boolean.false
+'''
+lua = '''
+"return" @keyword.return
+'''
+python = '''
+["return" "raise"] @keyword.return
+"yield" @keyword.coroutine
+(escape_sequence) @string.escape
+; Restore the native constructor convention after its generic call pattern.
+((call function: (identifier) @constructor)
+  (#match? @constructor "^[A-Z]"))
+; A call's member is callable; an ordinary member access stays a property.
+(call function: (attribute attribute: (identifier) @function.method))
+(decorator "@" @attribute)
+(decorator (identifier) @attribute)
+(decorator (attribute attribute: (identifier) @attribute))
+(decorator (call function: (identifier) @attribute))
+(decorator (call function: (attribute attribute: (identifier) @attribute)))
+(true) @boolean.true
+(false) @boolean.false
+'''
+ruby = '''
+"return" @keyword.return
+"yield" @keyword.coroutine
+((call !receiver method: (identifier) @keyword.return)
+  (#any-of? @keyword.return "raise" "throw"))
+'''
+rust = '''
+"return" @keyword.return
+"yield" @keyword.coroutine
+(lifetime) @attribute
+'''
+toml = '''
+((boolean) @boolean.true (#eq? @boolean.true "true"))
+((boolean) @boolean.false (#eq? @boolean.false "false"))
+; A dotted key nests recursively. Its parent determines the role; the
+; individual key segments inherit it without recoloring the separators.
+(quoted_key) @property
+(pair [(bare_key) (quoted_key) (dotted_key)] @variable.member)
+(table [(bare_key) (quoted_key) (dotted_key)] @label)
+(table_array_element [(bare_key) (quoted_key) (dotted_key)] @label)
+'''
+typescript = '''
+["return" "throw"] @keyword.return
+"yield" @keyword.coroutine
+["?" "!" ":"] @operator
+(true) @boolean.true
+(false) @boolean.false
+'''
+tsx = '''
+["return" "throw"] @keyword.return
+"yield" @keyword.coroutine
+["?" "!" ":"] @operator
+(true) @boolean.true
+(false) @boolean.false
+'''
+yaml = '''
+((boolean_scalar) @boolean.true
+  (#any-of? @boolean.true "true" "True" "TRUE"))
+((boolean_scalar) @boolean.false
+  (#any-of? @boolean.false "false" "False" "FALSE"))
+'''
+zsh = '''
+((command_name (word) @keyword.return)
+  (#eq? @keyword.return "return"))
+((command_name (word) @keyword.repeat)
+  (#any-of? @keyword.repeat "break" "continue"))
+; The engine has a fixed capture registry. Only named-reference parts use
+; variable.member in this grammar; native builtin variable names stay separate.
+(variable_ref ["$" (simple_variable_name)] @variable.member)
+(expansion ["${" "}"] @variable.member)
+(_ name: (simple_variable_name) @variable.member)
+; Reserve punctuation.special for command substitution, as in Bash.
+(process_substitution ["<(" ">(" ")"] @operator)
+(arithmetic_expansion ["$((" "((" "))"] @operator)
+"``" @operator
+'''

@@ -142,7 +142,7 @@ contexts:
       scope: keyword.control.rust
 
     - match: \breturn\b
-      scope: keyword.control.rust
+      scope: keyword.control.flow.return.rust
       push: after-operator
 
     - match: \b(as|in|box)\b

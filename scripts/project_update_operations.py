@@ -80,7 +80,7 @@ def acquire(path, private=True):
     return os.fdopen(fd, "w")
 
 
-def wait_result(directory):
+def wait_result(directory, on_progress=None):
     """Wait without repeating a mutation when a coordinator has disappeared."""
     while True:
         try:
@@ -95,4 +95,11 @@ def wait_result(directory):
                     row["recovery_path"] = str(directory)
                 return {"exit_code": 3, "results": rows}
         except BlockingIOError:
+            if on_progress is not None:
+                try:
+                    snapshot = read_json(directory / "progress.json")
+                except FileNotFoundError:
+                    pass
+                else:
+                    on_progress(snapshot)
             time.sleep(0.1)

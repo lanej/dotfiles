@@ -9,9 +9,13 @@ on:
       - 'kitty/open_last_url.py'
       - 'kitty/kittyconf'
       - 'yabai/skhdrc'
+      - 'zellij/config.kdl'
+      - 'zellij/config-legacy.kdl'
+      - 'zellij/popup.kdl'
       - '.github/workflows/keybindings.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths: *keybinding-paths
 permissions:
   contents: read

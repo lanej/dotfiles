@@ -5,6 +5,7 @@ mod auto_title;
 mod balance;
 mod clipboard;
 mod command;
+mod components;
 mod config;
 mod context;
 mod editor;

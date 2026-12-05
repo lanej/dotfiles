@@ -236,7 +236,7 @@ local function new_client(settings, discovery)
 		requests[config] = nil
 		if result.code ~= 0 then
 			if discovery then
-				fail("Local Beads service is unreachable. Check `beads-service status`.")
+				fail("Local Beads service is unreachable. Check your Beads endpoint configuration.")
 			end
 			fail("Beads transport failed; the server outcome may be unknown")
 		end

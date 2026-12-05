@@ -12,6 +12,11 @@ mermaid = true
 [zellij]
 source = "patched"
 
+# Optional checkout override for the built-in Copydesk project.
+# [projects.copydesk]
+# path = "~/src/copydesk"
+# version = "1.2.3"
+
 # Opt into the standalone Paseo Tasks project on this machine.
 [project_updates]
 paseo = false

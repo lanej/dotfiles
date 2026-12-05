@@ -12,15 +12,15 @@ fg = "@text"
 bg = "@surface.raised"
 
 [FloatBorder]
-fg = "@border"
+fg = "@border.passive"
 bg = "default"
 
 [WinSeparator]
-fg = "@border"
+fg = "@border.passive"
 bg = "default"
 
 [VertSplit]
-fg = "@border"
+fg = "@border.passive"
 bg = "default"
 
 [FloatTitle]
@@ -118,6 +118,15 @@ fg = "@syntax.operator"
 [Keyword]
 fg = "@syntax.keyword"
 
+# Native Vim uses this group for function/end, not function identifiers.
+[luaFunction]
+link = "Keyword"
+
+[DotfilesSyntaxExit]
+fg = "@syntax.exit"
+bold = false
+italic = false
+
 [Exception]
 fg = "@syntax.keyword"
 
@@ -152,7 +161,132 @@ fg = "@syntax.type"
 fg = "@syntax.special"
 
 [SpecialChar]
-fg = "@syntax.special"
+fg = "@syntax.escape"
+
+# Name distinctions directly; leave broad native special groups neutral.
+[DotfilesSyntaxInterpolation]
+fg = "@syntax.interpolation"
+bold = false
+italic = false
+
+[DotfilesSyntaxAnnotation]
+fg = "@syntax.annotation"
+bold = false
+italic = false
+
+[DotfilesSyntaxLifetime]
+fg = "@syntax.lifetime"
+bold = false
+italic = false
+
+[DotfilesSyntaxSymbol]
+fg = "@syntax.symbol"
+bold = false
+italic = false
+
+[pythonEscape]
+link = "SpecialChar"
+
+[pythonFStringDelimiter]
+link = "DotfilesSyntaxInterpolation"
+
+[pythonDecorator]
+link = "DotfilesSyntaxAnnotation"
+
+[pythonDecoratorName]
+link = "DotfilesSyntaxAnnotation"
+
+[DotfilesPythonTrue]
+fg = "@syntax.boolean.true"
+
+[DotfilesPythonFalse]
+fg = "@syntax.boolean.false"
+
+[DotfilesPythonNull]
+fg = "@syntax.null"
+
+[DotfilesPythonBuiltinType]
+link = "Type"
+
+[DotfilesPythonType]
+link = "Type"
+
+[DotfilesPythonTypeDelimiter]
+link = "Delimiter"
+
+[DotfilesPythonCall]
+link = "Function"
+
+[rustEscape]
+link = "SpecialChar"
+
+[rustStringContinuation]
+link = "SpecialChar"
+
+[rustLifetime]
+link = "DotfilesSyntaxLifetime"
+
+[rustMacro]
+link = "Function"
+
+# Legacy Rust attributes are whole regions, including arguments and punctuation.
+[rustAttribute]
+link = "Special"
+
+[rustDerive]
+link = "Special"
+
+[rubyStringEscape]
+link = "SpecialChar"
+
+[rubyInterpolationDelimiter]
+link = "DotfilesSyntaxInterpolation"
+
+[rubySymbol]
+link = "DotfilesSyntaxSymbol"
+
+[javaScriptSpecial]
+link = "SpecialChar"
+
+[typescriptSpecial]
+link = "SpecialChar"
+
+[typescriptASCII]
+link = "SpecialChar"
+
+[typescriptTemplateSB]
+link = "DotfilesSyntaxInterpolation"
+
+[typescriptDecorator]
+link = "DotfilesSyntaxAnnotation"
+
+[typescriptTypeReference]
+link = "Type"
+
+[typescriptObjectLabel]
+fg = "@syntax.member"
+
+[typescriptStringProperty]
+fg = "@syntax.member"
+
+[typescriptNull]
+fg = "@syntax.null"
+
+[DotfilesTypescriptTrue]
+fg = "@syntax.boolean.true"
+
+[DotfilesTypescriptCall]
+link = "Function"
+
+[goSpecialString]
+link = "SpecialChar"
+
+# Format directives are literal content; a lexer cannot establish the callee's semantics.
+[goFormatSpecifier]
+link = "String"
+
+[cFormat]
+link = "String"
 
 [Delimiter]
 fg = "@text"
@@ -190,10 +324,10 @@ fg = "@accent"
 fg = "@border"
 
 [Whitespace]
-fg = "@border"
+fg = "@annotation.whitespace"
 
 [EndOfBuffer]
-fg = "@border"
+fg = "@annotation.whitespace"
 
 [SpecialKey]
 fg = "@status.off"
@@ -457,6 +591,12 @@ link = "SpecialChar"
 ["@string.special"]
 link = "Special"
 
+["@string.special.symbol"]
+link = "DotfilesSyntaxSymbol"
+
+["@character.special"]
+link = "Special"
+
 ["@character"]
 link = "Character"
 
@@ -496,6 +636,15 @@ link = "Number"
 ["@property.json"]
 fg = "@syntax.member"
 
+["@property.toml"]
+fg = "@syntax.member"
+
+["@property.yaml"]
+fg = "@syntax.member"
+
+["@label.yaml"]
+fg = "@syntax.variable.reference"
+
 [jsonKeyword]
 fg = "@syntax.member"
 
@@ -505,11 +654,74 @@ link = "String"
 [jsonNull]
 fg = "@syntax.null"
 
+[jsonEscape]
+link = "SpecialChar"
+
 [DotfilesJsonTrue]
 fg = "@syntax.boolean.true"
 
 [DotfilesJsonFalse]
 fg = "@syntax.boolean.false"
+
+[tomlKey]
+fg = "@syntax.member"
+
+[tomlKeyDq]
+fg = "@syntax.member"
+
+[tomlKeySq]
+fg = "@syntax.member"
+
+[tomlTable]
+fg = "@syntax.section"
+
+[tomlTableArray]
+fg = "@syntax.section"
+
+[DotfilesTomlTableDelimiter]
+link = "Delimiter"
+
+[DotfilesTomlTrue]
+fg = "@syntax.boolean.true"
+
+[yamlMappingKey]
+fg = "@syntax.member"
+
+[DotfilesYamlQuotedKey]
+fg = "@syntax.member"
+
+[yamlPlainScalar]
+link = "String"
+
+[yamlBlockString]
+link = "String"
+
+[yamlBool]
+fg = "@syntax.boolean.false"
+
+[DotfilesYamlTrue]
+fg = "@syntax.boolean.true"
+
+[DotfilesYamlFlowTrue]
+link = "DotfilesYamlTrue"
+
+[DotfilesYamlFlowFalse]
+link = "yamlBool"
+
+[DotfilesYamlFlowNull]
+link = "yamlNull"
+
+[yamlNull]
+fg = "@syntax.null"
+
+[yamlAnchor]
+fg = "@syntax.variable.reference"
+
+[yamlAlias]
+fg = "@syntax.variable.reference"
+
+[DotfilesYamlReferenceMarker]
+link = "Delimiter"
 
 ["@constant.macro"]
 link = "Macro"
@@ -535,6 +747,9 @@ fg = "@syntax.member"
 ["@variable.member"]
 link = "Identifier"
 
+["@variable.member.typescript"]
+fg = "@syntax.member"
+
 ["@variable.member.ruby"]
 fg = "@syntax.member"
 
@@ -550,11 +765,30 @@ link = "Type"
 ["@variable.bash"]
 fg = "@syntax.variable.reference"
 
+[DotfilesShellReference]
+fg = "@syntax.variable.reference"
+
+[zshFunction]
+link = "Function"
+
+[zshKSHFunction]
+link = "Function"
+
+[shTestOpr]
+link = "Operator"
+
 [shDerefSimple]
 fg = "@syntax.variable.reference"
 
 [shDerefVar]
 fg = "@syntax.variable.reference"
+
+# Legacy shell syntax shares these groups with ordinary parentheses.
+[shCmdSubRegion]
+link = "Delimiter"
+
+[shArithRegion]
+link = "Delimiter"
 
 ["@markup.heading.toml"]
 fg = "@syntax.section"
@@ -601,6 +835,9 @@ link = "Operator"
 ["@keyword.return"]
 link = "Keyword"
 
+["@keyword.exit"]
+link = "DotfilesSyntaxExit"
+
 ["@keyword.import"]
 link = "Include"
 
@@ -625,6 +862,9 @@ link = "Type"
 ["@type.definition"]
 link = "Typedef"
 
+["@type.lifetime"]
+link = "DotfilesSyntaxLifetime"
+
 ["@module"]
 link = "Type"
 
@@ -638,7 +878,7 @@ link = "Identifier"
 link = "Label"
 
 ["@attribute"]
-link = "Special"
+link = "DotfilesSyntaxAnnotation"
 
 ["@punctuation.delimiter"]
 link = "Delimiter"
@@ -648,6 +888,15 @@ link = "Delimiter"
 
 ["@punctuation.special"]
 link = "Special"
+
+["@punctuation.interpolation"]
+link = "DotfilesSyntaxInterpolation"
+
+["@variable.reference"]
+fg = "@syntax.variable.reference"
+
+["@punctuation.reference"]
+fg = "@syntax.variable.reference"
 
 ["@tag"]
 link = "Keyword"
@@ -659,28 +908,210 @@ link = "Identifier"
 link = "Delimiter"
 
 ["@markup.heading"]
-link = "Title"
+component = "heading"
+fg = "@markup.heading"
+
+["@markup.table.header"]
+fg = "@markup.table.header"
+bold = true
 
 ["@markup.raw"]
-link = "String"
+fg = "@markup.code"
 
 ["@markup.link"]
-link = "Underlined"
+fg = "@markup.link"
+underline = true
 
 ["@markup.link.url"]
-link = "Underlined"
+fg = "@markup.link.destination"
+underline = false
 
 ["@markup.list"]
-link = "Special"
+fg = "@markup.list"
 
 ["@markup.strong"]
-link = "Bold"
+fg = "@markup.strong"
+bold = true
 
 ["@markup.italic"]
 link = "Italic"
 
 ["@markup.strikethrough"]
 link = "Strikethrough"
+
+# Markdown-specific source and renderer groups; generic UI highlights stay unchanged.
+["@markup.link.label"]
+link = "@markup.link"
+
+["@markup.raw.block"]
+link = "Normal"
+
+["@markup.quote"]
+fg = "@markup.quote"
+
+# The locked Markdown query uses the unnumbered heading capture for table cells.
+# Section headings use the explicit numbered captures below.
+["@markup.heading.markdown"]
+link = "@markup.table.header"
+
+["@markup.heading.1.markdown"]
+link = "@markup.heading"
+
+["@markup.heading.2.markdown"]
+link = "@markup.heading"
+
+["@markup.heading.3.markdown"]
+link = "@markup.heading"
+
+["@markup.heading.4.markdown"]
+link = "@markup.heading"
+
+["@markup.heading.5.markdown"]
+link = "@markup.heading"
+
+["@markup.heading.6.markdown"]
+link = "@markup.heading"
+
+["@markup.strong.markdown_inline"]
+link = "@markup.strong"
+
+["@markup.link.label.markdown_inline"]
+link = "@markup.link"
+
+# Tree-sitter also captures link punctuation and destinations as @markup.link.
+# Keep that overlapping capture quiet; underline only the readable label.
+["@markup.link.markdown_inline"]
+link = "@markup.link.url"
+
+["@markup.link.url.markdown_inline"]
+link = "@markup.link.url"
+
+["@markup.raw.markdown_inline"]
+link = "@markup.raw"
+
+["@markup.quote.markdown"]
+link = "@markup.quote"
+
+["@markup.list.markdown"]
+link = "@markup.list"
+
+["markdownH1"]
+link = "@markup.heading"
+
+["markdownH2"]
+link = "@markup.heading"
+
+["markdownH3"]
+link = "@markup.heading"
+
+["markdownH4"]
+link = "@markup.heading"
+
+["markdownH5"]
+link = "@markup.heading"
+
+["markdownH6"]
+link = "@markup.heading"
+
+["DotfilesMarkdownTableHeader"]
+link = "@markup.table.header"
+
+["DotfilesMarkdownTablePipe"]
+link = "Normal"
+
+["markdownBold"]
+link = "@markup.strong"
+
+["markdownBoldItalic"]
+fg = "@markup.strong"
+bold = true
+italic = true
+
+["markdownCode"]
+link = "@markup.raw"
+
+["markdownCodeBlock"]
+link = "Normal"
+
+["markdownLinkText"]
+link = "@markup.link"
+
+["markdownUrl"]
+link = "@markup.link.url"
+
+["markdownAutomaticLink"]
+link = "@markup.link"
+
+["markdownListMarker"]
+link = "@markup.list"
+
+["markdownOrderedListMarker"]
+link = "@markup.list"
+
+["markdownBlockquote"]
+link = "@markup.quote"
+
+["MarkviewHyperlink"]
+link = "@markup.link"
+
+["MarkviewHeading1"]
+link = "@markup.heading"
+
+["MarkviewHeading2"]
+link = "@markup.heading"
+
+["MarkviewHeading3"]
+link = "@markup.heading"
+
+["MarkviewHeading4"]
+link = "@markup.heading"
+
+["MarkviewHeading5"]
+link = "@markup.heading"
+
+["MarkviewHeading6"]
+link = "@markup.heading"
+
+["MarkviewCode"]
+bg = "@surface.raised"
+
+["MarkviewCodeInfo"]
+fg = "@text.muted"
+bg = "@surface.raised"
+
+["MarkviewCodeFg"]
+fg = "@surface.raised"
+
+["MarkviewTableBorder"]
+fg = "@border"
+
+["MarkviewCheckboxChecked"]
+fg = "@status.success"
+
+["MarkviewCheckboxUnchecked"]
+fg = "@text.muted"
+
+["MarkviewImage"]
+link = "@markup.link"
+
+["MarkviewEmail"]
+link = "@markup.link"
+
+["MarkviewInlineCode"]
+fg = "@markup.code"
+bg = "@surface.selected"
+
+["MarkviewListItemMinus"]
+link = "@markup.list"
+
+["MarkviewListItemPlus"]
+link = "@markup.list"
+
+["MarkviewListItemStar"]
+link = "@markup.list"
+
+["MarkviewBlockQuoteDefault"]
+link = "@markup.quote"
 
 ["@error"]
 link = "Error"
@@ -874,7 +1305,8 @@ link = "NormalFloat"
 link = "Normal"
 
 [BlinkCmpLabelMatch]
-link = "Title"
+fg = "@match"
+bold = true
 
 [BlinkCmpLabelDeprecated]
 link = "Strikethrough"
@@ -949,37 +1381,37 @@ link = "Search"
 link = "Title"
 
 [RenderMarkdownH1]
-link = "Title"
+link = "@markup.heading"
 
 [RenderMarkdownH2]
-link = "Title"
+link = "@markup.heading"
 
 [RenderMarkdownH3]
-link = "Title"
+link = "@markup.heading"
 
 [RenderMarkdownH4]
-link = "Title"
+link = "@markup.heading"
 
 [RenderMarkdownH5]
-link = "Title"
+link = "@markup.heading"
 
 [RenderMarkdownH6]
-link = "Title"
+link = "@markup.heading"
 
 [RenderMarkdownCode]
 link = "NormalFloat"
 
 [RenderMarkdownCodeInline]
-link = "String"
+link = "@markup.raw"
 
 [RenderMarkdownBullet]
-link = "Special"
+link = "@markup.list"
 
 [RenderMarkdownLink]
-link = "Underlined"
+link = "@markup.link"
 
 [RenderMarkdownQuote]
-link = "Comment"
+link = "@markup.quote"
 
 [TroubleNormal]
 link = "NormalFloat"

@@ -1,0 +1,1160 @@
+version = 1
+presets = ["sage"]
+
+# Role expectations describe reading tasks independently of native mappings.
+# Every marked source span also requires ordinary typography and its declared surface background.
+[languages.json]
+file = "design-system/fixtures/data/service.json"
+filetype = "json"
+bat_language = "JSON"
+anchors = ['  "audit_begin": "sage-data-start",', '  "audit_end": "sage-data-end"']
+
+[languages.toml]
+file = "design-system/fixtures/data/service.toml"
+filetype = "toml"
+bat_language = "TOML"
+anchors = ['audit_begin = "sage-data-start"', 'audit_end = "sage-data-end"']
+
+[languages.yaml]
+file = "design-system/fixtures/data/service.yaml"
+filetype = "yaml"
+bat_language = "YAML"
+anchors = ["audit_begin: sage-data-start", "audit_end: sage-data-end"]
+
+[languages.python]
+file = "design-system/fixtures/languages/retry.py"
+filetype = "python"
+bat_language = "Python"
+anchors = ["from dataclasses import dataclass", "        pass"]
+
+[languages.typescript]
+file = "design-system/fixtures/languages/retry.ts"
+filetype = "typescript"
+bat_language = "TypeScript"
+anchors = ["// The words return, throw, and raise are comments here.", 'const note = "retry\n";']
+
+[languages.bash]
+file = "design-system/fixtures/languages/retry.sh"
+filetype = "sh"
+bat_language = "sh"
+anchors = ["#!/usr/bin/env bash", 'retry_delay "$@"']
+
+[languages.zsh]
+file = "design-system/fixtures/languages/retry.zsh"
+filetype = "zsh"
+bat_language = "zsh"
+anchors = ["#!/usr/bin/env zsh", 'retry_delay "$@"']
+
+[consumers.neovim-treesitter]
+app = "neovim"
+engine = "treesitter"
+
+[consumers.neovim-legacy]
+app = "neovim"
+engine = "vim"
+
+[consumers.bat]
+app = "bat"
+engine = "syntect"
+
+[consumers.lumis]
+app = "lumis"
+engine = "treesitter"
+
+[consumers.codex]
+app = "codex"
+engine = "syntect"
+surface = "codeblock"
+
+[consumers.studio-codeblock]
+app = "studio"
+engine = "highlight.js"
+surface = "codeblock"
+
+[consumers.studio-tool-output]
+app = "studio"
+engine = "highlight.js"
+surface = "tool-output"
+background_role = "tool.output.bg"
+
+[consumers.charmed]
+app = "charmed"
+engine = "charmed"
+surface = "syntax"
+
+[consumers.charmed-codeblock]
+app = "charmed"
+engine = "charmed"
+surface = "codeblock"
+background_role = "surface.raised"
+
+[[cases]]
+id = "field-key"
+description = "Find the name of a field independently of its string value."
+role = "syntax.member"
+[cases.examples.json]
+anchor = '    "name": "studio",'
+token = "name"
+[cases.examples.toml]
+anchor = 'name = "studio"'
+token = "name"
+[cases.examples.yaml]
+anchor = "  name: studio"
+token = "name"
+
+[[cases]]
+id = "quoted-key"
+description = "Quoting a field name preserves its key role."
+role = "syntax.member"
+[cases.examples.json]
+anchor = '    "name": "quoted"'
+token = "name"
+[cases.examples.toml]
+anchor = '"name" = "quoted"'
+token = "name"
+[cases.examples.yaml]
+anchor = '  "name": quoted'
+token = "name"
+
+[[cases]]
+id = "string"
+description = "Read literal text, including a plain YAML string."
+role = "syntax.string"
+[cases.examples.json]
+anchor = '    "name": "studio",'
+token = "studio"
+[cases.examples.toml]
+anchor = 'name = "studio"'
+token = "studio"
+[cases.examples.yaml]
+anchor = "  name: studio"
+token = "studio"
+[cases.examples.bash]
+anchor = "'retry in %s ms\\n'"
+token = "retry in"
+[cases.examples.zsh]
+anchor = "'retry in %s ms\\n'"
+token = "retry in"
+
+[[cases]]
+id = "true"
+description = "Distinguish the true literal from false and numeric values."
+role = "syntax.boolean.true"
+[cases.examples.json]
+anchor = '    "enabled": true,'
+token = "true"
+[cases.examples.toml]
+anchor = "enabled = true"
+token = "true"
+[cases.examples.yaml]
+anchor = "  enabled: true"
+token = "true"
+[cases.examples.python]
+anchor = "@dataclass(frozen=True, repr=False)"
+token = "True"
+[cases.examples.typescript]
+anchor = "  if (ms > 0) return { ok: true, value: ms };"
+token = "true"
+
+[[cases]]
+id = "false"
+description = "Read a false literal using the shared boolean role."
+role = "syntax.boolean.false"
+[cases.examples.json]
+anchor = '    "fallback": false,'
+token = "false"
+[cases.examples.toml]
+anchor = "fallback = false"
+token = "false"
+[cases.examples.yaml]
+anchor = "  fallback: false"
+token = "false"
+[cases.examples.python]
+anchor = "@dataclass(frozen=True, repr=False)"
+token = "False"
+[cases.examples.typescript]
+anchor = "  catch (error) { return { ok: false, reason: null }; }"
+token = "false"
+
+[[cases]]
+id = "null"
+description = "Identify an absent value independently of numbers and strings."
+role = "syntax.null"
+[cases.examples.json]
+anchor = '    "reason": null,'
+token = "null"
+[cases.examples.yaml]
+anchor = "  reason: null"
+token = "null"
+[cases.examples.python]
+anchor = "        return next(iter(self.remaining(attempt)), None)"
+token = "None"
+[cases.examples.typescript]
+anchor = "  catch (error) { return { ok: false, reason: null }; }"
+token = "null"
+
+[[cases]]
+id = "null-alternate"
+description = "YAML's alternate null spelling preserves the null role."
+role = "syntax.null"
+[cases.examples.yaml]
+anchor = "  empty: ~"
+token = "~"
+
+[[cases]]
+id = "number"
+description = "Read numeric data independently of its field name."
+role = "syntax.number"
+[cases.examples.json]
+anchor = '    "attempts": 3,'
+token = "3"
+[cases.examples.toml]
+anchor = "attempts = 3"
+token = "3"
+[cases.examples.yaml]
+anchor = "  attempts: 3"
+token = "3"
+[cases.examples.python]
+anchor = "    delays: tuple[int, ...] = (100, 200, 400)"
+token = "100"
+[cases.examples.typescript]
+anchor = "  finally { n += 0; }"
+token = "0"
+[cases.examples.bash]
+anchor = "if (( attempt >= 0 && attempt < ${#delays[@]} )); then"
+token = "0"
+[cases.examples.zsh]
+anchor = "if (( attempt >= 0 && attempt < ${#delays[@]} )); then"
+token = "0"
+
+[[cases]]
+id = "section"
+description = "Find a TOML table declaration without emphasis on its brackets."
+role = "syntax.section"
+[cases.examples.toml]
+anchor = "[service]"
+token = "service"
+
+[[cases]]
+id = "quoted-section"
+description = "Quoting a TOML section name preserves its section role."
+role = "syntax.section"
+[cases.examples.toml]
+anchor = '["quoted-section"]'
+token = "quoted-section"
+
+[[cases]]
+id = "array-section"
+description = "Find a named element of an array-of-tables declaration."
+role = "syntax.section"
+[cases.examples.toml]
+anchor = "[[service.rules]]"
+token = "rules"
+
+[[cases]]
+id = "nested-key"
+description = "A nested field remains a field in dotted or flow notation."
+role = "syntax.member"
+[cases.examples.json]
+anchor = '    "limits": {"maximum": 10}'
+token = "maximum"
+[cases.examples.toml]
+anchor = "limits.maximum = 10"
+token = "maximum"
+[cases.examples.yaml]
+anchor = "  limits: {maximum: 10}"
+token = "maximum"
+
+[[cases]]
+id = "escape"
+description = "Mark only the encoded character inside literal text."
+role = "syntax.escape"
+[cases.examples.json]
+anchor = '    "message": "left\nright",'
+token = '\n'
+[cases.examples.toml]
+anchor = 'message = "left\nright"'
+token = '\n'
+[cases.examples.yaml]
+anchor = '  message: "left\nright"'
+token = '\n'
+[cases.examples.python]
+anchor = '    label = "retry\n"'
+token = '\n'
+[cases.examples.typescript]
+anchor = 'const note = "retry\n";'
+token = '\n'
+
+[[cases]]
+id = "escape-left"
+description = "An escape accent must not color the preceding literal text."
+role = "syntax.string"
+[cases.examples.json]
+anchor = '    "message": "left\nright",'
+token = "left"
+[cases.examples.toml]
+anchor = 'message = "left\nright"'
+token = "left"
+[cases.examples.yaml]
+anchor = '  message: "left\nright"'
+token = "left"
+[cases.examples.python]
+anchor = '    label = "retry\n"'
+token = "retry"
+[cases.examples.typescript]
+anchor = 'const note = "retry\n";'
+token = "retry"
+
+[[cases]]
+id = "escape-right"
+description = "An escape accent must not color the following literal text."
+role = "syntax.string"
+[cases.examples.json]
+anchor = '    "message": "left\nright",'
+token = "right"
+[cases.examples.toml]
+anchor = 'message = "left\nright"'
+token = "right"
+[cases.examples.yaml]
+anchor = '  message: "left\nright"'
+token = "right"
+
+[[cases]]
+id = "exit-word-as-key"
+description = "A field named return is a key, not an executable exit."
+role = "syntax.member"
+[cases.examples.json]
+anchor = '    "return": "raise",'
+token = "return"
+[cases.examples.toml]
+anchor = 'return = "raise"'
+token = "return"
+[cases.examples.yaml]
+anchor = '  return: "raise"'
+token = "return"
+[cases.examples.typescript]
+anchor = 'const labels = { return: "raise"'
+token = "return"
+
+[[cases]]
+id = "exit-word-as-string"
+description = "Exit words inside a string remain literal text."
+role = "syntax.string"
+[cases.examples.json]
+anchor = '    "return": "raise",'
+token = "raise"
+[cases.examples.toml]
+anchor = 'return = "raise"'
+token = "raise"
+[cases.examples.yaml]
+anchor = '  return: "raise"'
+token = "raise"
+[cases.examples.python]
+anchor = '        if not policy.delays: raise ValueError("return throw raise") from None'
+token = "return throw raise"
+[cases.examples.typescript]
+anchor = '  try { if (n < 0) throw new Error("return throw raise"); }'
+token = "return throw raise"
+[cases.examples.bash]
+anchor = "budget exhausted; return later"
+token = "return"
+[cases.examples.zsh]
+anchor = "budget exhausted; return later"
+token = "return"
+
+[[cases]]
+id = "true-as-string"
+description = "Quoting true changes it from a boolean to a string."
+role = "syntax.string"
+[cases.examples.json]
+anchor = '    "truth_text": "true",'
+token = "true"
+[cases.examples.toml]
+anchor = 'truth_text = "true"'
+token = "true"
+[cases.examples.yaml]
+anchor = '  truth_text: "true"'
+token = "true"
+
+[[cases]]
+id = "null-as-string"
+description = "Quoting null changes it from an absent value to literal text."
+role = "syntax.string"
+[cases.examples.json]
+anchor = '    "absence_text": "null",'
+token = "null"
+[cases.examples.toml]
+anchor = 'absence_text = "null"'
+token = "null"
+[cases.examples.yaml]
+anchor = '  absence_text: "null"'
+token = "null"
+
+[[cases]]
+id = "key-value-separator"
+description = "Key and value colors must not spread to their separator."
+role = "text"
+[cases.examples.json]
+anchor = '    "name": "studio",'
+token = ":"
+[cases.examples.toml]
+anchor = 'name = "studio"'
+token = "="
+[cases.examples.yaml]
+anchor = "  name: studio"
+token = ":"
+
+[[cases]]
+id = "section-bracket"
+description = "A section accent is confined to the name, excluding brackets."
+role = "text"
+[cases.examples.toml]
+anchor = "[service]"
+token = "["
+
+[[cases]]
+id = "yaml-anchor"
+description = "Find the named definition that an alias references."
+role = "syntax.variable.reference"
+[cases.examples.yaml]
+anchor = "service: &defaults"
+token = "defaults"
+
+[[cases]]
+id = "yaml-alias"
+description = "Follow an alias to its named definition."
+role = "syntax.variable.reference"
+[cases.examples.yaml]
+anchor = "copy: *defaults"
+token = "defaults"
+
+[[cases]]
+id = "yaml-anchor-marker"
+description = "The anchor name's accent does not spread onto its marker."
+role = "text"
+[cases.examples.yaml]
+anchor = "service: &defaults"
+token = "&"
+
+[[cases]]
+id = "yaml-alias-marker"
+description = "The alias name's accent does not spread onto its marker."
+role = "text"
+[cases.examples.yaml]
+anchor = "copy: *defaults"
+token = "*"
+
+[[cases]]
+id = "yaml-tag"
+description = "An explicit scalar type uses the type role."
+role = "syntax.type"
+[cases.examples.yaml]
+anchor = 'typed: !!str "hello"'
+token = "!!str"
+
+[[cases]]
+id = "yaml-tag-value"
+description = "A type tag's accent does not spread onto the literal value."
+role = "syntax.string"
+[cases.examples.yaml]
+anchor = 'typed: !!str "hello"'
+token = "hello"
+
+[[cases]]
+id = "yaml-block-string"
+description = "Plain multiline prose remains a string without code injection."
+role = "syntax.string"
+[cases.examples.yaml]
+anchor = "  ordinary text"
+token = "ordinary text"
+
+# Code examples reuse the existing native fixtures. A unique source excerpt
+# isolates a token when the complete line repeats it in a different role.
+[[cases]]
+id = "return-exit"
+description = "Find an explicit return without coloring its returned expression."
+role = "syntax.exit"
+[cases.examples.python]
+anchor = '        return f"retry budget: {len(policy.delays)}"'
+token = "return"
+[cases.examples.typescript]
+anchor = "  catch (error) { return { ok: false, reason: null }; }"
+token = "return"
+[cases.examples.bash]
+anchor = "    return 1"
+token = "return"
+[cases.examples.zsh]
+anchor = "    return 1"
+token = "return"
+
+[[cases]]
+id = "raise-exit"
+description = "A native raise statement receives the narrow exit accent."
+role = "syntax.exit"
+[cases.examples.python]
+anchor = "if not policy.delays: raise ValueError("
+token = "raise"
+
+[[cases]]
+id = "throw-exit"
+description = "A native throw statement receives the narrow exit accent."
+role = "syntax.exit"
+[cases.examples.typescript]
+anchor = "  try { if (n < 0) throw new Error("
+token = "throw"
+
+[[cases]]
+id = "exit-value-type"
+description = "The exception type following an exit keyword retains its type role."
+role = "syntax.type"
+[cases.examples.python]
+anchor = '        if not policy.delays: raise ValueError("return throw raise") from None'
+token = "ValueError"
+[cases.examples.typescript]
+anchor = '  try { if (n < 0) throw new Error("return throw raise"); }'
+token = "Error"
+
+[[cases]]
+id = "declaration-keyword"
+description = "Function declarations retain ordinary structural emphasis."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = "    def remaining(self, attempt: int) -> list[int]:"
+token = "def"
+[cases.examples.typescript]
+anchor = "async function decide(p: Policy, n: number): Promise<Result<number>> {"
+token = "function"
+
+[[cases]]
+id = "conditional-keyword"
+description = "A branch next to an exit retains its ordinary keyword role."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = '        if not policy.delays: raise ValueError("return throw raise") from None'
+token = "if"
+[cases.examples.typescript]
+anchor = '  try { if (n < 0) throw new Error("return throw raise"); }'
+token = "if"
+[cases.examples.bash]
+anchor = "if (( attempt >= 0 && attempt < ${#delays[@]} )); then"
+token = "if"
+[cases.examples.zsh]
+anchor = "if (( attempt >= 0 && attempt < ${#delays[@]} )); then"
+token = "if"
+
+[[cases]]
+id = "loop-keyword"
+description = "Loop syntax, including a comprehension, remains structural."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = "        return [ms for i, ms in enumerate(self.delays)"
+token = "for"
+[cases.examples.typescript]
+anchor = "for (let i = 0; i < 2; i++) { if (i) break; else continue; }"
+token = "for"
+
+[[cases]]
+id = "try-keyword"
+description = "Entering exception handling is distinct from an explicit exit."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = "    try:"
+token = "try"
+[cases.examples.typescript]
+anchor = '  try { if (n < 0) throw new Error("return throw raise"); }'
+token = "try"
+
+[[cases]]
+id = "handler-keyword"
+description = "Exception handlers retain their ordinary structural role."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = "    except ValueError:"
+token = "except"
+[cases.examples.typescript]
+anchor = "  catch (error) { return { ok: false, reason: null }; }"
+token = "catch"
+
+[[cases]]
+id = "finally-keyword"
+description = "Cleanup structure must not inherit the exit accent."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = "    finally:"
+token = "finally"
+[cases.examples.typescript]
+anchor = "  finally { n += 0; }"
+token = "finally"
+
+[[cases]]
+id = "exception-chain"
+description = "Exception chaining does not extend the raise accent to from."
+role = "syntax.keyword"
+[cases.examples.python]
+anchor = '        if not policy.delays: raise ValueError("return throw raise") from None'
+token = "from"
+
+[[cases]]
+id = "yield-keyword"
+description = "Yield remains structural rather than acquiring the return accent."
+role = "syntax.keyword"
+[cases.examples.typescript]
+anchor = 'function* pause() { yield "return throw raise"; }'
+token = "yield"
+
+[[cases]]
+id = "await-keyword"
+description = "Await remains structural rather than acquiring the return accent."
+role = "syntax.keyword"
+[cases.examples.typescript]
+anchor = "  const ms = await p.delay(n);"
+token = "await"
+
+[[cases]]
+id = "break-keyword"
+description = "Break retains its ordinary role despite transferring control."
+role = "syntax.keyword"
+[cases.examples.typescript]
+anchor = "for (let i = 0; i < 2; i++) { if (i) break; else continue; }"
+token = "break"
+
+[[cases]]
+id = "continue-keyword"
+description = "Continue retains its ordinary role despite transferring control."
+role = "syntax.keyword"
+[cases.examples.typescript]
+anchor = "for (let i = 0; i < 2; i++) { if (i) break; else continue; }"
+token = "continue"
+
+[[cases]]
+id = "builtin-type"
+description = "Builtin type annotations use the type role, not numeric-literal color."
+role = "syntax.type"
+[cases.examples.python]
+anchor = "    delays: tuple[int, ...] = (100, 200, 400)"
+token = "int"
+[cases.examples.typescript]
+anchor = "delay(attempt: number): Promise"
+token = "number"
+
+[[cases]]
+id = "user-type"
+description = "A user-defined type annotation has the same role as a builtin type."
+role = "syntax.type"
+[cases.examples.python]
+anchor = "def describe(policy: Policy) -> str:"
+token = "Policy"
+[cases.examples.typescript]
+anchor = "async function decide(p: Policy, n: number): Promise<Result<number>> {"
+token = "Policy"
+
+[[cases]]
+id = "callable-declaration"
+description = "Find declared callable names independently of their signature punctuation."
+role = "syntax.function"
+[cases.examples.python]
+anchor = "    def remaining(self, attempt: int) -> list[int]:"
+token = "remaining"
+[cases.examples.typescript]
+anchor = "async function decide(p: Policy, n: number): Promise<Result<number>> {"
+token = "decide"
+[cases.examples.bash]
+anchor = "retry_delay() {"
+token = "retry_delay"
+[cases.examples.zsh]
+anchor = "retry_delay() {"
+token = "retry_delay"
+
+[[cases]]
+id = "callable-reference"
+description = "A callable name retains its function role at a call site."
+role = "syntax.function"
+[cases.examples.python]
+anchor = "        return next(iter(self.remaining(attempt)), None)"
+token = "remaining"
+[cases.examples.typescript]
+anchor = "  const ms = await p.delay(n);"
+token = "delay"
+[cases.examples.bash]
+anchor = 'retry_delay "$@"'
+token = "retry_delay"
+[cases.examples.zsh]
+anchor = 'retry_delay "$@"'
+token = "retry_delay"
+
+[[cases]]
+id = "exit-words-as-comment"
+description = "Exit words in explanatory comments remain muted and normal weight."
+role = "syntax.comment"
+[cases.examples.typescript]
+anchor = "// The words return, throw, and raise are comments here."
+token = "return, throw, and raise"
+[cases.examples.bash]
+anchor = "# Print the delay or return when"
+token = "return"
+[cases.examples.zsh]
+anchor = "# Print the delay or return when"
+token = "return"
+
+[[cases]]
+id = "annotation-name"
+description = "A decorator name uses the annotation role without coloring its arguments."
+role = "syntax.annotation"
+[cases.examples.python]
+anchor = "@dataclass(frozen=True, repr=False)"
+token = "dataclass"
+
+[[cases]]
+id = "interpolation-text"
+description = "Literal text before interpolation retains its string role."
+role = "syntax.string"
+[cases.examples.python]
+anchor = '        return f"retry budget: {len(policy.delays)}"'
+token = "retry budget:"
+[cases.examples.typescript]
+anchor = "  return { ok: false, reason: `retry in ${ms}ms` };"
+token = "retry in"
+
+[[cases]]
+id = "interpolation-open"
+description = "The opening embedded-expression boundary receives the interpolation accent."
+role = "syntax.interpolation"
+[cases.examples.python]
+anchor = '        return f"retry budget: {len(policy.delays)}"'
+token = "{"
+[cases.examples.typescript]
+anchor = "  return { ok: false, reason: `retry in ${ms}ms` };"
+token = "${"
+[cases.examples.bash]
+anchor = 'label=$(basename -- "${BASH_SOURCE[0]}")'
+token = "$("
+[cases.examples.zsh]
+anchor = "label=$(basename --"
+token = "$("
+
+[[cases]]
+id = "interpolation-close"
+description = "The closing embedded-expression boundary receives the interpolation accent."
+role = "syntax.interpolation"
+[cases.examples.python]
+anchor = '        return f"retry budget: {len(policy.delays)}"'
+token = "}"
+[cases.examples.typescript]
+anchor = "retry in ${ms}ms"
+token = "}"
+[cases.examples.bash]
+anchor = 'label=$(basename -- "${BASH_SOURCE[0]}")'
+token = ")"
+[cases.examples.zsh]
+anchor = '%x}")'
+token = ")"
+
+[[cases]]
+id = "interpolation-variable"
+description = "Interpolation does not recolor ordinary variables inside the expression."
+role = "syntax.variable"
+[cases.examples.python]
+anchor = '        return f"retry budget: {len(policy.delays)}"'
+token = "policy"
+[cases.examples.typescript]
+anchor = "${ms}"
+token = "ms"
+
+[[cases]]
+id = "interpolation-suffix"
+description = "Literal text immediately after interpolation regains the string role."
+role = "syntax.string"
+[cases.examples.typescript]
+anchor = '}ms`'
+token = "ms"
+
+[[cases]]
+id = "operator"
+description = "Ordinary operators retain neutral presentation next to colored structure."
+role = "syntax.operator"
+[cases.examples.python]
+anchor = "                if i >= attempt]"
+token = ">="
+[cases.examples.typescript]
+anchor = "  finally { n += 0; }"
+token = "+="
+[cases.examples.bash]
+anchor = "if (( attempt >= 0 && attempt < ${#delays[@]} )); then"
+token = ">="
+[cases.examples.zsh]
+anchor = "if (( attempt >= 0 && attempt < ${#delays[@]} )); then"
+token = ">="
+
+[[cases]]
+id = "shell-simple-reference"
+description = "Follow a named shell expansion inside double quotes, including its dollar sign."
+role = "syntax.variable.reference"
+[cases.examples.bash]
+anchor = '"$delay" | tee'
+token = "$delay"
+[cases.examples.zsh]
+anchor = '"$delay" | tee'
+token = "$delay"
+
+[[cases]]
+id = "shell-braced-reference"
+description = "Braces and the enclosed shell parameter name share the named-reference treatment."
+role = "syntax.variable.reference"
+[cases.examples.bash]
+anchor = '"${label}"'
+token = "${label}"
+[cases.examples.zsh]
+anchor = '"${label}"'
+token = "${label}"
+
+[[cases]]
+id = "bash-indexed-reference"
+description = "Identify the Bash source-file array by name when an element is selected."
+role = "syntax.variable.reference"
+[cases.examples.bash]
+anchor = '"${BASH_SOURCE[0]}"'
+token = "BASH_SOURCE"
+
+[[cases]]
+id = "zsh-flagged-reference"
+description = "A Zsh quoting flag preserves the reference role of the parameter it modifies."
+role = "syntax.variable.reference"
+[cases.examples.zsh]
+anchor = "${(q)label}"
+token = "label"
+
+# A limitation is an observed inability of this pinned native grammar or engine,
+# not an exemption for a missing mapping. The expected semantic role stays unchanged.
+[[limitations]]
+consumer = "bat"
+case = "true"
+languages = ["json"]
+version = "0.26.1"
+reason = "The bundled JSON grammar gives true, false, and null one shared scope."
+native_scope = "constant.language.json"
+fallback_role = "syntax.number"
+
+[[limitations]]
+consumer = "bat"
+case = "true"
+languages = ["toml"]
+version = "0.26.1"
+reason = "The bundled TOML grammar gives true and false one shared scope."
+native_scope = "constant.language.toml"
+fallback_role = "syntax.number"
+
+[[limitations]]
+consumer = "bat"
+case = "true"
+languages = ["yaml"]
+version = "0.26.1"
+reason = "The bundled YAML grammar gives true and false one shared boolean scope."
+native_scope = "constant.language.boolean.yaml"
+fallback_role = "syntax.number"
+
+[[limitations]]
+consumer = "bat"
+case = "null"
+languages = ["json"]
+version = "0.26.1"
+reason = "The bundled JSON grammar cannot separate null from boolean literals."
+native_scope = "constant.language.json"
+fallback_role = "syntax.number"
+
+[[limitations]]
+consumer = "bat"
+case = "quoted-key"
+languages = ["yaml"]
+version = "0.26.1"
+reason = "Quoted YAML keys lack the key context carried by unquoted keys."
+native_scope = "string.quoted.double.yaml"
+fallback_role = "syntax.string"
+
+# Codex's pinned production highlighter uses the bundled two-face grammars.
+# These observed scopes lack distinctions required by the independent cases.
+[[limitations]]
+consumer = "codex"
+case = "true"
+languages = ["json"]
+version = "0.164.0"
+reason = "The bundled JSON grammar gives true, false, and null the same scope."
+native_scope = "constant.language.json"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "codex"
+case = "null"
+languages = ["json"]
+version = "0.164.0"
+reason = "The bundled JSON grammar gives null the same scope as boolean literals."
+native_scope = "constant.language.json"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "codex"
+case = "true"
+languages = ["toml"]
+version = "0.164.0"
+reason = "The bundled TOML grammar gives true and false the same scope."
+native_scope = "constant.language.toml"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "codex"
+case = "true"
+languages = ["yaml"]
+version = "0.164.0"
+reason = "The bundled YAML grammar gives true and false the same boolean scope."
+native_scope = "constant.language.boolean.yaml"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "codex"
+case = "quoted-key"
+languages = ["yaml"]
+version = "0.164.0"
+reason = "The bundled YAML grammar gives quoted keys no context that distinguishes them from string values."
+native_scope = "string.quoted.double.yaml"
+fallback_role = "syntax.string"
+
+[[limitations]]
+consumer = "codex"
+case = "true"
+languages = ["python"]
+version = "0.164.0"
+reason = "The bundled Python grammar gives True, False, and None the same scope."
+native_scope = "constant.language.python"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "codex"
+case = "null"
+languages = ["python"]
+version = "0.164.0"
+reason = "The bundled Python grammar gives None the same scope as boolean literals."
+native_scope = "constant.language.python"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "codex"
+case = "user-type"
+languages = ["python"]
+version = "0.164.0"
+reason = "The native annotation name scope also covers a ternary condition operand; coloring it as a type would misclassify that expression."
+native_scope = "meta.function.parameters.annotation.python meta.qualified-name.python meta.generic-name.python"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "codex"
+case = "return-exit"
+languages = ["typescript"]
+version = "0.164.0"
+reason = "The native TypeScript return scope is shared with await and yield, which must keep their structural keyword role."
+native_scope = "keyword.control.flow.ts"
+fallback_role = "syntax.keyword"
+
+[[limitations]]
+consumer = "codex"
+case = "throw-exit"
+languages = ["typescript"]
+version = "0.164.0"
+reason = "The native TypeScript throw scope is shared with try, catch, and finally, which must keep their structural keyword role."
+native_scope = "keyword.control.trycatch.ts"
+fallback_role = "syntax.keyword"
+
+# Accepted temporarily while the upstream engine preserves only the shared
+# boolean scope. Keep the true-literal expectation and verify the exact fallback.
+[[limitations]]
+consumer = "lumis"
+case = "true"
+languages = ["json", "toml", "yaml", "python", "typescript"]
+version = "0.8.10"
+reason = "The engine's fixed highlight registry collapses boolean.true and boolean.false captures to boolean; accepted pending https://github.com/leandrocp/lumis/issues/2188."
+native_scope = "boolean"
+fallback_role = "syntax.boolean.false"
+
+[[limitations]]
+consumer = "lumis"
+case = "true"
+languages = ["json", "toml", "yaml", "python", "typescript"]
+version = "0.8.11"
+reason = "The engine's fixed highlight registry collapses boolean.true and boolean.false captures to boolean; accepted pending https://github.com/leandrocp/lumis/issues/2188."
+native_scope = "boolean"
+fallback_role = "syntax.boolean.false"
+
+# Chroma leaves this user-defined annotation name as an ordinary Name token.
+# Both Charmed production surfaces preserve that neutral fallback.
+[[limitations]]
+consumer = "charmed"
+case = "user-type"
+languages = ["python"]
+version = "2.27.0"
+reason = "The native Python lexer does not distinguish the user-defined annotation name from ordinary identifiers."
+native_scope = "Name"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "charmed-codeblock"
+case = "user-type"
+languages = ["python"]
+version = "2.27.0"
+reason = "The native Python lexer does not distinguish the user-defined annotation name from ordinary identifiers."
+native_scope = "Name"
+fallback_role = "text"
+
+# Inspected in Studio's installed Highlight.js 10.7.3 grammars and confirmed on
+# both native component surfaces. Precise available scopes remain mapping failures.
+[[limitations]]
+consumer = "studio-codeblock"
+case = "escape"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native string span contains the escape without a separate escape scope."
+native_scope = "hljs-string"
+fallback_role = "syntax.string"
+
+[[limitations]]
+consumer = "studio-codeblock"
+case = "interpolation-open"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native substitution span covers the delimiter and the whole embedded expression."
+native_scope = "hljs-subst"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-codeblock"
+case = "interpolation-close"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native substitution span covers the delimiter and the whole embedded expression."
+native_scope = "hljs-subst"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-codeblock"
+case = "annotation-name"
+languages = ["python"]
+version = "10.7.3"
+reason = "The native metadata span wraps the decorator expression without isolating its name from punctuation."
+native_scope = "hljs-meta"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-codeblock"
+case = "exit-value-type"
+languages = ["python"]
+version = "10.7.3"
+reason = "The Python grammar leaves ValueError unclassified at this constructor call."
+native_scope = "unscoped text"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-codeblock"
+case = "user-type"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native parameter span contains Policy alongside variable names and punctuation without a distinct type scope."
+native_scope = "hljs-function > hljs-params (unclassified text)"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-codeblock"
+case = "callable-reference"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native grammars leave the member names remaining and delay unclassified at these call sites."
+native_scope = "unscoped text"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "escape"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native string span contains the escape without a separate escape scope."
+native_scope = "hljs-string"
+fallback_role = "syntax.string"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "interpolation-open"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native substitution span covers the delimiter and the whole embedded expression."
+native_scope = "hljs-subst"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "interpolation-close"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native substitution span covers the delimiter and the whole embedded expression."
+native_scope = "hljs-subst"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "annotation-name"
+languages = ["python"]
+version = "10.7.3"
+reason = "The native metadata span wraps the decorator expression without isolating its name from punctuation."
+native_scope = "hljs-meta"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "exit-value-type"
+languages = ["python"]
+version = "10.7.3"
+reason = "The Python grammar leaves ValueError unclassified at this constructor call."
+native_scope = "unscoped text"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "user-type"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native parameter span contains Policy alongside variable names and punctuation without a distinct type scope."
+native_scope = "hljs-function > hljs-params (unclassified text)"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "studio-tool-output"
+case = "callable-reference"
+languages = ["python", "typescript"]
+version = "10.7.3"
+reason = "The native grammars leave the member names remaining and delay unclassified at these call sites."
+native_scope = "unscoped text"
+fallback_role = "text"
+
+# Neovim 0.12.6 ships the same unclassified region for ordinary command calls
+# and bare arguments. An argument may even begin a continued physical line.
+[[limitations]]
+consumer = "neovim-legacy"
+case = "callable-reference"
+languages = ["bash", "zsh"]
+version = "0.12.6"
+reason = "The Vim runtime assigns no syntax group to retry_delay in either command position or the arguments of printf. Both positions have the same native presentation."
+native_scope = "No syntax group (Normal) in sh.vim and zsh.vim"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "neovim-legacy"
+case = "return-exit"
+languages = ["bash"]
+version = "0.12.6"
+reason = "The same native builtin group covers return 1 and the final bare argument in printf '%s' return. Applying copper to the group would mark ordinary data as an exit."
+native_scope = "shStatement"
+fallback_role = "syntax.keyword"
+
+[[limitations]]
+consumer = "neovim-legacy"
+case = "return-exit"
+languages = ["zsh"]
+version = "0.12.6"
+reason = "The same native builtin group covers return 1 and the final bare argument in printf '%s' return. A continued argument can also start a physical line."
+native_scope = "zshCommands"
+fallback_role = "syntax.keyword"

@@ -1,482 +1,100 @@
 #!/bin/zsh
 
-if [[ ! -z "${ZSH_PROFILE}" ]]; then
-	zmodload zsh/zprof
-fi
-
-# NOTE: uncomment for profiling startup performance
-# zmodload zsh/datetime
-# setopt promptsubst
-# PS4='+$EPOCHREALTIME %N:%i> '
-# exec 3>&2 2>/tmp/startlog.$$
-# setopt xtrace prompt_subst
-
+[[ -n ${ZSH_PROFILE:-} ]] && zmodload zsh/zprof
 export PS1=""
 
-# Enable extended glob qualifiers (required for (##q...) syntax used in cache staleness checks)
-setopt extendedglob
+# Resolve the checkout behind ~/.zshrc. A copied rc uses the standard checkout.
+_dotfiles_zsh_dir="$HOME/.files/zsh"
+if [[ ${${(%):-%x}:A} == */zshrc ]]; then
+	_dotfiles_zsh_dir=${${(%):-%x}:A:h}
+fi
 
-# Append history entries as they are typed, not just when the shell exits
-setopt inc_append_history
-# Record timestamp of command in history
-setopt extended_history
-# Do not display duplicate commands in history search
-setopt hist_find_no_dups
-# Ignore duplicate commands in history
-setopt hist_ignore_all_dups
-# Expire duplicate entries first when trimming history
-setopt hist_expire_dups_first
-# Ignore commands that start with a space in history
-setopt hist_ignore_space
-# Disable the 'nomatch' option to allow unmatched patterns to cause an error
-unsetopt nomatch
-# Disable the 'share_history' option to prevent sharing command history across all sessions
-unsetopt share_history
-# Disable the 'correct_all' option to prevent automatic correction of all commands
-# unsetopt correct_allnsetopt correct_all
- # vi-mode
+# History and default vi bindings. Optional widgets take over individual keys below.
+setopt extendedglob inc_append_history extended_history
+setopt hist_find_no_dups hist_ignore_all_dups hist_expire_dups_first hist_ignore_space
+unsetopt nomatch share_history
 bindkey -v
-# Bind Ctrl+P to move up in history
 bindkey '^P' up-history
-# Bind Ctrl+N to move down in history
 bindkey '^N' down-history
-# Bind Ctrl+? to delete the previous character
 bindkey '^?' backward-delete-char
-# Bind Ctrl+H to delete the previous character
 bindkey '^h' backward-delete-char
-# Bind Ctrl+W to delete the previous word
 bindkey '^w' backward-kill-word
-# Bind Ctrl+R to search backward through history incrementally
 bindkey '^r' history-incremental-search-backward
-# Bind Ctrl+S to search forward through history incrementally
 bindkey '^s' history-incremental-search-forward
-# Bind Ctrl+E to move to the end of the line
 bindkey '^e' end-of-line
-# Bind Ctrl+A to move to the beginning of the line
 bindkey '^a' beginning-of-line
-
-autoload edit-command-line; zle -N edit-command-line
+autoload edit-command-line
+zle -N edit-command-line
 bindkey -M vicmd v edit-command-line
 
-[[ -r "${HOME}/.profile" ]] && source "${HOME}/.profile"
+[[ -r "$HOME/.profile" ]] && source "$HOME/.profile"
 
 # SSH and multiplexer shells can lose the color settings our terminals support.
-if [[ -o interactive && -t 1 && "${TERM:-dumb}" != dumb ]]; then
+if [[ -o interactive && -t 1 && ${TERM:-dumb} != dumb ]]; then
 	unset NO_COLOR FORCE_COLOR
 	export COLORTERM=truecolor
 fi
 
-# Load integrations after .profile has added installed tools to PATH.
-[[ -r "${HOME}/.files/zsh/lazy-load.zsh" ]] && source "${HOME}/.files/zsh/lazy-load.zsh"
+# .profile supplies the tool paths and theme used by these integrations.
+[[ -r "$HOME/.files/zsh/lazy-load.zsh" ]] && source "$HOME/.files/zsh/lazy-load.zsh"
+[[ -r "$HOME/.files/zsh/fzf-options.zsh" ]] && source "$HOME/.files/zsh/fzf-options.zsh"
 
-# Add custom completions and site-functions to fpath (must be before compinit)
-# ZSH_COMPLETIONS is set in zshenv
+# Set the search path before compinit, then register commands that share a completer.
 fpath=(
-    ~/.zsh/completions
-    ${ZSH_COMPLETIONS:-$HOME/.local/share/zsh/site-functions}
-    /opt/homebrew/share/zsh/site-functions
-    /usr/local/share/zsh/site-functions
-    $fpath
+	~/.zsh/completions
+	${ZSH_COMPLETIONS:-$HOME/.local/share/zsh/site-functions}
+	/opt/homebrew/share/zsh/site-functions
+	/usr/local/share/zsh/site-functions
+	$fpath
 )
-
-# Load and initialize the Zsh completion system
 autoload -Uz compinit
-# Only regenerate completion cache once per day for faster startup
-# -C: skip security check (compaudit), -u: ignore insecure directories
-if [[ -n ${HOME}/.zcompdump(#qN.mh+24) ]]; then
-	# Cache is older than 24 hours, regenerate it (but skip security check)
-	compinit -C -u
-else
-	# Use cached version (skip security check for speed)
-	compinit -C -u
-fi
-
-# Set up completion for aliases
+compinit -C -u
 (( $+functions[compdef] )) && compdef _just just-hack
 (( $+functions[compdef] )) && compdef _just just
 
-# Skip the unconditional `gh extension list` check the plugin below runs on
-# every shell (network round-trip, ~380-800ms) -- gh-copilot itself still
-# works; this only skips confirming the extension is installed at init time.
+# Skip the plugin's network check for the gh extension at shell startup.
 export ZSH_GH_COPILOT_NO_CHECK=1
 if command -v gh >/dev/null 2>&1 && command -v tput >/dev/null 2>&1 && \
-   tput sgr0 >/dev/null 2>&1 && [[ -r "${HOME}/.local/share/zsh/zsh-github-copilot.zsh" ]]; then
-	source "${HOME}/.local/share/zsh/zsh-github-copilot.zsh"
-	# If macOS
-	if [[ "$OSTYPE" == "darwin"* ]]; then
-		bindkey '»' zsh_gh_copilot_explain  # bind Option+shift+\ to explain
-		bindkey '«' zsh_gh_copilot_suggest  # bind Option+\ to suggest
+   tput sgr0 >/dev/null 2>&1 && [[ -r "$HOME/.local/share/zsh/zsh-github-copilot.zsh" ]]; then
+	source "$HOME/.local/share/zsh/zsh-github-copilot.zsh"
+	if [[ "$OSTYPE" == darwin* ]]; then
+		bindkey '»' zsh_gh_copilot_explain
+		bindkey '«' zsh_gh_copilot_suggest
 	else
-		bindkey '^[|' zsh_gh_copilot_explain  # bind Alt+shift+\ to explain
-		bindkey '^[\' zsh_gh_copilot_suggest  # bind Alt+\ to suggest
+		bindkey '^[|' zsh_gh_copilot_explain
+		bindkey '^[\' zsh_gh_copilot_suggest
 	fi
 fi
 
-if command -v fzf >/dev/null 2>&1 && command -v fd >/dev/null 2>&1 && \
+# Register custom widgets only after fzf's native widget and helpers are available.
+if [[ -d "$_dotfiles_zsh_dir/interactive" ]] && \
+   command -v fzf >/dev/null 2>&1 && command -v fd >/dev/null 2>&1 && \
    (( $+functions[_cache_shell_init] )) && \
    _cache_shell_init "$HOME/.zsh/cache/fzf-init.zsh" fzf --zsh && \
    (( $+widgets[fzf-completion] && $+functions[__fzf_defaults] )); then
-	
-	# Helper function for dynamic preview window positioning
-	__fzf_dynamic_preview_window() {
-		local cols
-		if [ -n "$TMUX" ]; then
-			# In tmux, use tmux display-message which works in subshells
-			cols=$(tmux display-message -p '#{pane_width}' 2>/dev/null || echo 80)
-		else
-			# Outside tmux, use tput
-			cols=$(tput cols 2>/dev/null || echo 80)
-		fi
-		if [ "$cols" -ge 140 ]; then
-			echo "right:60%:border-left:wrap"
-		else
-			echo "down:40%:border-top:wrap"
-		fi
-	}
-	
-	theme_symbols_file="${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/shell-symbols.sh"
-	[[ ! -r $theme_symbols_file ]] || source "$theme_symbols_file"
-	: ${DOTFILES_DIRECTORY_SYMBOL:=d} ${DOTFILES_SEARCH_SYMBOL:=/}
-	unset theme_symbols_file
-
-	# Override fzf-cd-widget (Alt-C / Ctrl+U) with toggle for hidden dirs
-	# Default: no hidden dirs, respects .gitignore/.ignore
-	# Press Ctrl+U inside fzf to toggle hidden/ignored dirs on/off
-	# Press Ctrl+B to load the highlighted path into the query, narrowing to it and its
-	# children (e.g. jump to a parent dir, Ctrl+B to drill into it, keep narrowing, then Enter)
-	fzf-cd-widget() {
-		setopt localoptions pipefail no_aliases 2> /dev/null
-
-		local cmd_normal='fd --type d --follow --exclude .git'
-		local cmd_hidden='fd --type d --hidden --follow --no-ignore --exclude .git'
-		local preview_window="$(__fzf_dynamic_preview_window)"
-
-		local dir
-		dir=$(
-			FZF_DEFAULT_COMMAND="$cmd_normal" \
-			FZF_DEFAULT_OPTS=$(__fzf_defaults "--reverse --scheme=path +m" "${FZF_ALT_C_OPTS-}") \
-			FZF_DEFAULT_OPTS_FILE='' \
-			fzf \
-				--prompt="$DOTFILES_DIRECTORY_SYMBOL > " \
-				--preview '"$HOME/.files/bin/fzf-path-preview" {}' \
-				--preview-window="$preview_window" \
-				--bind="ctrl-u:transform:[[ \$FZF_PROMPT =~ hidden ]] && echo \"reload($cmd_normal)+change-prompt($DOTFILES_DIRECTORY_SYMBOL > )\" || echo \"reload($cmd_hidden)+change-prompt($DOTFILES_DIRECTORY_SYMBOL [hidden] > )\"" \
-				--bind="ctrl-b:replace-query" \
-			< /dev/tty
-		)
-
-		if [[ -z "$dir" ]]; then
-			zle redisplay
-			return 0
-		fi
-		zle push-line
-		BUFFER="builtin cd -- ${(q)dir:a}"
-		zle accept-line
-		local ret=$?
-		unset dir
-		zle reset-prompt
-		return $ret
-	}
-
-	fzf-directory-widget() {
-		local selected_dir
-		selected_dir=$(fd --type d 2>/dev/null | fzf --bind='ctrl-b:replace-query' \
-			--preview '"$HOME/.files/bin/fzf-path-preview" {}' \
-			--preview-window="$(__fzf_dynamic_preview_window)") && LBUFFER+="${(q)selected_dir}"
-		let ret=$?
-		zle reset-prompt
-		return $ret
-	}
-
-	__directory_jump_widget() {
-		zle -I
-		"$1"
-		local ret=$?
-		if (( ret == 0 )); then
-			if (( $+functions[_zellij_auto_tab_title] )); then
-				_zellij_last_cmd=""
-				_zellij_auto_tab_title --directory-jump
-			fi
-			if (( $+functions[_tmux_auto_window_title] )); then
-				_tmux_last_cmd=""
-				_tmux_auto_window_title
-			fi
-			# rationale: Refresh prompt hooks on an empty line, retaining unfinished input.
-			zle push-line
-			zle accept-line
-		fi
-		zle reset-prompt
-		return $ret
-	}
-
-	zzz() { __directory_jump_widget zz; }
-	zworktree() { __directory_jump_widget zw; }
-
-	# Bind the function to a key combination, e.g., Ctrl+U
-	zle -N fzf-directory-widget
-	bindkey '^Y' fzf-directory-widget
-
-	if [ -r "${HOME}/.config/zsh/fzf.zsh" ]; then
-		source "${HOME}/.config/zsh/fzf.zsh"
-
-	fi
-
-	if [ -r "${HOME}/.fzf.zsh" ]; then
-		source "${HOME}/.fzf.zsh"
-
-	fi
-
-	# Custom fzf file widget with Ctrl+O toggle for hidden files
-	fzf-file-widget-toggle() {
-		setopt localoptions pipefail no_aliases 2> /dev/null
-		local item
-		local result
-		
-		# Command for non-hidden files
-		local cmd_normal='fd --type f --follow --exclude .git'
-		# Command for hidden files (also ignores .gitignore and .ignore files)
-		local cmd_hidden='fd --type f --hidden --follow --no-ignore --exclude .git'
-		if command -v python3 >/dev/null; then
-			cmd_normal='python3 "$HOME/.files/scripts/file-history.py" files'
-			cmd_hidden="$cmd_normal --hidden --no-ignore"
-		fi
-		local normal_action="reload($cmd_normal)+change-prompt($DOTFILES_SEARCH_SYMBOL > )"
-		local hidden_action="reload($cmd_hidden)+change-prompt($DOTFILES_SEARCH_SYMBOL [hidden] > )"
-		local toggle_binding="ctrl-o:transform:[[ \$FZF_PROMPT =~ hidden ]] && printf '%s' ${(q)normal_action} || printf '%s' ${(q)hidden_action}"
-		
-		# Dynamic preview window positioning
-		local preview_window="$(__fzf_dynamic_preview_window)"
-		
-		# Use fzf with toggle binding that switches back and forth
-		result=$(
-			FZF_DEFAULT_COMMAND="$cmd_normal" \
-			FZF_DEFAULT_OPTS="
-				--height=${FZF_TMUX_HEIGHT:-40%}
-				--min-height=20+
-				--bind=ctrl-z:ignore
-				--reverse
-				--color=${DOTFILES_FZF_COLOR:-dark}
-				--scheme=path
-				${FZF_CTRL_T_OPTS-}
-				--smart-case
-				--tiebreak=index
-				-m
-				--prompt="$DOTFILES_SEARCH_SYMBOL > "
-				--preview-window='$preview_window'
-				--bind=${(qqq)toggle_binding}
-			" \
-			FZF_DEFAULT_OPTS_FILE='' \
-			fzf < /dev/tty | while read -r item; do
-				echo -n -E "${(q)item} "
-			done
-		)
-		
-		local ret=$?
-		if [ -n "$result" ]; then
-			LBUFFER="${LBUFFER}${result}"
-		fi
-		zle reset-prompt
-		return $ret
-	}
-
-		bindkey '^U' fzf-cd-widget
-		zle -N fzf-file-widget-toggle
-		bindkey '^O' fzf-file-widget-toggle
-		zle -N zzz
-		bindkey '^B' zzz
-		zle -N zworktree
-		bindkey '^[w' zworktree
-
-	if [[ -r "${HOME}/.local/share/fzf-tab/fzf-tab.plugin.zsh" ]]; then
-		# `source <(fzf --zsh)` above already rebound ^I to its own
-		# fzf-completion widget. fzf-tab's init captures whatever ^I is
-		# CURRENTLY bound to as its internal fallback engine, expecting
-		# zsh's plain expand-or-complete; if it captures fzf-completion
-		# instead, it skips routing through _main_complete entirely and
-		# every Tab press falls through to fzf-completion's generic
-		# file/path completion (context-blind, and immediate given
-		# FZF_COMPLETION_TRIGGER='' below) instead of fzf-tab's real
-		# context-aware completion. Restore the plain default first so
-		# fzf-tab captures the right fallback; fzf-completion itself is
-		# untouched and gets rebound to Ctrl+G later.
-		bindkey '^I' expand-or-complete
-		source "${HOME}/.local/share/fzf-tab/fzf-tab.plugin.zsh"
-
-		zstyle ':fzf-tab:*' switch-group ',' '.'
-		# disable sort when completing `git checkout`
-		zstyle ':completion:*:git-checkout:*' sort false
-		# set descriptions format to enable group support
-		# NOTE: don't use escape sequences (like '%F{red}%d%f') here, fzf-tab will ignore them
-		zstyle ':completion:*:descriptions' format '[%d]'
-		# set list-colors to enable filename colorizing
-		zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
-		# force zsh not to show completion menu, which allows fzf-tab to capture the unambiguous prefix
-		zstyle ':completion:*' menu no
-
-		# To make fzf-tab follow FZF_DEFAULT_OPTS.
-		# NOTE: This may lead to unexpected behavior since some flags break this plugin. See Aloxaf/fzf-tab#455.
-		zstyle ':fzf-tab:*' use-fzf-default-opts yes
-		# press / on a candidate to accept it AND immediately reopen completion
-		# for the next argument, without leaving the popup — lets you drill
-		# through subcommand levels (e.g. `jira components<Tab>` -> select
-		# components, press / -> `list`/`create`/... appear right away)
-		zstyle ':fzf-tab:*' continuous-trigger '/'
-		# NOTE: Only path completions provide $realpath; other candidates have no preview.
-		zstyle ':fzf-tab:complete:*:*' fzf-preview '
-			[[ -n $realpath ]] && "$HOME/.files/bin/fzf-path-preview" "$realpath"'
-		# WHY: Completion keeps its native keys while sharing the generated palette.
-		zstyle ':fzf-tab:*' fzf-flags --bind=tab:accept -i --preview-window="$(__fzf_dynamic_preview_window)"
-		# switch group using `<` and `>`
-		zstyle ':fzf-tab:*' switch-group '<' '>'
-	fi
-
-	# ------------------------------------------------------------------
-	# Ctrl+G: recursive fzf path/dir completion, on fzf's own native
-	# fzf-completion widget (defined by `source <(fzf --zsh)` above).
-	# Tab / fzf-tab is untouched — this binds a separate key directly to
-	# the widget fzf-tab stole `^I` from.
-	# ------------------------------------------------------------------
-
-	# Per-shell state file: lets the Ctrl+G hidden-toggle (which runs in a
-	# separate process spawned later by fzf's `transform` action) recover
-	# the base directory the initial fd scan was rooted at. `$$` here is
-	# this interactive shell's real PID, so concurrent terminals don't collide.
-	__fzf_ctrl_g_dirfile="${TMPDIR:-/tmp}/.zsh-fzf-ctrl-g-dir.$$"
-
-	# Builds FZF_COMPLETION_{DIR,PATH}_OPTS: a --prompt plus a ctrl-g:transform
-	# bind delegating to bin/fzf-ctrl-g-toggle, which reads $FZF_PROMPT (fzf's
-	# own convention, same [[ $FZF_PROMPT =~ hidden ]] check fzf-cd-widget/
-	# fzf-file-widget-toggle use for their own ctrl-u/ctrl-o toggles) and the
-	# dirfile to print the right reload(...)+change-prompt(...) action. Ctrl+G
-	# (not Ctrl+U) matches this repo's own convention: the SAME key that
-	# launches a widget also toggles hidden files inside it (cf. fzf-cd-widget
-	# and fzf-file-widget-toggle, both bound to their own toggle key) — it also
-	# overrides fzf's built-in ctrl-g:abort default for this popup, so a second
-	# Ctrl+G toggles hidden files instead of silently closing the picker. A
-	# real script here (rather than inlining the fd/sed pipeline into this
-	# string) avoids re-escaping a dynamic value through FZF_COMPLETION_*_OPTS's
-	# own ${(Z+n+)}/${(Q)} reparsing on top of fzf's bind grammar.
-	__fzf_ctrl_g_opts() {
-		local icon=$1 typeflag=$2
-		printf '%s' "--prompt=\"$icon > \" --bind=\"ctrl-g:transform:$HOME/.files/bin/fzf-ctrl-g-toggle '$__fzf_ctrl_g_dirfile' '$icon' '$typeflag'\""
-	}
-
-	# _fzf_compgen_path / _fzf_compgen_dir are fzf's own documented override
-	# hooks: defining them replaces the native recursive walker used by
-	# _fzf_path_completion / _fzf_dir_completion with fd, matching this
-	# repo's fd conventions (follow symlinks, exclude .git, respect
-	# .gitignore, hidden files off by default).
-	_fzf_compgen_path() {
-		setopt localoptions pipefail no_aliases 2> /dev/null
-		print -r -- "$1" > "$__fzf_ctrl_g_dirfile" 2>/dev/null
-		echo "$1"
-		fd --follow --exclude .git . "$1" 2>/dev/null | sed 's@^\./@@'
-	}
-
-	_fzf_compgen_dir() {
-		setopt localoptions pipefail no_aliases 2> /dev/null
-		print -r -- "$1" > "$__fzf_ctrl_g_dirfile" 2>/dev/null
-		fd --type d --follow --exclude .git . "$1" 2>/dev/null | sed 's@^\./@@'
-	}
-
-	# Applies to both _fzf_path_completion and _fzf_dir_completion (both
-	# funnel through __fzf_generic_path_completion). --scheme=path (set
-	# upstream) implies --tiebreak=pathname,length; reorder to favor the
-	# shortest match first.
-	export FZF_COMPLETION_OPTS="--tiebreak=length,pathname --preview='\"\$HOME/.files/bin/fzf-path-preview\" {}' --preview-window=$(__fzf_dynamic_preview_window)"
-	export FZF_COMPLETION_DIR_OPTS="$(__fzf_ctrl_g_opts "$DOTFILES_DIRECTORY_SYMBOL" '--type d')"
-	export FZF_COMPLETION_PATH_OPTS="$(__fzf_ctrl_g_opts "$DOTFILES_SEARCH_SYMBOL" '')"
-
-	# Empty trigger = show the recursive picker immediately on Ctrl+G, no
-	# need to type `**` first. Global setting for the fzf-completion widget —
-	# safe today only because fzf-tab owns `^I` and nothing else invokes it.
-	export FZF_COMPLETION_TRIGGER=''
-
-	# fzf-completion is zle -N'd by `source <(fzf --zsh)` above; bind it
-	# directly to Ctrl+G instead of Tab.
-	bindkey '^G' fzf-completion
+	source "$_dotfiles_zsh_dir/interactive/fzf-widgets.zsh"
+	source "$_dotfiles_zsh_dir/interactive/fzf-completion.zsh"
 fi
 
-# yank to the system clipboard
 function vi-yank-xclip {
-   zle vi-yank
-   echo "$CUTBUFFER" | pbcopy -i
+	zle vi-yank
+	echo "$CUTBUFFER" | pbcopy -i
 }
-
 zle -N vi-yank-xclip
 bindkey -M vicmd 'y' vi-yank-xclip
 
-local load_zsh_autosuggestions=true
-
-# prompt
-if [[ ${DOTFILES_ZSH_PROMPT-transient} == transient && -o interactive && -t 1 && ${TERM:-dumb} != dumb ]] &&
-   source "${${(%):-%x}:A:h}/zsh-native-prompt.zsh"; then
-	:
-elif [[ ${DOTFILES_ZSH_PROMPT-} != starship ]] && command -v purs >/dev/null; then
-	function zle-line-init zle-keymap-select {
-	  PROMPT=`purs prompt -k "$KEYMAP" -r "$?" --venv "${${VIRTUAL_ENV:t}%-*}"`
-	  zle reset-prompt
-	}
-	zle -N zle-line-init
-	zle -N zle-keymap-select
-
-	autoload -Uz add-zsh-hook
-
-	function _prompt_purs_precmd() {
-	  purs precmd -s "$SSH_TTY" -h "$HOST" 
-	}
-	add-zsh-hook precmd _prompt_purs_precmd
-elif [[ ${DOTFILES_ZSH_PROMPT-} != starship && -r "${HOME}/.oh-my-zsh/oh-my-zsh.sh" ]] &&
-     command -v git >/dev/null 2>&1; then
-	# A partial framework install may not include these optional plugins/theme.
-	plugins=()
-	for plugin in zsh-autosuggestions vi-mode; do
-		if [[ -r "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/$plugin/$plugin.plugin.zsh" || \
-		      -r "$HOME/.oh-my-zsh/plugins/$plugin/$plugin.plugin.zsh" ]]; then
-			plugins+=("$plugin")
-		fi
-	done
-	if [[ -n $ZSH_THEME && ! -r "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/$ZSH_THEME.zsh-theme" && \
-	      ! -r "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/$ZSH_THEME.zsh-theme" && \
-	      ! -r "$HOME/.oh-my-zsh/themes/$ZSH_THEME.zsh-theme" ]]; then
-		ZSH_THEME=''
-	fi
-	typeset -g POWERLEVEL9K_PROMPT_CHAR_OK_{VIINS,VICMD,VIVIS,VIOWR}_FOREGROUND=cyan
-	typeset -g POWERLEVEL9K_PROMPT_CHAR_ERROR_{VIINS,VICMD,VIVIS,VIOWR}_FOREGROUND=red
-	typeset -g POWERLEVEL9K_PROMPT_CHAR_{OK,ERROR}_VIINS_CONTENT_EXPANSION='$'
-	export DISABLE_FZF_AUTO_COMPLETION="true"
-	(( ${plugins[(Ie)zsh-autosuggestions]} )) && load_zsh_autosuggestions=false
-
-	source "${HOME}/.oh-my-zsh/oh-my-zsh.sh"
-	[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
-elif command -v starship >/dev/null 2>&1 && (( $+functions[_cache_shell_init] )) && \
-     _cache_shell_init "$HOME/.zsh/cache/starship-init.zsh" starship init zsh; then
-	[[ -r "${HOME}/.z.zsh" ]] && source "${HOME}/.z.zsh"
+if [[ -r "$_dotfiles_zsh_dir/interactive/prompt.zsh" ]]; then
+	source "$_dotfiles_zsh_dir/interactive/prompt.zsh"
 else
-	export PS1='%F{cyan}%n@%m %F{green}%1~ %F{yellow}➜ %f'
+	# A standalone copy still needs a visible prompt before the checkout is installed.
+	PS1='%F{cyan}%n@%m %F{green}%1~ %F{yellow}➜ %f'
 fi
-[[ -n $PS1 ]] || PS1='%F{cyan}%n@%m %F{green}%1~ %F{yellow}➜ %f'
-
-[[ -r "${HOME}/.local/share/z/z.sh" ]] && source "${HOME}/.local/share/z/z.sh"
-
-if [[ "$load_zsh_autosuggestions" == true ]]; then
-	if [[ -r "${HOME}/.zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
-		source "${HOME}/.zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
-	elif [[ -r "${HOME}/.local/share/zsh/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
-		source "${HOME}/.local/share/zsh/zsh-autosuggestions/zsh-autosuggestions.zsh"
-	elif command -v brew >/dev/null && [[ -r "$(brew --prefix)/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
-		source "$(brew --prefix)/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
-	fi
-fi
-
-
 autoload -U select-word-style
 select-word-style bash
 
-# Install after optional prompt plugins and before syntax-highlighting wraps ZLE.
-[[ -r "${HOME}/.local/share/zsh/zellij-navigation.zsh" ]] && source "${HOME}/.local/share/zsh/zellij-navigation.zsh"
+# Install navigation after prompt plugins and before syntax highlighting wraps ZLE.
+[[ -r "$HOME/.local/share/zsh/zellij-navigation.zsh" ]] && source "$HOME/.local/share/zsh/zellij-navigation.zsh"
 
-# Set completion styles (must be after compinit)
 zstyle ':completion:*' completer _expand _complete _ignored _correct _approximate
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
@@ -484,135 +102,53 @@ zstyle ':completion:*' menu select
 zstyle ':completion:*' use-cache on
 zstyle ':completion:*' cache-path ~/.zsh/cache
 
-if [ -r ~/.local/share/zsh/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]; then
+if [[ -r ~/.local/share/zsh/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]]; then
 	source ~/.local/share/zsh/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
-
-	# ZSH_HIGHLIGHT_STYLES[default]=none
-	# ZSH_HIGHLIGHT_STYLES[unknown-token]=fg=009
-	# ZSH_HIGHLIGHT_STYLES[reserved-word]=fg=009,standout
-	# ZSH_HIGHLIGHT_STYLES[alias]=fg=cyan,bold
-	# ZSH_HIGHLIGHT_STYLES[builtin]=fg=cyan,bold
-	# ZSH_HIGHLIGHT_STYLES[function]=fg=cyan,bold
 	ZSH_HIGHLIGHT_STYLES[command]=fg=blue
-	# ZSH_HIGHLIGHT_STYLES[precommand]=fg=white,underline
-	# ZSH_HIGHLIGHT_STYLES[commandseparator]=none
-	# ZSH_HIGHLIGHT_STYLES[hashed-command]=fg=009
-	# ZSH_HIGHLIGHT_STYLES[path]=fg=214,underline
-	# ZSH_HIGHLIGHT_STYLES[globbing]=fg=063
-	# ZSH_HIGHLIGHT_STYLES[history-expansion]=fg=white,underline
-	# ZSH_HIGHLIGHT_STYLES[single-hyphen-option]=none
-	# ZSH_HIGHLIGHT_STYLES[double-hyphen-option]=none
-	# ZSH_HIGHLIGHT_STYLES[back-quoted-argument]=none
-	# ZSH_HIGHLIGHT_STYLES[single-quoted-argument]=fg=063
-	# ZSH_HIGHLIGHT_STYLES[double-quoted-argument]=fg=063
-	# ZSH_HIGHLIGHT_STYLES[dollar-double-quoted-argument]=fg=009
-	# ZSH_HIGHLIGHT_STYLES[back-double-quoted-argument]=fg=009
-	# ZSH_HIGHLIGHT_STYLES[assign]=none
 fi
 
-[[ -r "${HOME}/.alias" ]] && source "${HOME}/.alias"
+[[ -r "$HOME/.alias" ]] && source "$HOME/.alias"
+[[ -r "$_dotfiles_zsh_dir/interactive/recomp.zsh" ]] && source "$_dotfiles_zsh_dir/interactive/recomp.zsh"
 
-# Refresh generated files and the current shell without running plugin installers.
-unalias recomp 2>/dev/null
-function recomp {
-	local completion result=0
-	if (( $# )); then
-		ZDOTDIR="${ZDOTDIR:-$HOME}" bash "$HOME/.files/scripts/make/completions.sh" "$HOME" "$@" || return
-		[[ $1 == add ]] || return 0
-	else
-		ZDOTDIR="${ZDOTDIR:-$HOME}" bash "$HOME/.files/scripts/make/completions.sh" "$HOME" --refresh || result=$?
-	fi
-	# A completion already used in this shell must be autoloaded again.
-	for completion in "$HOME"/.zsh/completions/_*(N-.); do
-		unfunction "${completion:t}" 2>/dev/null
-	done
-	autoload -Uz compinit
-	# Ignore insecure completion paths rather than prompting or trusting them.
-	compinit -i || return
-	return "$result"
-}
-
-# FIXME: this shouldn't be necessary
-# . "${HOME}/.zlogin"
-
-# direnv detection and evaluation run at startup and on directory changes.
-# The integration lives in zsh/lazy-load.zsh.
-
-# Load directory/git titles for the nearest multiplexer
-[[ -r "${HOME}/.local/share/zsh/tmux-auto-title.zsh" ]] && source "${HOME}/.local/share/zsh/tmux-auto-title.zsh"
-[[ -r "${HOME}/.local/share/zsh/zellij-auto-title.zsh" ]] && source "${HOME}/.local/share/zsh/zellij-auto-title.zsh"
-
-
+[[ -r "$HOME/.local/share/zsh/tmux-auto-title.zsh" ]] && source "$HOME/.local/share/zsh/tmux-auto-title.zsh"
+[[ -r "$HOME/.local/share/zsh/zellij-auto-title.zsh" ]] && source "$HOME/.local/share/zsh/zellij-auto-title.zsh"
 
 if command -v atuin >/dev/null 2>&1 && (( $+functions[_cache_shell_init] )) && \
    _cache_shell_init "$HOME/.zsh/cache/atuin-init.zsh" atuin init zsh && \
    (( $+widgets[atuin-search] )); then
-
 	bindkey '^r' atuin-search
 fi
 
+[[ -n ${ZSH_PROFILE:-} ]] && zprof
+unset _dotfiles_zsh_dir
 
-if [[ ! -z "${ZSH_PROFILE}" ]]; then
-	zprof
+# Keep local tool setup available to a standalone .zshrc before installing the checkout.
+if [[ -r "$HOME/.claude/local/" ]]; then
+	export PATH="$PATH:$HOME/.claude/local"
 fi
-
-if [[ -r "${HOME}/.claude/local/" ]]; then
-  export PATH="$PATH:${HOME}/.claude/local"
-fi
-
-
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# Claude Code Privacy & Context Management
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-# Quick privacy check before starting Claude Code
 alias claude-check="~/.claude/local/claude-privacy-check"
-
-# Long-term AWS Bedrock key (default provider for plain `claude`/`codex --profile bedrock`)
-[ -f ~/.config/bedrock/env ] && source ~/.config/bedrock/env
-
-# Kagi MCP server bearer token (shared by Claude's ${KAGI_MCP_BEARER} header expansion and Codex's --bearer-token-env-var)
-[ -f ~/.config/kagi/env ] && source ~/.config/kagi/env
-
-# FastEmbed cache centralization
+[[ -f "$HOME/.config/bedrock/env" ]] && source "$HOME/.config/bedrock/env"
+[[ -f "$HOME/.config/kagi/env" ]] && source "$HOME/.config/kagi/env"
 export FASTEMBED_CACHE_DIR="$HOME/.cache/fastembed"
 
-# Lazy load NVM - only load when nvm command is actually used
+# .profile puts Node on PATH. Load nvm itself only when invoked.
 export NVM_DIR="$HOME/.nvm"
-# Note: Default node version is already added to PATH in .profile (lines 94-100)
-# Only load nvm when the command is actually invoked
-if [ -s "$NVM_DIR/nvm.sh" ]; then
-  # Create lazy-loading wrapper for nvm
-  nvm() {
-    unset -f nvm
-    [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-    [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
-    nvm "$@"
-  }
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+	nvm() {
+		unset -f nvm
+		[[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh"
+		[[ -s "$NVM_DIR/bash_completion" ]] && source "$NVM_DIR/bash_completion"
+		nvm "$@"
+	}
 fi
-
-
-# Google Cloud SDK - lazy loaded (see ~/.files/zsh/lazy-load.zsh)
-# source /opt/homebrew/share/google-cloud-sdk/path.zsh.inc
-# source /opt/homebrew/share/google-cloud-sdk/completion.zsh.inc
 
 export PATH="$HOME/Library/TinyTeX/bin/universal-darwin:$PATH"
 export PATH="/Users/joshlane/.bun/bin:$PATH"
+[[ -r "$HOME/.env" ]] && source "$HOME/.env"
 
-# EIA_API_KEY is loaded from a non-versioned secrets file (e.g. ~/.env)
-#
-if [ -r "$HOME/.env" ]; then
-  source "$HOME/.env"
-fi
-
-# Azure Functions Core Tools
 export FUNCTIONS_CORE_TOOLS_TELEMETRY_OPTOUT=1
-
-# bun completions
-[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
-
-# bun
+[[ -s "$HOME/.bun/_bun" ]] && source "$HOME/.bun/_bun"
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
-[ -f "$HOME/.atuin/bin/env" ] && source "$HOME/.atuin/bin/env"
+[[ -f "$HOME/.atuin/bin/env" ]] && source "$HOME/.atuin/bin/env"

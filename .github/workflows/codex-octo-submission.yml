@@ -7,7 +7,8 @@ on:
       - scripts/test-codex-octo-hook.py
       - .github/workflows/codex-octo-submission.yml
   push:
-    branches: [master]
+    branches:
+      - master
     paths:
       - bin/codex-octo-submit
       - scripts/test-codex-octo-hook.py

@@ -15,15 +15,15 @@ return {
 ["bg"] = "#17231E",
 },
 ["FloatBorder"] = {
-["fg"] = "#6B8575",
+["fg"] = "#3C4D44",
 ["bg"] = "NONE",
 },
 ["WinSeparator"] = {
-["fg"] = "#6B8575",
+["fg"] = "#3C4D44",
 ["bg"] = "NONE",
 },
 ["VertSplit"] = {
-["fg"] = "#6B8575",
+["fg"] = "#3C4D44",
 ["bg"] = "NONE",
 },
 ["FloatTitle"] = {
@@ -104,46 +104,54 @@ return {
 ["fg"] = "#8CC5CC",
 },
 ["Statement"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Conditional"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Repeat"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Label"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Operator"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#D7DFD9",
 },
 ["Keyword"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
+},
+["luaFunction"] = {
+["link"] = "Keyword",
+},
+["DotfilesSyntaxExit"] = {
+["fg"] = "#DDA783",
+["bold"] = false,
+["italic"] = false,
 },
 ["Exception"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["PreProc"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Include"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Define"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Macro"] = {
 ["fg"] = "#8CC5CC",
 },
 ["PreCondit"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Type"] = {
 ["fg"] = "#B7BDE3",
 },
 ["StorageClass"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["Structure"] = {
 ["fg"] = "#B7BDE3",
@@ -152,10 +160,132 @@ return {
 ["fg"] = "#B7BDE3",
 },
 ["Special"] = {
-["fg"] = "#E8C88B",
+["fg"] = "#D7DFD9",
 },
 ["SpecialChar"] = {
 ["fg"] = "#E8C88B",
+},
+["DotfilesSyntaxInterpolation"] = {
+["fg"] = "#E8C88B",
+["bold"] = false,
+["italic"] = false,
+},
+["DotfilesSyntaxAnnotation"] = {
+["fg"] = "#8CC5CC",
+["bold"] = false,
+["italic"] = false,
+},
+["DotfilesSyntaxLifetime"] = {
+["fg"] = "#B7BDE3",
+["bold"] = false,
+["italic"] = false,
+},
+["DotfilesSyntaxSymbol"] = {
+["fg"] = "#B7CB91",
+["bold"] = false,
+["italic"] = false,
+},
+["pythonEscape"] = {
+["link"] = "SpecialChar",
+},
+["pythonFStringDelimiter"] = {
+["link"] = "DotfilesSyntaxInterpolation",
+},
+["pythonDecorator"] = {
+["link"] = "DotfilesSyntaxAnnotation",
+},
+["pythonDecoratorName"] = {
+["link"] = "DotfilesSyntaxAnnotation",
+},
+["DotfilesPythonTrue"] = {
+["fg"] = "#95B5D3",
+},
+["DotfilesPythonFalse"] = {
+["fg"] = "#C4B2D9",
+},
+["DotfilesPythonNull"] = {
+["fg"] = "#D89DAE",
+},
+["DotfilesPythonBuiltinType"] = {
+["link"] = "Type",
+},
+["DotfilesPythonType"] = {
+["link"] = "Type",
+},
+["DotfilesPythonTypeDelimiter"] = {
+["link"] = "Delimiter",
+},
+["DotfilesPythonCall"] = {
+["link"] = "Function",
+},
+["rustEscape"] = {
+["link"] = "SpecialChar",
+},
+["rustStringContinuation"] = {
+["link"] = "SpecialChar",
+},
+["rustLifetime"] = {
+["link"] = "DotfilesSyntaxLifetime",
+},
+["rustMacro"] = {
+["link"] = "Function",
+},
+["rustAttribute"] = {
+["link"] = "Special",
+},
+["rustDerive"] = {
+["link"] = "Special",
+},
+["rubyStringEscape"] = {
+["link"] = "SpecialChar",
+},
+["rubyInterpolationDelimiter"] = {
+["link"] = "DotfilesSyntaxInterpolation",
+},
+["rubySymbol"] = {
+["link"] = "DotfilesSyntaxSymbol",
+},
+["javaScriptSpecial"] = {
+["link"] = "SpecialChar",
+},
+["typescriptSpecial"] = {
+["link"] = "SpecialChar",
+},
+["typescriptASCII"] = {
+["link"] = "SpecialChar",
+},
+["typescriptTemplateSB"] = {
+["link"] = "DotfilesSyntaxInterpolation",
+},
+["typescriptDecorator"] = {
+["link"] = "DotfilesSyntaxAnnotation",
+},
+["typescriptTypeReference"] = {
+["link"] = "Type",
+},
+["typescriptObjectLabel"] = {
+["fg"] = "#8FB9A8",
+},
+["typescriptStringProperty"] = {
+["fg"] = "#8FB9A8",
+},
+["typescriptNull"] = {
+["fg"] = "#D89DAE",
+},
+["DotfilesTypescriptTrue"] = {
+["fg"] = "#95B5D3",
+},
+["DotfilesTypescriptCall"] = {
+["link"] = "Function",
+},
+["goSpecialString"] = {
+["link"] = "SpecialChar",
+},
+["goFormatSpecifier"] = {
+["link"] = "String",
+},
+["cFormat"] = {
+["link"] = "String",
 },
 ["Delimiter"] = {
 ["fg"] = "#D7DFD9",
@@ -164,7 +294,7 @@ return {
 ["fg"] = "#9CAB9F",
 },
 ["Debug"] = {
-["fg"] = "#E8C88B",
+["fg"] = "#D7DFD9",
 },
 ["Todo"] = {
 ["fg"] = "#E8C88B",
@@ -193,10 +323,10 @@ return {
 ["fg"] = "#6B8575",
 },
 ["Whitespace"] = {
-["fg"] = "#6B8575",
+["fg"] = "#3C4D44",
 },
 ["EndOfBuffer"] = {
-["fg"] = "#6B8575",
+["fg"] = "#3C4D44",
 },
 ["SpecialKey"] = {
 ["fg"] = "#909F95",
@@ -462,6 +592,12 @@ return {
 ["@string.special"] = {
 ["link"] = "Special",
 },
+["@string.special.symbol"] = {
+["link"] = "DotfilesSyntaxSymbol",
+},
+["@character.special"] = {
+["link"] = "Special",
+},
 ["@character"] = {
 ["link"] = "Character",
 },
@@ -501,6 +637,15 @@ return {
 ["@property.json"] = {
 ["fg"] = "#8FB9A8",
 },
+["@property.toml"] = {
+["fg"] = "#8FB9A8",
+},
+["@property.yaml"] = {
+["fg"] = "#8FB9A8",
+},
+["@label.yaml"] = {
+["fg"] = "#8FB9A8",
+},
 ["jsonKeyword"] = {
 ["fg"] = "#8FB9A8",
 },
@@ -510,11 +655,74 @@ return {
 ["jsonNull"] = {
 ["fg"] = "#D89DAE",
 },
+["jsonEscape"] = {
+["link"] = "SpecialChar",
+},
 ["DotfilesJsonTrue"] = {
 ["fg"] = "#95B5D3",
 },
 ["DotfilesJsonFalse"] = {
 ["fg"] = "#C4B2D9",
+},
+["tomlKey"] = {
+["fg"] = "#8FB9A8",
+},
+["tomlKeyDq"] = {
+["fg"] = "#8FB9A8",
+},
+["tomlKeySq"] = {
+["fg"] = "#8FB9A8",
+},
+["tomlTable"] = {
+["fg"] = "#ACC8B7",
+},
+["tomlTableArray"] = {
+["fg"] = "#ACC8B7",
+},
+["DotfilesTomlTableDelimiter"] = {
+["link"] = "Delimiter",
+},
+["DotfilesTomlTrue"] = {
+["fg"] = "#95B5D3",
+},
+["yamlMappingKey"] = {
+["fg"] = "#8FB9A8",
+},
+["DotfilesYamlQuotedKey"] = {
+["fg"] = "#8FB9A8",
+},
+["yamlPlainScalar"] = {
+["link"] = "String",
+},
+["yamlBlockString"] = {
+["link"] = "String",
+},
+["yamlBool"] = {
+["fg"] = "#C4B2D9",
+},
+["DotfilesYamlTrue"] = {
+["fg"] = "#95B5D3",
+},
+["DotfilesYamlFlowTrue"] = {
+["link"] = "DotfilesYamlTrue",
+},
+["DotfilesYamlFlowFalse"] = {
+["link"] = "yamlBool",
+},
+["DotfilesYamlFlowNull"] = {
+["link"] = "yamlNull",
+},
+["yamlNull"] = {
+["fg"] = "#D89DAE",
+},
+["yamlAnchor"] = {
+["fg"] = "#8FB9A8",
+},
+["yamlAlias"] = {
+["fg"] = "#8FB9A8",
+},
+["DotfilesYamlReferenceMarker"] = {
+["link"] = "Delimiter",
 },
 ["@constant.macro"] = {
 ["link"] = "Macro",
@@ -540,6 +748,9 @@ return {
 ["@variable.member"] = {
 ["link"] = "Identifier",
 },
+["@variable.member.typescript"] = {
+["fg"] = "#8FB9A8",
+},
 ["@variable.member.ruby"] = {
 ["fg"] = "#8FB9A8",
 },
@@ -555,11 +766,29 @@ return {
 ["@variable.bash"] = {
 ["fg"] = "#8FB9A8",
 },
+["DotfilesShellReference"] = {
+["fg"] = "#8FB9A8",
+},
+["zshFunction"] = {
+["link"] = "Function",
+},
+["zshKSHFunction"] = {
+["link"] = "Function",
+},
+["shTestOpr"] = {
+["link"] = "Operator",
+},
 ["shDerefSimple"] = {
 ["fg"] = "#8FB9A8",
 },
 ["shDerefVar"] = {
 ["fg"] = "#8FB9A8",
+},
+["shCmdSubRegion"] = {
+["link"] = "Delimiter",
+},
+["shArithRegion"] = {
+["link"] = "Delimiter",
 },
 ["@markup.heading.toml"] = {
 ["fg"] = "#ACC8B7",
@@ -606,6 +835,9 @@ return {
 ["@keyword.return"] = {
 ["link"] = "Keyword",
 },
+["@keyword.exit"] = {
+["link"] = "DotfilesSyntaxExit",
+},
 ["@keyword.import"] = {
 ["link"] = "Include",
 },
@@ -630,6 +862,9 @@ return {
 ["@type.definition"] = {
 ["link"] = "Typedef",
 },
+["@type.lifetime"] = {
+["link"] = "DotfilesSyntaxLifetime",
+},
 ["@module"] = {
 ["link"] = "Type",
 },
@@ -643,7 +878,7 @@ return {
 ["link"] = "Label",
 },
 ["@attribute"] = {
-["link"] = "Special",
+["link"] = "DotfilesSyntaxAnnotation",
 },
 ["@punctuation.delimiter"] = {
 ["link"] = "Delimiter",
@@ -653,6 +888,15 @@ return {
 },
 ["@punctuation.special"] = {
 ["link"] = "Special",
+},
+["@punctuation.interpolation"] = {
+["link"] = "DotfilesSyntaxInterpolation",
+},
+["@variable.reference"] = {
+["fg"] = "#8FB9A8",
+},
+["@punctuation.reference"] = {
+["fg"] = "#8FB9A8",
 },
 ["@tag"] = {
 ["link"] = "Keyword",
@@ -664,28 +908,205 @@ return {
 ["link"] = "Delimiter",
 },
 ["@markup.heading"] = {
-["link"] = "Title",
+["fg"] = "#ACC8B7",
+["bold"] = true,
+},
+["@markup.table.header"] = {
+["fg"] = "#DDA783",
+["bold"] = true,
 },
 ["@markup.raw"] = {
-["link"] = "String",
+["fg"] = "#B7CB91",
 },
 ["@markup.link"] = {
-["link"] = "Underlined",
+["fg"] = "#95B5D3",
+["underline"] = true,
 },
 ["@markup.link.url"] = {
-["link"] = "Underlined",
+["fg"] = "#A3B1A7",
+["underline"] = false,
 },
 ["@markup.list"] = {
-["link"] = "Special",
+["fg"] = "#E8C88B",
 },
 ["@markup.strong"] = {
-["link"] = "Bold",
+["fg"] = "#D89DAE",
+["bold"] = true,
 },
 ["@markup.italic"] = {
 ["link"] = "Italic",
 },
 ["@markup.strikethrough"] = {
 ["link"] = "Strikethrough",
+},
+["@markup.link.label"] = {
+["link"] = "@markup.link",
+},
+["@markup.raw.block"] = {
+["link"] = "Normal",
+},
+["@markup.quote"] = {
+["fg"] = "#9CAB9F",
+},
+["@markup.heading.markdown"] = {
+["link"] = "@markup.table.header",
+},
+["@markup.heading.1.markdown"] = {
+["link"] = "@markup.heading",
+},
+["@markup.heading.2.markdown"] = {
+["link"] = "@markup.heading",
+},
+["@markup.heading.3.markdown"] = {
+["link"] = "@markup.heading",
+},
+["@markup.heading.4.markdown"] = {
+["link"] = "@markup.heading",
+},
+["@markup.heading.5.markdown"] = {
+["link"] = "@markup.heading",
+},
+["@markup.heading.6.markdown"] = {
+["link"] = "@markup.heading",
+},
+["@markup.strong.markdown_inline"] = {
+["link"] = "@markup.strong",
+},
+["@markup.link.label.markdown_inline"] = {
+["link"] = "@markup.link",
+},
+["@markup.link.markdown_inline"] = {
+["link"] = "@markup.link.url",
+},
+["@markup.link.url.markdown_inline"] = {
+["link"] = "@markup.link.url",
+},
+["@markup.raw.markdown_inline"] = {
+["link"] = "@markup.raw",
+},
+["@markup.quote.markdown"] = {
+["link"] = "@markup.quote",
+},
+["@markup.list.markdown"] = {
+["link"] = "@markup.list",
+},
+["markdownH1"] = {
+["link"] = "@markup.heading",
+},
+["markdownH2"] = {
+["link"] = "@markup.heading",
+},
+["markdownH3"] = {
+["link"] = "@markup.heading",
+},
+["markdownH4"] = {
+["link"] = "@markup.heading",
+},
+["markdownH5"] = {
+["link"] = "@markup.heading",
+},
+["markdownH6"] = {
+["link"] = "@markup.heading",
+},
+["DotfilesMarkdownTableHeader"] = {
+["link"] = "@markup.table.header",
+},
+["DotfilesMarkdownTablePipe"] = {
+["link"] = "Normal",
+},
+["markdownBold"] = {
+["link"] = "@markup.strong",
+},
+["markdownBoldItalic"] = {
+["fg"] = "#D89DAE",
+["bold"] = true,
+["italic"] = true,
+},
+["markdownCode"] = {
+["link"] = "@markup.raw",
+},
+["markdownCodeBlock"] = {
+["link"] = "Normal",
+},
+["markdownLinkText"] = {
+["link"] = "@markup.link",
+},
+["markdownUrl"] = {
+["link"] = "@markup.link.url",
+},
+["markdownAutomaticLink"] = {
+["link"] = "@markup.link",
+},
+["markdownListMarker"] = {
+["link"] = "@markup.list",
+},
+["markdownOrderedListMarker"] = {
+["link"] = "@markup.list",
+},
+["markdownBlockquote"] = {
+["link"] = "@markup.quote",
+},
+["MarkviewHyperlink"] = {
+["link"] = "@markup.link",
+},
+["MarkviewHeading1"] = {
+["link"] = "@markup.heading",
+},
+["MarkviewHeading2"] = {
+["link"] = "@markup.heading",
+},
+["MarkviewHeading3"] = {
+["link"] = "@markup.heading",
+},
+["MarkviewHeading4"] = {
+["link"] = "@markup.heading",
+},
+["MarkviewHeading5"] = {
+["link"] = "@markup.heading",
+},
+["MarkviewHeading6"] = {
+["link"] = "@markup.heading",
+},
+["MarkviewCode"] = {
+["bg"] = "#17231E",
+},
+["MarkviewCodeInfo"] = {
+["fg"] = "#A3B1A7",
+["bg"] = "#17231E",
+},
+["MarkviewCodeFg"] = {
+["fg"] = "#17231E",
+},
+["MarkviewTableBorder"] = {
+["fg"] = "#6B8575",
+},
+["MarkviewCheckboxChecked"] = {
+["fg"] = "#A6CD82",
+},
+["MarkviewCheckboxUnchecked"] = {
+["fg"] = "#A3B1A7",
+},
+["MarkviewImage"] = {
+["link"] = "@markup.link",
+},
+["MarkviewEmail"] = {
+["link"] = "@markup.link",
+},
+["MarkviewInlineCode"] = {
+["fg"] = "#B7CB91",
+["bg"] = "#26352D",
+},
+["MarkviewListItemMinus"] = {
+["link"] = "@markup.list",
+},
+["MarkviewListItemPlus"] = {
+["link"] = "@markup.list",
+},
+["MarkviewListItemStar"] = {
+["link"] = "@markup.list",
+},
+["MarkviewBlockQuoteDefault"] = {
+["link"] = "@markup.quote",
 },
 ["@error"] = {
 ["link"] = "Error",
@@ -880,7 +1301,8 @@ return {
 ["link"] = "Normal",
 },
 ["BlinkCmpLabelMatch"] = {
-["link"] = "Title",
+["fg"] = "#D89DAE",
+["bold"] = true,
 },
 ["BlinkCmpLabelDeprecated"] = {
 ["link"] = "Strikethrough",
@@ -955,37 +1377,37 @@ return {
 ["link"] = "Title",
 },
 ["RenderMarkdownH1"] = {
-["link"] = "Title",
+["link"] = "@markup.heading",
 },
 ["RenderMarkdownH2"] = {
-["link"] = "Title",
+["link"] = "@markup.heading",
 },
 ["RenderMarkdownH3"] = {
-["link"] = "Title",
+["link"] = "@markup.heading",
 },
 ["RenderMarkdownH4"] = {
-["link"] = "Title",
+["link"] = "@markup.heading",
 },
 ["RenderMarkdownH5"] = {
-["link"] = "Title",
+["link"] = "@markup.heading",
 },
 ["RenderMarkdownH6"] = {
-["link"] = "Title",
+["link"] = "@markup.heading",
 },
 ["RenderMarkdownCode"] = {
 ["link"] = "NormalFloat",
 },
 ["RenderMarkdownCodeInline"] = {
-["link"] = "String",
+["link"] = "@markup.raw",
 },
 ["RenderMarkdownBullet"] = {
-["link"] = "Special",
+["link"] = "@markup.list",
 },
 ["RenderMarkdownLink"] = {
-["link"] = "Underlined",
+["link"] = "@markup.link",
 },
 ["RenderMarkdownQuote"] = {
-["link"] = "Comment",
+["link"] = "@markup.quote",
 },
 ["TroubleNormal"] = {
 ["link"] = "NormalFloat",
@@ -1045,7 +1467,7 @@ return {
 ["link"] = "FzfLuaCursorLine",
 },
 ["FzfLuaFzfMatch"] = {
-["fg"] = "#A6CD82",
+["fg"] = "#D89DAE",
 ["bold"] = true,
 },
 ["FzfLuaSymbolName"] = {
@@ -1097,7 +1519,7 @@ return {
 ["fg"] = "#ACC8B7",
 },
 ["FzfLuaLiveSym"] = {
-["fg"] = "#A6CD82",
+["fg"] = "#D89DAE",
 },
 ["GitSignsUntracked"] = {
 ["fg"] = "#A6CD82",
@@ -1128,6 +1550,7 @@ return {
 ["accent"] = "#ACC8B7",
 ["accent.secondary"] = "#8FB9A8",
 ["focus"] = "#C4B2D9",
+["match"] = "#D89DAE",
 ["statusline.active.fg"] = "#ACC8B7",
 ["statusline.active.bg"] = "#17231E",
 ["statusline.bg"] = "#1C2B23",
@@ -1135,15 +1558,23 @@ return {
 ["statusline.model.bg"] = "#2A4034",
 ["tool.output.bg"] = "#121D18",
 ["annotation.inlay"] = "#B1B1B1",
+["annotation.whitespace"] = "#3C4D44",
+["annotation.guide"] = "#3C4D44",
+["selection.bg"] = "#26352D",
+["annotation.guide.selected"] = "#4F6558",
+["border.passive"] = "#3C4D44",
+["frame.idle.border"] = "#3C4D44",
+["status.off"] = "#909F95",
+["frame.border.text"] = "#909F95",
 ["status.success"] = "#A6CD82",
 ["status.warning"] = "#E8C88B",
 ["status.error"] = "#F18C96",
 ["status.info"] = "#8CC5CC",
 ["status.attention"] = "#DDA783",
 ["status.idle"] = "#A3B1A7",
-["status.off"] = "#909F95",
 ["syntax.comment"] = "#9CAB9F",
-["syntax.keyword"] = "#95B5D3",
+["syntax.keyword"] = "#ACC8B7",
+["syntax.exit"] = "#DDA783",
 ["syntax.function"] = "#8CC5CC",
 ["syntax.string"] = "#B7CB91",
 ["syntax.type"] = "#B7BDE3",
@@ -1152,8 +1583,13 @@ return {
 ["syntax.boolean.false"] = "#C4B2D9",
 ["syntax.null"] = "#D89DAE",
 ["syntax.constant"] = "#D7DFD9",
-["syntax.operator"] = "#95B5D3",
-["syntax.special"] = "#E8C88B",
+["syntax.operator"] = "#D7DFD9",
+["syntax.special"] = "#D7DFD9",
+["syntax.escape"] = "#E8C88B",
+["syntax.interpolation"] = "#E8C88B",
+["syntax.annotation"] = "#8CC5CC",
+["syntax.lifetime"] = "#B7BDE3",
+["syntax.symbol"] = "#B7CB91",
 ["syntax.variable"] = "#D7DFD9",
 ["syntax.member"] = "#8FB9A8",
 ["syntax.receiver"] = "#ACC8B7",
@@ -1206,12 +1642,15 @@ return {
 ["selection.content.accent"] = "#0D1513",
 ["selection.content.success"] = "#0D1513",
 ["selection.content.number"] = "#0D1513",
+["markup.link"] = "#95B5D3",
+["markup.list"] = "#E8C88B",
+["markup.table.header"] = "#DDA783",
+["markup.strong"] = "#D89DAE",
+["markup.quote"] = "#9CAB9F",
 ["diff.add.bg"] = "#253225",
 ["diff.change.bg"] = "#303226",
 ["diff.delete.bg"] = "#312828",
-["selection.bg"] = "#26352D",
 ["selection.fg"] = "#EEF1EE",
-["match"] = "#A6CD82",
 ["tab.active.bg"] = "#C4B2D9",
 ["tab.active.fg"] = "#0D1513",
 ["tab.inactive.bg"] = "#0D1513",
@@ -1235,6 +1674,9 @@ return {
 ["file.special"] = "#C4B2D9",
 ["file.archive"] = "#DDA783",
 ["file.project"] = "#E8C88B",
+["markup.heading"] = "#ACC8B7",
+["markup.code"] = "#B7CB91",
+["markup.link.destination"] = "#A3B1A7",
 },
 ["tokens"] = {
 ["symbol.workspace.empty"] = "○",
@@ -1310,6 +1752,9 @@ return {
 ["symbol.git.file.untracked"] = "",
 ["symbol.git.summary.untracked_files"] = "",
 ["symbol.git.pull_request"] = "",
+["symbol.git.operation.merge"] = "",
+["symbol.git.operation.rebase"] = "󱓍",
+["symbol.git.operation.cherry_pick"] = "󱁂",
 ["symbol.diff.change"] = "",
 ["symbol.model.context_usage"] = "",
 ["symbol.execution.plan"] = "",

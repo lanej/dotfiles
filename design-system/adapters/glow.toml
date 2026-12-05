@@ -6,6 +6,7 @@ color = "@text"
 indent = 2
 
 [block_quote]
+color = "@markup.quote"
 indent = 1
 indent_token = "│ "
 
@@ -16,14 +17,12 @@ level_indent = 2
 
 [heading]
 block_suffix = "\n"
-color = "@heading"
+color = "@markup.heading"
 bold = { token = "emphasis.heading" }
 
 [h1]
-prefix = " "
-suffix = " "
-color = "@text.inverse"
-background_color = "@heading"
+prefix = "# "
+color = "@markup.heading"
 bold = { token = "emphasis.heading" }
 
 [h2]
@@ -40,7 +39,7 @@ prefix = "##### "
 
 [h6]
 prefix = "###### "
-color = "@heading"
+color = "@markup.heading"
 bold = false
 
 [text]
@@ -53,13 +52,15 @@ italic = true
 
 [strong]
 bold = true
+color = "@markup.strong"
 
 [hr]
 color = "@syntax.comment"
 format = "\n--------\n"
 
 [item]
-block_prefix = "• "
+prefix = "• "
+color = "@markup.list"
 
 [enumeration]
 block_prefix = ". "
@@ -69,33 +70,34 @@ ticked = "[✓] "
 unticked = "[ ] "
 
 [link]
-color = "@link"
+color = "@markup.link"
 underline = true
 # Drop OSC 8 destinations from the display. Glamour also uses this style for bare autolinks.
 format = '{{if not (and (ge (len .text) 4) (eq (slice .text 0 4) "\x1b]8;"))}}{{.text}}{{end}}'
 
 [link_text]
-color = "@link"
-bold = true
+color = "@markup.link"
+underline = true
+bold = false
 
 [image]
-color = "@link"
+color = "@markup.link"
 underline = true
 
 [image_text]
-color = "@link"
+color = "@markup.link"
 format = "Image: {{.text}} →"
 
 [code]
 prefix = { token = "space.inline", as = "spaces" }
 suffix = { token = "space.inline", as = "spaces" }
-color = "@syntax.string"
+color = "@markup.code"
 background_color = "@surface.selected"
 
 [code_block]
 color = "@text"
 margin = 2
-chroma = { text = { color = "@text" }, error = { color = "@text.on.error", background_color = "@status.error" }, comment = { color = "@syntax.comment" }, comment_preproc = { color = "@syntax.keyword" }, keyword = { color = "@syntax.keyword" }, keyword_reserved = { color = "@syntax.keyword" }, keyword_namespace = { color = "@syntax.keyword" }, keyword_type = { color = "@syntax.type" }, operator = { color = "@syntax.operator" }, punctuation = { color = "@text" }, name = { color = "@syntax.variable" }, name_builtin = { color = "@syntax.variable" }, name_tag = { color = "@syntax.keyword" }, name_attribute = { color = "@syntax.variable" }, name_class = { color = "@syntax.type", underline = true, bold = true }, name_constant = {  }, name_decorator = { color = "@syntax.special" }, name_exception = {  }, name_function = { color = "@syntax.function" }, name_other = {  }, literal = {  }, literal_number = { color = "@syntax.number" }, literal_date = {  }, literal_string = { color = "@syntax.string" }, literal_string_escape = { color = "@syntax.special" }, generic_deleted = { color = "@diff.delete" }, generic_emph = { italic = true }, generic_inserted = { color = "@diff.add" }, generic_strong = { bold = true }, generic_subheading = { color = "@heading" }, background = { background_color = "@surface" } }
+chroma = { text = { color = "@text" }, error = { color = "@text.on.error", background_color = "@status.error" }, comment = { color = "@syntax.comment" }, comment_preproc = { color = "@syntax.keyword" }, keyword = { color = "@syntax.keyword" }, keyword_reserved = { color = "@syntax.keyword" }, keyword_namespace = { color = "@syntax.keyword" }, keyword_type = { color = "@syntax.type" }, operator = { color = "@syntax.operator" }, punctuation = { color = "@text" }, name = { color = "@syntax.variable" }, name_builtin = { color = "@syntax.variable" }, name_tag = { color = "@syntax.keyword" }, name_attribute = { color = "@syntax.variable" }, name_class = { color = "@syntax.type", underline = false, bold = false }, name_constant = {  }, name_decorator = { color = "@syntax.annotation" }, name_exception = {  }, name_function = { color = "@syntax.function" }, name_other = {  }, literal = {  }, literal_number = { color = "@syntax.number" }, literal_date = {  }, literal_string = { color = "@syntax.string" }, literal_string_escape = { color = "@syntax.escape" }, generic_deleted = { color = "@diff.delete" }, generic_emph = { italic = true }, generic_inserted = { color = "@diff.add" }, generic_strong = { bold = true }, generic_subheading = { color = "@heading" }, background = { background_color = "@surface" } }
 
 [table]
 center_separator = "┼"

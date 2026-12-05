@@ -26,6 +26,12 @@ match = "@status.success"
 "tool.output.bg" = "@surface.raised"
 "tool.error.bg" = "@diff.delete.bg"
 "annotation.inlay" = "@text.muted"
+"annotation.whitespace" = "@border"
+"annotation.guide" = "@text.muted"
+"annotation.guide.selected" = "@text.muted"
+"border.passive" = "@border"
+"frame.idle.border" = "@status.off"
+"frame.border.text" = "@border"
 "code.language" = "@border"
 "diagnostic.error" = "@status.error"
 "diagnostic.warning" = "@status.warning"
@@ -33,6 +39,12 @@ match = "@status.success"
 "syntax.boolean.true" = "@syntax.number"
 "syntax.boolean.false" = "@syntax.number"
 "syntax.null" = "@syntax.number"
+"syntax.exit" = "@syntax.keyword"
+"syntax.escape" = "@syntax.special"
+"syntax.interpolation" = "@syntax.special"
+"syntax.annotation" = "@syntax.special"
+"syntax.lifetime" = "@syntax.special"
+"syntax.symbol" = "@syntax.special"
 "syntax.receiver" = "@syntax.variable"
 "syntax.section" = "@text"
 "syntax.variable.reference" = "@syntax.variable"
@@ -94,6 +106,16 @@ prompt = "@accent"
 "selection.content.accent" = "@accent"
 "selection.content.success" = "@status.success"
 "selection.content.number" = "@syntax.number"
+
+# Prose roles are independent of application chrome and code syntax.
+"markup.heading" = "@heading"
+"markup.table.header" = "@heading"
+"markup.link" = "@link"
+"markup.strong" = "@text"
+"markup.code" = "@syntax.string"
+"markup.list" = "@syntax.special"
+"markup.quote" = "@text.muted"
+"markup.link.destination" = "@text.muted"
 
 [presentation]
 "symbol.workspace.empty" = { type = "string", value = "○", ascii = "o" }
@@ -165,6 +187,9 @@ prompt = "@accent"
 "symbol.git.summary.removed_lines" = { type = "string", value = "−", ascii = "-" }
 "symbol.git.summary.untracked_files" = { type = "string", value = "?", ascii = "?" }
 "symbol.git.pull_request" = { type = "string", value = "", ascii = "P" }
+"symbol.git.operation.merge" = { type = "string", value = "", ascii = "" }
+"symbol.git.operation.rebase" = { type = "string", value = "󱓍", ascii = "" }
+"symbol.git.operation.cherry_pick" = { type = "string", value = "󱁂", ascii = "" }
 "symbol.diff.add" = { type = "string", value = "", ascii = "+" }
 "symbol.diff.change" = { type = "string", value = "", ascii = "~" }
 "symbol.diff.delete" = { type = "string", value = "", ascii = "-" }

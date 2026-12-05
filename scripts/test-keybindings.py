@@ -31,12 +31,36 @@ class KeybindingsTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for directory in ("config", "kitty", "yabai"):
+        for directory in ("config", "kitty", "yabai", "zellij"):
             (self.root / directory).mkdir()
         self.write("config/keybindings.toml", REGISTRY)
         self.kitty = f"# user settings\nfont_size 13\n{BEGIN}\n{END}\nmap cmd+n new_tab\n"
         self.write("kitty/kittyconf", self.kitty)
         self.write("yabai/skhdrc", "# navigation\nalt - h : focus west;\\\n  echo done\n")
+
+        for config in ("config.kdl", "config-legacy.kdl", "popup.kdl"):
+            self.write(f"zellij/{config}", "keybinds clear-defaults=true {}\n")
+
+    def test_zellij_flags_duplicate_prefix_keys_in_overlapping_modes(self):
+        self.run_cli("generate")
+        self.write("zellij/popup.kdl", 'keybinds { tmux { bind "P" { Detach; }; }; }')
+        self.write("zellij/config.kdl", """keybinds clear-defaults=true {
+    normal { bind "p" "P" { Write 1; }; }
+    tmux { bind "P" { Run "zellij-popup"; }; }
+    shared_among "tmux" "copy" {
+        bind "Shift p" { Run "zellij-picker" "yanks"; }
+    }
+    // tmux { bind "P" { Quit; }; }
+}
+""")
+        report = json.loads(self.run_cli("check", "--json", status=1).stdout)
+        conflict, = report["conflicts"]
+        self.assertEqual(conflict["chord"], "shift+p")
+        self.assertEqual([(b["source"], b["line"]) for b in conflict["bindings"]],
+                         [("zellij/config.kdl", 3), ("zellij/config.kdl", 5)])
+        path = self.root / "zellij/config.kdl"
+        path.write_text(path.read_text().replace('"Shift p"', '"Y"'))
+        self.run_cli("check")
 
     def write(self, path, text):
         (self.root / path).write_text(text)

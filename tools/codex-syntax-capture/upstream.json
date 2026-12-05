@@ -1,0 +1,38 @@
+{
+  "repository": "https://github.com/openai/codex",
+  "revision": "6aaac694803004a63c6f393d153c96d22521a6b9",
+  "native": {
+    "engine": "syntect",
+    "version": "5.3.0",
+    "codex": "0.164.0",
+    "two_face": "0.5.1",
+    "ratatui": "0.30.2"
+  },
+  "files": [
+    {
+      "path": "vendor/highlight.rs",
+      "upstream_path": "codex-rs/tui/src/render/highlight.rs",
+      "sha256": "3a5eab87e7d2df77b45cb4687d14d3b0a8cf64e09419a07bd70ee5f10bc513fc"
+    },
+    {
+      "path": "vendor/highlight_streaming.rs",
+      "upstream_path": "codex-rs/tui/src/render/highlight_streaming.rs",
+      "sha256": "366cb5f42f5a855903b72e690d5ba96804d10058f31002db28c329f20e23fdd7"
+    },
+    {
+      "path": "vendor/color.rs",
+      "upstream_path": "codex-rs/tui/src/color.rs",
+      "sha256": "fdb5acf38aff891574b59950f8ac78c6d41bd9b0a0c2f186ddf9f63169082412"
+    },
+    {
+      "path": "vendor/LICENSE",
+      "upstream_path": "LICENSE",
+      "sha256": "d17f227e4df5da1600391338865ce0f3055211760a36688f816941d58232d8dc"
+    },
+    {
+      "path": "vendor/NOTICE",
+      "upstream_path": "NOTICE",
+      "sha256": "9d71575ecfd9a843fc1677b0efb08053c6ba9fd686a0de1a6f5382fd3c220915"
+    }
+  ]
+}

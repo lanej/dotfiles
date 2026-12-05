@@ -1,0 +1,8 @@
+# Native X resources; ANSI colors are appended from the shared terminal palette.
+"*.foreground" = "@text"
+"*.background" = "@surface"
+"*.cursorColor" = "@accent"
+"*.highlightColor" = "@selection.solid.bg"
+"*.highlightTextColor" = "@selection.solid.fg"
+"*.fadeColor" = "@border"
+"*.fading" = 35

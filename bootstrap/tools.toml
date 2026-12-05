@@ -142,6 +142,8 @@ version = "0.25.0"
 
 [tools.lumis]
 description = "Tree-sitter source viewer for the interactive shell and file previews."
+setup = ["lumis-queries"]
+post = ["lumis-queries"]
 version = "0.8.10"
 
 [tools.fd]
@@ -261,12 +263,14 @@ native_packages = { dnf = ["ImageMagick"] }
 package = "mmdc"
 requires = ["node"]
 version = "12.0.0"
+setup = ["mermaid-config"]
 
 [tools.kitty]
-description = "Link Kitty configuration for a separately installed terminal."
+description = "Configure a separately installed Kitty terminal and build its native hint helper."
 installer = "config"
+requires = ["go"]
 setup = ["kitty-config", "kitty-terminfo"]
-post = ["kitty-terminfo"]
+post = ["kitty-terminfo", "kitty-native-hints"]
 
 
 [tools.neovim]

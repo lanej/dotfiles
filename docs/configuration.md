@@ -2,7 +2,7 @@
 
 The full install and configuration stages read the same TOML configuration at `~/.config/dotfiles/config.toml` (or `$XDG_CONFIG_HOME/dotfiles/config.toml`). OS detection selects the `macos` or `linux` baseline; additional tools and work context are explicit, and the hostname has no effect.
 
-The built-in native baseline (`make base`) and basic linking targets such as `make shell git` need only Make, Bash, and standard system utilities. Default `make` and configuration-driven targets such as `make config` and `make plan` require Python 3.11+; `make bootstrap` installs that runtime before the full installation stage.
+The built-in native baseline (`make base`) and basic linking targets such as `make shell git` need only Make, Bash, and standard system utilities. Configuration-driven targets such as `make config` and `make plan` require Python 3.11+. Default `make` can provision that runtime as part of its installation stage before running project updates.
 
 ```sh
 make base # Initialize the machine TOML with the detected native set.
@@ -30,7 +30,7 @@ source = "release"
 | `base` | Patched Git with worktree hooks and shared settings; always applied |
 | `shell` | Zsh, history, search, navigation, and command-line tools; selected by default |
 | `terminal` | Tmux, Zellij, terminal configuration, font, and monitoring; selected by default |
-| `editor` | Neovim, formatters, language servers, and parser tooling |
+| `editor` | Neovim, formatters, language servers, parser tooling, and [Mermaid rendering](neovim-mermaid.md) |
 | `development` | Language runtimes, Rust maintenance, and development cache configuration |
 | `ai` | Claude, Codex, worktree manager, and agent status |
 | `octo-manager` | Opt-in Octo service with Codex tracking and receipt hooks |
@@ -45,7 +45,7 @@ Git and the native platform baseline apply first, followed by the default `shell
 
 The repository maintains sets in [`config/sets`](../config/sets). Add private sets under `~/.config/dotfiles/sets/`; local files take precedence over repository sets of the same name, except `base`. A set can include other sets with its own `sets = [...]` list. Dependencies apply before the including set, each named set applies once, and later sets override earlier properties. Machine properties apply last, including overrides to native platform tools. The always-applied `base` supplies Git and shared property defaults, followed by the native OS set and the default `shell` and `terminal` sets. An unconfigured `make install` selects those tools; machine properties can disable individual tools.
 
-Opt into Paseo with `project_updates.paseo = true` in machine TOML. It defaults to false and is available through [Project Update](project-updates.md), outside all sets and the bootstrap tool plan. An explicit legacy `tools.paseo` value in machine TOML is accepted during migration. Move that value to the new setting. The current setting takes precedence if both are present.
+Opt into Paseo with `project_updates.paseo = true` in machine TOML. It defaults to false and is available through [Project Update](project-updates.md), outside all sets and the bootstrap tool plan. Disabling Paseo keeps any `[projects.paseo]` overrides in the file for a later opt-in. An explicit legacy `tools.paseo` value in machine TOML is accepted during migration. Move that value to the new setting. The current setting takes precedence if both are present.
 
 Each `[tools]` property enables or disables one catalog recipe. Shared tool dependencies are added once and installed first. Explicitly disabling a required dependency, selecting an unsupported platform tool, or naming an unknown property fails before the tool plan runs. `false` skips that recipe; it does not uninstall an existing application or change that application's own package/plugin management. GUI, mail, and Ruby entries retain the existing configuration-only behavior; those applications are installed separately.
 
@@ -72,7 +72,7 @@ python3 scripts/dotfiles-config.py --format make-targets > config/targets.mk
 
 `make test-dotfiles-config-editor` checks the real Neovim/Taplo editing workflow and requires both tools on `PATH`.
 
-`IS_EASYPOST` and `BOOTSTRAP_MERMAID` are retired. Select `easypost` or `personal` and set `tools.mermaid` directly. Existing installations should select `workstation` and run `make install` for the previous broad installation; the native platform set is automatic. Use `make` to reapply the selected configuration without installing tools. Personal machines must explicitly select `personal` to enable GitHub app access. Rerun `make codex-permissions` and reload Codex to apply that access choice. Rerun `make zellij-runtime` to apply a runtime source change, then restart existing Zellij session servers. Set selection does not uninstall previously installed optional tools. For local PR monitoring, see [the opt-in Octo Manager setup](octo-manager.md).
+`IS_EASYPOST` and `BOOTSTRAP_MERMAID` are retired. Select `easypost` or `personal` and set `tools.mermaid` directly. Existing installations should select `workstation` and run `make install` for the previous broad installation; the native platform set is automatic. Use `make configure` to reapply the selected configuration without installing tools. Personal machines must explicitly select `personal` to enable GitHub app access. Rerun `make codex-permissions` and reload Codex to apply that access choice. Rerun `make zellij-runtime` to apply a runtime source change, then restart existing Zellij session servers. Set selection does not uninstall previously installed optional tools. For local PR monitoring, see [the opt-in Octo Manager setup](octo-manager.md).
 
 `make codex` converts the shared `ai/agents` Markdown files (including
 external symlinks) into personal agents in `~/.codex/agents/*.toml`.

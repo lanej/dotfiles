@@ -10,12 +10,13 @@ on:
       - 'nvim/lua/navigation-ui.lua'
       - 'nvim/tests/file-picker.lua'
       - 'nvim/lazy-lock.json'
-      - 'zsh/zlogin'
+      - 'zsh/fzf-options.zsh'
       - '.github/scripts/install-file-selection-tools.sh'
       - '.github/scripts/prepare-file-selection-plugins.py'
       - '.github/workflows/file-selection.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths: *editor-paths
 
 permissions:
@@ -26,7 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:

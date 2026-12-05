@@ -486,6 +486,25 @@ def main():
             reload_policy(valid=False)
             assert {(p["is_plugin"], p["id"]) for p in all_panes()} == remaining, (
                 "Reload changed panes after its receiver was closed")
+            # Requests are not plugin launchers, even when every visible bar
+            # disappeared. Cover both the CLI and direct IPC helper transports.
+            for pane in all_panes():
+                if pane["is_plugin"] and pane.get("plugin_url") == receiver_url:
+                    other.action("close-pane", "--pane-id", f"plugin_{pane['id']}")
+            other.until("all status instances are closed", lambda:
+                        not any(p["is_plugin"] and p.get("plugin_url") == receiver_url
+                                for p in all_panes()))
+            remaining = {(p["is_plugin"], p["id"]) for p in all_panes()}
+            helper_env = {**env, "ZELLIJ_SESSION_NAME": other.name}
+            for command in (
+                [str(ROOT / "bin/zellij-notify"), "send", "--session", other.name, "No status bar"],
+                [str(ROOT / "bin/zellij-picker"), "clients"],
+            ):
+                result = subprocess.run(command, env=helper_env, stdin=subprocess.DEVNULL,
+                                        capture_output=True, text=True, timeout=10)
+                assert result.returncode != 0, (command, result.stdout, result.stderr)
+                assert {(p["is_plugin"], p["id"]) for p in all_panes()} == remaining, (
+                    "A helper launched a replacement status pane", command)
             print("PASS: installed status preserves prefix display and detached native state; direct and cycling attention use session-scoped reloadable priority, invalid TOML preserves policy, and reload preserves client focus.")
         finally:
             for name in (first, second):

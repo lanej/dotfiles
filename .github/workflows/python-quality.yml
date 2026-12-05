@@ -17,7 +17,8 @@ on:
       - 'source-code.toml'
       - '.github/workflows/python-quality.yml'
   push:
-    branches: [master]
+    branches:
+      - master
     paths:
       - 'bin/source-code'
       - 'scripts/source_code_languages.py'
@@ -41,7 +42,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6

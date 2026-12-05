@@ -22,11 +22,18 @@ THEME = {
         "text": "#D7DFD9", "text.strong": "#EEF1EE", "text.inverse": "#0D1513",
         "text.muted": "#A3B1A7", "accent": "#ACC8B7", "focus": "#C4B2D9",
         "status.info": "#8CC5CC", "status.error": "#F18C96",
-        "status.attention": "#DDA783",
+        "status.attention": "#DDA783", "status.warning": "#E8C88B",
+        "match": "#D89DAE", "selection.bg": "#26352D", "selection.fg": "#EEF1EE",
         "syntax.member": "#8FB9A8", "syntax.string": "#B7CB91",
+        "syntax.function": "#8CC5CC",
         "syntax.variable": "#D7DFD9", "syntax.type": "#B7BDE3",
         "syntax.number": "#C4B2D9", "syntax.operator": "#95B5D3", "syntax.special": "#E8C88B",
+        "syntax.escape": "#E8C88B", "syntax.interpolation": "#E8C88B",
+        "syntax.annotation": "#8CC5CC", "syntax.lifetime": "#B7BDE3",
+        "syntax.symbol": "#B7CB91", "syntax.comment": "#9CAB9F",
         "syntax.keyword": "#95B5D3",
+        "syntax.exit": "#DDA783",
+        "markup.heading": "#ACC8B7", "markup.strong": "#D89DAE",
     },
     "ansi": ["#17231E", "#F18C96", "#A6CD82", "#E8C88B", "#95B5D3", "#C4B2D9", "#8CC5CC", "#D7DFD9",
              "#9CAB9F", "#F18C96", "#A6CD82", "#E8C88B", "#95B5D3", "#C4B2D9", "#8FB9A8", "#EEF1EE"],
@@ -70,7 +77,118 @@ def failures(audit):
     return {c["id"] for c in audit["checks"] if not c["passed"]}
 
 
+def fuzzy_grid(theme, *, atuin=False, syntax=None):
+    fixture = tomllib.loads((review.ROOT / "design-system/fixtures/fuzzy-picker.toml").read_text())
+    roles = theme["roles"]
+    rows = [row("Search > " + fixture["query"], width=fixture["columns"])]
+    for index, entry in enumerate(fixture["candidates"]):
+        selected = index == 0
+        fill = roles["selection.bg"] if selected and not atuin else roles["surface"]
+        cells = row("  12ms " + entry["command"], roles["text"], fill, fixture["columns"])[:fixture["columns"]]
+        # A wide glyph occupies an empty continuation cell in a real PTY grid.
+        wide = next((i for i, cell in enumerate(cells) if cell["data"] == "界"), None)
+        if wide is not None:
+            cells.insert(wide + 1, {**cells[wide], "data": ""})
+            cells = cells[:fixture["columns"]]
+        if atuin:
+            paint(cells, entry["anchor"], roles["status.error"] if selected else roles["text"], fill)
+            paint(cells, "12ms", roles["status.error" if entry["exit"] else "status.info"], fill)
+            fg = roles["status.warning" if selected else entry["atuin_unselected_role"]]
+        elif syntax:
+            for token, role in entry[syntax].items():
+                paint(cells, token, roles[role], fill)
+            fg = roles[entry[syntax][fixture["query"]]]
+        else:
+            fg = roles["match"]
+        paint(cells, fixture["query"], fg, fill)
+        if atuin or syntax:
+            start, end = review.span(cells, fixture["query"])
+            for cell in cells[start:end]:
+                cell["bold"] = bool(atuin)
+                cell["underscore"] = bool(syntax)
+        rows.append(cells)
+    rows.extend(row("", width=fixture["columns"]) for _ in range(fixture["lines"] - len(rows)))
+    return rows
+
+
 class NativeReviewContractTests(unittest.TestCase):
+    def test_fuzzy_audits_replay_after_json_round_trip(self):
+        for surface, atuin in (("fuzzy-fzf", False), ("fuzzy-atuin", True)):
+            with self.subTest(surface=surface):
+                audit = review.audit_capture(surface, fuzzy_grid(THEME, atuin=atuin), THEME, POLICY)
+                self.assertEqual(json.loads(json.dumps(audit)), audit)
+
+    def test_fuzzy_roles_reject_selected_and_unselected_regressions_for_both_presets(self):
+        for preset in ("sage", "nord"):
+            theme = copy.deepcopy(THEME)
+            theme["theme"] = preset
+            if preset == "nord":
+                theme["roles"].update(match="#88C0D0", **{"selection.bg": "#434C5E"})
+            rows = fuzzy_grid(theme)
+            def audit(grid):
+                return review.audit_capture("fuzzy-fzf", grid, theme, POLICY)
+            with self.subTest(preset=preset):
+                self.assertEqual(audit(rows)["status"], "pass")
+                for index in (1, 2, 3):  # Selected, ordinary, and after a wide glyph.
+                    damaged = copy.deepcopy(rows)
+                    start, end = review.span(damaged[index], "git")
+                    for cell in damaged[index][start:end]:
+                        cell["fg"] = theme["roles"]["status.error"].lstrip("#")
+                    self.assertTrue(any(name.startswith("fuzzy.match.") for name in failures(audit(damaged))))
+                unqueried = copy.deepcopy(rows)
+                unqueried[0] = row("Search > ", width=len(rows[0]))
+                self.assertIn("fuzzy.query", failures(audit(unqueried)))
+
+    def test_syntax_pickers_preserve_syntax_and_native_match_underlines(self):
+        for preset in ("sage", "nord"):
+            theme = copy.deepcopy(THEME)
+            theme["theme"] = preset
+            for surface in ("fuzzy-neovim", "fuzzy-neovim-blines", "fuzzy-neovim-grep"):
+                with self.subTest(preset=preset, surface=surface):
+                    rows = fuzzy_grid(theme, syntax=POLICY["surfaces"][surface]["syntax"])
+                    def audit(grid):
+                        return review.audit_capture(surface, grid, theme, POLICY)
+                    self.assertEqual(audit(rows)["status"], "pass")
+                    self.assertEqual(json.loads(json.dumps(audit(rows))), audit(rows))
+                    for index in (1, 3):  # Selected and ordinary syntax-covered strings.
+                        start, end = review.span(rows[index], "git")
+                        for mutation in ({"underscore": False}, {"fg": theme["roles"]["match"].lstrip("#")},
+                                         {"bg": "010203"}, {"reverse": True}):
+                            damaged = copy.deepcopy(rows)
+                            for cell in damaged[index][start:end]:
+                                cell.update(mutation)
+                            self.assertTrue(any(name.startswith("fuzzy.syntax-match.") for name in failures(audit(damaged))))
+                    for token, mutation in (("echo", {"fg": theme["roles"]["text"].lstrip("#")}),
+                                            ("status", {"underscore": True}),
+                                            ("status", {"bg": theme["roles"]["surface"].lstrip("#")})):
+                        damaged = copy.deepcopy(rows)
+                        start, end = review.span(damaged[1], token)
+                        for cell in damaged[1][start:end]:
+                            cell.update(mutation)
+                        self.assertTrue(any(name.startswith("fuzzy.syntax-context.") for name in failures(audit(damaged))))
+
+    def test_fuzzy_empty_result_rejects_stale_candidates(self):
+        fixture = tomllib.loads((review.ROOT / "design-system/fixtures/fuzzy-picker.toml").read_text())
+        rows = [row("Search > " + fixture["empty_query"], width=fixture["columns"])]
+        rows.extend(row("", width=fixture["columns"]) for _ in range(fixture["lines"] - 1))
+        self.assertEqual(review.audit_capture("fuzzy-fzf-empty", rows, THEME, POLICY)["status"], "pass")
+        rows[2] = row(fixture["candidates"][1]["command"], width=fixture["columns"])
+        self.assertIn("fuzzy.empty", failures(review.audit_capture("fuzzy-fzf-empty", rows, THEME, POLICY)))
+
+    def test_atuin_exception_preserves_match_weight_and_failure_status(self):
+        rows = fuzzy_grid(THEME, atuin=True)
+        def audit(grid):
+            return review.audit_capture("fuzzy-atuin", grid, THEME, POLICY)
+        self.assertEqual(audit(rows)["status"], "pass")
+        damaged = copy.deepcopy(rows)
+        start, end = review.span(damaged[2], "git")
+        for cell in damaged[2][start:end]:
+            cell["bold"] = False
+        self.assertTrue(any(name.startswith("fuzzy.native-match.") for name in failures(audit(damaged))))
+        damaged = copy.deepcopy(rows)
+        paint(damaged[5], "12ms", THEME["roles"]["match"], THEME["roles"]["surface"])
+        self.assertTrue(any(name.startswith("fuzzy.native-status.") for name in failures(audit(damaged))))
+
     def test_dense_selection_rejects_both_excessive_and_invisible_fill(self):
         self.assertEqual(report("bottom", bottom())["status"], "pass")
         for fg, bg in (("#0D1513", "#ACC8B7"), ("#EEF1EE", "#26352D")):
@@ -118,7 +236,9 @@ class NativeReviewContractTests(unittest.TestCase):
         self.assertIn("zellij.plain-heading", failures(report("zellij", specimen)))
 
     def test_language_profile_and_monochrome_negative_control(self):
-        self.assertEqual(len(POLICY["languages"]), 9)
+        self.assertEqual(set(POLICY["languages"]), {
+            "rust", "go", "typescript", "python", "ruby", "lua", "bash", "json", "toml", "markdown",
+        })
         for language, fixture in POLICY["languages"].items():
             self.assertTrue((review.ROOT / fixture["file"]).is_file())
             for app in ("neovim", "bat"):
@@ -141,7 +261,8 @@ class NativeReviewContractTests(unittest.TestCase):
         for label, color in (("Some", "#B7BDE3"), ("3", "#C4B2D9"), ("=>", "#95B5D3"), ("Outcome", "#B7BDE3")):
             paint(specimen[-2], label, color, "#0D1513")
         paint(specimen[-1], "Outcome", "#B7BDE3", "#0D1513")
-        paint(specimen[-1], "'a", "#E8C88B", "#0D1513")
+        paint(specimen[-1], "'a", "#B7BDE3", "#0D1513")
+        return_type = specimen[-1]
         trait_bound = row("&impl Policy, n: u32")
         paint(trait_bound, "impl", "#95B5D3", "#0D1513")
         paint(trait_bound, "Policy", "#B7BDE3", "#0D1513")
@@ -149,7 +270,39 @@ class NativeReviewContractTests(unittest.TestCase):
         declaration = row("let retry = match outcome")
         paint(declaration, "let", "#95B5D3", "#0D1513")
         specimen.append(declaration)
+        exit_statement = row("return retry;")
+        paint(exit_statement, "return", "#DDA783", "#0D1513")
+        specimen.append(exit_statement)
         self.assertEqual(report(surface, specimen)["status"], "pass")
+        paint(return_type, "'a", "#E8C88B", "#0D1513")
+        self.assertEqual(failures(report(surface, specimen)),
+                         {surface + ".syntax-roles.generic-return-type"})
+
+    def test_markdown_comparison_shares_content_anchors(self):
+        fixture = POLICY["languages"]["markdown"]["file"]
+        content = (review.ROOT / fixture).read_text()
+        anchors = set(POLICY["surfaces"]["glow"]["anchors"])
+        self.assertTrue(anchors)
+        for surface in ("neovim-code-markdown", "bat-code-markdown", "lumis-code-markdown", "neovim-markview"):
+            source = set(POLICY["surfaces"][surface]["anchors"])
+            self.assertEqual(source - {Path(fixture).name}, anchors)
+        for anchor in anchors:
+            self.assertIn(anchor, content)
+
+    def test_text_style_rejects_correct_color_without_typography(self):
+        policy = copy.deepcopy(POLICY)
+        policy["surfaces"]["markup-test"] = {"anchors": ["Decision"], "primitives": [{
+            "kind": "text-style", "name": "strong", "anchor": "Decision",
+            "fg": "markup.strong", "bg": "surface", "bold": True,
+        }]}
+        cells = [row("Decision", "#D89DAE", "#0D1513")]
+        key = "markup-test.text-style.strong"
+        self.assertIn(key, failures(review.audit_capture("markup-test", cells, THEME, policy)))
+        for cell in cells[0][:8]:
+            cell["bold"] = True
+        self.assertEqual(review.audit_capture("markup-test", cells, THEME, policy)["status"], "pass")
+        paint(cells[0], "Decision", "#0D1513", "#D89DAE")
+        self.assertIn(key, failures(review.audit_capture("markup-test", cells, THEME, policy)))
 
     def test_primitives_are_reusable_and_fail_closed(self):
         policy = copy.deepcopy(POLICY)
@@ -188,6 +341,66 @@ class NativeReviewContractTests(unittest.TestCase):
         collapsed = copy.deepcopy(THEME)
         collapsed["roles"]["syntax.member"] = collapsed["roles"]["syntax.string"]
         self.assertEqual(failures(review.audit_capture(surface, specimen, collapsed, POLICY)), {check_id})
+
+    def test_code_roles_reject_catchall_and_oversized_interpolation(self):
+        # Correct specimens use fixed inks, independent of compiler/adapters.
+        cases = [
+            ("typescript", "type-annotations", "delay(attempt: number): Promise",
+             [("number", "#B7BDE3"), ("Promise", "#B7BDE3")], ("number", "#C4B2D9")),
+            ("typescript", "template-boundaries", "retry in ${ms}",
+             [("retry in", "#B7CB91"), ("${", "#E8C88B"), ("}", "#E8C88B")],
+             ("ms", "#E8C88B")),
+            ("typescript", "literal-escape", r'const note = "retry\n";',
+             [("retry", "#B7CB91"), (r"\n", "#E8C88B")], (r"\n", "#B7CB91")),
+            ("python", "annotation", "@dataclass(frozen=True, repr=False)",
+             [("@dataclass", "#8CC5CC")], ("@dataclass", "#E8C88B")),
+            ("python", "literal-escape", r'label = "retry\n"',
+             [("retry", "#B7CB91"), (r"\n", "#E8C88B")], (r"\n", "#B7CB91")),
+            ("ruby", "symbol", "state: :queued",
+             [(":queued", "#B7CB91")], (":queued", "#E8C88B")),
+            ("ruby", "template-boundaries", "#{@delays.size}",
+             [("#{", "#E8C88B"), ("@delays", "#8FB9A8"), ("}", "#E8C88B")],
+             ("@delays", "#E8C88B")),
+        ]
+        for language, name, source, correct, incorrect in cases:
+            apps = ("neovim", "bat") if language == "ruby" else ("neovim", "bat", "lumis")
+            for app in apps:
+                surface = f"{app}-code-{language}"
+                primitive = next(p for p in POLICY["surfaces"][surface]["primitives"] if p.get("name") == name)
+                policy = {**POLICY, "surfaces": {surface: {"anchors": [source], "primitives": [primitive]}}}
+                with self.subTest(surface=surface, primitive=name):
+                    specimen = [row(source)]
+                    for label, color in correct:
+                        paint(specimen[0], label, color, "#0D1513")
+                    self.assertEqual(review.audit_capture(surface, specimen, THEME, policy,
+                                                          neovim_syntax="treesitter")["status"], "pass")
+                    paint(specimen[0], *incorrect, "#0D1513")
+                    self.assertEqual(failures(review.audit_capture(surface, specimen, THEME, policy,
+                                                                  neovim_syntax="treesitter")),
+                                     {surface + ".syntax-roles." + name})
+
+    def test_code_normal_typography_rejects_extra_emphasis(self):
+        cases = [
+            ("keyword-normal", r'const note = "retry\n";', "const", "#95B5D3"),
+            ("type-normal", "delay(attempt: number): Promise", "number", "#B7BDE3"),
+            ("comment-normal", "// The words return, throw, and raise are comments here.",
+             "// The words return, throw, and raise are comments here.", "#9CAB9F"),
+        ]
+        for app in ("neovim", "bat", "lumis"):
+            surface = app + "-code-typescript"
+            for name, source, token, color in cases:
+                primitive = next(p for p in POLICY["surfaces"][surface]["primitives"] if p.get("name") == name)
+                policy = {**POLICY, "surfaces": {surface: {"anchors": [source], "primitives": [primitive]}}}
+                specimen = [row(source)]
+                paint(specimen[0], token, color, "#0D1513")
+                self.assertEqual(review.audit_capture(surface, specimen, THEME, policy)["status"], "pass")
+                start, _ = review.span(specimen[0], primitive.get("token", token))
+                for field in ("bold", "italics", "underscore"):
+                    with self.subTest(surface=surface, primitive=name, field=field):
+                        specimen[0][start][field] = True
+                        self.assertEqual(failures(review.audit_capture(surface, specimen, THEME, policy)),
+                                         {surface + ".text-style." + name})
+                        specimen[0][start][field] = False
 
     def test_treesitter_role_checks_run_only_in_the_requested_engine(self):
         policy = copy.deepcopy(POLICY)

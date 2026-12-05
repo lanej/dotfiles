@@ -1,12 +1,14 @@
 # Kitty hint picker
 
-The URL and link/file shortcuts launch one local Go executable using Kitty's native formatted screen snapshot. It uses the already configured `KITTY_LISTEN_ON` Unix socket to query the palette and route selected destinations. It never enables remote control or changes socket permissions.
+The URL and link/file shortcuts use a Kitty launcher to start the local Go picker with a formatted screen snapshot. The source pane stays visible until the picker has drawn its first frame. The picker uses the already configured `KITTY_LISTEN_ON` Unix socket to query the palette and route selected destinations. It never enables remote control or changes socket permissions.
 
 ## Install
 
-Run `make kitty-native-hints` with Kitty 0.50.0, Go 1.26 or newer, and Python 3.11+ available for the upstream build generator. The build verifies the pinned Kitty source archive, compiles and tests the helper, and installs it in `~/.local/bin/hint-native`. Run `make kitty-config` and reload Kitty after installing the executable. Configuration targets do not download or compile software. Rebuild explicitly when the helper changes.
+`make install` builds and installs `~/.local/bin/hint-native` when Kitty is selected and `kitty` is on `PATH`; it skips the build when `kitty` is absent, including on SSH hosts. Install Kitty 0.50.0 or 0.51.1 separately and put `kitty` on `PATH` for the build; full installation supplies Go and Python. For a targeted rebuild, run `make kitty-native-hints` with a supported Kitty version, Go 1.26.2 or newer, and Python 3.11+ on `PATH`. The build verifies the pinned source archive matching the installed Kitty version and tests the helper before replacing the executable.
 
-Ctrl+Shift+E selects visible URLs. Cmd+Shift+U selects OSC 8 hyperlinks and files in the originating Zellij pane. Escape cancels; ordinary mouse clicks select highlighted targets. No persistent worker or custom Python kitten is involved at runtime.
+When upgrading separately from `make install`, rebuild the native helper before applying `make kitty-config` and reloading Kitty. The launcher waits for the helper's readiness signal, which older helpers only send on successful startup.
+
+Ctrl+Shift+E selects visible URLs. Cmd+Shift+U selects OSC 8 hyperlinks and files in the originating Zellij pane. Escape cancels; ordinary mouse clicks select highlighted targets.
 
 The Zellij receiver validates the ticket, source pane and working directory before opening a file; the picker also checks the source Kitty window and cursor marker immediately before dispatch. A successful socket write is not a confirmation that the receiver opened the file. The existing socket API cannot make the marker check and send a single atomic operation.
 

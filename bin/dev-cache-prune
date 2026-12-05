@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Enforce development cache budgets, retaining cache entries still in use."""
 import argparse
+from contextlib import ExitStack
 import fcntl
 import hashlib
 import json
@@ -8,12 +9,17 @@ import math
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+
+
+ARTIFACT_BUDGETS = {"zellij_builds_gib": 4, "studio_releases_gib": 2}
+CACHE_TAG = b"Signature: 8a477f597d28d172789f06886806bc55"
 
 
 def run(args, **kwargs):
@@ -48,6 +54,12 @@ def activity():
                 if any("/node_modules/.bin/" in arg
                        and Path(arg).is_file() for arg in argv[:2])}
     for pid, (parent, argv) in rows.items():
+        if any("/share/studio/releases/" in arg for arg in argv[:6]):
+            commands[pid] = "studio"
+        if (Path(argv[0]).name == "pi"
+                or any(arg.endswith(("/pi-coding-agent/dist/cli.js", "/scripts/pi-host"))
+                       for arg in argv[1:])):
+            commands[pid] = "pi"
         npm_index = next((i for i, arg in enumerate(argv[:3])
                           if Path(arg).name in ("npm", "npm-cli.js")), None)
         if npm_index is not None:
@@ -97,7 +109,7 @@ def native_clean(args, env=None):
         print(result.stderr.strip())
 
 
-def external_links(user_home):
+def external_links(user_home, extra_roots=(), *, pi_settings=False):
     roots = [user_home / name for name in (
         "src", "Documents/Codex", "workspace", ".files", ".venvs",
         ".paseo/worktrees", ".local/share/uv/tools", ".local/bin", ".cargo/bin"
@@ -111,7 +123,8 @@ def external_links(user_home):
         system_temp_names.update(Path(command.strip()).name
                                  for command in system.stdout.splitlines()
                                  if command.strip().startswith(("/System/Library/", "/usr/libexec/")))
-    roots.extend(temporary + [Path("/opt/homebrew/bin"), Path("/usr/local/bin")])
+    system_bins = {Path("/opt/homebrew/bin"), Path("/usr/local/bin")}
+    roots.extend([*extra_roots, *temporary, *sorted(system_bins)])
     links = []
     for root in roots:
         if root.is_symlink():
@@ -129,21 +142,32 @@ def external_links(user_home):
         except FileNotFoundError:
             continue
         except OSError as exc:
+            if isinstance(exc, PermissionError) and folder in system_bins:
+                info = folder.lstat()
+                if stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o077:
+                    continue
             private_context = False
             if sys.platform == "darwin" and isinstance(exc, PermissionError):
                 for root in temporary:
                     if folder != root and folder.is_relative_to(root):
-                        name = folder.relative_to(root).parts[0]
-                        private_context |= (folder == root / "TemporaryItems"
+                        parts = folder.relative_to(root).parts
+                        name = parts[0]
+                        private_context |= ("TemporaryItems" in parts
                                             or name.startswith("com.apple.") or name in system_temp_names)
             if private_context:
                 continue
             raise RuntimeError("Cannot inspect dependency links in " + str(folder)) from exc
+        if pi_settings and folder.name == ".pi":
+            settings = folder / "settings.json"
+            links.extend((settings, path) for path in pi_settings_pins(settings))
         for entry in entries:
             path = Path(entry.path)
             try:
                 if entry.is_symlink():
                     links.append((path, path.resolve()))
+                    if pi_settings and entry.name == ".pi" and path.is_dir():
+                        settings = path / "settings.json"
+                        links.extend((settings, pin) for pin in pi_settings_pins(settings))
                 elif entry.is_dir(follow_symlinks=False) and entry.name != ".git":
                     if temp and entry.stat(follow_symlinks=False).st_uid != os.getuid():
                         continue
@@ -417,27 +441,250 @@ def rust_targets(roots):
                     dirs.remove(name)
 
 
+def zellij_build(path):
+    if not re.fullmatch(r"[0-9a-f]{40}(?:-curated)?", path.name):
+        return False
+    marker = path / "CACHEDIR.TAG"
+    if marker.is_symlink() or not marker.is_file():
+        return False
+    with marker.open("rb") as stream:
+        return stream.read(len(CACHE_TAG)) == CACHE_TAG
+
+
+def studio_receipt(path):
+    if not re.fullmatch(r"[0-9a-f]{64}-[a-z0-9]+-[a-z0-9]+", path.name):
+        return None
+    receipt = path / "installation.json"
+    if receipt.is_symlink() or not receipt.is_file():
+        return None
+    try:
+        record = json.loads(receipt.read_text())
+        if (path.name == "{fingerprint}-{platform}-{arch}".format(**record)
+                and re.fullmatch(r"[0-9a-f]{64}", record["sha256"])
+                and isinstance(record["files"], list)):
+            return record
+    except (ValueError, KeyError, TypeError):
+        return None
+    return None
+
+
+def studio_release_unchanged(path, record):
+    files = set()
+    for folder, dirs, names in os.walk(path, followlinks=False):
+        for name in list(dirs):
+            if (Path(folder) / name).is_symlink():
+                dirs.remove(name)
+                names.append(name)
+        files.update(str((Path(folder) / name).relative_to(path)) for name in names)
+    files.discard("installation.json")
+    if len(files) != len(record["files"]) or files != set(record["files"]):
+        return False
+    digest = hashlib.sha256()
+    for name in record["files"]:
+        file = path / name
+        info = file.lstat()
+        mode = str(info.st_mode & 0o777).encode()
+        if stat.S_ISLNK(info.st_mode):
+            digest.update(os.fsencode(name) + b"\0" + mode + b"link\0")
+            digest.update(os.fsencode(os.readlink(file)))
+        elif stat.S_ISREG(info.st_mode):
+            digest.update(os.fsencode(name) + b"\0" + mode + b"file\0")
+            with os.fdopen(os.open(file, os.O_RDONLY | os.O_NOFOLLOW), "rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+        else:
+            return False
+        digest.update(b"\0")
+    return digest.hexdigest() == record["sha256"]
+
+
+def pi_settings_pins(settings):
+    if settings.exists() or settings.is_symlink():
+        values = json.loads(settings.read_text())
+        for key in ("packages", "extensions", "skills", "prompts", "themes"):
+            entries = values.get(key, [])
+            if not isinstance(entries, list):
+                raise RuntimeError(f"Cannot inspect Pi {key} in {settings}")
+            for entry in entries:
+                source = entry.get("source") if key == "packages" and isinstance(entry, dict) else entry
+                if isinstance(source, str) and not source.startswith(("+", "-", "!")):
+                    path = Path(source.removeprefix("file:")).expanduser()
+                    yield Path(os.path.abspath(settings.parent / path)).resolve()
+
+
+def studio_pins(root, prefix, agent):
+    launcher = prefix / "bin/studio"
+    selected = launcher.resolve(strict=True)
+    if (not launcher.is_symlink() or selected.parent.name != "scripts"
+            or selected.parent.parent.parent != root
+            or not studio_receipt(selected.parent.parent)):
+        raise RuntimeError("Studio launcher does not identify a managed release")
+    return [selected, *pi_settings_pins(agent / "settings.json")]
+
+
+def artifact_tree_on_device(path, device):
+    def fail(error):
+        raise error
+
+    if sys.platform == "linux":
+        for line in Path("/proc/self/mountinfo").read_bytes().splitlines():
+            mount = re.sub(rb"\\([0-7]{3})", lambda part: bytes([int(part[1], 8)]), line.split()[4])
+            if Path(os.fsdecode(mount)).is_relative_to(path):
+                return False
+    for folder, dirs, _ in os.walk(path, followlinks=False, onerror=fail):
+        for name in dirs:
+            if (Path(folder) / name).lstat().st_dev != device:
+                return False
+    return True
+
+
+def terminate(signum, _frame):
+    raise SystemExit(128 + signum)
+
+
+def trim_artifacts(label, root, limit_gib, user_home, dry_run, *, studio_prefix=None):
+    if not root.is_dir() and not root.is_symlink():
+        return
+    cache_path(root)
+    original = identity(root)
+    studio = studio_prefix is not None
+    candidates = []
+    for path in root.iterdir():
+        info = path.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_dev != original[0]):
+            continue
+        receipt = studio_receipt(path) if studio else zellij_build(path)
+        if receipt:
+            candidates.append((info.st_mtime_ns, path, info, receipt, size(path)))
+    total = sum(candidate[4] for candidate in candidates)
+    limit = limit_gib * 1024**3
+    print(f"{label}: {total / 1024**3:.2f} GiB / {limit_gib} GiB ({len(candidates)} entries)")
+    if total <= limit:
+        return
+
+    lock_path = root.parent / ("install.lock" if studio else "activation-build.lock")
+    with ExitStack() as cleanup:
+        try:
+            if studio:
+                if dry_run:
+                    if lock_path.exists() or lock_path.is_symlink():
+                        raise FileExistsError(lock_path)
+                else:
+                    handler = signal.signal(signal.SIGTERM, terminate)
+                    cleanup.callback(signal.signal, signal.SIGTERM, handler)
+                    mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT})
+                    try:
+                        lock_path.mkdir(mode=0o700)
+                        cleanup.callback(lock_path.rmdir)
+                    finally:
+                        signal.pthread_sigmask(signal.SIG_SETMASK, mask)
+            elif not dry_run or lock_path.exists():
+                flags = os.O_RDONLY if dry_run else os.O_CREAT | os.O_RDWR
+                lock = cleanup.enter_context(os.fdopen(
+                    os.open(lock_path, flags | os.O_NOFOLLOW, 0o600), "rb"))
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (BlockingIOError, FileExistsError):
+            print("  Deferred: artifact installation or build is in progress")
+            return
+
+        writers = {"pi", "studio"} if studio else {"cargo", "rustc", "rustdoc"}
+        commands, _ = activity()
+        if writers & commands:
+            print("  Deferred: Pi or Studio is running" if studio else "  Deferred: Cargo build is running")
+            return
+        agent = Path(os.environ.get("PI_CODING_AGENT_DIR", user_home / ".pi/agent"))
+        pins = studio_pins(root, studio_prefix, agent) if studio else []
+        extra_roots = [user_home / ".codex-workspaces/worktrees"]
+        if studio:
+            extra_roots.extend([agent / "themes", agent / "extensions", agent / "skills",
+                                agent / "prompts", studio_prefix / "bin"])
+        links = external_links(user_home, extra_roots, pi_settings=studio)
+        rollback = next((row[1] for row in sorted(candidates, reverse=True)
+                         if not any(pin.is_relative_to(row[1]) for pin in pins)
+                         and not linked([row[1]], links)), None)
+        cutoff = time.time_ns() - 24 * 3600 * 10**9
+        removed = 0
+        for modified, path, info, receipt, amount in sorted(candidates):
+            if total - removed <= limit:
+                break
+            if (path == rollback or modified >= cutoff or linked([path], links)
+                    or any(pin.is_relative_to(path) for pin in pins)):
+                continue
+            if not artifact_tree_on_device(path, info.st_dev):
+                print(f"  Retained artifact with a mounted directory: {path}")
+                continue
+            if studio and not studio_release_unchanged(path, receipt):
+                print(f"  Retained modified release: {path}")
+                continue
+            commands, opened = activity()
+            if writers & commands:
+                print("  Deferred: artifact consumer became active")
+                break
+            if busy(path, opened):
+                continue
+            cache_path(root)
+            observed = path.lstat()
+            if (identity(root) != original
+                    or (observed.st_dev, observed.st_ino, observed.st_mode, observed.st_uid,
+                        observed.st_mtime_ns, observed.st_ctime_ns)
+                    != (info.st_dev, info.st_ino, info.st_mode, info.st_uid,
+                        info.st_mtime_ns, info.st_ctime_ns)):
+                raise RuntimeError(f"Artifact changed during inspection: {path}")
+            if studio and any(pin.is_relative_to(path)
+                              for pin in studio_pins(root, studio_prefix, agent)):
+                continue
+            if not dry_run:
+                shutil.rmtree(path)
+            print(f"  {'Would remove' if dry_run else 'Removed'} {path} ({amount / 1024**3:.2f} GiB)")
+            removed += amount
+        print(f"  {'Projected remaining' if dry_run else 'Remaining'}: {(total - removed) / 1024**3:.2f} GiB")
+        if total - removed > limit:
+            print("  Soft limit: recent, selected, linked, busy, or rollback artifacts remain")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--artifacts-only", action="store_true",
+                        help="Prune only Zellij build caches and Studio releases")
     parser.add_argument("--config", type=Path,
                         default=Path.home() / ".config/dev-cache-budgets.json")
     options = parser.parse_args()
     state = Path.home() / ".local/state/dev-cache-prune"
-    state.mkdir(parents=True, exist_ok=True)
-    lock = (state / "lock").open("a")
     try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if options.dry_run:
+            lock = (state / "lock").open("r") if (state / "lock").exists() else None
+        else:
+            state.mkdir(parents=True, exist_ok=True)
+            lock = (state / "lock").open("a")
+        if lock is not None:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         print("Another cache cleanup is running")
         return 0
-    config = json.loads(options.config.read_text())
-    required = ("uv_gib", "go_build_gib", "go_modules_gib", "npm_gib", "cargo_gib", "rust_targets_gib")
+    config = ARTIFACT_BUDGETS | json.loads(options.config.read_text())
+    required = ("uv_gib", "go_build_gib", "go_modules_gib", "npm_gib", "cargo_gib",
+                "rust_targets_gib", *ARTIFACT_BUDGETS)
     if any(type(config.get(k)) not in (int, float)
            or not math.isfinite(config[k]) or config[k] <= 0 for k in required):
         raise SystemExit("Cache budgets must be positive GiB values")
     user_home = Path.home()
     errors = []
+    cache_home = Path(os.environ.get("XDG_CACHE_HOME", user_home / ".cache"))
+    studio_prefix = Path(os.environ.get("STUDIO_PREFIX", user_home / ".local"))
+    for label, root, key, prefix in (
+        ("Zellij builds", cache_home / "dotfiles/zellij/target", "zellij_builds_gib", None),
+        ("Studio releases", studio_prefix / "share/studio/releases", "studio_releases_gib", studio_prefix),
+    ):
+        try:
+            trim_artifacts(label, root, config[key], user_home, options.dry_run, studio_prefix=prefix)
+        except (OSError, RuntimeError, ValueError, AttributeError, TypeError) as exc:
+            errors.append(f"{label}: {exc}")
+    if options.artifacts_only:
+        for message in errors:
+            print(message, file=sys.stderr)
+        return bool(errors)
     env = os.environ.copy()
     env.update(GOTOOLCHAIN="local", GOWORK="off", GOENV="off", UV_LOCK_TIMEOUT="10")
     uv_path = Path(os.path.abspath(os.environ.get("UV_CACHE_DIR",

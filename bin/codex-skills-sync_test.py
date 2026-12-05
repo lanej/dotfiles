@@ -29,6 +29,7 @@ def test_selective_workflow_install_survives_checkout_removal_and_preserves_loca
     resources = {
         "socrates": {
             "dialogue.txt": ROOT / "claude/commands/socrates/dialogue.txt",
+            "documents.md": ROOT / "ai/skills/socrates/references/documents.md",
             "data-change-planning.md": ROOT / "ai/skills/data-change-planning/SKILL.md",
             "spec-scaffold.tpl": ROOT / "claude/commands/socrates/spec-scaffold.tpl",
             "phases-2-3.txt": ROOT / "claude/commands/socrates/phases-2-3.txt",
@@ -65,8 +66,9 @@ def test_selective_workflow_install_survives_checkout_removal_and_preserves_loca
         for target in re.findall(r"\]\(([^)]+)\)", (installed / "SKILL.md").read_text()):
             if "://" not in target and not target.startswith("#"):
                 assert (installed / target).is_file(), target
-    helper = home / ".agents/skills/dotfiles/handoff/scripts/transcript.py"
-    subprocess.run([sys.executable, str(helper), "--help"], check=True, capture_output=True)
+    for relative in ("handoff/scripts/transcript.py", "socrates/scripts/check-documents.py"):
+        helper = home / ".agents/skills/dotfiles" / relative
+        subprocess.run([sys.executable, str(helper), "--help"], check=True, capture_output=True)
 
 
 def test_make_codex_skills_exposes_linked_entrypoint_and_preserves_local_skills(tmp_path):
@@ -103,7 +105,6 @@ def test_make_codex_skills_exposes_linked_entrypoint_and_preserves_local_skills(
     (repo / "bin").mkdir()
     (repo / "bin/sync-codex-skills").symlink_to(ROOT / "bin/sync-codex-skills")
     (repo / "bin/sync-claude-shared").symlink_to(ROOT / "bin/sync-claude-shared")
-    (repo / "bin/sync-agent-status-hooks").symlink_to(ROOT / "bin/sync-agent-status-hooks")
     local = home / ".agents/skills/local-workflow/SKILL.md"
     local.parent.mkdir(parents=True)
     local.write_text("Local instructions.\n")

@@ -98,7 +98,7 @@
       "bg": "default",
       "bold": false,
       "data": "function",
-      "fg": "88c0d0",
+      "fg": "81a1c1",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -342,7 +342,7 @@
       "bg": "default",
       "bold": false,
       "data": "end",
-      "fg": "88c0d0",
+      "fg": "81a1c1",
       "italics": false,
       "reverse": false,
       "underscore": false

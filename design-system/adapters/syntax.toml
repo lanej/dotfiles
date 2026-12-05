@@ -1,36 +1,72 @@
 comment = "syntax.comment"
 string = "syntax.string"
 "meta.mapping.key.json string.quoted.double.json" = "syntax.member"
+"entity.name.tag.toml, entity.name.tag.yaml, variable.object.property.ts, variable.other.property.ts" = "syntax.member"
+# Native TypeScript object keys retain their role even when spelled like a keyword.
+# Computed keys introduce an array below the key scope; enclosing arrays do not.
+"meta.object-literal.key.ts - punctuation - meta.object-literal.key.ts meta.array.literal.ts, meta.object-literal.key.ts string.quoted - punctuation - meta.object-literal.key.ts meta.array.literal.ts" = "syntax.member"
+"meta.tag.key.toml string.quoted" = "syntax.member"
+"meta.tag.key.toml constant.character.escape" = "syntax.escape"
 "constant.numeric, constant.language" = "syntax.number"
-"constant.language.boolean.true.json, constant.language.boolean.true.ts, constant.language.boolean.true.rust" = "syntax.boolean.true"
-"constant.language.boolean.false.json, constant.language.boolean.false.ts, constant.language.boolean.false.rust" = "syntax.boolean.false"
-"constant.language.null.json, constant.language.null.lua, constant.language.null.ts" = "syntax.null"
+"constant.language.boolean.true.json, constant.language.boolean.true.ts, constant.language.boolean.true.rust, constant.language.boolean.true.python" = "syntax.boolean.true"
+"constant.language.boolean.false.json, constant.language.boolean.false.ts, constant.language.boolean.false.rust, constant.language.boolean.false.python" = "syntax.boolean.false"
+"constant.language.null.json, constant.language.null.lua, constant.language.null.ts, constant.language.null.yaml, constant.language.null.python" = "syntax.null"
 "keyword, storage" = "syntax.keyword"
+# Scope native exit tokens only; handler and loop-control keywords stay structural.
+"keyword.control.flow.return, keyword.control.return, keyword.control.flow.throw, keyword.control.flow.raise" = { role = "syntax.exit", font_style = "" }
+# Python gives exception chaining `from` a child of the raise scope.
+"keyword.control.flow.raise.from.python" = { role = "syntax.keyword", font_style = "" }
 "entity.name.function, support.function" = "syntax.function"
-"variable.function.go, variable.function.lua" = "syntax.function"
+"variable.function.go, variable.function.lua, variable.function.python, variable.function.shell" = "syntax.function"
 "entity.name.type, support.type, support.class" = "syntax.type"
 "entity.name.class.python, entity.name.class.ruby" = "syntax.type"
 "entity.name.enum.rust, entity.name.trait.rust, storage.type.go" = "syntax.type"
 "storage.type.rust" = "syntax.type"
 "meta.generic.rust, meta.path.rust, storage.type.source.rust" = "syntax.type"
 "punctuation.definition.generic.begin.rust, punctuation.definition.generic.end.rust, punctuation.accessor.rust" = "syntax.variable"
-"storage.modifier.lifetime.rust" = "syntax.special"
-"support.type.builtin.ts" = "syntax.number"
+"storage.modifier.lifetime.rust" = "syntax.lifetime"
+"support.type.builtin.ts" = "syntax.type"
 "string.unquoted.key.lua, support.function.metamethod.lua" = "syntax.member"
 "variable.language.this.lua, variable.language.python, variable.language.this.python" = "syntax.receiver"
-"constant.language.lua" = "syntax.special"
+"constant.language.lua" = "syntax.constant"
 "variable.other.readwrite.instance.ruby, variable.other.readwrite.class.ruby" = "syntax.member"
 "variable.other.readwrite.shell, variable.other.readwrite.assignment.shell" = "syntax.variable.reference"
-"entity.name.table.toml, punctuation.separator.table.toml" = "syntax.section"
-"source.python variable.annotation, punctuation.definition.annotation.python" = "syntax.special"
-"constant.other.symbol.ruby, punctuation.definition.constant.ruby" = "syntax.special"
-"punctuation.section.interpolation.begin.ruby, punctuation.section.interpolation.end.ruby" = "syntax.special"
-"punctuation.definition.template-expression.begin.ts, punctuation.definition.template-expression.end.ts" = "syntax.special"
-"punctuation.definition.variable.shell" = "syntax.special"
+"entity.name.table.toml" = "syntax.section"
+"meta.tag.table.toml string.quoted, meta.tag.table.array.toml string.quoted" = "syntax.section"
+"meta.tag.table.toml constant.character.escape, meta.tag.table.array.toml constant.character.escape" = "syntax.escape"
+"entity.name.other.anchor.yaml, variable.other.alias.yaml" = "syntax.variable.reference"
+"punctuation.definition.anchor.yaml, punctuation.definition.alias.yaml" = "text"
+"storage.type.tag-handle.yaml" = "syntax.type"
+"source.python variable.annotation, punctuation.definition.annotation.python" = "syntax.annotation"
+"constant.other.symbol.ruby, punctuation.definition.constant.ruby" = "syntax.symbol"
+"punctuation.section.interpolation.begin.ruby, punctuation.section.interpolation.end.ruby" = "syntax.interpolation"
+"punctuation.section.interpolation.begin.python, punctuation.section.interpolation.end.python" = "syntax.interpolation"
+"punctuation.definition.template-expression.begin.ts, punctuation.definition.template-expression.end.ts" = "syntax.interpolation"
+"punctuation.definition.variable.shell, punctuation.section.expansion.parameter.begin.shell, punctuation.section.expansion.parameter.end.shell" = "syntax.variable.reference"
+# The shell grammar shares the dollar-sign scope between $(command) and ${name}.
+# A nested parameter read must retain its own role inside a substitution.
+"meta.group.expansion.command.parens.shell punctuation.section.parens, meta.group.expansion.command.parens.shell punctuation.definition.variable.shell" = "syntax.interpolation"
+"meta.group.expansion.parameter.shell punctuation.definition.variable.shell, meta.group.expansion.command.parens.shell meta.group.expansion.parameter.shell punctuation.definition.variable.shell" = "syntax.variable.reference"
+"meta.group.expansion.parameter.shell meta.group.expansion.command.parens.shell punctuation.definition.variable.shell" = "syntax.interpolation"
+# Process redirections inside command arguments share the shell's paren tokens.
+# An embedded command substitution adds its own command-expansion context.
+"meta.group.expansion.command.parens.shell meta.function-call.arguments.shell punctuation.section.parens, meta.group.parens.shell punctuation.section.parens, meta.group.expansion.arithmetic.shell punctuation.section.parens, meta.group.expansion.arithmetic.shell punctuation.definition.variable.shell" = "syntax.operator"
+"meta.group.expansion.command.parens.shell meta.group.expansion.command.parens.shell punctuation.section.parens" = "syntax.interpolation"
 variable = "syntax.variable"
 "keyword.operator" = "syntax.operator"
-"constant.character.escape" = "syntax.special"
-"markup.heading" = "heading"
+"constant.character.escape" = "syntax.escape"
+"markup.heading" = { role = "markup.heading", font_style = "bold" }
+"meta.table.header.markdown-gfm" = { role = "markup.table.header", font_style = "bold" }
+# Keep table delimiters outside the header text role.
+"meta.table.header.markdown-gfm punctuation.separator.table-cell.markdown" = { role = "text", font_style = "" }
+"markup.bold.markdown" = { role = "markup.strong", font_style = "bold" }
+"markup.italic.markdown" = { role = "text", font_style = "italic" }
+"markup.bold.markdown markup.italic.markdown, markup.italic.markdown markup.bold.markdown" = { role = "markup.strong", font_style = "bold italic" }
+"markup.underline.link.markdown, meta.link.inline.description.markdown, meta.link.reference.description.markdown, meta.link.reference.literal.description.markdown" = { role = "markup.link", font_style = "underline" }
+"meta.link.inline.markdown markup.underline.link.markdown, meta.link.reference.def.markdown markup.underline.link.markdown, string.other.link.title.markdown, string.other.link.description.title.markdown" = { role = "markup.link.destination", font_style = "" }
+"markup.raw.inline.markdown" = { role = "markup.code" }
+"markup.quote.markdown" = { role = "markup.quote" }
+"markup.list.unnumbered.bullet.markdown, markup.list.numbered.bullet.markdown, punctuation.definition.list_item.markdown, punctuation.definition.list.begin.markdown, punctuation.definition.list.markdown" = { role = "markup.list" }
 "markup.inserted" = "diff.add"
 "markup.deleted" = "diff.delete"
 invalid = "status.error"
