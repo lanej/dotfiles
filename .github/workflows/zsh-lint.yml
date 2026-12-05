@@ -42,8 +42,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-        with:
-          submodules: true
+      - name: Check out the pinned Zsh plugin
+        run: git submodule update --init --depth=1 -- zsh/zsh-autosuggestions
       - uses: actions/setup-go@v6
         with:
           go-version: '1.27.x'
