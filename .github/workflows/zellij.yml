@@ -49,6 +49,7 @@ on:
       - 'zsh/zellij-navigation.zsh'
       - 'zsh/zellij-auto-title.zsh'
       - 'zsh/tmux-auto-title.zsh'
+      - 'zsh/interactive/fzf-widgets.zsh'
       - 'zsh/zshrc'
       - 'nvim/lua/zellij-clipboard.lua'
       - 'nvim/lua/zellij-scrollback.lua'

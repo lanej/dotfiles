@@ -391,7 +391,25 @@ print -r -- READY
         assert early.returncode == 0, early.stderr
         assert early.stdout == "READY\n" and early.stderr == "", early
 
-        (home / ".files").symlink_to(ROOT)
+        # A copied rc can arrive before the rest of the checkout on a new host.
+        (home / ".zshrc").unlink()
+        shutil.copyfile(ROOT / "zsh/zshrc", home / ".zshrc")
+        (home / ".env").write_text('export DOTFILES_LOCAL_SETTING=available\n')
+        # A regular ~/.zshrc must never load modules from an unrelated ~/interactive.
+        (home / "interactive").mkdir()
+        (home / "interactive/prompt.zsh").write_text('print -u2 "unexpected prompt module"\n')
+        for checkout in (False, True):
+            if checkout:
+                (home / ".files").symlink_to(ROOT)
+            copied_probe = probe + '[[ $DOTFILES_LOCAL_SETTING == available ]] || exit 30\n'
+            if checkout:
+                copied_probe += '(( $+functions[recomp] )) || exit 31\n'
+            copied = subprocess.run([*shell, copied_probe], cwd=home, env=env,
+                                    capture_output=True, text=True, timeout=15)
+            assert copied.returncode == 0, (checkout, copied)
+            assert copied.stdout == "READY\n" and copied.stderr == "", (checkout, copied)
+        (home / ".env").unlink()
+
         subprocess.run([shutil.which("make"), "zsh-config", f"HOME={home}"],
                        cwd=ROOT, check=True, capture_output=True, text=True)
         # Machine-wide package prefixes are external boundaries. Keep macOS's

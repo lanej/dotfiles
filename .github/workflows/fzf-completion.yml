@@ -6,6 +6,8 @@ on:
     paths: &completion-paths
       - 'zsh/zshrc'
       - 'zsh/fzf-options.zsh'
+      - 'zsh/interactive/fzf-widgets.zsh'
+      - 'zsh/interactive/fzf-completion.zsh'
       - 'zsh/lazy-load.zsh'
       - 'bin/fzf-ctrl-g-toggle'
       - 'bin/fzf-path-preview'
