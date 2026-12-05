@@ -1100,6 +1100,16 @@ done
     def test_legacy_syntax_refinements_preserve_neighboring_roles(self):
         fixtures = {
             "json": [(r'{"message": "true null left\nright"}', [("message", "syntax.member"), ("true null left", "syntax.string"), (r"\n", "syntax.escape"), ("right", "syntax.string")])],
+            "markdown": [
+                ('```bash', []),
+                ('printf "ready %s" "$bash_var"', [("ready", "syntax.string"), ("bash_var", "syntax.variable.reference")]),
+                ('```', []),
+                ('```zsh', []),
+                ('emulate -L zsh', [("emulate", "syntax.keyword")]),
+                ('printf "ready %s" "${(q)name}"', [("ready", "syntax.string"), ("name", "syntax.variable.reference")]),
+                ('```', []),
+                ('Plain text ${(q)name}', [("name", "text")]),
+            ],
             "toml": [
                 ('[service]', [("[", "text"), ("service", "syntax.section"), ("]", "text")]),
                 ('["bracket]name"]', [("bracket]name", "syntax.section")]),
@@ -1160,6 +1170,8 @@ done
                 ("printf '%s' return", [("return", "!syntax.exit")]),
                 ("printf '%s' \\", []),
                 ("    return", [("return", "!syntax.exit")]),
+                ("printf '%s' \\", []),
+                ('custom_call "$@"', [("custom_call", "!syntax.function")]),
             ]
         fixtures["sh"].append(('x=$((1 + 2))', [("$((", "syntax.operator"), ("))", "syntax.operator")]))
         fixtures["zsh"].extend([
@@ -1185,6 +1197,7 @@ done
             (work / "probes.json").write_text(json.dumps(probes))
             (work / "observe.lua").write_text('''
 vim.cmd('colorscheme dotfiles')
+vim.g.markdown_fenced_languages = require('markdown-fenced-languages')
 vim.cmd('syntax on')
 local output, current = {}, nil
 for _, probe in ipairs(vim.json.decode(table.concat(vim.fn.readfile(vim.env.THEME_TEST_PROBES)))) do
@@ -1231,6 +1244,27 @@ vim.cmd('qa!')
                         else:
                             self.assertEqual(cell["fg"].lower(), colors[role].lower())
                         self.assertTrue(all(cell[flag] in ("", "0") for flag in ("bold", "italic", "underline")))
+
+    @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
+    def test_legacy_shell_command_positions_on_the_native_grid(self):
+        for mode in ("legacy", "missing-shfmt", "treesitter"):
+            with self.subTest(mode=mode):
+                if mode == "legacy" and not shutil.which("shfmt"):
+                    self.skipTest("shfmt is not installed")
+                if mode == "treesitter" and not os.environ.get("THEME_TREESITTER_SITE"):
+                    self.skipTest("locked Tree-sitter site was not provided")
+                result = subprocess.run(
+                    ["nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n",
+                     "--cmd", "set rtp^=" + str(ROOT / "nvim"),
+                     "--cmd", "set rtp+=" + str(ROOT / "nvim/after"),
+                     "-c", "lua vim.schedule(function() "
+                     "local ok, err = xpcall(dofile, debug.traceback, vim.env.THEME_SHELL_TEST); "
+                     "if not ok then io.stderr:write(err); vim.cmd('cquit 1') end; vim.cmd('qa!') end)"],
+                    text=True, capture_output=True, timeout=20,
+                    env={**os.environ, "DOTFILES_THEME_DIR": str(theme.SOURCE / "generated"),
+                         "THEME_SHELL_TEST": str(ROOT / "nvim/tests/legacy-shell-commands.lua"),
+                         "THEME_SHELL_MODE": mode})
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
     def test_legacy_javascript_keeps_ambiguous_exit_words_structural(self):

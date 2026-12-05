@@ -23,3 +23,7 @@ endif
 highlight default link DotfilesShellReference Identifier
 highlight default link DotfilesZshFlaggedReference DotfilesShellReference
 highlight default link DotfilesSyntaxInterpolation Delimiter
+
+if &l:filetype ==# 'zsh'
+  lua require('shell-command-position').attach()
+endif

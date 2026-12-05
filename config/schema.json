@@ -319,6 +319,10 @@
           "type": "boolean",
           "description": "Enable the shfmt bootstrap recipe."
         },
+        "zsh-lint": {
+          "type": "boolean",
+          "description": "Enable the zsh-lint bootstrap recipe."
+        },
         "bash-language-server": {
           "type": "boolean",
           "description": "Enable the bash-language-server bootstrap recipe."

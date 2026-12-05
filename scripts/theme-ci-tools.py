@@ -43,7 +43,7 @@ def main():
         ("starship/starship", "v1.27.0", f"starship-{triple}.tar.gz", "starship"),
     ]
     if args.tools:
-        unknown = set(args.tools) - {release[3] for release in releases}
+        unknown = set(args.tools) - {release[3] for release in releases} - {"shfmt"}
         if unknown:
             parser.error("unknown tools: " + ", ".join(sorted(unknown)))
         releases = [release for release in releases if release[3] in args.tools]
@@ -64,6 +64,12 @@ def main():
                 binary = next(p for p in work.rglob(executable) if p.is_file())
                 shutil.copy2(binary, binaries / executable)
                 (binaries / executable).chmod(0o755)
+    if not args.tools or "shfmt" in args.tools:
+        shfmt_tag = "v" + catalog["shfmt"]["version"]
+        shfmt = binaries / "shfmt"
+        urllib.request.urlretrieve(
+            f"https://github.com/mvdan/sh/releases/download/{shfmt_tag}/shfmt_{shfmt_tag}_{fzf_platform}", shfmt)
+        shfmt.chmod(0o755)
     if args.tools:
         return
     locks = json.loads((ROOT / "nvim/lazy-lock.json").read_text())

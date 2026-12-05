@@ -341,6 +341,33 @@ def test_transient_prompt(temporary, env, executables):
         os.waitpid(child, 0)
 
 
+def test_completion_cache(temporary, env):
+    zdotdir = temporary / "completion startup"
+    completions = zdotdir / "completions"
+    completions.mkdir(parents=True)
+    (zdotdir / ".zshrc").symlink_to(ROOT / "zsh/zshrc")
+    environment = {**env, "ZDOTDIR": str(zdotdir), "ZSH_COMPLETIONS": str(completions)}
+    completion = completions / "_fixture"
+    cache = zdotdir / ".zcompdump"
+
+    def registered():
+        result = subprocess.run(
+            [shutil.which("zsh"), "-d", "-i", "-c",
+             'print -r -- "${_comps[oldfixture]-}|${_comps[newfixture]-}"'],
+            cwd=zdotdir, env=environment, capture_output=True, text=True, timeout=15)
+        assert result.returncode == 0 and result.stderr == "", result
+        return result.stdout.strip()
+
+    completion.write_text("#compdef oldfixture\n")
+    assert registered() == "_fixture|" and cache.is_file()
+    completion.write_text("#compdef newfixture\n")
+    assert registered() == "_fixture|", "a fresh cache should be reused"
+    expired = time.time() - 48 * 3600
+    os.utime(cache, (expired, expired))
+    assert registered() == "|_fixture", "an expired cache must discover changed registrations"
+    assert cache.stat().st_mtime > time.time() - 24 * 3600, "refresh should renew the cache"
+
+
 def test_lazy_nvm(temporary, env):
     home = temporary / "nvm home"
     home.mkdir()
@@ -413,6 +440,7 @@ def main():
         probe = '''
 [[ -n $PS1 ]] || exit 10
 [[ $(bindkey '^R') == *history-incremental-search-backward* ]] || exit 11
+(( ! $+functions[nvm] )) || exit 12
 for hook in $precmd_functions; do "$hook"; done
 print -r -- READY
 '''
@@ -421,6 +449,7 @@ print -r -- READY
         assert early.returncode == 0, early.stderr
         assert early.stdout == "READY\n" and early.stderr == "", early
         test_lazy_nvm(temporary, env)
+        test_completion_cache(temporary, env)
 
         # A copied rc can arrive before the rest of the checkout on a new host.
         (home / ".zshrc").unlink()
@@ -521,6 +550,7 @@ zzz
         test_transient_prompt(temporary, env, executables)
         print("PASS: noninteractive remote Zsh resolves installed Intent and its approval endpoint; "
               "lazy nvm preserves arguments on first use in interactive and login shells; "
+              "completion registration refreshes after 24 hours under ZDOTDIR; "
               "partial zsh setup starts silently; installed fzf activates its widgets; "
               "login/non-login Ctrl-U/Ctrl-O preserve live defaults and the active theme with stale widget colors; "
               "optional preview tools can appear or disappear without retaining inherited widget colors "

@@ -233,6 +233,11 @@ entries:
     ring: adopt
     rationale: |-
       Required correctness lint in the reusable [TypeScript profile](typescript-style.md), alongside typed ESLint and Prettier. Biome findings cannot be added to retrofit baselines.
+  - id: zsh-lint
+    name: zsh-lint
+    ring: adopt
+    rationale: |-
+      [zsh-lint](https://github.com/z-shell/zsh-lint) checks the shell configuration with Zsh-specific rules. The [shell checks](../sh/README.md#checks) pair it with native Zsh parsing locally and in CI.
   - id: shfmt
     name: shfmt
     ring: adopt

@@ -823,6 +823,39 @@ role = "syntax.variable.reference"
 anchor = "${(q)label}"
 token = "label"
 
+[[cases]]
+id = "heredoc-quoted-reference"
+description = "A quoted here-document delimiter keeps the dollar sign and name together as literal text."
+role = "syntax.string"
+[cases.examples.bash]
+anchor = "literal: retry in $delay milliseconds"
+token = "$delay"
+[cases.examples.zsh]
+anchor = "literal: retry in $delay milliseconds"
+token = "$delay"
+
+[[cases]]
+id = "heredoc-expanded-reference"
+description = "An unquoted here-document delimiter allows a named parameter to expand."
+role = "syntax.variable.reference"
+[cases.examples.bash]
+anchor = "expanded: retry in $delay milliseconds"
+token = "delay"
+[cases.examples.zsh]
+anchor = "expanded: retry in $delay milliseconds"
+token = "delay"
+
+[[cases]]
+id = "heredoc-expanded-text"
+description = "Prose after a parameter expansion retains the here-document body’s string role."
+role = "syntax.string"
+[cases.examples.bash]
+anchor = "expanded: retry in $delay milliseconds"
+token = "milliseconds"
+[cases.examples.zsh]
+anchor = "expanded: retry in $delay milliseconds"
+token = "milliseconds"
+
 # A limitation is an observed inability of this pinned native grammar or engine,
 # not an exemption for a missing mapping. The expected semantic role stays unchanged.
 [[limitations]]
@@ -1129,32 +1162,3 @@ version = "10.7.3"
 reason = "The native grammars leave the member names remaining and delay unclassified at these call sites."
 native_scope = "unscoped text"
 fallback_role = "text"
-
-# Neovim 0.12.6 ships the same unclassified region for ordinary command calls
-# and bare arguments. An argument may even begin a continued physical line.
-[[limitations]]
-consumer = "neovim-legacy"
-case = "callable-reference"
-languages = ["bash", "zsh"]
-version = "0.12.6"
-reason = "The Vim runtime assigns no syntax group to retry_delay in either command position or the arguments of printf. Both positions have the same native presentation."
-native_scope = "No syntax group (Normal) in sh.vim and zsh.vim"
-fallback_role = "text"
-
-[[limitations]]
-consumer = "neovim-legacy"
-case = "return-exit"
-languages = ["bash"]
-version = "0.12.6"
-reason = "The same native builtin group covers return 1 and the final bare argument in printf '%s' return. Applying copper to the group would mark ordinary data as an exit."
-native_scope = "shStatement"
-fallback_role = "syntax.keyword"
-
-[[limitations]]
-consumer = "neovim-legacy"
-case = "return-exit"
-languages = ["zsh"]
-version = "0.12.6"
-reason = "The same native builtin group covers return 1 and the final bare argument in printf '%s' return. A continued argument can also start a physical line."
-native_scope = "zshCommands"
-fallback_role = "syntax.keyword"

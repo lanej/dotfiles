@@ -6,6 +6,7 @@ use crate::{
     theme::{background, foreground},
     State,
 };
+use std::ops::Range;
 use unicode_width::UnicodeWidthStr;
 use zellij_tile::prelude::*;
 
@@ -39,6 +40,10 @@ struct Tab {
 }
 
 impl Tab {
+    fn compact_width(&self) -> usize {
+        1 + self.position.to_string().len() + self.mark.trim().width()
+    }
+
     fn width(&self) -> usize {
         // A space on either side, the tab number and colon, and the separator.
         self.name.width()
@@ -56,27 +61,31 @@ impl Tab {
         edge: PaletteColor,
         ascii: bool,
     ) -> (usize, PaletteColor) {
-        if budget == 0 {
+        let compact_width = self.compact_width();
+        if budget < compact_width {
             return (0, previous);
         }
         join(previous, self.style.bg, edge, ascii);
-        if budget == 1 {
-            return (1, self.style.bg);
-        }
         let fixed = self.width() - self.name.width();
         if budget < fixed {
-            // Preserve the failure mark even when only a compact label fits.
-            if let Some(mark_style) = self.mark_style {
-                let mark = clipped(self.mark.trim(), budget - 1);
-                mark_style.paint(&mark);
-                return (1 + mark.width(), mark_style.bg);
-            }
-            let position = clipped(&self.position.to_string(), budget - 1);
-            self.style.paint(&position);
-            return (1 + position.width(), self.style.bg);
+            let mark = self.mark.trim();
+            let position = self.position;
+            let trailing_bg = if let Some(mark_style) = self.mark_style {
+                self.style.paint(&position.to_string());
+                mark_style.paint(mark);
+                mark_style.bg
+            } else {
+                self.style.paint(&format!("{mark}{position}"));
+                self.style.bg
+            };
+            return (compact_width, trailing_bg);
         }
         let name = clipped(&self.name, budget - fixed);
-        let inline_mark = if self.mark_style.is_some() { "" } else { self.mark };
+        let inline_mark = if self.mark_style.is_some() {
+            ""
+        } else {
+            self.mark
+        };
         let label = format!(
             " {}{}{}{}:{} ",
             self.lock, inline_mark, self.zoom, self.position, name
@@ -89,6 +98,26 @@ impl Tab {
             (label.width() + 1, self.style.bg)
         }
     }
+}
+
+fn visible_tabs(tabs: &[Tab], active: usize, budget: usize) -> (Range<usize>, usize) {
+    let Some(selected) = tabs.get(active) else {
+        return (0..0, 0);
+    };
+    let mut range = active..active + 1;
+    let mut used = selected.compact_width();
+    loop {
+        let next = [range.start.checked_sub(1), Some(range.end)]
+            .into_iter()
+            .flatten()
+            .filter_map(|index| Some((index, tabs.get(index)?.compact_width())))
+            .filter(|(_, width)| *width <= budget.saturating_sub(used))
+            .min_by_key(|(index, _)| active.abs_diff(*index));
+        let Some((index, width)) = next else { break };
+        range = range.start.min(index)..range.end.max(index + 1);
+        used += width;
+    }
+    (range, used)
 }
 
 // A transition cell is both the preceding tab's point and the next tab's notch.
@@ -122,6 +151,68 @@ fn width_limit(widths: &mut [usize], mut cells: usize) -> usize {
     widths.last().copied().unwrap_or_default()
 }
 
+fn tab_budgets(
+    tabs: &[Tab],
+    active: usize,
+    active_width: usize,
+    space: usize,
+) -> impl Iterator<Item = (&Tab, usize)> {
+    // Reserve each background tab's number and marker before sharing title space.
+    let mut reserved = 0;
+    let mut extra_widths = Vec::new();
+    for (i, tab) in tabs.iter().enumerate() {
+        if i != active {
+            let compact = tab.compact_width();
+            reserved += compact;
+            extra_widths.push(tab.width() - compact);
+        }
+    }
+    let title_space = space.saturating_sub(reserved);
+    let active_budget = active_width.min(title_space);
+    let limit = width_limit(&mut extra_widths, title_space - active_budget);
+    let used: usize = extra_widths.into_iter().map(|width| width.min(limit)).sum();
+
+    tabs.iter().enumerate().map(move |(i, tab)| {
+        let budget = if i == active {
+            title_space - used
+        } else {
+            tab.width().min(tab.compact_width() + limit)
+        };
+        (tab, budget)
+    })
+}
+
+fn mode_label(mode: InputMode) -> &'static str {
+    match mode {
+        InputMode::Normal | InputMode::Locked | InputMode::Tmux => "",
+        InputMode::Resize => "RESIZE ",
+        InputMode::Move => "MOVE ",
+        InputMode::Tab => "TAB ",
+        InputMode::RenameTab => "RENAME TAB ",
+        InputMode::Copy => "COPY ",
+        InputMode::Scroll => "SCROLL ",
+        InputMode::EnterSearch | InputMode::Search => "SEARCH ",
+        _ => "MODE ",
+    }
+}
+
+fn mode_heading_width(mode: &str) -> usize {
+    if mode.is_empty() {
+        0
+    } else {
+        1 + mode.width()
+    }
+}
+
+fn notice_color(level: &str, colors: &Styling) -> PaletteColor {
+    match level {
+        "error" => colors.exit_code_error.base,
+        "warn" => colors.text_unselected.emphasis_0,
+        "success" => colors.exit_code_success.base,
+        _ => colors.ribbon_unselected.base,
+    }
+}
+
 fn counts(counts: &AttentionCounts) -> String {
     [
         (crate::glyphs::ATTENTION, counts.needs_you + counts.failed),
@@ -153,12 +244,12 @@ impl State {
         let mut kinds = panes
             .filter(|p| p.attention.effective_status() == NeedsYou)
             .filter_map(|p| p.attention.detail.kind);
-        let status =
-            if tab.has_bell_notification && !tab.attention.muted && tab.attention.status == Idle {
-                NeedsYou
-            } else {
-                tab.attention.status
-            };
+        let status = match tab.attention.status {
+            Idle if !tab.attention.muted && tab.has_bell_notification => NeedsYou,
+            // Native tab aggregation counts unread output without promoting it to a tab status.
+            Idle if !tab.attention.muted && tab.attention.counts.new_output > 0 => NewOutput,
+            status => status,
+        };
         let mark = match status {
             NeedsYou if kinds.clone().any(|k| k == BlockedKind::Question) => {
                 crate::glyphs::QUESTION_MARK
@@ -191,13 +282,17 @@ impl State {
                 bg: colors.exit_code_error.base,
                 bold: true,
             },
-            _ => Ribbon {
-                fg: match status {
+            Working | Done | NewOutput => Ribbon {
+                fg: surface,
+                bg: match status {
                     Working => colors.text_unselected.emphasis_1,
                     Done => colors.exit_code_success.base,
-                    _ => colors.ribbon_unselected.base,
+                    _ => colors.text_unselected.base,
                 },
-                // Inactive tabs use the quiet pane surface, not the native selection fill.
+                bold: true,
+            },
+            _ => Ribbon {
+                fg: colors.ribbon_unselected.base,
                 bg: colors.frame_selected.background,
                 bold: false,
             },
@@ -249,28 +344,7 @@ impl State {
         } else {
             crate::glyphs::UNKNOWN_COUNTS.into()
         };
-        let notification = self.notifications.notice();
-        let notice_color = match notification.map(|(level, _)| level) {
-            Some("error") => colors.exit_code_error.base,
-            Some("warn") => colors.text_unselected.emphasis_0,
-            Some("success") => colors.exit_code_success.base,
-            _ => colors.ribbon_unselected.base,
-        };
-        let notice = self
-            .clipboard
-            .notice()
-            .or_else(|| notification.map(|(_, text)| text));
-        let mode = match self.mode.mode {
-            InputMode::Normal | InputMode::Locked | InputMode::Tmux => "",
-            InputMode::Resize => "RESIZE ",
-            InputMode::Move => "MOVE ",
-            InputMode::Tab => "TAB ",
-            InputMode::RenameTab => "RENAME TAB ",
-            InputMode::Copy => "COPY ",
-            InputMode::Scroll => "SCROLL ",
-            InputMode::EnterSearch | InputMode::Search => "SEARCH ",
-            _ => "MODE ",
-        };
+        let mode = mode_label(self.mode.mode);
         let session = plain(self.mode.session_name.as_deref().unwrap_or(""));
         let heading_text = format!(" {mode}{session} ");
         let active = self.tabs.iter().position(|tab| tab.active).unwrap_or(0);
@@ -284,68 +358,100 @@ impl State {
             &self.view,
             &self.mode,
             &counts,
-            notice.map(|s| (s, notice_color)),
+            self.bar_notice(),
             cols,
             ideal_left,
             compact_left,
         );
         let available = cols - right.width();
-        let heading = clipped(
-            &heading_text,
-            available.saturating_sub(active_width.max(12) + 1).min(30),
-        );
-        let ascii = self.mode.capabilities.arrow_fonts;
-        let edge = colors.ribbon_unselected.base;
+        let left = available.saturating_sub(1);
+        let active_compact = all_tabs.get(active).map_or(0, Tab::compact_width);
+        // Keep the mode visible alongside the selected tab before adding neighbors.
+        let mode_space = mode_heading_width(mode).min(left.saturating_sub(active_compact));
+        let (visible, compact_width) = visible_tabs(&all_tabs, active, left - mode_space);
+        let heading_space = left
+            .saturating_sub(active_width.max(12).max(compact_width))
+            .max(mode_space);
+        let heading = clipped(&heading_text, heading_space.min(30));
         print!("\x1b[{}m", if dimmed { 3 } else { 23 });
-        let mut used = 0;
-        let mut previous = surface;
-        if !heading.is_empty() {
-            // Mode and session are independent: only the mode gets a fill.
-            let mode_width = if mode.is_empty() { 0 } else { (1 + mode.width()).min(heading.width()) };
-            let mode_end = heading.char_indices().nth(mode_width).map_or(heading.len(), |(i, _)| i);
-            if mode_width > 0 {
-                Ribbon {
-                    fg: surface,
-                    bg: colors.text_unselected.emphasis_1,
-                    bold: true,
-                }
-                .paint(&heading[..mode_end]);
-            }
+        self.draw_heading(&heading, mode);
+        let active_in_strip = active - visible.start;
+        self.draw_tab_strip(
+            &all_tabs[visible],
+            active_in_strip,
+            active_width,
+            heading.width(),
+            available,
+        );
+        right.draw(surface);
+        print!("\x1b[0m");
+    }
+
+    fn bar_notice(&self) -> Option<(&str, PaletteColor)> {
+        let colors = self.mode.style.colors;
+        let notification = self.notifications.notice();
+        let color = notification.map_or(colors.ribbon_unselected.base, |(level, _)| {
+            notice_color(level, &colors)
+        });
+        let text = self
+            .clipboard
+            .notice()
+            .or_else(|| notification.map(|(_, text)| text));
+        text.map(|text| (text, color))
+    }
+
+    fn draw_heading(&self, heading: &str, mode: &str) {
+        if heading.is_empty() {
+            return;
+        }
+        let colors = self.mode.style.colors;
+        let surface = colors.text_unselected.background;
+        let mode_end = heading
+            .char_indices()
+            .nth(mode_heading_width(mode).min(heading.width()))
+            .map_or(heading.len(), |(i, _)| i);
+        // Only the mode label gets a fill.
+        if mode_end > 0 {
             Ribbon {
-                fg: colors.text_unselected.base,
-                bg: surface,
+                fg: surface,
+                bg: colors.text_unselected.emphasis_1,
                 bold: true,
             }
-            .paint(&heading[mode_end..]);
-            used = heading.width();
+            .paint(&heading[..mode_end]);
         }
-        let tab_space = available.saturating_sub(used + 1);
-        let active_budget = active_width.min(tab_space);
-        let visible = (1 + tab_space.saturating_sub(active_budget) / 12).min(self.tabs.len());
-        let end = (active.saturating_sub(visible / 2) + visible).min(self.tabs.len());
-        let start = end - visible;
-        let visible_tabs = &all_tabs[start..end];
-        let mut other_widths: Vec<_> = visible_tabs
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| start + i != active)
-            .map(|(_, tab)| tab.width())
-            .collect();
-        let limit = width_limit(&mut other_widths, tab_space - active_budget);
-        let others_used: usize = other_widths.into_iter().map(|width| width.min(limit)).sum();
-        for (i, tab) in visible_tabs.iter().enumerate() {
-            let budget = if start + i == active {
-                tab_space - others_used
-            } else {
-                limit
-            };
+        Ribbon {
+            fg: colors.text_unselected.base,
+            bg: surface,
+            bold: true,
+        }
+        .paint(&heading[mode_end..]);
+    }
+
+    fn draw_tab_strip(
+        &mut self,
+        tabs: &[Tab],
+        active: usize,
+        active_width: usize,
+        heading_width: usize,
+        available: usize,
+    ) {
+        let colors = self.mode.style.colors;
+        let surface = colors.text_unselected.background;
+        let edge = colors.ribbon_unselected.base;
+        let ascii = self.mode.capabilities.arrow_fonts;
+
+        let tab_space = available.saturating_sub(heading_width + 1);
+        let mut used = heading_width;
+        let mut previous = surface;
+        for (tab, budget) in tab_budgets(tabs, active, active_width, tab_space) {
             let (width, trailing_bg) = tab.draw(budget, previous, edge, ascii);
-            if width > 0 {
-                self.clicks
-                    .push((used, used + width, tab.position as u32 + 1));
-                used += width;
-                previous = trailing_bg;
+            if width == 0 {
+                continue;
             }
+            self.clicks
+                .push((used, used + width, tab.position as u32 + 1));
+            used += width;
+            previous = trailing_bg;
         }
         if used > 0 && used < available {
             join(previous, surface, edge, ascii);
@@ -360,14 +466,33 @@ impl State {
             bold: false,
         }
         .paint(&" ".repeat(available - used));
-        right.draw(surface);
-        print!("\x1b[0m");
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unread_output_marks_only_unmuted_tabs_without_a_stronger_signal() {
+        use AttentionStatus::*;
+        let state = State::default();
+        let mut tab = TabInfo::default();
+        assert_eq!(state.bar_tab(&tab).mark, "");
+
+        tab.attention.counts.new_output = 1;
+        assert_eq!(state.bar_tab(&tab).mark, crate::glyphs::NEW_OUTPUT_MARK);
+
+        tab.has_bell_notification = true;
+        assert_eq!(state.bar_tab(&tab).mark, crate::glyphs::ATTENTION_MARK);
+
+        tab.attention.status = Working;
+        assert_eq!(state.bar_tab(&tab).mark, crate::glyphs::RUNNING_MARK);
+
+        tab.attention.status = Idle;
+        tab.attention.muted = true;
+        assert_eq!(state.bar_tab(&tab).mark, "");
+    }
 
     #[test]
     fn selected_and_failed_tabs_take_their_colors_from_the_running_theme() {
@@ -380,19 +505,24 @@ mod tests {
         assert_eq!(background(state.bar_tab(&tab).style.bg), "48;2;11;22;33");
         assert!(state.bar_tab(&tab).mark_style.is_none());
         tab.active = true;
+        tab.position = 12;
         let active = state.bar_tab(&tab);
         assert_eq!(foreground(active.style.fg), "38;5;17");
         assert_eq!(active.mark.trim(), crate::glyphs::FAILED);
         let failure = active.mark_style.expect("active failure has separate ink");
         assert_eq!(foreground(failure.fg), "38;2;11;22;33");
-        assert_eq!(failure.bg, state.mode.style.colors.text_unselected.background);
+        assert_eq!(
+            failure.bg,
+            state.mode.style.colors.text_unselected.background
+        );
         assert!(failure.bold);
         let (width, trailing_bg) = active.draw(active.width(), failure.bg, failure.fg, true);
         assert_eq!(width, active.width());
         assert_eq!(trailing_bg, failure.bg);
-        let (compact_width, compact_bg) = active.draw(2, failure.bg, failure.fg, true);
-        assert_eq!(compact_width, 2);
+        let (compact_width, compact_bg) = active.draw(4, failure.bg, failure.fg, true);
+        assert_eq!(compact_width, 4);
         assert_eq!(compact_bg, failure.bg);
+        assert_eq!(active.draw(3, failure.bg, failure.fg, true).0, 0);
         tab.attention.status = AttentionStatus::Done;
         assert!(state.bar_tab(&tab).mark_style.is_none());
     }

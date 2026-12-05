@@ -1,0 +1,52 @@
+name: Zsh lint
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &zsh-paths
+      - 'zsh/*.zsh'
+      - 'zsh/interactive/*.zsh'
+      - 'zsh/zlogin'
+      - 'zsh/zlogout'
+      - 'zsh/zshenv'
+      - 'zsh/zshrc'
+      - 'zsh/zsh-autosuggestions'
+      - '.gitmodules'
+      - 'zsh/zsh-syntax-highlighting/*.zsh'
+      - 'zsh/zsh-syntax-highlighting/highlighters/*/*-highlighter.zsh'
+      - 'share/z.sh'
+      - 'sh/alias'
+      - 'sh/functions'
+      - 'sh/profile'
+      - 'sh/interactive/*.sh'
+      - 'bin/fix-ssh'
+      - '.env.template'
+      - 'design-system/generated/shell.sh'
+      - 'design-system/generated/shell-symbols.sh'
+      - 'design-system/generated/zsh-prompt.sh'
+      - '**/zsh-lint.json'
+      - 'bootstrap/tools.toml'
+      - 'Makefile'
+      - 'scripts/check-zsh.py'
+      - '.github/workflows/zsh-lint.yml'
+  push:
+    branches: [master]
+    paths: *zsh-paths
+
+permissions:
+  contents: read
+
+jobs:
+  zsh-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check out the pinned Zsh plugin
+        run: git submodule update --init --depth=1 -- zsh/zsh-autosuggestions
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+          cache-dependency-path: bootstrap/tools.toml
+      - run: sudo apt-get update && sudo apt-get install -y zsh
+      - run: make zsh-lint

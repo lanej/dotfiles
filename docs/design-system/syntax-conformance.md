@@ -60,9 +60,13 @@ that the native capture contains the complete source.
 
 The [Bash](../../design-system/fixtures/languages/retry.sh) and
 [Zsh](../../design-system/fixtures/languages/retry.zsh) retry functions share
-13 checks. They compare an executable `return` with the same word in a string
+16 checks. They compare an executable `return` with the same word in a string
 and a comment, follow a function from declaration to call, and distinguish a
 named parameter such as `${label}` from the boundaries of a command substitution.
+The two heredocs contain the same `$delay`. With a quoted delimiter it stays literal
+text. With an unquoted delimiter the parameter takes the reference color and
+the following word keeps the string color. Run either fixture with `--help` to
+observe the shell printing `$delay` in the first body and `100` in the second.
 Each dialect adds one parameter-name check drawn from the dotfiles:
 `BASH_SOURCE` in `${BASH_SOURCE[0]}` and `label` in Zsh's quoting expansion
 `${(q)label}`.
@@ -129,6 +133,20 @@ The Tree-sitter site must provide parsers and queries for all seven languages,
 including independent Bash and Zsh grammars. A repository query extension does not substitute
 for the runtime's base highlight query. A missing tool, grammar, or capture cannot
 establish a semantic pass.
+
+The legacy Neovim renderer uses Vim syntax for shell text and the installed
+`shfmt` parser to identify Bash and Zsh command positions. A bare call such as
+`retry_delay "$@"` gets the function color, and an executable `return` gets the
+exit color. The same words passed to `printf` keep their argument styling,
+including when they start a continued line. The same rules apply inside Bash
+and Zsh Markdown fences. Tree-sitter uses its own shell queries.
+The audit records the shfmt version alongside the Neovim version.
+
+While a buffer contains incomplete syntax, or a dialect feature that shfmt
+cannot parse, Neovim displays its native Vim syntax colors. One example is
+the multi-variable `for` loop in `zsh/zsh-native-prompt.zsh`. The same fallback
+applies above 64 KiB of shell source, above 8 MiB of parser output, or after
+a three-second parser timeout. Each shell fence in Markdown is parsed separately.
 
 Studio evidence comes from its native code-block and tool-output rendering
 components, identified separately as `studio-codeblock` and `studio-tool-output`.
@@ -199,7 +217,8 @@ uv run --script scripts/test-theme-native.py \
   --require-no-fail charmed \
   --require-no-fail charmed-codeblock \
   --require-pass neovim-treesitter:json \
-  --require-pass neovim-treesitter:python
+  --require-pass neovim-treesitter:python \
+  --require-pass neovim-legacy:bash --require-pass neovim-legacy:zsh
 ```
 
 `--require-capture CONSUMER` rejects missing or unverified native evidence for
@@ -234,8 +253,7 @@ CI pins the Studio and Charmed captures to immutable commits and the Codex
 component to its installed release. It requires complete native evidence from
 Neovim Tree-sitter, legacy Vim, bat, Lumis, Codex, both Studio surfaces, and both
 Charmed surfaces. All nine consumers reject failures across all seven languages; only
-explicit, observed native limitations are accepted. The Neovim Tree-sitter
-JSON and Python groups additionally require every case to pass. A green job means
+explicit, observed native limitations are accepted. Every case must pass for Tree-sitter JSON and Python and for legacy Neovim Bash and Zsh. A green job means
 the audit completed and its selected gates passed; it does not mean the whole
 stylesheet passed. Inspect the case results
 before claiming conformance.
@@ -312,14 +330,6 @@ receives member styling. Its selector excludes punctuation and computed property
 expressions. Native controls also demonstrate why coloring generic Python
 annotation names as types would incorrectly color ternary conditions. A richer
 grammar is needed to distinguish those names without spreading the type role.
-
-Neovim **0.12.6** with legacy Vim syntax has four observed shell fallbacks.
-For Bash and Zsh, the custom function name in `retry_delay "$@"` has the same
-unclassified group as a bare argument, so the call remains ordinary text.
-Both syntax files also give the word `return` the same group in `return 1` and
-`printf '%s' return`. Bash uses `shStatement` and Zsh uses `zshCommands`.
-Both retain the regular keyword color. These four exceptions apply only to the
-legacy renderer. The dedicated Tree-sitter queries distinguish command position.
 
 Charmed's **Chroma 2.27.0** lexer likewise leaves the Python `Policy` annotation
 as a plain `Name` token. Its two surfaces record that one case independently,
