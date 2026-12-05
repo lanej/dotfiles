@@ -1855,6 +1855,7 @@ require("lazy").setup({
 			require("mermaid").setup()
 		end,
 		opts = function(_, opts)
+			require("zellij-snacks-image").setup()
 			opts.image = vim.tbl_deep_extend(
 				"force",
 				opts.image or {},
