@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # Apply the shared theme and optionally give unused result rows to the preview.
 set -euo pipefail
-theme_dir=${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}
-IFS= read -r theme_option < "$theme_dir/fzf.txt"
 case ${1:-} in
     --fit-preview=detail | --fit-preview=table | --fit-preview=metadata)
         export DOTFILES_FZF_FIT_MODE=${1#*=}
@@ -23,4 +21,10 @@ fi'
             --bind "result:transform:$fit" --bind "resize:transform:$fit" "$@"
         ;;
 esac
-exec fzf "$theme_option" "$@"
+theme_dir=${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}
+theme_option=${DOTFILES_FZF_COLOR:+--color=$DOTFILES_FZF_COLOR}
+if [[ -r $theme_dir/fzf.txt ]]; then
+    theme_option=$(<"$theme_dir/fzf.txt")
+fi
+[[ -z $theme_option ]] || set -- "$theme_option" "$@"
+exec fzf "$@"

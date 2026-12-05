@@ -132,9 +132,11 @@ class GitPickers(unittest.TestCase):
                     self.assertNotIn("\n\n", text)
 
     def test_pr_number_is_independent_of_title_and_preview_uses_list_data(self):
-        prs = json.dumps([{"number": 72, "draft": True, "title": "Fix 500 and 404 $(touch marker)",
-                           "user": {"login": "dev"}, "head": {"label": "dev:topic"},
-                           "base": {"ref": "main"}, "body": "Use the cached PR description."}])
+        pr = {"number": 72, "draft": True, "title": "Fix 500 and 404 $(touch marker)",
+              "user": None, "head": {"label": "dev:topic"},
+              "base": {"ref": "main"}, "body": "Use the cached PR description."}
+        first_page = [{**pr, "number": 71, "title": "Another PR", "user": {"login": "dev"}}]
+        prs = json.dumps(first_page) + "\n" + json.dumps([pr])
         for shell in ("bash", "zsh"):
             with self.subTest(shell=shell):
                 self.calls.unlink(missing_ok=True)
@@ -145,6 +147,7 @@ class GitPickers(unittest.TestCase):
                 self.assertEqual(calls[-1], ["pr", "checkout", "72"])
                 preview = self.capture.read_text()
                 self.assertIn("dev:topic → main", preview)
+                self.assertNotIn("@", preview)
                 self.assertIn("Use the cached PR description.", preview)
                 self.assertFalse((self.repo / "marker").exists())
                 self.calls.unlink()
@@ -164,7 +167,8 @@ class GitPickers(unittest.TestCase):
         self.git("update-ref", "-d", "refs/remotes/origin/main")
         selected = self.pick("zsh", "git_checkout_branch", "topic")
         self.assertEqual(selected.returncode, 0, selected.stderr)
-        self.assertIn("No file changes.", self.capture.read_text())
+        self.assertIn("Changes since main", self.capture.read_text())
+        self.assertIn("+Reconcile cases", self.capture.read_text())
 
     def test_cancelling_branch_or_commit_keeps_the_worktree_and_prints_nothing(self):
         for shell in ("bash", "zsh"):

@@ -40,23 +40,35 @@ def worktrees(directory):
                         if child.is_dir() and (child / ".git").exists()]
     seen = set()
     choices = {}
+    common_args = ("rev-parse", "--path-format=absolute", "--git-common-dir")
     for repository in repositories:
-        common = git(repository, "rev-parse", "--path-format=absolute", "--git-common-dir").removesuffix(b"\n")
-        if common in seen:
+        try:
+            git_dir = Path(os.fsdecode(git(repository, *common_args).removesuffix(b"\n"))).resolve()
+            if git_dir in seen:
+                continue
+            records = git(repository, "worktree", "list", "--porcelain", "-z").split(b"\0\0")
+        except RuntimeError:
+            if repository == directory:
+                raise
+            # A stale .git pointer in a sibling must not hide healthy repositories.
             continue
-        seen.add(common)
-        git_dir = Path(os.fsdecode(common))
+        seen.add(git_dir)
         repository_name = git_dir.parent.name if git_dir.name == ".git" else git_dir.name
-        records = git(repository, "worktree", "list", "--porcelain", "-z").split(b"\0\0")
-        for record in records:
+        for index, record in enumerate(records):
             fields = record.split(b"\0")
             values = dict(field.partition(b" ")[::2] for field in fields if field)
-            if b"worktree" not in values or b"bare" in values:
+            if b"worktree" not in values or b"bare" in values or b"prunable" in values:
                 continue
             path = os.fsdecode(values[b"worktree"])
             checkout = Path(path)
             if not checkout.is_dir():
                 continue
+            # A locked or reused worktree path can survive in Git's inventory.
+            # Resolve its own .git file so an enclosing or replacement repo cannot match.
+            if index:
+                registered = directory_preview.git(checkout, "--git-dir=.git", *common_args)
+                if not registered or Path(directory_preview.text(registered)).resolve() != git_dir:
+                    continue
             branch = os.fsdecode(values.get(b"branch", b"")).removeprefix("refs/heads/")
             branch = branch or "detached " + os.fsdecode(values.get(b"HEAD", b""))[:8]
             details = [repository_name, branch]

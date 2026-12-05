@@ -22,8 +22,10 @@ if Path(sys.argv[0]).name == 'op':
         if status: sys.exit(status)
         print(os.environ['ITEMS'])
     elif '--format=json' in args:
-        print(json.dumps({'fields': [{'id':'password', 'value':'accepted password'},
-                                     {'id':'notesPlain','value':'unrelated field'}]}))
+        password = {'id':'password', 'value':'accepted password'}
+        if args[-1] == 'dev-item' and 'EMPTY_FIELD' in os.environ:
+            password = json.loads(os.environ['EMPTY_FIELD'])
+        print(json.dumps({'fields': [password, {'id':'notesPlain','value':'unrelated field'}]}))
     else:
         print('Accepted ' + args[-1])
 else:
@@ -100,6 +102,14 @@ class OnePasswordPicker(unittest.TestCase):
                 self.assertEqual(result.stdout, expected)
                 self.assertEqual([(call[call.index('--vault')+1], call[-1]) for call in calls[1:]],
                                  [('dev','dev-item'),('prod','prod-item')])
+
+    def test_unset_password_field_keeps_remaining_selected_items(self):
+        for field in ({'id':'password'}, {'id':'password','value':None}):
+            with self.subTest(field=field):
+                result, calls = self.shortcut('zsh', 'op_password', MULTI='1', EMPTY_FIELD=json.dumps(field))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, 'accepted password\n')
+                self.assertEqual([call[-1] for call in calls[1:]], ['dev-item', 'prod-item'])
 
     def test_selector_aligns_wide_and_combining_text_by_terminal_cell(self):
         items = [

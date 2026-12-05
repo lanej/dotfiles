@@ -368,6 +368,26 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
                 if name == 'shell history':
                     self.assertEqual(plain.stdout, stdin)
 
+    def test_binary_selection_shows_type_and_large_text_previews_are_bounded(self):
+        image = self.work / 'tiny image.gif'
+        image.write_bytes(b'GIF89a\x01\x00\x01\x00\x80\x00\x00')
+        link = self.work / 'linked image'
+        link.symlink_to(image)
+        for mode in ('selection', 'path', 'source'):
+            result = self.preview(mode, '--', link.name, NO_COLOR='1')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), 'Binary file  image/gif')
+        self.assertEqual(self.recorded('bat', 'lumis'), [])
+        log = self.work / 'single line.txt'
+        first = 'x' * (64 * 1024 - 1)
+        log.write_text(first + '界' + 'y' * (64 * 1024) + 'end')
+        result = self.preview('selection', '--', log.name, NO_COLOR='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, first)
+        full = self.preview('source', '--', log.name, NO_COLOR='1')
+        self.assertEqual(full.returncode, 0, full.stderr)
+        self.assertEqual(full.stdout, log.read_text())
+
     def test_installed_legacy_previewers_match_shared_command(self):
         installed = self.home / '.local/bin'
         installed.mkdir(parents=True)

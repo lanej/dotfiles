@@ -1026,10 +1026,19 @@ vim.cmd.qa()
             proxy = work / "fzf"
             proxy.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 130\n')
             proxy.chmod(0o755)
-            result = subprocess.run([str(ROOT / "bin/dotfiles-fzf"), "--header=A name", "--no-multi"], env={**os.environ, "PATH": str(work) + os.pathsep + os.environ["PATH"], "DOTFILES_THEME_DIR": str(theme.SOURCE / "generated")}, text=True, capture_output=True)
-            self.assertEqual(result.returncode, 130)
-            self.assertEqual(result.stdout.splitlines()[-2:], ["--header=A name", "--no-multi"])
-            self.assertTrue(result.stdout.startswith("--color=dark,"))
+            generated = theme.SOURCE / "generated"
+            options = ["--header=A name", "--no-multi"]
+            for theme_dir, inherited, expected in [
+                (generated, "light", [(generated / "fzf.txt").read_text().strip()]),
+                (work, "light", ["--color=light"]),
+                (work, "", []),
+            ]:
+                with self.subTest(theme_dir=theme_dir, inherited=inherited):
+                    env = {**os.environ, "PATH": str(work) + os.pathsep + os.environ["PATH"],
+                           "DOTFILES_THEME_DIR": str(theme_dir), "DOTFILES_FZF_COLOR": inherited}
+                    result = subprocess.run([ROOT / "bin/dotfiles-fzf", *options], env=env, text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 130, result.stderr)
+                    self.assertEqual(result.stdout.splitlines(), [*expected, *options])
 
     def test_picker_shell_defaults_preserve_options_and_follow_preset_changes(self):
         with tempfile.TemporaryDirectory(prefix="theme-picker-shell-") as directory:

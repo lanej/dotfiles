@@ -65,6 +65,17 @@ class PickerTests(unittest.TestCase):
         self.assertIn("detached", dict(picker.worktrees(repo))[str(external)])
         shutil.rmtree(external)
         self.assertNotIn(str(external), dict(picker.worktrees(repo)))
+        external.mkdir()
+        # Locked registrations survive deletion; the old directory might even be a new repo.
+        self.assertNotIn(str(external), dict(picker.worktrees(repo)))
+        self.git(external, "init", "-b", "replacement")
+        self.assertNotIn(str(external), dict(picker.worktrees(repo)))
+        stale = self.work / "broken worktree"
+        stale.mkdir()
+        (stale / ".git").write_text("gitdir: ../missing/worktrees/broken\n")
+        workspace = dict(picker.worktrees(self.work))
+        self.assertEqual(set(workspace), {str(repo), str(other), str(external)})
+        self.assertIn("replacement", workspace[str(external)])
 
     def test_history_stale_rows_duplicates_and_spaces(self):
         first, second = self.work / "a", self.work / "two words"

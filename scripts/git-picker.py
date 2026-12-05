@@ -195,11 +195,10 @@ def git_preview(kind, key, paint):
         return diff(["show", "--format=", "--no-notes", "--no-show-signature", ref], paint, summary=True)
 
     name = key.removeprefix("refs/remotes/") if kind == "remote" else key
-    base = git_value("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
-    # Repositories without an advertised default still have a useful local comparison.
-    if not base or not git_value("rev-parse", "--verify", base):
-        base = "HEAD"
-    base_label = base.removeprefix("refs/remotes/")
+    advertised = git_value("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
+    base = next((ref for ref in (advertised, "refs/heads/main", "refs/heads/master")
+                 if ref and git_value("rev-parse", "--verify", ref)), "HEAD")
+    base_label = base.removeprefix("refs/remotes/").removeprefix("refs/heads/")
     if base == "HEAD":
         base_label = git_value("symbolic-ref", "--quiet", "--short", "HEAD") or "HEAD"
     comparison = f"Changes since {base_label}"
@@ -238,13 +237,14 @@ def pr_candidates(client):
         return response.returncode
     for pr in pull_requests(response.stdout.decode()):
         number = int(pr["number"])
-        author = pr["user"]["login"]
+        author = (pr["user"] or {}).get("login")
+        attribution = f"  @{safe(author)}" if author else ""
         title = safe(pr["title"])
         draft = "Draft  " if pr.get("draft") else ""
         body = (pr.get("body") or "").strip()
         metadata = [number, pr["title"], author, "Draft" if draft else "Open",
                     pr["head"]["label"], pr["base"]["ref"], body[:800] + ("…" if len(body) > 800 else "")]
-        print(f"{number}\t#{number}  {draft}{title}  @{safe(author)}\t{json.dumps(metadata, ensure_ascii=True)}")
+        print(f"{number}\t#{number}  {draft}{title}{attribution}\t{json.dumps(metadata, ensure_ascii=True)}")
     return 0
 
 
@@ -252,7 +252,7 @@ def pr_preview(record, paint):
     number, title, author, state, source, target, body = json.loads(record)
     print(paint(f"#{number}", "syntax.number"), paint(title, "heading", bold=True), sep="  ")
     branches = paint(source, "text.strong") + " → " + paint(target, "text.strong")
-    print(pack_fields(branches, paint(state), paint("@" + author, "text.muted")))
+    print(pack_fields(branches, paint(state), paint("@" + author, "text.muted") if author else ""))
     if body:
         for line in body.splitlines():
             print(paint(line))

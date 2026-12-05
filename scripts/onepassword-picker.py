@@ -97,8 +97,8 @@ def pick(mode, window):
         else:
             read = subprocess.run([*command, '--format=json', '--', item_id], stdout=subprocess.PIPE)
             if not read.returncode:
-                for field in json.loads(read.stdout).get('fields', []):
-                    if field.get('id') == 'password':
+                for field in json.loads(read.stdout).get('fields') or []:
+                    if field.get('id') == 'password' and field.get('value') is not None:
                         print(field['value'])
         if read.returncode:
             status = read.returncode
