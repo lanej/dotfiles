@@ -32,14 +32,16 @@ The shell loads `shell.sh` after application defaults. `bin/dotfiles-fzf` reads 
 
 The fuzzy shortcuts loaded by `sh/alias` use `dotfiles-fzf` so their selectors read the active generated theme when opened. Preview text and backgrounds come from the shared `preview` component. Borders and labels use the picker border and heading roles. The shell pickers call `bin/dotfiles-preview`. Its `path` mode gives `f()` and shell completion a shallow directory tree or up to 200 lines of a file. Its `source` mode gives Ctrl-T a full, unnumbered file and Ctrl-R a Zsh-highlighted history entry. Both file views delegate syntax highlighting to `dotfiles-view`. Set `NO_COLOR` to a nonempty value for plain preview output in every mode.
 
-The process shortcuts share a process list with PID, user, and command columns. Tab selects multiple processes and Ctrl-R refreshes the list. The preview appears below the list in narrow terminals and beside it in wide terminals. `dotfiles-preview process --view tree PID` and `dotfiles-preview process --view files PID` show the same process metadata above the selected detail. The renderer reads semantic roles from the active `colors.json`. It uses executable metadata to highlight command names, including paths with spaces, and leaves ambiguous command text in the ordinary text color.
+The process picker keeps PID, owner, and command together so similar invocations can be compared and filtered by account. The prompt names the action on the selected rows. Each preview identifies the focused process and its owner, then shows the information needed for that action. Wide terminals place the preview beside the list. Narrow terminals put it underneath. This ordering follows ViewRule’s [decision-centered information pattern](https://github.com/lanej/viewrule/blob/aff4400feed8cfd4e52ce76eeea459044c1f6661/plugins/claude-code/guide/v1/decision-context.md).
 
-| Shortcut | Preview | Action on Enter |
+| Shortcut | First evidence in the preview | Action on Enter |
 | --- | --- | --- |
-| `fps [query]` | Process metadata and tree | Print the selected process rows. |
-| `fpstree` | Process metadata and tree | Print each selected process tree. |
-| `flsof` | Process metadata and open files | Run `lsof` for the selected PIDs. |
-| `fkill [signal]` | Process metadata and tree | Signal each selected PID. The default signal is `KILL`. |
+| `fkill [signal]` | Process tree for the focused PID | Send the displayed signal to each selected PID. The default is `SIGKILL`. |
+| `fpstree` | Process tree for the focused PID | Print the tree for each selected PID. |
+| `flsof` | File paths and socket endpoints with their descriptors and types | Print the full `lsof` listing for the selected PIDs. |
+| `fps [query]` | State, CPU, memory, elapsed time, and parent PID | Print the original `ps auxww` rows for the selection. |
+
+The `process` preview accepts `--view tree`, `--view files`, or `--view summary` and a PID. It keeps the full invocation available with the primary evidence. Executable names use the theme’s function color when they can be verified. File paths and socket endpoints use the link color. Tab marks multiple rows and Ctrl-R refreshes the list.
 
 Only positive numeric PIDs reach process actions. Cancelling the selector returns its cancellation status without running an action. Process and file previews report unavailable data when a process exits, access is restricted, or the optional inspection command is missing.
 

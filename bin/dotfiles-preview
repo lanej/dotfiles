@@ -18,7 +18,7 @@ color=always
 usage() {
     cat >&2 <<'USAGE'
 usage: dotfiles-preview path -- PATH
-       dotfiles-preview process --view {tree,files} PID
+       dotfiles-preview process --view {tree,files,summary} PID
        dotfiles-preview source [--language LANGUAGE] [-- PATH]
 USAGE
     exit 2

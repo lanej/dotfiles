@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import unicodedata
 
 
 def read_colors():
@@ -23,19 +24,19 @@ def read_colors():
 
 def safe(text):
     # Process arguments and filenames may contain terminal control characters.
-    return "".join(char if char.isprintable() or char in "\n\t" else repr(char)[1:-1] for char in text)
+    return "".join(char if char.isprintable() else repr(char)[1:-1] for char in text)
 
 
 def command(arguments):
     try:
-        result = subprocess.run(arguments, capture_output=True, text=True, errors="replace", timeout=5)
+        result = subprocess.run(arguments, capture_output=True, timeout=5)
     except FileNotFoundError:
         return "", f"{arguments[0]} is not installed."
     except subprocess.TimeoutExpired:
         return "", f"{arguments[0]} did not finish within 5 seconds."
     except OSError as error:
         return "", str(error)
-    return result.stdout.rstrip(), result.stderr.strip()
+    return os.fsdecode(result.stdout).rstrip("\n"), os.fsdecode(result.stderr).strip()
 
 
 def executable_names(pids):
@@ -61,12 +62,12 @@ def starts_command(line, name):
     return bool(name) and (line == name or line.startswith((name + " ", name + "\t")))
 
 
-def command_line(line, pid, names, paint):
+def executable_prefix(line, pid, names):
     # ps and Homebrew pstree flatten argv. Only mark a complete prefix
     # corroborated by ps comm, which can itself be an application path with spaces.
     executable = names.get(pid)
     if not executable:
-        return paint(line)
+        return ""
     candidates = (executable, os.path.basename(executable))
     if sys.platform.startswith("linux"):
         argv0 = linux_argv0(pid)
@@ -80,8 +81,12 @@ def command_line(line, pid, names, paint):
             candidates = ()
     for name in candidates:
         if starts_command(line, name):
-            return paint(name, "syntax.function") + paint(line[len(name):])
-    return paint(line)
+            return name
+    return ""
+
+
+def command_line(line, executable, paint):
+    return paint(executable, "syntax.function") + paint(line[len(executable):])
 
 
 # Homebrew pstree prints PID, owner and command on each row. Linux psmisc
@@ -96,7 +101,7 @@ def tree_line(line, names, paint):
         branch, pid, gap, owner, indent, invocation = row.groups()
         return (paint(branch, "border") + paint(pid, "syntax.number") + gap
                 + paint(owner, "text.muted") + indent
-                + command_line(invocation, pid.lstrip("0"), names, paint))
+                + command_line(invocation, executable_prefix(invocation, pid.lstrip("0"), names), paint))
     parts = TREE_TOKEN.split(line)
     for index, part in enumerate(parts):
         if index % 2 == 0:
@@ -108,31 +113,83 @@ def tree_line(line, names, paint):
     return "".join(parts)
 
 
-def file_line(line, columns, paint):
-    # Common leading columns are always populated. Leave the optional numeric
-    # columns as printed by lsof, including their padding and empty fields.
-    field_roles = {"COMMAND": "syntax.function", "PID": "syntax.number",
-                   "USER": "text.muted", "FD": "text", "TYPE": "syntax.type"}
-    pieces = []
-    end = 0
-    for field, value in zip(columns, re.finditer(r"\S+", line)):
-        if field not in field_roles:
-            break
-        pieces.extend((line[end:value.start()], paint(value[0], field_roles[field])))
-        end = value.end()
-    tail = line[end:]
-    name = re.search(r"(?<!\S)(/.*)$|\b(?:TCP|UDP)\s+(\S+)", tail)
-    if name:
-        start, stop = name.span(name.lastindex)
-        pieces.extend((paint(tail[:start]), paint(tail[start:stop], "markup.link"), paint(tail[stop:])))
-    else:
-        pieces.append(paint(tail))
-    return "".join(pieces)
+def file_records(output):
+    # lsof -F0 ends each field with NUL, and each process or file record with LF.
+    # Splitting on LF alone would let a filename masquerade as another descriptor.
+    rows = []
+    for record in output.split("\0\n"):
+        fields = {}
+        for field in record.split("\0"):
+            if field.startswith("TST="):
+                fields["state"] = safe(field[4:])
+            elif field:
+                fields[field[0]] = safe(field[1:])
+        if "f" not in fields:
+            continue
+        fd = fields["f"]
+        access = fields.get("a", "").strip()
+        kind = fields.get("P") or fields.get("t") or "—"
+        state = fields.get("state", "")
+        target = fields.get("n") or "(unnamed)"
+        # Sockets and live descriptors are usually the reason to inspect a process.
+        # Preserve native ordering within each group, including repeated mappings.
+        if fields.get("P") or kind.lower() in ("unix", "sock"):
+            priority = 0
+        elif fd.isdigit():
+            priority = 1
+        elif fd == "cwd":
+            priority = 2
+        else:
+            priority = 3
+        rows.append((priority, target, fd + access, kind, state))
+    return sorted(rows, key=lambda row: row[0])
+
+
+def cell_width(text):
+    return sum(0 if unicodedata.combining(char) else
+               2 if unicodedata.east_asian_width(char) in ("W", "F") else 1 for char in text)
+
+
+def resource_lines(name, width):
+    start = used = 0
+    for index, char in enumerate(name):
+        size = cell_width(char)
+        if used and used + size > width:
+            yield name[start:index]
+            start, used = index, 0
+        used += size
+    yield name[start:]
+
+
+def file_table(rows, paint):
+    fd_width = max(len("FD"), max(len(row[2]) for row in rows))
+    type_width = max(len("TYPE"), max(len(kind) + (len(state) + 3 if state else 0)
+                                      for _, _, _, kind, state in rows))
+    available = os.environ.get("FZF_PREVIEW_COLUMNS", "")
+    columns = int(available) if available.isascii() and available.isdigit() else 80
+    resource_width = max(len("RESOURCE"), min(max(cell_width(row[1]) for row in rows),
+                                              columns - fd_width - type_width - 4))
+    header = f'{"RESOURCE":<{resource_width}}  {"FD":<{fd_width}}  TYPE'
+    print(paint(header, "markup.table.header", bold=True))
+    for _, target, fd, kind, state in rows:
+        lines = resource_lines(target, resource_width)
+        first = next(lines)
+        role = "markup.link" if target.startswith("/") or kind in ("TCP", "UDP") else "text"
+        print(paint(first, role) + " " * (resource_width - cell_width(first) + 2) +
+              paint(fd.ljust(fd_width)) + "  " + paint(kind, "syntax.type") +
+              (paint(" (" + state + ")") if state else ""))
+        for part in lines:
+            print(paint(part, role))
+
+
+STATE_NAMES = {"D": "Uninterruptible sleep", "I": "Idle", "R": "Runnable", "S": "Sleeping",
+               "T": "Stopped", "t": "Tracing stop", "U": "Uninterruptible wait",
+               "X": "Dead", "Z": "Zombie"}
 
 
 def main():
     parser = argparse.ArgumentParser(prog="dotfiles-preview process", description=__doc__)
-    parser.add_argument("--view", choices=("tree", "files"), required=True)
+    parser.add_argument("--view", choices=("tree", "files", "summary"), required=True)
     parser.add_argument("pid", help="positive process ID")
     args = parser.parse_args()
     if not re.fullmatch(r"[1-9][0-9]*", args.pid):
@@ -165,6 +222,7 @@ def main():
         return
     pid, parent, owner, state, cpu, memory, elapsed, invocation = details
     pids = [pid]
+    command_in_tree = False
     if args.view == "tree":
         # A bare PID works with both Homebrew pstree and Linux psmisc pstree.
         tree, tree_error = command(["pstree", args.pid])
@@ -172,33 +230,47 @@ def main():
         for line in tree_rows:
             row = TREE_ROW.fullmatch(line)
             if row:
-                pids.append(row[2].lstrip("0"))
-    names = executable_names(pids) if colors else {}
-    print(paint("Process ", "heading", bold=True) + paint(pid, "syntax.number", bold=True))
-    print(command_line(invocation, pid, names, paint))
-    fields(("Owner", owner, "text"), ("Parent", parent, "syntax.number"), ("State", state, "text"))
-    fields(("CPU", cpu + "%", "syntax.number"), ("Memory", memory + "%", "syntax.number"),
-           ("Elapsed", elapsed, "syntax.number"))
-    print()
+                tree_pid = row[2].lstrip("0")
+                pids.append(tree_pid)
+                if tree_pid == pid and row[6] == invocation:
+                    command_in_tree = True
+    names = executable_names(pids)
+    executable = executable_prefix(invocation, pid, names)
+    name = os.path.basename(executable or names.get(pid, ""))
+    if name:
+        print(paint(name, "syntax.function", bold=True), end="  ")
+    fields(("PID", pid, "syntax.number"), ("User", owner, "text"))
 
     if args.view == "files":
-        heading("Open files")
-        output, error = command(["lsof", "-nP", "-p", args.pid])
-        lines = output.splitlines()
-        if lines:
-            columns = lines[0].split()
-            print(paint(lines[0], "markup.table.header", bold=True))
-            for line in lines[1:]:
-                print(file_line(line, columns, paint))
+        output, error = command(["lsof", "-nP", "-p", args.pid, "-F0fatPnT"])
+        rows = file_records(output)
+        if rows:
+            heading("Open files (partial)" if error else f"Open files ({len(rows)})")
+            file_table(rows, paint)
         else:
-            print(paint(error or "No open files are visible for this process.", "text.muted"))
+            heading("Open files")
+        if error:
+            print(paint(error, "status.warning"))
+        elif not rows:
+            print(paint("No open files are visible for this process.", "text.muted"))
+    elif args.view == "tree":
+        heading("Process tree (partial)" if tree_rows and tree_error else "Process tree")
+        for line in tree_rows:
+            print(tree_line(line, names, paint))
+        if tree_error:
+            print(paint(tree_error, "status.warning"))
+        elif not tree_rows:
+            print(paint("Process tree is no longer available.", "text.muted"))
     else:
-        heading("Process tree")
-        if tree_rows:
-            for line in tree_rows:
-                print(tree_line(line, names, paint))
-        else:
-            print(paint(tree_error or "Process tree is no longer available.", "text.muted"))
+        state_label = STATE_NAMES.get(state[0])
+        fields(("State", f"{state_label} ({state})" if state_label else state, "text"),
+               ("CPU", cpu + "%", "syntax.number"), ("Memory", memory + "%", "syntax.number"))
+        fields(("Elapsed", elapsed, "syntax.number"), ("Parent", parent, "syntax.number"))
+
+    if not command_in_tree:
+        print()
+        heading("Command")
+        print(command_line(invocation, executable, paint))
 
 
 if __name__ == "__main__":

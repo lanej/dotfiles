@@ -34,9 +34,12 @@ if name == 'ps':
         print('USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND')
         print(os.environ['ROWS'])
 elif name == 'fzf':
-    sys.stdin.read()
+    candidates = sys.stdin.read().splitlines()
+    if 'CANDIDATES' in os.environ:
+        Path(os.environ['CANDIDATES']).write_text('\n'.join(candidates))
     if os.environ.get('CANCEL'): sys.exit(130)
-    if not os.environ.get('EMPTY'): print(os.environ['ROWS'])
+    if not os.environ.get('EMPTY'):
+        for row in candidates[1:]: print(row)
 elif name in ('bat', 'lumis', 'eza'):
     if name == 'lumis' and sys.argv[1:3] == ['languages', 'show']: sys.exit(0)
     if name == 'eza':
@@ -51,10 +54,20 @@ elif name in ('bat', 'lumis', 'eza'):
 elif name == 'pstree':
     print(os.environ.get('TREE', 'python(41001)---worker(41002)'))
 elif name == 'lsof':
-    print('COMMAND PID USER FD TYPE DEVICE SIZE/OFF NODE NAME')
-    print('python  41001 fixture 3r  REG  8,1  42  123 /tmp/worker log.txt')
-    print('python  41001 fixture cwd DIR  8,1  42  124 /tmp/project dir')
-    print('python  41001 fixture 4u  IPv4 123 0t0 TCP 127.0.0.1:8432 (LISTEN)')
+    if os.environ.get('LSOF_ERROR'):
+        print('lsof: permission denied', file=sys.stderr)
+        if not os.environ.get('LSOF_PARTIAL'): sys.exit(1)
+    if not os.environ.get('LSOF_EMPTY'):
+        records = [
+            ('p41001',), ('fcwd', 'tDIR', 'n/tmp/project dir'),
+            ('f3', 'ar', 'tREG', 'n/tmp/worker log.txt'),
+            ('f4', 'au', 'tIPv4', 'PTCP', 'n127.0.0.1:8432', 'TST=LISTEN'),
+        ]
+        if 'LSOF_NAME' in os.environ:
+            records.append(('f10', 'ar', 'tREG', 'n' + os.environ['LSOF_NAME']))
+        for record in records:
+            sys.stdout.buffer.write(('\0'.join(record) + '\0\n').encode())
+    if os.environ.get('LSOF_ERROR'): sys.exit(1)
 '''
 
 
@@ -127,6 +140,22 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(self.recorded('pstree'), [['pstree', '41001'], ['pstree', '41002']])
 
+    def test_candidate_columns_align_and_fps_returns_the_original_rows(self):
+        rows = (
+            'root 1 0.0 0.1 100 42 ? S 12:00 0:01 worker --queue low\n'
+            'builduser 542537 0.3 1.2 100 42 ? S 12:00 0:01 worker --queue\thigh priority'
+        )
+        captured = self.work / 'candidates'
+        result = self.shortcut('zsh', 'fps', ROWS=rows, CANDIDATES=str(captured))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.rstrip('\n'), rows)
+        header, first, second = (line.split('\t', 1)[0] for line in captured.read_text().splitlines())
+        self.assertIn('PID', header)
+        self.assertEqual(first.index('worker'), header.index('COMMAND'))
+        self.assertEqual(second.index('worker'), header.index('COMMAND'))
+        self.assertEqual(first.index('root'), second.index('builduser'))
+        self.assertIn('high priority', second)
+
     def test_cancellation_and_empty_selection_never_dispatch_actions(self):
         for shell in ('bash', 'zsh'):
             for shortcut in ('fkill', 'flsof', 'fpstree', 'fps'):
@@ -159,8 +188,11 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
                     preview = subprocess.run([shell, '-f', '-c', expanded], env=self.env,
                                              text=True, capture_output=True)
                     self.assertEqual(preview.returncode, 0, preview.stderr)
-                    heading = 'Open files' if shortcut == 'flsof' else 'Process tree'
-                    self.assertIn(heading, preview.stdout)
+                    plain, _ = self.styled_text(preview.stdout)
+                    heading = {'flsof': 'Open files', 'fps': 'CPU'}.get(shortcut, 'Process tree')
+                    self.assertIn(heading, plain)
+                    if shortcut == 'fps':
+                        self.assertEqual(self.recorded('pstree', 'lsof'), [])
 
     def preview(self, *args, program=ROOT / 'bin/dotfiles-preview', stdin=None, **environment):
         return subprocess.run(
@@ -196,45 +228,83 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
             self.assertEqual(set(inks[start:start + len(token)]), {ROLES[role]}, token)
         return plain
 
-    def test_previews_color_fields_without_changing_process_output(self):
-        metrics = [
-            ('Process 41001', 'Process', 'heading'),
-            ('Process 41001', '41001', 'syntax.number'),
-            ('python -m worker', 'python', 'syntax.function'),
-            ('python -m worker', '-m worker', 'text'),
-            ('Parent 1', 'Parent', 'text.muted'),
-            ('Parent 1', '1', 'syntax.number'),
-            ('CPU 0.3%', '0.3', 'syntax.number'),
-            ('Memory 1.2%', '1.2', 'syntax.number'),
-            ('Elapsed 00:42', '00:42', 'syntax.number'),
-        ]
-        tree = 'python(41001)---worker(41002)'
-        linux_tree = 'python---worker-task'
-        mac_tree = ' |--- 00012 agent node --inspect app.js'
-        regular = 'python  41001 fixture 3r  REG  8,1  42  123 /tmp/worker log.txt'
-        directory = 'python  41001 fixture cwd DIR  8,1  42  124 /tmp/project dir'
-        socket = 'python  41001 fixture 4u  IPv4 123 0t0 TCP 127.0.0.1:8432 (LISTEN)'
-        cases = (
-            ('tree', {}, [(tree, 'worker', 'syntax.function'), (tree, '41002', 'syntax.number'),
-                          (tree, '---', 'border')]),
-            ('tree', {'TREE': linux_tree}, [(linux_tree, 'worker-task', 'syntax.function'),
-                                            (linux_tree, '---', 'border')]),
-            ('tree', {'TREE': mac_tree}, [(mac_tree, '00012', 'syntax.number'), (mac_tree, '|---', 'border'),
-                                          (mac_tree, 'node', 'syntax.function'), (mac_tree, '--inspect', 'text')]),
-            ('files', {}, [(regular, 'python', 'syntax.function'), (regular, '41001', 'syntax.number'),
-                           (regular, '/tmp/worker log.txt', 'markup.link'),
-                           (directory, '/tmp/project dir', 'markup.link'),
-                           (socket, '127.0.0.1:8432', 'markup.link')]),
-        )
-        for mode, fixture, body in cases:
-            with self.subTest(mode=mode, fixture=fixture):
-                result = self.process_preview(mode, **fixture)
+    def test_previews_put_the_task_first_and_preserve_plain_text(self):
+        linux = 'python(41001)---worker(41002)'
+        bsd = ' |--- 00012 agent node --inspect app.js'
+        for view, fixture, first_detail, expectations in (
+            ('tree', {}, linux, [(linux, '41002', 'syntax.number'), (linux, '---', 'border')]),
+            ('tree', {'TREE': bsd}, bsd, [(bsd, '00012', 'syntax.number'),
+                                         (bsd, 'node', 'syntax.function'), (bsd, '--inspect', 'text')]),
+            ('files', {}, '127.0.0.1:8432', [('/tmp/worker log.txt', '/tmp/worker log.txt', 'markup.link'),
+                                             ('127.0.0.1:8432', '127.0.0.1:8432', 'markup.link')]),
+            ('summary', {}, 'CPU', [('0.3%', '0.3%', 'syntax.number'),
+                                     ('1.2%', '1.2%', 'syntax.number')]),
+        ):
+            with self.subTest(view=view, fixture=fixture):
+                self.calls.unlink(missing_ok=True)
+                result = self.process_preview(view, **fixture)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                plain = self.assert_inks(result.stdout, metrics + body)
-                uncolored = self.process_preview(mode, NO_COLOR='1', **fixture)
+                plain = self.assert_inks(result.stdout, expectations + [
+                    ('PID 41001', '41001', 'syntax.number'),
+                    ('python -m worker', 'python', 'syntax.function'),
+                    ('python -m worker', '-m worker', 'text'),
+                ])
+                lines = plain.splitlines()
+                self.assertIn('PID 41001', lines[0])
+                self.assertIn('fixture', lines[0])
+                self.assertLess(plain.index(first_detail), plain.index('python -m worker'))
+                if view == 'files':
+                    self.assertIn('LISTEN', next(row for row in lines if '127.0.0.1:8432' in row))
+                    self.assertIn('3r', next(row for row in lines if '/tmp/worker log.txt' in row))
+                    self.assertLess(plain.index('127.0.0.1:8432'), plain.index('/tmp/worker log.txt'))
+                    self.assertEqual(plain.count('41001'), 1)
+                if view == 'summary':
+                    for label in ('Parent', 'State', 'Elapsed'):
+                        self.assertIn(label, plain)
+                    self.assertEqual(self.recorded('lsof', 'pstree'), [])
+                uncolored = self.process_preview(view, NO_COLOR='1', **fixture)
                 self.assertEqual(uncolored.returncode, 0, uncolored.stderr)
                 self.assertEqual(uncolored.stdout, plain)
                 self.assertNotIn('\x1b', plain)
+
+    def test_tree_shows_the_full_invocation_once_for_both_pstree_formats(self):
+        invocation = 'python -m worker'
+        for root in ('-+- 41001 fixture ' + invocation, 'python(41001)---worker(41002)'):
+            with self.subTest(root=root):
+                preview = self.process_preview('tree', TREE=root, NO_COLOR='1')
+                self.assertEqual(preview.returncode, 0, preview.stderr)
+                self.assertIn(root, preview.stdout)
+                self.assertEqual(preview.stdout.count(invocation), 1)
+
+    def test_open_file_warnings_keep_partial_results_and_explain_missing_data(self):
+        preview = self.process_preview('files', NO_COLOR='1', LSOF_ERROR='1', LSOF_PARTIAL='1')
+        self.assertIn('/tmp/worker log.txt', preview.stdout)
+        self.assertIn('permission denied', preview.stdout.lower())
+        self.assertIn('partial', preview.stdout.splitlines()[1].lower())
+        failed = self.process_preview('files', NO_COLOR='1', LSOF_ERROR='1')
+        self.assertIn('permission denied', failed.stdout.lower())
+        self.assertNotIn('/tmp/worker log.txt', failed.stdout)
+        empty = self.process_preview('files', NO_COLOR='1', LSOF_EMPTY='1')
+        self.assertRegex(empty.stdout, r'(?i)no (?:visible |open )*files')
+
+    def test_long_resource_wraps_without_displacing_fd_or_injecting_a_row(self):
+        name = '/tmp/' + 'another-long-directory/' * 3 + 'new\r\nrow\tfile.txt'
+        result = self.process_preview('files', LSOF_NAME=name, FZF_PREVIEW_COLUMNS='42', NO_COLOR='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        labels = next(line for line in lines if 'RESOURCE' in line)
+        fd_column = labels.index('FD')
+        i = next(i for i, line in enumerate(lines) if line.startswith('/tmp/another-long'))
+        self.assertEqual(lines[i].index('10r'), fd_column)
+        self.assertEqual(lines[i].index('REG'), labels.index('TYPE'))
+        self.assertLessEqual(len(lines[i]), 42)
+        expected = name.replace('\r', r'\r').replace('\n', r'\n').replace('\t', r'\t')
+        target = lines[i][:fd_column].rstrip()
+        for continuation in lines[i + 1:]:
+            if len(target) >= len(expected):
+                break
+            target += continuation
+        self.assertEqual(target, expected)
 
     def test_executable_color_requires_matching_metadata(self):
         executable = '/Applications/Visual Studio Code.app/Contents/MacOS/Electron'

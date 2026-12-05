@@ -11,6 +11,7 @@ on:
       - 'bin/dotfiles-view'
       - 'bin/fzf-path-preview'
       - 'bin/fzf-process-preview'
+      - 'scripts/process-candidates.awk'
       - 'scripts/process-preview.py'
       - 'design-system/generated/fzf.txt'
       - 'design-system/generated/colors.json'
