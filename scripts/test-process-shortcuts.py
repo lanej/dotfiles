@@ -253,18 +253,23 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
         native.mkdir()
         (native / 'ps').symlink_to(shutil.which('ps'))
         executable = self.home.resolve() / 'Worker With App Runtime'
-        shutil.copy2(shutil.which('cat'), executable)
-        # Keep the child alive on stdin until ps has finished reading its fields.
-        with subprocess.Popen([str(executable), '-u'], stdin=subprocess.PIPE) as worker:
+        shutil.copy2('/bin/bash', executable)
+        args = ['--noprofile', '--norc', '-c', 'echo ready && read -r reply']
+        # Use shell builtins so ps observes this exact executable until stdin closes.
+        with subprocess.Popen([str(executable), *args], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as worker:
             try:
+                ready = worker.stdout.readline()
+                self.assertEqual(ready, 'ready\n', f'Bash fixture startup: {ready!r} (status {worker.poll()})')
                 result = self.preview('process', '--view', 'files', str(worker.pid),
                                       PATH=str(native) + os.pathsep + self.env['PATH'])
             finally:
                 worker.stdin.close()
         self.assertEqual(result.returncode, 0, result.stderr)
-        invocation = str(executable) + ' -u'
+        arguments = ' '.join(args)
+        invocation = f'{executable} {arguments}'
         self.assert_inks(result.stdout, [(invocation, str(executable), 'syntax.function'),
-                                         (invocation, '-u', 'text')])
+                                         (invocation, arguments, 'text')])
 
     def test_path_and_source_previews_share_color_policy(self):
         file = self.work / "-worker's source.zsh"
