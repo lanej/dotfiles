@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Render process observations with the active theme's semantic colors."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+
+def read_colors():
+    directory = Path(os.environ.get(
+        "DOTFILES_THEME_DIR",
+        str(Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "dotfiles/theme"),
+    ))
+    try:
+        return json.loads((directory / "colors.json").read_text())["roles"]
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def safe(text):
+    # Process arguments and filenames may contain terminal control characters.
+    return "".join(char if char.isprintable() or char in "\n\t" else repr(char)[1:-1] for char in text)
+
+
+def command(arguments):
+    try:
+        result = subprocess.run(arguments, capture_output=True, text=True, errors="replace", timeout=5)
+    except FileNotFoundError:
+        return "", f"{arguments[0]} is not installed."
+    except subprocess.TimeoutExpired:
+        return "", f"{arguments[0]} did not finish within 5 seconds."
+    except OSError as error:
+        return "", str(error)
+    return result.stdout.rstrip(), result.stderr.strip()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("view", choices=("tree", "files"))
+    parser.add_argument("pid", help="positive process ID")
+    args = parser.parse_args()
+    if not re.fullmatch(r"[1-9][0-9]*", args.pid):
+        parser.error("PID must be a positive integer")
+
+    colors = read_colors()
+    use_color = not os.environ.get("NO_COLOR")
+
+    def paint(text, role="text", bold=False):
+        text = safe(text)
+        color = colors.get(role, "")
+        if not use_color or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            return text
+        red, green, blue = bytes.fromhex(color[1:])
+        return f"\033[{('1;' if bold else '')}38;2;{red};{green};{blue}m{text}\033[0m"
+
+    def heading(text):
+        print(paint(text, "heading", bold=True))
+
+    def fields(*items):
+        print("  ".join(paint(label + " ", "text.muted") + paint(value) for label, value in items))
+
+    info, error = command(["ps", "-ww", "-p", args.pid, "-o", "pid=,ppid=,user=,stat=,pcpu=,pmem=,etime=,command="])
+    if not info:
+        print(paint(error or f"Process {args.pid} is no longer available.", "status.warning"))
+        return
+    details = info.split(None, 7)
+    if len(details) != 8:
+        print(paint(info))
+        return
+    pid, parent, owner, state, cpu, memory, elapsed, invocation = details
+    heading(f"Process {pid}")
+    print(paint(invocation))
+    fields(("Owner", owner), ("Parent", parent), ("State", state))
+    fields(("CPU", cpu + "%"), ("Memory", memory + "%"), ("Elapsed", elapsed))
+    print()
+
+    if args.view == "files":
+        heading("Open files")
+        output, error = command(["lsof", "-nP", "-p", args.pid])
+        lines = output.splitlines()
+        if lines:
+            print(paint(lines[0], "heading", bold=True))
+            for line in lines[1:]:
+                print(paint(line))
+        else:
+            print(paint(error or "No open files are visible for this process.", "text.muted"))
+    else:
+        heading("Process tree")
+        # A bare PID works with both Homebrew pstree and Linux psmisc pstree.
+        output, error = command(["pstree", args.pid])
+        print(paint(output) if output else paint(error or "Process tree is no longer available.", "text.muted"))
+
+
+if __name__ == "__main__":
+    main()

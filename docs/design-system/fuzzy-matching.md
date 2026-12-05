@@ -30,6 +30,19 @@ The two Skim outputs are deliberate: the installed `sk` binary and embedded libr
 
 The shell loads `shell.sh` after application defaults. `bin/dotfiles-fzf` reads `fzf.txt` for callers outside that shell setup. Rust fzf subprocesses use the central utility in `zellij/cli/src/util.rs`; the shared component in `zellij/cli/src/components/picker.rs` loads the embedded Skim output. Both paths honor `DOTFILES_THEME_DIR` for isolated generated themes. Individual pickers still own their candidates, previews, and actions.
 
+The shortcuts in `sh/alias` use `dotfiles-fzf` so their selectors read the active generated theme when opened. Preview text and backgrounds come from the shared `preview` component. Borders and labels use the picker border and heading roles. `f()` uses the same path preview as shell completion, including themed file contents and directory listings.
+
+The process shortcuts share a process list with PID, user, and command columns. Tab selects multiple processes and Ctrl-R refreshes the list. The preview appears below the list in narrow terminals and beside it in wide terminals. `bin/fzf-process-preview` reads the active `colors.json` and presents process metadata with a tree or open-file listing. It treats process commands and file names as data and honors `NO_COLOR`.
+
+| Shortcut | Preview | Action on Enter |
+| --- | --- | --- |
+| `fps [query]` | Process metadata and tree | Print the selected process rows. |
+| `fpstree` | Process metadata and tree | Print each selected process tree. |
+| `flsof` | Process metadata and open files | Run `lsof` for the selected PIDs. |
+| `fkill [signal]` | Process metadata and tree | Signal each selected PID. The default signal is `KILL`. |
+
+Only positive numeric PIDs reach process actions. Cancelling the selector returns its cancellation status without running an action. Process and file previews report unavailable data when a process exits, access is restricted, or the optional inspection command is missing.
+
 The [directory and worktree picker](../directory-picker.md) uses the native Go/Charmed renderer in `tools/directory-picker/view.go`. Its launcher passes the generated `colors.json` roles through the existing JSON configuration. Matched runes use `match` plus underline, preserving the row's selection background and `NO_COLOR` behavior. When the native binary is absent, the launcher uses fzf with `fzf.txt` and adds only underline attributes to `hl` and `hl+`; that fallback retains the shared match foreground.
 
 Neovim maps `FzfLuaFzfMatch` and `BlinkCmpLabelMatch` to `match`. [The FzfLua configuration](../../nvim/lua/fzfconfig.lua) retains Tree-sitter syntax in result windows and leaves preview syntax enabled. For Tree-sitter results, native fzf `hl` and `hl+` attributes underline matches on selected and unselected rows. The syntax decoration owns the foreground; the underline remains the match signal. Providers without Tree-sitter retain the shared match foreground. This uses the native match positions without adding a second matcher.

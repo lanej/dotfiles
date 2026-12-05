@@ -17,7 +17,7 @@ alias mt='(bundle-hack check || bundle) && minitest -Itest/ '
 alias mytop="vtop -t monokai"
 alias nerd='vim +NERDTree'
 alias please='sudo'
-alias prco='hub pr list | fzf | egrep -o "\d+" | xargs hub pr checkout'
+alias prco='hub pr list | dotfiles-fzf | egrep -o "\d+" | xargs hub pr checkout'
 alias pt=papertrail
 alias r='be rspec'
 alias rake='noglob rake'
@@ -139,53 +139,77 @@ next_version() {
 
 f() {
 	# shellcheck disable=SC2016
-	fzf --height 30% --reverse --bind alt-j:preview-down,alt-k:preview-up --preview '[[ $(file --mime {}) =~ binary ]] && echo {} is a binary file || (dotfiles-view --color=always --paging=never -- {} || cat {}) 2> /dev/null | head -500'
+	dotfiles-fzf --height 62% --reverse --bind alt-j:preview-down,alt-k:preview-up \
+		--preview-window="$(fzf_preview_window)" \
+		--preview '"$HOME/.files/bin/fzf-path-preview" {}' "$@"
 }
 
 lsearch() {
 	lancer search "$1" | glow -p
 }
 
+_dotfiles_process_select() {
+	local kind=$1 prompt=$2
+	shift 2
+	# Only the PID field enters the preview command; process arguments stay data.
+	ps auxww | dotfiles-fzf --multi --reverse --height=80% --header-lines=1 --with-nth=2,1,11.. \
+		--prompt="$prompt" --header=$'Tab: select  Enter: accept\nCtrl-R: refresh  Alt-J/K: scroll' \
+		--bind 'ctrl-r:reload(ps auxww),alt-j:preview-down,alt-k:preview-up' \
+		--preview-window="$(fzf_preview_window)" --preview-label=' Process details ' \
+		--preview '"$HOME/.files/bin/fzf-process-preview" '"$kind"' {2}' "$@"
+}
+
+_dotfiles_process_pids() {
+	# Reject headers and process-group IDs before invoking process actions.
+	printf '%s\n' "$1" | awk '$2 ~ /^[1-9][0-9]*$/ { print $2 }'
+}
+
 fkill() {
-	local pids
-	pids=$(ps aux | sed 1d | fzf -m --reverse --bind alt-j:preview-down,alt-k:preview-up --preview-window="$(fzf_preview_window)" --preview "echo {} | awk '{ print \$2 }' | xargs pstree || awk '{ print \$2 }'" | awk '{ print $2 }')
-
-	if [ -n "$pids" ]; then
-		for pid in $pids; do pstree "$pid"; done
-
-		echo "$pids" | xargs kill -s "${1:-"KILL"}"
-	fi
+	local selected pids pid result=0
+	selected=$(_dotfiles_process_select tree "Kill (${1:-KILL}) > ") || return
+	pids=$(_dotfiles_process_pids "$selected")
+	[ -n "$pids" ] || return 0
+	while IFS= read -r pid; do
+		pstree "$pid"
+		kill -s "${1:-KILL}" -- "$pid" || result=$?
+	done <<EOF
+$pids
+EOF
+	return "$result"
 }
 
 fpstree() {
-	local pids
-	pids=$(ps aux | sed 1d | fzf -m --reverse --bind alt-j:preview-down,alt-k:preview-up --preview-window="$(fzf_preview_window)" --preview "echo {} | awk '{ print \$2 }' | xargs pstree -g 3 || awk '{ print \$2 }'" | awk '{ print $2 }')
-
-	if [ -n "$pids" ]; then
-		for pid in $pids; do pstree "$pid"; done
-	fi
+	local selected pids pid result=0
+	selected=$(_dotfiles_process_select tree 'Process tree > ') || return
+	pids=$(_dotfiles_process_pids "$selected")
+	[ -n "$pids" ] || return 0
+	while IFS= read -r pid; do
+		pstree "$pid" || result=$?
+	done <<EOF
+$pids
+EOF
+	return "$result"
 }
 
 fps() {
-	sk --reverse --ansi -i -c 'ps -eo user,pid,comm | rg {}' --preview "echo {} | awk '{ print \$2 }' | xargs pstree -w -g 3 | bat -l bash -f"
+	_dotfiles_process_select tree 'Processes > ' --query="$*"
 }
 
 flsof() {
-	local pids
-	pids=$(ps aux | sed 1d | fzf -m --reverse --bind alt-j:preview-down,alt-k:preview-up --preview-window="$(fzf_preview_window)" --preview "echo {} | awk '{ print \$2 }' | tr -s ' ' ',' | xargs lsof -p")
-
-	if [ ! -z "$pids" ]; then
-		echo "$pids" | xargs lsof -p
-	fi
+	local selected pids
+	selected=$(_dotfiles_process_select files 'Open files > ') || return
+	pids=$(_dotfiles_process_pids "$selected" | paste -sd, -)
+	[ -n "$pids" ] || return 0
+	lsof -p "$pids"
 }
 
 git_checkout_branch() {
-	target=$(git for-each-ref --format='%(refname:short)' --sort=-committerdate refs/heads/ | grep -v 'phabricator' | fzf --reverse --bind alt-j:preview-down,alt-k:preview-up --preview "git diff --stat --summary --color -p $(git symbolic-ref refs/remotes/origin/HEAD --short | xargs git merge-base --fork-point)...{} | delta" --preview-window="$(fzf_preview_window)") || return
+	target=$(git for-each-ref --format='%(refname:short)' --sort=-committerdate refs/heads/ | grep -v 'phabricator' | dotfiles-fzf --reverse --bind alt-j:preview-down,alt-k:preview-up --preview "git diff --stat --summary --color -p $(git symbolic-ref refs/remotes/origin/HEAD --short | xargs git merge-base --fork-point)...{} | delta" --preview-window="$(fzf_preview_window)") || return
 	git switch "$target"
 }
 
 git_search_log() {
-	git log --oneline --color=always --decorate --decorate-refs-exclude="tags/$(basename "$PWD")*" --decorate-refs-exclude="refs/tags/phabricator/*" --exclude="refs/tags/phabricator/*" | fzf --ansi --reverse +m --tiebreak=index --bind alt-j:preview-down,alt-k:preview-up --preview "git show {+1} --color=always | delta" | awk "{ print \$1 }" | xargs --no-run-if-empty git show
+	git log --oneline --color=always --decorate --decorate-refs-exclude="tags/$(basename "$PWD")*" --decorate-refs-exclude="refs/tags/phabricator/*" --exclude="refs/tags/phabricator/*" | dotfiles-fzf --ansi --reverse +m --tiebreak=index --bind alt-j:preview-down,alt-k:preview-up --preview "git show {+1} --color=always | delta" | awk "{ print \$1 }" | xargs --no-run-if-empty git show
 }
 
 i() {
@@ -319,11 +343,11 @@ create_task() {
 # TODO: it's about time to organize aliases
 
 op_items() {
-	op item list | tail -n +2 | fzf -m | awk '{ print $1 }' | xargs -L 1 op item get
+	op item list | tail -n +2 | dotfiles-fzf -m | awk '{ print $1 }' | xargs -L 1 op item get
 }
 
 op_password() {
-	op item list | tail -n +2 | fzf -m | awk '{ print $1 }' | xargs -L 1 op item get --format json | jq -r '.fields[] | select(.id == "password") | .value'
+	op item list | tail -n +2 | dotfiles-fzf -m | awk '{ print $1 }' | xargs -L 1 op item get --format json | jq -r '.fields[] | select(.id == "password") | .value'
 }
 
 
@@ -360,7 +384,7 @@ gh-clone() {
 	fi
 
 	selected=$(echo "$initial_results" | \
-		fzf --ansi \
+		dotfiles-fzf --ansi \
 		--reverse \
 		--multi \
 		--prompt="GitHub repo> " \
@@ -385,7 +409,7 @@ phab-clone() {
 	selected=$(phab repository search --output jsonl 2>&1 |
 		grep -v "^Error:" |
 		jq -r 'select(.fields != null) | .fields.shortName' |
-		fzf --height=100% --reverse -m \
+		dotfiles-fzf --height=100% --reverse -m \
 			--preview 'readme=$(phab file get -r {} README.md 2>/dev/null || phab file get -r {} readme.md 2>/dev/null); if [ -n "$readme" ]; then if command -v glow >/dev/null 2>&1; then echo "$readme" | COLORTERM=truecolor CLICOLOR_FORCE=1 glow --style "${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/glow.json" -; elif command -v bat >/dev/null 2>&1; then echo "$readme" | bat --style=plain --language=markdown --color=always -; else echo "$readme"; fi; else echo "No README found"; fi' \
 			--preview-window "$(fzf_preview_window)")
 

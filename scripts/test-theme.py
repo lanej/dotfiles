@@ -1053,6 +1053,16 @@ done
                     options = shlex.split(observations[step * 2 + offset])
                     self.assertEqual(options[:2], shlex.split(initial))
                     self.assertEqual(options[-1], generated[preset][consumer + ".txt"].strip())
+                    colors = dict(entry.split(":", 1) for entry in options[-1].split(",")[1:])
+                    if consumer == "fzf":
+                        resolved = json.loads(generated[preset]["colors.json"])
+                        preview = resolved["components"]["preview"]
+                        self.assertEqual(colors["preview-fg"], preview["fg"])
+                        self.assertEqual(colors["preview-bg"], preview["bg"])
+                        self.assertEqual(colors["preview-border"], resolved["roles"]["border"])
+                        self.assertEqual(colors["preview-label"], resolved["roles"]["heading"])
+                    else:
+                        self.assertFalse(any(key.startswith("preview-") for key in colors))
             # Re-sourcing a preset is idempotent; returning to a preset must
             # still make it the last color option, even if it appeared earlier.
             self.assertEqual(observations[:2], observations[2:4])

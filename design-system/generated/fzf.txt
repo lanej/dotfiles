@@ -1,1 +1,1 @@
---color=dark,fg:#D7DFD9,bg:#0D1513,fg+:#EEF1EE,bg+:#26352D,hl:#D89DAE,hl+:#D89DAE,query:#D7DFD9,pointer:#ACC8B7,marker:#A6CD82,header:#ACC8B7,prompt:#ACC8B7,info:#A3B1A7,border:#6B8575,spinner:#8CC5CC
+--color=dark,fg:#D7DFD9,bg:#0D1513,preview-fg:#D7DFD9,preview-bg:#0D1513,fg+:#EEF1EE,bg+:#26352D,hl:#D89DAE,hl+:#D89DAE,query:#D7DFD9,pointer:#ACC8B7,marker:#A6CD82,header:#ACC8B7,preview-label:#ACC8B7,prompt:#ACC8B7,info:#A3B1A7,border:#6B8575,preview-border:#6B8575,spinner:#8CC5CC

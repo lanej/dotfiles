@@ -4,6 +4,9 @@
 fg = "@text"
 bg = "@surface"
 
+[preview]
+component = "preview"
+
 [selection]
 fg = "@selection.fg"
 bg = "@selection.bg"
