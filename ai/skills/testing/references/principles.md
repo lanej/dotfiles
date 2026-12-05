@@ -4,7 +4,15 @@ Optimize the full iteration cycle: implementation, test execution, failure diagn
 
 Protect observable outcomes through the real entrypoint where practical. Prefer a focused existing detector over another harness. Add unit checks for decisions that benefit from isolation; exercise real boundaries when compatibility or integration is the claim. Test doubles can protect orchestration but cannot establish that a real integration works. Scale coverage to the selected maturity, consequences, and uncertainty. TDD is optional unless the project requires it.
 
-Failures must explain what went wrong in CLI output: the operation or case, expected value, actual value, and a useful diff or relevant context. Prefer expressive comparisons, assertion APIs, and richer testing libraries that provide these diagnostics. Use the existing framework's native diagnostics when sufficient; do not add a dependency merely for syntax. Avoid opaque boolean wrappers that discard expected/actual details. Diagnostic clarity matters for humans and agents, especially in unattended CI.
+## Design the check
+
+- **Name the promise and its consumer.** State what a pass would demonstrate about the change. For an external dependency, choose an operation the project relies on and exercise it through the real entrypoint. When a stale install, cached build, or second copy could satisfy the check, verify which artifact the consumer actually loaded.
+- **Choose the comparison the promise requires.** Use byte equality when the consumer needs an exact copy. Use a caller-visible result when it needs working behavior. Ask which harmless change should still pass and which plausible defect should fail. If the assertion gives the wrong answer to either, revise it.
+- **Give independent claims independent results.** A stale generated file and a broken runtime operation can need different fixes. Run both checks when their inputs are usable. When setup genuinely blocks one, report the failed prerequisite and identify the behavior that went untested.
+
+Failures must explain what went wrong in CLI output. Name the operation, the expected and observed values, and enough context to act. Before adding a drift check, ask whether the consumer can use the authoritative source directly. If a separate copy serves a purpose, identify its source, destination, meaningful difference, and supported refresh command if one exists. For a boundary failure, show the operation and underlying error so the maintainer can reproduce or investigate it. Assign a cause only as far as the evidence supports. Prefer the existing framework's assertion output when it carries those details.
+
+## Run the checks
 
 Run the affected checks after relevant changes. Broaden verification when a changed boundary, failure, or unresolved interaction justifies it. Do not repeat passing checks without a reason, mirror production logic in the oracle, or test private structure when an outcome suffices. Meaningful defects and independent expectations should drive assertions. Preserve useful counterexamples in the existing detector.
 
