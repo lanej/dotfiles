@@ -17,7 +17,7 @@ string = "syntax.string"
 # Python gives exception chaining `from` a child of the raise scope.
 "keyword.control.flow.raise.from.python" = { role = "syntax.keyword", font_style = "" }
 "entity.name.function, support.function" = "syntax.function"
-"variable.function.go, variable.function.lua, variable.function.python" = "syntax.function"
+"variable.function.go, variable.function.lua, variable.function.python, variable.function.shell" = "syntax.function"
 "entity.name.type, support.type, support.class" = "syntax.type"
 "entity.name.class.python, entity.name.class.ruby" = "syntax.type"
 "entity.name.enum.rust, entity.name.trait.rust, storage.type.go" = "syntax.type"
@@ -42,7 +42,16 @@ string = "syntax.string"
 "punctuation.section.interpolation.begin.ruby, punctuation.section.interpolation.end.ruby" = "syntax.interpolation"
 "punctuation.section.interpolation.begin.python, punctuation.section.interpolation.end.python" = "syntax.interpolation"
 "punctuation.definition.template-expression.begin.ts, punctuation.definition.template-expression.end.ts" = "syntax.interpolation"
-"punctuation.definition.variable.shell" = "syntax.variable.reference"
+"punctuation.definition.variable.shell, punctuation.section.expansion.parameter.begin.shell, punctuation.section.expansion.parameter.end.shell" = "syntax.variable.reference"
+# The shell grammar shares the dollar-sign scope between $(command) and ${name}.
+# A nested parameter read must retain its own role inside a substitution.
+"meta.group.expansion.command.parens.shell punctuation.section.parens, meta.group.expansion.command.parens.shell punctuation.definition.variable.shell" = "syntax.interpolation"
+"meta.group.expansion.parameter.shell punctuation.definition.variable.shell, meta.group.expansion.command.parens.shell meta.group.expansion.parameter.shell punctuation.definition.variable.shell" = "syntax.variable.reference"
+"meta.group.expansion.parameter.shell meta.group.expansion.command.parens.shell punctuation.definition.variable.shell" = "syntax.interpolation"
+# Process redirections inside command arguments share the shell's paren tokens.
+# An embedded command substitution adds its own command-expansion context.
+"meta.group.expansion.command.parens.shell meta.function-call.arguments.shell punctuation.section.parens, meta.group.parens.shell punctuation.section.parens, meta.group.expansion.arithmetic.shell punctuation.section.parens, meta.group.expansion.arithmetic.shell punctuation.definition.variable.shell" = "syntax.operator"
+"meta.group.expansion.command.parens.shell meta.group.expansion.command.parens.shell punctuation.section.parens" = "syntax.interpolation"
 variable = "syntax.variable"
 "keyword.operator" = "syntax.operator"
 "constant.character.escape" = "syntax.escape"

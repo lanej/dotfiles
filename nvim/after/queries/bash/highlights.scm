@@ -19,3 +19,16 @@
 (command_substitution
   ["$(" ")"] @punctuation.interpolation
   (#set! priority 130))
+
+; Uppercase and builtin names retain the reference role in expansions.
+(simple_expansion
+  (variable_name) @variable.reference
+  (#set! priority 130))
+
+(expansion
+  (variable_name) @variable.reference
+  (#set! priority 130))
+
+(expansion
+  (subscript name: (variable_name) @variable.reference)
+  (#set! priority 130))

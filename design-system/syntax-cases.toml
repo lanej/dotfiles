@@ -33,6 +33,18 @@ filetype = "typescript"
 bat_language = "TypeScript"
 anchors = ["// The words return, throw, and raise are comments here.", 'const note = "retry\n";']
 
+[languages.bash]
+file = "design-system/fixtures/languages/retry.sh"
+filetype = "sh"
+bat_language = "sh"
+anchors = ["#!/usr/bin/env bash", 'retry_delay "$@"']
+
+[languages.zsh]
+file = "design-system/fixtures/languages/retry.zsh"
+filetype = "zsh"
+bat_language = "zsh"
+anchors = ["#!/usr/bin/env zsh", 'retry_delay "$@"']
+
 [consumers.neovim-treesitter]
 app = "neovim"
 engine = "treesitter"
@@ -117,6 +129,12 @@ token = "studio"
 [cases.examples.yaml]
 anchor = "  name: studio"
 token = "studio"
+[cases.examples.bash]
+anchor = "'retry in %s ms\\n'"
+token = "retry in"
+[cases.examples.zsh]
+anchor = "'retry in %s ms\\n'"
+token = "retry in"
 
 [[cases]]
 id = "true"
@@ -201,6 +219,12 @@ anchor = "    delays: tuple[int, ...] = (100, 200, 400)"
 token = "100"
 [cases.examples.typescript]
 anchor = "  finally { n += 0; }"
+token = "0"
+[cases.examples.bash]
+anchor = "if (( attempt >= 0 && attempt < ${#delays[@]} )); then"
+token = "0"
+[cases.examples.zsh]
+anchor = "if (( attempt >= 0 && attempt < ${#delays[@]} )); then"
 token = "0"
 
 [[cases]]
@@ -331,6 +355,12 @@ token = "return throw raise"
 [cases.examples.typescript]
 anchor = '  try { if (n < 0) throw new Error("return throw raise"); }'
 token = "return throw raise"
+[cases.examples.bash]
+anchor = "budget exhausted; return later"
+token = "return"
+[cases.examples.zsh]
+anchor = "budget exhausted; return later"
+token = "return"
 
 [[cases]]
 id = "true-as-string"
@@ -450,6 +480,12 @@ token = "return"
 [cases.examples.typescript]
 anchor = "  catch (error) { return { ok: false, reason: null }; }"
 token = "return"
+[cases.examples.bash]
+anchor = "    return 1"
+token = "return"
+[cases.examples.zsh]
+anchor = "    return 1"
+token = "return"
 
 [[cases]]
 id = "raise-exit"
@@ -498,6 +534,12 @@ anchor = '        if not policy.delays: raise ValueError("return throw raise") f
 token = "if"
 [cases.examples.typescript]
 anchor = '  try { if (n < 0) throw new Error("return throw raise"); }'
+token = "if"
+[cases.examples.bash]
+anchor = "if (( attempt >= 0 && attempt < ${#delays[@]} )); then"
+token = "if"
+[cases.examples.zsh]
+anchor = "if (( attempt >= 0 && attempt < ${#delays[@]} )); then"
 token = "if"
 
 [[cases]]
@@ -616,10 +658,16 @@ token = "remaining"
 [cases.examples.typescript]
 anchor = "async function decide(p: Policy, n: number): Promise<Result<number>> {"
 token = "decide"
+[cases.examples.bash]
+anchor = "retry_delay() {"
+token = "retry_delay"
+[cases.examples.zsh]
+anchor = "retry_delay() {"
+token = "retry_delay"
 
 [[cases]]
 id = "callable-reference"
-description = "A callable member retains its function role at a call site."
+description = "A callable name retains its function role at a call site."
 role = "syntax.function"
 [cases.examples.python]
 anchor = "        return next(iter(self.remaining(attempt)), None)"
@@ -627,6 +675,12 @@ token = "remaining"
 [cases.examples.typescript]
 anchor = "  const ms = await p.delay(n);"
 token = "delay"
+[cases.examples.bash]
+anchor = 'retry_delay "$@"'
+token = "retry_delay"
+[cases.examples.zsh]
+anchor = 'retry_delay "$@"'
+token = "retry_delay"
 
 [[cases]]
 id = "exit-words-as-comment"
@@ -635,6 +689,12 @@ role = "syntax.comment"
 [cases.examples.typescript]
 anchor = "// The words return, throw, and raise are comments here."
 token = "return, throw, and raise"
+[cases.examples.bash]
+anchor = "# Print the delay or return when"
+token = "return"
+[cases.examples.zsh]
+anchor = "# Print the delay or return when"
+token = "return"
 
 [[cases]]
 id = "annotation-name"
@@ -665,6 +725,12 @@ token = "{"
 [cases.examples.typescript]
 anchor = "  return { ok: false, reason: `retry in ${ms}ms` };"
 token = "${"
+[cases.examples.bash]
+anchor = 'label=$(basename -- "${BASH_SOURCE[0]}")'
+token = "$("
+[cases.examples.zsh]
+anchor = "label=$(basename --"
+token = "$("
 
 [[cases]]
 id = "interpolation-close"
@@ -676,6 +742,12 @@ token = "}"
 [cases.examples.typescript]
 anchor = "retry in ${ms}ms"
 token = "}"
+[cases.examples.bash]
+anchor = 'label=$(basename -- "${BASH_SOURCE[0]}")'
+token = ")"
+[cases.examples.zsh]
+anchor = '%x}")'
+token = ")"
 
 [[cases]]
 id = "interpolation-variable"
@@ -706,6 +778,50 @@ token = ">="
 [cases.examples.typescript]
 anchor = "  finally { n += 0; }"
 token = "+="
+[cases.examples.bash]
+anchor = "if (( attempt >= 0 && attempt < ${#delays[@]} )); then"
+token = ">="
+[cases.examples.zsh]
+anchor = "if (( attempt >= 0 && attempt < ${#delays[@]} )); then"
+token = ">="
+
+[[cases]]
+id = "shell-simple-reference"
+description = "Follow a named shell expansion inside double quotes, including its dollar sign."
+role = "syntax.variable.reference"
+[cases.examples.bash]
+anchor = '"$delay" | tee'
+token = "$delay"
+[cases.examples.zsh]
+anchor = '"$delay" | tee'
+token = "$delay"
+
+[[cases]]
+id = "shell-braced-reference"
+description = "Braces and the enclosed shell parameter name share the named-reference treatment."
+role = "syntax.variable.reference"
+[cases.examples.bash]
+anchor = '"${label}"'
+token = "${label}"
+[cases.examples.zsh]
+anchor = '"${label}"'
+token = "${label}"
+
+[[cases]]
+id = "bash-indexed-reference"
+description = "Identify the Bash source-file array by name when an element is selected."
+role = "syntax.variable.reference"
+[cases.examples.bash]
+anchor = '"${BASH_SOURCE[0]}"'
+token = "BASH_SOURCE"
+
+[[cases]]
+id = "zsh-flagged-reference"
+description = "A Zsh quoting flag preserves the reference role of the parameter it modifies."
+role = "syntax.variable.reference"
+[cases.examples.zsh]
+anchor = "${(q)label}"
+token = "label"
 
 # A limitation is an observed inability of this pinned native grammar or engine,
 # not an exemption for a missing mapping. The expected semantic role stays unchanged.
@@ -1013,3 +1129,32 @@ version = "10.7.3"
 reason = "The native grammars leave the member names remaining and delay unclassified at these call sites."
 native_scope = "unscoped text"
 fallback_role = "text"
+
+# Neovim 0.12.6 ships the same unclassified region for ordinary command calls
+# and bare arguments. An argument may even begin a continued physical line.
+[[limitations]]
+consumer = "neovim-legacy"
+case = "callable-reference"
+languages = ["bash", "zsh"]
+version = "0.12.6"
+reason = "The Vim runtime assigns no syntax group to retry_delay in either command position or the arguments of printf. Both positions have the same native presentation."
+native_scope = "No syntax group (Normal) in sh.vim and zsh.vim"
+fallback_role = "text"
+
+[[limitations]]
+consumer = "neovim-legacy"
+case = "return-exit"
+languages = ["bash"]
+version = "0.12.6"
+reason = "The same native builtin group covers return 1 and the final bare argument in printf '%s' return. Applying copper to the group would mark ordinary data as an exit."
+native_scope = "shStatement"
+fallback_role = "syntax.keyword"
+
+[[limitations]]
+consumer = "neovim-legacy"
+case = "return-exit"
+languages = ["zsh"]
+version = "0.12.6"
+reason = "The same native builtin group covers return 1 and the final bare argument in printf '%s' return. A continued argument can also start a physical line."
+native_scope = "zshCommands"
+fallback_role = "syntax.keyword"

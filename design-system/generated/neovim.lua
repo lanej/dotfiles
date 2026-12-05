@@ -766,6 +766,18 @@ return {
 ["@variable.bash"] = {
 ["fg"] = "#8FB9A8",
 },
+["DotfilesShellReference"] = {
+["fg"] = "#8FB9A8",
+},
+["zshFunction"] = {
+["link"] = "Function",
+},
+["zshKSHFunction"] = {
+["link"] = "Function",
+},
+["shTestOpr"] = {
+["link"] = "Operator",
+},
 ["shDerefSimple"] = {
 ["fg"] = "#8FB9A8",
 },
@@ -879,6 +891,9 @@ return {
 },
 ["@punctuation.interpolation"] = {
 ["link"] = "DotfilesSyntaxInterpolation",
+},
+["@variable.reference"] = {
+["fg"] = "#8FB9A8",
 },
 ["@punctuation.reference"] = {
 ["fg"] = "#8FB9A8",

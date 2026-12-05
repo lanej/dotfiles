@@ -1140,6 +1140,24 @@ done
                 ('// true null return delay()', [("true null return delay()", "syntax.comment")]),
             ],
         }
+        for language, interpreter in (("sh", "bash"), ("zsh", "zsh")):
+            fixtures[language] = [
+                (f"#!/usr/bin/env {interpreter}", []),
+                ('x=$(printf hi)', [("$(", "syntax.interpolation"), (")", "syntax.interpolation")]),
+                ("printf '%s' '${name} $(literal)'", [("${name} $(literal)", "syntax.string")]),
+                ('printf "%s" "${name}"', [("${name}", "syntax.variable.reference")]),
+                ("printf '%s' custom_call", [("custom_call", "text")]),
+                ("printf '%s' return", [("return", "!syntax.exit")]),
+                ("printf '%s' \\", []),
+                ("    return", [("return", "!syntax.exit")]),
+            ]
+        fixtures["sh"].append(('x=$((1 + 2))', [("$((", "syntax.operator"), ("))", "syntax.operator")]))
+        fixtures["zsh"].extend([
+            ("function custom_call() { :; }", [("custom_call", "syntax.function"), ("()", "text")]),
+            ('flag=${(q)name}', [("name", "syntax.variable.reference")]),
+            ("literal='${(q)name}'", [("${(q)name}", "syntax.string")]),
+            (r'literal="\${(q)name}"', [("name", "syntax.string")]),
+        ])
         with tempfile.TemporaryDirectory(prefix="theme-native-syntax-") as directory:
             work = Path(directory)
             generated = theme.compile_theme(theme.SOURCE, "sage")
@@ -1196,7 +1214,12 @@ vim.cmd('qa!')
                 with self.subTest(language=probe["language"], row=probe["row"], column=probe["column"]):
                     self.assertEqual(len(cells), probe["length"])
                     for cell in cells:
-                        self.assertEqual(cell["fg"].lower(), colors[probe["role"]].lower())
+                        # Negative controls may acquire a more precise native role as the grammar evolves.
+                        role = probe["role"]
+                        if role.startswith("!"):
+                            self.assertNotEqual(cell["fg"].lower(), colors[role[1:]].lower())
+                        else:
+                            self.assertEqual(cell["fg"].lower(), colors[role].lower())
                         self.assertTrue(all(cell[flag] in ("", "0") for flag in ("bold", "italic", "underline")))
 
     @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")

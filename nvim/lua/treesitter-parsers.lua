@@ -2,6 +2,7 @@
 return {
 	"lua",
 	"bash",
+	"zsh",
 	"bnf",
 	"rust",
 	"python",

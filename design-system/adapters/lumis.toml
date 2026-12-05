@@ -23,6 +23,7 @@ keyword = "syntax.keyword"
 # Only configured native grammars get the narrow exit role. Their query
 # refinements separate yield and exception handlers from these captures.
 "keyword.return.bash" = "syntax.exit"
+"keyword.return.zsh" = "syntax.exit"
 "keyword.return.c" = "syntax.exit"
 "keyword.return.cpp" = "syntax.exit"
 "keyword.return.go" = "syntax.exit"
@@ -41,6 +42,7 @@ variable = "syntax.variable"
 "variable.builtin" = "syntax.receiver"
 "variable.builtin.bash" = "syntax.variable.reference"
 "variable.member" = "syntax.member"
+"variable.member.zsh" = "syntax.variable.reference"
 property = "syntax.member"
 # TOML key segments inherit their pair/header capture; dotted headers nest.
 "property.toml" = {}
@@ -60,6 +62,7 @@ attribute = "syntax.annotation"
 "punctuation.special.python" = "syntax.interpolation"
 "punctuation.special.ruby" = "syntax.interpolation"
 "punctuation.special.bash" = "syntax.interpolation"
+"punctuation.special.zsh" = "syntax.interpolation"
 "markup.heading" = { fg = "@markup.heading", bold = true }
 # Markdown table cells use the unnumbered heading capture. Section headings
 # use markup.heading.1 through .6 and retain the generic heading fallback.

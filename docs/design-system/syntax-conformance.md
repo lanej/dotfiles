@@ -2,7 +2,7 @@
 
 The syntax audit checks whether the same reading task receives the same semantic
 treatment across native renderers. Its shared catalog covers JSON, TOML, YAML,
-Python, and TypeScript. The expected roles are independent of the mappings being
+Python, TypeScript, Bash, and Zsh. The expected roles are independent of the mappings being
 checked, so existing inconsistencies remain visible as failures.
 
 This implements the [coding stylesheet's](coding.mdx) semantic-consistency,
@@ -34,6 +34,7 @@ visible.
 | Find callable declarations and calls | `syntax.function` | A callable member loses its role at a call site. |
 | Separate interpolation boundaries from their contents | `syntax.interpolation`, `syntax.variable`, `syntax.string` | The boundary accent spreads to the embedded variable or the following literal text. |
 | Read comments and annotations | `syntax.comment`, `syntax.annotation` | Exit words in a comment acquire a statement role, or a decorator accent spreads to its arguments. |
+| Follow shell parameters and command substitutions | `syntax.variable.reference`, `syntax.interpolation` | The braces in `${label}` look like literal text, or `$(…)` loses its delimiter accent. |
 
 Every marked span requires normal typography: no bold, italic, underline, or
 extra background fill beyond its declared surface. Typography is part of the
@@ -57,6 +58,15 @@ callable names, and the precise boundaries of interpolated expressions. Every
 fixture fits within 40 lines and 90 columns; beginning and end anchors establish
 that the native capture contains the complete source.
 
+The [Bash](../../design-system/fixtures/languages/retry.sh) and
+[Zsh](../../design-system/fixtures/languages/retry.zsh) retry functions share
+13 checks. They compare an executable `return` with the same word in a string
+and a comment, follow a function from declaration to call, and distinguish a
+named parameter such as `${label}` from the boundaries of a command substitution.
+Each dialect adds one parameter-name check drawn from the dotfiles:
+`BASH_SOURCE` in `${BASH_SOURCE[0]}` and `label` in Zsh's quoting expansion
+`${(q)label}`.
+
 A case excerpt may be shorter than the source line when the line repeats a token
 in different roles. For example, `throw new Error("return throw raise")` needs an
 excerpt that identifies the statement independently of the string, and `${ms}`
@@ -64,7 +74,7 @@ selects the variable independently of the literal `ms` that follows it. The
 excerpt and its selected token must each occur exactly once in their context.
 
 The broader [native review contract](../../design-system/native-review-contract.toml)
-also has Rust, Go, Ruby, Lua, shell, and Markdown fixtures. Those existing captures
+also has Rust, Go, Ruby, Lua, and Markdown fixtures. Those existing captures
 do not automatically give the shared catalog semantic coverage for those
 languages. A declared language, an available grammar, and a verified native
 application surface are separate dimensions of coverage.
@@ -115,8 +125,8 @@ uv run --script scripts/test-theme-native.py \
 `syntax` is the canonical profile name; `data` remains an alias for existing
 callers. The runner uses actual Neovim Tree-sitter, legacy Vim syntax, bat, and
 Lumis output. Use the repository's generated theme and installed native tools.
-The Tree-sitter site must provide the catalog's JSON, TOML, YAML, Python, and
-TypeScript parsers and queries. A repository query extension does not substitute
+The Tree-sitter site must provide parsers and queries for all seven languages,
+including independent Bash and Zsh grammars. A repository query extension does not substitute
 for the runtime's base highlight query. A missing tool, grammar, or capture cannot
 establish a semantic pass.
 
@@ -129,6 +139,9 @@ results unverified. Studio must have its locked dependencies and supported Bun
 runtime available; the runner passes `design-system/generated/pi.json` explicitly.
 Each capture retains the exact source/theme hashes, Studio revision and working
 tree state, and Highlight.js/Pi versions alongside the native ANSI, grid, and SVG.
+For shell code, Studio's component capture also records the language and
+grammar used by the renderer. A Zsh fence requests `zsh` and a `.zsh` file read
+requests `bash`. Both resolve to Studio's patched Highlight.js Bash grammar.
 
 Codex evidence comes from its production `highlight_code_to_lines` component,
 used by the TUI's Markdown code blocks. The [capture package](../../tools/codex-syntax-capture/)
@@ -220,7 +233,7 @@ unverified; it is never interpreted as observed normal typography.
 CI pins the Studio and Charmed captures to immutable commits and the Codex
 component to its installed release. It requires complete native evidence from
 Neovim Tree-sitter, legacy Vim, bat, Lumis, Codex, both Studio surfaces, and both
-Charmed surfaces. All nine consumers reject failures across all five languages; only
+Charmed surfaces. All nine consumers reject failures across all seven languages; only
 explicit, observed native limitations are accepted. The Neovim Tree-sitter
 JSON and Python groups additionally require every case to pass. A green job means
 the audit completed and its selected gates passed; it does not mean the whole
@@ -299,6 +312,14 @@ receives member styling. Its selector excludes punctuation and computed property
 expressions. Native controls also demonstrate why coloring generic Python
 annotation names as types would incorrectly color ternary conditions. A richer
 grammar is needed to distinguish those names without spreading the type role.
+
+Neovim **0.12.6** with legacy Vim syntax has four observed shell fallbacks.
+For Bash and Zsh, the custom function name in `retry_delay "$@"` has the same
+unclassified group as a bare argument, so the call remains ordinary text.
+Both syntax files also give the word `return` the same group in `return 1` and
+`printf '%s' return`. Bash uses `shStatement` and Zsh uses `zshCommands`.
+Both retain the regular keyword color. These four exceptions apply only to the
+legacy renderer. The dedicated Tree-sitter queries distinguish command position.
 
 Charmed's **Chroma 2.27.0** lexer likewise leaves the Python `Policy` annotation
 as a plain `Name` token. Its two surfaces record that one case independently,
