@@ -29,6 +29,15 @@ this file covers only the defaults to hold to and the traps that have actually c
   when deliberately consuming the existing lockfile without validating project metadata.
 - **Dev deps go in a group**: `uv add --dev pytest ruff ty`.
 
+## Python test framework
+
+Choose **pytest** for new Python suites. Declare it in the application's development dependencies and run `uv run --locked pytest` from the project root. The strict profile already uses that command for project tests. Retain an established unittest suite when its runner gives actionable failures and preserves the project's discovery rules.
+
+- **Design the failure a maintainer will read.** Put assertions in collected `test_*` functions or methods. Use direct comparisons such as `assert installed_version == canonical_version` so pytest can show both operands. Add the package and the roles of the two files when the values alone leave the cause ambiguous. If the next step is unclear, include a short inspection command.
+- **Assert the caller's promise.** Exercise the candidate through the entrypoint a caller uses. Compare the fields the caller relies on against independently known values. If exact file contents are promised, keep that comparison and use a changed package or line to explain a mismatch. A matching version alone establishes only version agreement.
+- **Make each failed case easy to rerun.** Use separate tests for independent claims such as lockfile integrity and runtime compatibility. Use descriptive parameter IDs for repeated cases. A reviewer can rerun one failure with `uv run --locked pytest '<node-id>'`, using the identifier from the CI report.
+- **Check the reporter through CI's command.** When adopting the runner or changing its reporting, trigger one representative failure. Verify that its name, useful difference, and any underlying command error reach the log. Running a test file directly with Python bypasses pytest's assertion reporting. Start with pytest's built-in assertions and reporter, and add a plugin only for a demonstrated gap.
+
 ## One-off scripts: PEP 723 inline metadata
 
 Preferred over `--with` flags because the script stays self-describing and portable:
