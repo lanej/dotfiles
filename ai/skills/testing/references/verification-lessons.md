@@ -2,15 +2,17 @@
 
 Apply the project lifecycle policy and the task’s acceptance contract; these incidents do not add unconditional gates. Use host-specific tools only when available.
 
-### A dependency upgrade tested against the previous lockfile
+### A lockfile failure that printed only a path
 
-A dependency PR updated the Python profile's canonical lockfile. CI installed its tools from a separate repository copy, then stopped at `AssertionError: .python-quality/uv.lock`. A maintainer reading the job needed three facts that the assertion omitted. [Dependency change](https://github.com/lanej/dotfiles/pull/518/files) · [Failed step](https://github.com/lanej/dotfiles/actions/runs/47453425414/job/145460741403#step:6:1)
+A dependency PR updated the Python profile's canonical lockfile. CI installed its tools from a separate repository copy, then ran a script directly with Python. Its assertion printed `AssertionError: .python-quality/uv.lock`. The path gave the maintainer no way to tell if the lock was missing, invalid, or stale. An actionable diagnostic for that run would read as follows. [Dependency change](https://github.com/lanej/dotfiles/pull/518/files) · [Failed step](https://github.com/lanej/dotfiles/actions/runs/47453425414/job/145460741403#step:6:1)
 
 ```text
 Python profile lockfiles differ for filelock
   source       ai/skills/python/assets/uv.lock   4.3.0
   used by CI   .python-quality/uv.lock           4.2.10
   compatibility with 4.3.0 was not exercised
+  inspect from the repository root
+    diff -u .python-quality/uv.lock ai/skills/python/assets/uv.lock
 ```
 
 If the repository promises to ship an exact copy, compare the installed file with its source and report drift there. To check compatibility, install the proposed profile in a temporary consumer project and run its checker against a program with a known outcome. Two matching locks can contain the same broken version. Two different locks can both yield a working checker. Where the repository controls both copies, first consider consuming one authoritative lock so ordinary upgrades exercise the candidate automatically.

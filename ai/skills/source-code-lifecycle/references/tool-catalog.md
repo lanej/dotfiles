@@ -26,6 +26,12 @@ Each choice is required when its capability is needed and authority/adoption per
 
 Retain existing language quality tools and gates. This catalog does not replace formatting, strict typing, linting, dependency auditing, or the repository's selected package manager. Resolve compatible dependency versions in the consuming project and retain its lockfiles; this policy does not introduce application dependency pins into the installer.
 
+## Evaluate failure output when choosing a framework
+
+Exercise a representative failure through the entrypoint the project will ship. For application frameworks, check whether callers can distinguish failures that require different actions. For example, a successful lookup with zero matches and a lookup that timed out need distinct outcomes. Check that the operator can see which lookup failed and its underlying cause in the appropriate diagnostic output.
+
+For test frameworks, evaluate the assertion, runner, and reporter together under the project's CI command. Use the installed [testing skill](../../testing/SKILL.md) to judge the resulting output. If an existing matcher, a clearer assertion, or a reporter setting supplies the missing evidence, use it. If every test needs custom code to produce a useful diff, count that recurring cost when comparing frameworks.
+
 ## API boundaries and exceptions
 
 Apply Connect to new application APIs we control when adoption selects the catalog. Client integrations consume external services using the provider's existing protocol; owning the client does not authorize redesigning the provider. Protocol-specific edges such as third-party webhooks, OAuth callbacks, health checks, and file delivery use the appropriate edge protocol without manufacturing an RPC equivalent. Preserve established APIs unless migration is explicitly authorized by the selected adoption policy and task.

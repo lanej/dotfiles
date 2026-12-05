@@ -1,5 +1,11 @@
 # Minimum effective testing
 
+## Design the failure first
+
+Failures must explain what went wrong in the output a maintainer actually receives. When designing a check, write the failure line you would want to read in CI. Name the operation, the expectation, and what was observed. If two inputs differ, identify their roles and show the smallest difference that explains the failure. Include a safe inspection or reproduction command when the next step would otherwise require reading the test. Give a repair command when the cause and remedy are known.
+
+When choosing or changing a runner, assertion library, or reporter, trigger one representative failure through the same command CI uses. Read its output without opening the test source. Can a maintainer locate the discrepancy and decide what to inspect or fix? Use native comparison diagnostics when they answer that question. Add domain context to the assertion when the framework cannot infer it, and preserve the underlying error through wrappers.
+
 Optimize the full iteration cycle: implementation, test execution, failure diagnosis, review, maintenance, and rework. Choose the smallest set of checks that provides useful confidence in the current change. Each test should earn its reading and maintenance cost; neither test count nor coverage percentage determines adequacy. Preserve repository requirements and retained behavior.
 
 Protect observable outcomes through the real entrypoint where practical. Prefer a focused existing detector over another harness. Add unit checks for decisions that benefit from isolation; exercise real boundaries when compatibility or integration is the claim. Test doubles can protect orchestration but cannot establish that a real integration works. Scale coverage to the selected maturity, consequences, and uncertainty. TDD is optional unless the project requires it.
@@ -10,7 +16,7 @@ Protect observable outcomes through the real entrypoint where practical. Prefer 
 - **Choose the comparison the promise requires.** Use byte equality when the consumer needs an exact copy. Use a caller-visible result when it needs working behavior. Ask which harmless change should still pass and which plausible defect should fail. If the assertion gives the wrong answer to either, revise it.
 - **Give independent claims independent results.** A stale generated file and a broken runtime operation can need different fixes. Run both checks when their inputs are usable. When setup genuinely blocks one, report the failed prerequisite and identify the behavior that went untested.
 
-Failures must explain what went wrong in CLI output. Name the operation, the expected and observed values, and enough context to act. Before adding a drift check, ask whether the consumer can use the authoritative source directly. If a separate copy serves a purpose, identify its source, destination, meaningful difference, and supported refresh command if one exists. For a boundary failure, show the operation and underlying error so the maintainer can reproduce or investigate it. Assign a cause only as far as the evidence supports. Prefer the existing framework's assertion output when it carries those details.
+Before adding a drift check, ask whether the consumer can use the authoritative source directly. When a separate copy serves a purpose, show which source governs it and how to inspect or refresh the copy.
 
 ## Run the checks
 
