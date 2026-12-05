@@ -32,7 +32,7 @@
     "@types/react": "~19.2.0",
     "eslint": "10.14.0",
     "react": "19.1.0",
-    "react-native": "0.81.5",
+    "react-native": "0.88.1",
     "tsx": "^4.20.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "8.72.1"
