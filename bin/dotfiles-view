@@ -1,26 +1,33 @@
 #!/usr/bin/env bash
-# Use Lumis for ordinary bat views and pass other bat invocations through.
-set -u
+# Highlight single-file and stdin views with Lumis. Native cat handles other cat invocations.
+set -uo pipefail
 
 theme_dir=${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}
 theme=$theme_dir/lumis.json
 color=auto
 paging=auto
+preview=0
 numbers=0
 language=
 line_limit=
-path=
+path=-
 has_path=0
 
-parse_bat_view() {
+parse_view() {
     while (($#)); do
         case "$1" in
+            --preview)
+                preview=1
+                paging=never
+                color=always
+                [[ -z ${NO_COLOR:-} ]] || color=never
+                ;;
             --color=auto | --color=always | --color=never) color=${1#*=} ;;
             -f | --force-colorization) color=always ;;
             --paging=auto | --paging=never | --paging=always) paging=${1#*=} ;;
             --no-pager) paging=never ;;
             -p | --plain | --style=plain) numbers=0 ;;
-            -n | --number | --style=numbers) numbers=1 ;;
+            -n | --number | --line-numbers | --style=numbers) numbers=1 ;;
             --theme=Dotfiles) ;;
             -l | --language)
                 (($# > 1)) || return 1
@@ -53,44 +60,76 @@ parse_bat_view() {
         shift
     done
     case "$language" in
-        man | help) return 1 ;;
         md | Markdown) language=markdown ;;
     esac
-    [[ -z $path || $path == - || -f $path ]]
 }
 
-bat_available() {
-    command -v bat >/dev/null 2>&1
-}
-
-if ! parse_bat_view "$@"; then
-    if bat_available; then
-        exec bat "$@"
-    fi
-    printf '%s\n' 'dotfiles-view: these options require bat' >&2
-    exit 2
+if [[ $# == 1 && $1 == --version ]]; then
+    exec lumis --version
 fi
-
-if ! command -v lumis >/dev/null 2>&1 || [[ ! -r $theme || $color == never ]] \
-    || { [[ $color == auto ]] && { [[ ! -t 1 ]] || [[ ${NO_COLOR+x} ]]; }; }; then
-    if bat_available; then
-        exec bat "$@"
-    fi
-    args=()
-    ((! numbers)) || args+=(-n)
-    [[ -z $path ]] || args+=(-- "$path")
-    if [[ -n $line_limit ]]; then
-        command cat "${args[@]}" | head -n "$line_limit"
-    else
-        exec cat "${args[@]}"
-    fi
+if [[ $# == 1 && $1 == --help ]]; then
+    cat <<'USAGE'
+Usage: dotfiles-view [--language LANG] [--color=auto|always|never] [--line-numbers]
+                    [--paging=auto|always|never] [--preview] [--line-range=:N] [--] [FILE|-]
+Highlights one file or stdin using Lumis. Other cat options and multiple files use native cat.
+USAGE
     exit
 fi
 
-if [[ -n $language ]] && ! lumis languages show -- "$language" </dev/null >/dev/null 2>&1; then
-    if bat_available; then
-        exec bat "$@"
+parse_view "$@" || exec cat "$@"
+
+plain() {
+    if [[ -n $line_limit ]]; then
+        if ((numbers)); then
+            head -n "$line_limit" -- "$path" | cat -n
+        else
+            head -n "$line_limit" -- "$path"
+        fi
+    elif ((numbers)); then
+        cat -n -- "$path"
+    else
+        cat -- "$path"
     fi
+}
+
+if [[ $path != - && ! -f $path ]] || [[ ! -t 1 && $color != always && $preview == 0 ]]; then
+    plain
+    exit
+fi
+
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-view.XXXXXXXX") || exit 1
+trap 'rm -rf -- "$scratch"' EXIT
+input=/dev/null
+if [[ $path == - ]]; then
+    input=$scratch/input
+    command cat >"$input" || exit
+fi
+
+# Terminal views cannot safely replay binary control bytes as plain text.
+# Check a bounded prefix, keeping ordinary redirected cat output byte-for-byte.
+source_file=$path
+[[ $path != - ]] || source_file=$input
+control_bytes=$(head -c 8192 <"$source_file" | LC_ALL=C tr -cd '\000-\010\016-\037\177' | wc -c) || exit
+if ((control_bytes)); then
+    printf '%s\n' 'Binary file'
+    exit
+fi
+
+if ! command -v lumis >/dev/null 2>&1 || [[ ! -r $theme || $color == never ]] \
+    || [[ $color == auto && ${NO_COLOR+x} ]]; then
+    plain <"$input"
+    exit
+fi
+
+# The Lumis catalog matches "man" as a shell filename rather than a language.
+case $language in
+    man | help)
+        printf 'dotfiles-view: unsupported language: %s. Use the native man or help pager.\n' "$language" >&2
+        exit 2
+        ;;
+esac
+
+if [[ -n $language ]] && ! lumis languages show -- "$language" </dev/null >/dev/null 2>&1; then
     printf 'dotfiles-view: unknown language: %s\n' "$language" >&2
     exit 2
 fi
@@ -98,7 +137,7 @@ fi
 args=(highlight --theme "$theme")
 [[ -z $language ]] || args+=(--language "$language")
 ((! numbers)) || args+=(--line-numbers)
-if [[ -n $path && $path != - ]]; then
+if [[ $path != - ]]; then
     args+=(-- "$path")
 fi
 
@@ -113,27 +152,13 @@ render() {
     fi
 }
 
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-view.XXXXXXXX") || exit 1
-trap 'rm -rf -- "$scratch"' EXIT
-input=/dev/null
-if [[ -z $path || $path == - ]]; then
-    input=$scratch/input
-    command cat >"$input" || exit
-fi
-
-# Buffer the result so bat can replay input after a Lumis failure.
-if render <"$input" >"$scratch/output" 2>"$scratch/error"; then
+# Publish a complete render, or replay the original input if Lumis failed midstream.
+if render <"$input" >"$scratch/output" 2>/dev/null; then
     if [[ $paging == always || ($paging == auto && -t 1) ]] && command -v less >/dev/null 2>&1; then
         less -FRX <"$scratch/output"
     else
         command cat "$scratch/output"
     fi
 else
-    render_status=$?
-    if bat_available; then
-        bat "$@" <"$input"
-    else
-        command cat "$scratch/error" >&2
-        exit "$render_status"
-    fi
+    plain <"$input"
 fi

@@ -71,7 +71,7 @@ source_preview() {
     if [ -n "$language" ]; then
         set -- --language "$language" "$@"
     fi
-    exec "$bin/dotfiles-view" --plain --theme="${BAT_THEME:-Dotfiles}" --color="$color" --paging=never "$@"
+    exec "$bin/dotfiles-view" --preview "$@"
 }
 
 case "${0##*/}" in
@@ -92,11 +92,7 @@ case "$kind" in
         if [ -d "$target" ]; then
             directory_preview
         elif [ -f "$target" ]; then
-            if command -v lumis >/dev/null 2>&1 || command -v bat >/dev/null 2>&1; then
-                exec "$bin/dotfiles-view" --theme="${BAT_THEME:-Dotfiles}" --color="$color" \
-                    --style=numbers --paging=never --line-range=:200 -- "$target"
-            fi
-            exec head -n 200 -- "$target"
+            exec "$bin/dotfiles-view" --preview --line-numbers --line-range=:200 -- "$target"
         fi
         ;;
     process)

@@ -208,7 +208,6 @@ builtin_completions() {
     "$callback" zellij zellij setup --generate-completion zsh
     "$callback" starship starship completions zsh
     "$callback" atuin atuin gen-completions --shell zsh
-    "$callback" bat bat --completion zsh
     "$callback" fd fd_completions
     "$callback" rg rg --generate complete-zsh
     "$callback" just just --completions zsh

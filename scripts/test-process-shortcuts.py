@@ -37,14 +37,12 @@ elif name == 'fzf':
     sys.stdin.read()
     if os.environ.get('CANCEL'): sys.exit(130)
     if not os.environ.get('EMPTY'): print(os.environ['ROWS'])
-elif name in ('bat', 'lumis', 'eza'):
+elif name in ('lumis', 'eza'):
     if name == 'lumis' and sys.argv[1:3] == ['languages', 'show']: sys.exit(0)
     if name == 'eza':
         content = '\n'.join(sorted(os.listdir('.'))) + '\n'
     else:
         content = Path(sys.argv[-1]).read_text() if '--' in sys.argv else sys.stdin.read()
-    if name == 'bat' and '--line-range=:200' in sys.argv:
-        content = ''.join(content.splitlines(keepends=True)[:200])
     if name == 'lumis' or '--color=always' in sys.argv:
         content = '\x1b[34m' + content + '\x1b[0m'
     sys.stdout.write(content)
@@ -68,7 +66,7 @@ class ProcessShortcuts(unittest.TestCase):
         (self.home / '.files').symlink_to(ROOT)
         self.tools = self.work / 'tools'
         self.tools.mkdir()
-        for command in ('ps', 'fzf', 'pstree', 'lsof', 'kill', 'eza', 'bat', 'lumis'):
+        for command in ('ps', 'fzf', 'pstree', 'lsof', 'kill', 'eza', 'lumis'):
             executable = self.tools / command
             executable.write_text(f'#!{sys.executable}\n' + FIXTURE)
             executable.chmod(0o755)

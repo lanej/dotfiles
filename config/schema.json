@@ -269,7 +269,7 @@
         },
         "bat": {
           "type": "boolean",
-          "description": "Enable the bat bootstrap recipe."
+          "description": "Build the syntax theme cache consumed by git-delta. Use Lumis for source viewing."
         },
         "lumis": {
           "type": "boolean",

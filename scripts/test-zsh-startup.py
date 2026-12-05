@@ -58,7 +58,7 @@ capture_picker '^O' file-stale
     inherited = {variable: "--color=dark,fg:#D8DEE9,bg:#2E3440"
                  for variable in ("FZF_DEFAULT_OPTS", "FZF_ALT_C_OPTS", "FZF_CTRL_T_OPTS", "FZF_CTRL_R_OPTS")}
     for login, previews in ((True, True), (False, True), (False, False)):
-        for name in ("eza", "bat"):
+        for name in ("eza", "lumis"):
             executable = executables / name
             if previews:
                 executable.write_text("#!/bin/sh\nexit 0\n")

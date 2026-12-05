@@ -133,9 +133,8 @@ theme-generate:
 	@python3 "$(DOTFILES)/scripts/theme.py"
 theme-check:
 	@python3 "$(DOTFILES)/scripts/theme.py" --check
-theme-cache:
-	$(call require-command,bat)
-	@bat cache --build
+theme-cache delta-theme:
+	@bash "$(MAKE_SCRIPTS)/config.sh" "$@" "$(DOTFILES)" "$(HOME)" "$(UV)" "$(UNAME_S)"
 .PHONY: lumis-queries
 lumis-queries:
 	@python3 "$(DOTFILES)/scripts/lumis-queries.py"

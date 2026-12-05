@@ -100,7 +100,7 @@ level = "organism"
 composes = ["text", "status", "heading"]
 sources = ["design-system/adapters/neovim.toml", "design-system/adapters/syntax.toml"]
 description = "Syntax and change states with staged and unstaged distinctions."
-implementations = { Neovim = "syntax / LSP / diagnostic / diff groups", Zellij = "verbatim pane contents (not recolored)", tmux = "verbatim pane contents (not recolored)", CLI = "bat / delta / Glow" }
+implementations = { Neovim = "syntax / LSP / diagnostic / diff groups", Zellij = "verbatim pane contents (not recolored)", tmux = "verbatim pane contents (not recolored)", CLI = "Lumis / delta / Glow" }
 
 [[items]]
 id = "browse-inspect"
@@ -140,7 +140,7 @@ level = "molecule"
 composes = ["text", "git-state"]
 sources = ["design-system/adapters/eza.toml", "sh/interactive/display.sh", "bin/dotfiles-preview"]
 description = "File kinds, exact byte sizes and native index/worktree Git indicators in listings and bounded directory previews."
-implementations = { CLI = "eza listings and fzf directory previews; generated bat theme for files" }
+implementations = { CLI = "eza listings and fzf directory previews; Lumis source highlighting for files" }
 
 [[items]]
 id = "cli"
@@ -148,5 +148,5 @@ level = "interface"
 composes = ["code-and-diff", "git-state", "file-listing"]
 sources = ["sh/interactive/display.sh", "git/gitconfig"]
 description = "Pagers, Markdown rendering and ordinary command output."
-implementations = { CLI = "bat, delta, Glow, bottom, btop and shell inheritance; Starship Git modules; eza native file metadata and Git status" }
+implementations = { CLI = "Lumis, delta, Glow, bottom, btop and shell inheritance; Starship Git modules; eza native file metadata and Git status" }
 

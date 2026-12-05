@@ -64,7 +64,7 @@ Syntax needs a declared source type. A buffer's filetype, a source file, or an e
 | Shell file pickers and completion | The selected filesystem path | `dotfiles-preview path` delegates source highlighting to `dotfiles-view`. Result labels remain paths, not source-code snippets. |
 | Standalone Skim | Caller-provided standard input | The shared adapter supplies colors. A caller must provide real source metadata or preformatted content before adding syntax. |
 | Embedded Skim clipboard history | Stored strings, without language or source-file metadata | Results and previews remain text. Do not assign a grammar by guessing what a copied string resembles. A future source-aware caller can supply a typed display separately from its selectable identity. |
-| Go/Charmed directory picker | Paths, branches, status, agent labels, and a selected README file | Result fields retain their semantic roles outside matches. README previews use Glow/Bat. These fields are not treated as code; a future code-result provider would need source metadata. |
+| Go/Charmed directory picker | Paths, branches, status, agent labels, and a selected README file | Result fields retain their semantic roles outside matches. README previews use Glow for Markdown and wrapped text as a fallback. These fields are not treated as code; a future code-result provider would need source metadata. |
 
 The [shell setup](../../zsh/fzf-options.zsh), [clipboard item](../../zellij/cli/src/clipboard.rs), and [directory preview renderer](../../scripts/directory_preview.py) define these boundaries. A colored preview does not establish syntax highlighting in the searchable result list.
 

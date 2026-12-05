@@ -9,7 +9,7 @@ Bash and Zsh share environment setup and command shortcuts. Edit the tracked fil
 | Shared environment, runtime paths, SSH agent, editor and theme | [profile](profile) |
 | Alias module loading | [alias](alias) |
 | General shortcuts, terminal aliases and SSH helpers | [interactive/core.sh](interactive/core.sh) |
-| Eza, Bat, Glow, clipboard and display settings | [interactive/display.sh](interactive/display.sh) |
+| Eza, Lumis, Glow, clipboard and display settings | [interactive/display.sh](interactive/display.sh) |
 | File and process pickers, directory and worktree jumps | [interactive/pickers.sh](interactive/pickers.sh) |
 | Ruby, testing, version increments and Cargo helpers | [interactive/development.sh](interactive/development.sh) |
 | Git history, branches, tags and GitHub cloning | [interactive/git.sh](interactive/git.sh) |

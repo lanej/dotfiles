@@ -245,8 +245,7 @@ def main():
     roles = palette["roles"]
     with tempfile.TemporaryDirectory(prefix="dotfiles-lumis-") as work:
         work = Path(work)
-        env = {**os.environ, "DOTFILES_THEME_DIR": str(generated), "BAT_CONFIG_PATH": os.devnull,
-               "BAT_CACHE_PATH": str(work / "bat"), "TERM": "xterm-256color", "COLORTERM": "truecolor"}
+        env = {**os.environ, "DOTFILES_THEME_DIR": str(generated), "TERM": "xterm-256color", "COLORTERM": "truecolor"}
         env.pop("NO_COLOR", None)
         source_data = Path(env.get("LUMIS_DATA_DIR") or
                            str(Path(env.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "lumis"))
@@ -302,8 +301,7 @@ def main():
         assert_color(preview, "greet", roles["syntax.function"])
         assert_color(preview, "nil", roles["syntax.null"])
 
-        # Compare the real viewer and preview with direct Lumis output. A bat
-        # fallback must not make the native Markdown integration look healthy.
+        # Compare the shell and preview entrypoints with the native Markdown renderer.
         native = rendered(env, "lumis", "highlight", "--theme", str(generated / "lumis.json"),
                           "--language", "markdown", str(MARKDOWN))
         assert SGR.sub(b"", native) == MARKDOWN.read_bytes()
@@ -327,8 +325,18 @@ def main():
         assert_color(output, "nil", roles["syntax.null"])
         assert SGR.sub(b"", output) == source
         assert rendered(env, VIEWER, "--plain", "--", str(LUA)) == LUA.read_bytes()
+        binary = work / "binary.py"
+        binary.write_bytes(b"before\0\xff\x1b[2Jafter")
+        for colors in (env, {**env, "NO_COLOR": "1"}):
+            assert rendered(colors, PREVIEW, "path", "--", str(binary)) == b"Binary file\n"
+            assert rendered(colors, PREVIEW, "source", data=binary.read_bytes()) == b"Binary file\n"
+        assert rendered(env, VIEWER, "--color=always", "-", data=binary.read_bytes()) == b"Binary file\n"
+        assert rendered(env, VIEWER, str(binary)) == binary.read_bytes()
+        manual = subprocess.run([str(VIEWER), "--color=always", "-l", "man", "-"], input=b"NAME\n",
+                                env=env, capture_output=True, timeout=20)
+        assert manual.returncode != 0 and b"native man" in manual.stderr and not manual.stdout, manual
         version = rendered(env, VIEWER, "--version")
-        assert version.startswith(b"bat "), version
+        assert version == rendered(env, "lumis", "--version"), version
 
         fail_bin = work / "fail-bin"
         fail_bin.mkdir()
@@ -340,9 +348,9 @@ def main():
         lumis.chmod(0o755)
         failure_env = {**env, "PATH": str(fail_bin) + os.pathsep + env["PATH"]}
         stdin_flags = ("--color=always", "--no-pager", "-l", "lua", "-")
-        assert rendered(failure_env, VIEWER, *stdin_flags, data=source) == rendered(env, "bat", *stdin_flags, data=source)
+        assert rendered(failure_env, VIEWER, *stdin_flags, data=source) == source
         file_flags = ("--color=always", "--no-pager", "--line-range=:2", "--", str(LUA))
-        assert rendered(failure_env, VIEWER, *file_flags) == rendered(env, "bat", *file_flags)
+        assert rendered(failure_env, VIEWER, *file_flags) == b"".join(LUA.read_bytes().splitlines(keepends=True)[:2])
         unknown = subprocess.run(
             [str(VIEWER), "--color=always", "-l", "missinglang", "-"], input=source,
             env=env, capture_output=True, timeout=20,
