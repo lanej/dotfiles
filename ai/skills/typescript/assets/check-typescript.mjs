@@ -283,7 +283,7 @@ function enforce(findings, settings) {
   else if (stale) fail('Resolved allowances remain: run ratchet and commit the reduction.');
 }
 
-function printAssertionMessage(message, candidate) {
+function printAssertionMessage({ message, messageCollision, unreportedOperands }) {
   switch (message.kind) {
     case 'fixed':
       console.log(`  Fixed message: ${JSON.stringify(message.text)}`);
@@ -297,10 +297,12 @@ function printAssertionMessage(message, candidate) {
         const inputs = message.labels.map((name, index) => `${name}=${row.values[index]}`);
         console.log(`  ${inputs.join(', ')} -> ${JSON.stringify(row.text)}`);
       }
-      if (candidate) console.log('  Different failing inputs above produce the same message text.');
+      if (messageCollision) console.log('  Different failing inputs above produce the same message text.');
       break;
     case 'unknown':
-      console.log('  Message depends on an unsupported runtime expression.');
+      console.log(unreportedOperands.length
+        ? '  Checked the message template for compared values.'
+        : '  Message depends on an unsupported runtime expression.');
       break;
   }
 }
@@ -333,10 +335,14 @@ async function main() {
     }
     const { auditAssertions } = await import(pathToFileURL(path.join(tools, 'assertion-diagnostics.mjs')));
     const results = auditAssertions(require('typescript'), files, explain);
-    for (const { file, line, column, condition, message, candidate } of results) {
+    for (const result of results) {
+      const { file, line, column, condition, candidate, unreportedOperands } = result;
       const label = candidate ? 'Boolean assertion may hide runtime values' : 'Boolean assertion';
       console.log(`${file}:${line}:${column}: ${label}: ${condition}`);
-      printAssertionMessage(message, candidate);
+      printAssertionMessage(result);
+      if (unreportedOperands.length) {
+        console.log('  Operand values not passed separately or interpolated in the message: ' + unreportedOperands.join(', '));
+      }
     }
     const count = results.filter((result) => result.candidate).length;
     const candidates = count === 1 ? 'candidate' : 'candidates';

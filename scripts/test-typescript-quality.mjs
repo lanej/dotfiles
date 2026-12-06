@@ -215,6 +215,37 @@ exports.unknown = (original, destination, format) => assert(original && !destina
   assert.ok(findings.includes(JSON.stringify(observed.identical[0])), findings);
 });
 
+test('assertion audit identifies which compared values an authored message omits', (t) => {
+  const f = fixture(t, clean);
+  const subject = 'checks/balance.ts';
+  f.put(subject, [
+    "import assert from 'node:assert/strict';",
+    'declare function format(value: number): string;',
+    'export function check(actualBalance: number, expectedBalance: number) {',
+    "  assert(actualBalance === expectedBalance, 'Balance after declined withdrawal');",
+    '  assert(actualBalance === expectedBalance, `Balance after decline: ${actualBalance}`);',
+    '  assert(actualBalance === expectedBalance, `After decline expected ${expectedBalance}, observed ${actualBalance}`);',
+    '  assert(actualBalance === expectedBalance, format(actualBalance));',
+    "  assert.strictEqual(actualBalance, expectedBalance, 'Balance after declined withdrawal');",
+    '}',
+    'export function custom(assert: (ok: boolean, message: string) => void, actualBalance: number, expectedBalance: number) {',
+    "  assert(actualBalance === expectedBalance, 'Balance after declined withdrawal');",
+    '}',
+  ].join('\n'));
+
+  const findings = f.check('assertions', 0, subject);
+  const omitted = '  Operand values not passed separately or interpolated in the message: ';
+  const omissions = findings.split('\n').filter((line) => line.startsWith(omitted));
+  assert.deepEqual(omissions.map((line) => line.slice(omitted.length)), [
+    'actualBalance, expectedBalance', 'expectedBalance',
+  ], findings);
+  assert.match(findings, /checks\/balance\.ts:4:\d+:/u);
+  assert.match(findings, /checks\/balance\.ts:5:\d+:/u);
+  assert.doesNotMatch(findings, /checks\/balance\.ts:(?:6|7|8|11):\d+:/u);
+  const explanation = f.check('assertions', 0, '--explain', subject);
+  assert.match(explanation, /checks\/balance\.ts:7:\d+:[^\n]*\n\s*Message depends on an unsupported runtime expression/u);
+});
+
 test('retrofit budgets shrink; new files and untouched consumers have no exemption', (t) => {
   const f = fixture(t, indexDebt, 'ratchet');
   f.put('src/state.ts', 'export type State = "a" | "b";\n');

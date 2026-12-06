@@ -105,6 +105,45 @@ function booleanCondition(ts, checker, call) {
   }
 }
 
+// Inspect only direct comparisons of local scalar values. A getter, formatter, or saved
+// message could observe a different value, so leave those cases to the ordinary runner.
+function unreportedEqualityOperands(ts, checker, call, message) {
+  const condition = unwrap(ts, call.arguments[0]);
+  if (!ts.isBinaryExpression(condition) ||
+      ![ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(condition.operatorToken.kind)) return [];
+
+  const operands = new Map();
+  const primitive = ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike |
+    ts.TypeFlags.BigIntLike | ts.TypeFlags.Null | ts.TypeFlags.Undefined;
+  for (const operand of [condition.left, condition.right]) {
+    const node = unwrap(ts, operand);
+    if (ts.isStringLiteralLike(node) || ts.isNumericLiteral(node) || ts.isBigIntLiteral(node) ||
+        [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(node.kind)) continue;
+    if (!ts.isIdentifier(node)) return [];
+    const decl = declarationOf(checker, node);
+    if (!decl || !(ts.isParameter(decl) || ts.isVariableDeclaration(decl))) return [];
+    const type = checker.getTypeAtLocation(node);
+    if (!(type.isUnion() ? type.types : [type]).every((part) => part.flags & primitive)) return [];
+    operands.set(checker.getSymbolAtLocation(node), node.text);
+  }
+  if (!operands.size || message.kind === 'fixed' || message.kind === 'generated') return [...operands.values()];
+  const template = unwrap(ts, call.arguments[1]);
+  if (!ts.isTemplateExpression(template)) return [];
+  const rendered = new Set();
+  for (const span of template.templateSpans) {
+    const node = unwrap(ts, span.expression);
+    // The operands have already been restricted to local names and literals in this scope.
+    // Repeating their comparison renders only its Boolean result.
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === condition.operatorToken.kind &&
+        unwrap(ts, node.left).getText() === unwrap(ts, condition.left).getText() &&
+        unwrap(ts, node.right).getText() === unwrap(ts, condition.right).getText()) continue;
+    const symbol = ts.isIdentifier(node) && checker.getSymbolAtLocation(node);
+    if (!operands.has(symbol)) return [];
+    rendered.add(symbol);
+  }
+  return [...operands].filter(([symbol]) => !rendered.has(symbol)).map(([, name]) => name);
+}
+
 // The compiler binds local names without loading a project's tsconfig, importing modules or running tests.
 export function auditAssertions(ts, files, explain = false) {
   const options = { allowJs: true, noLib: true, noResolve: true, types: [], moduleDetection: ts.ModuleDetectionKind.Force };
@@ -126,13 +165,15 @@ export function auditAssertions(ts, files, explain = false) {
         const predicate = booleanCondition(ts, checker, node);
         if (predicate) {
           const message = predictMessage(ts, checker, node.arguments[1], node.arguments[0], resolveConst);
-          const candidate = message.kind === 'fixed' || message.kind === 'generated' ||
-            (message.kind === 'examples' && new Set(message.rows.map((row) => row.text)).size < message.rows.length);
+          const unreportedOperands = unreportedEqualityOperands(ts, checker, node, message);
+          const messageCollision = message.kind === 'examples' &&
+            new Set(message.rows.map((row) => row.text)).size < message.rows.length;
+          const candidate = unreportedOperands.length > 0 || message.kind === 'fixed' || message.kind === 'generated' || messageCollision;
           if (candidate || explain) {
             const { line, character } = source.getLineAndCharacterOfPosition(node.getStart(source));
             findings.push({
               file, line: line + 1, column: character + 1,
-              condition: predicate.getText().replace(/\s+/g, ' ').trim(), message, candidate,
+              condition: predicate.getText().replace(/\s+/g, ' ').trim(), message, candidate, unreportedOperands, messageCollision,
             });
           }
         }

@@ -118,6 +118,14 @@ Run `node scripts/check-typescript.mjs assertions` for a repository scan or pass
 
 The audit recognizes Node's assertion API. It quotes fixed messages verbatim using JSON escaping and identifies cases where the runner supplies the message. It also flags distinct modeled failures that produce identical authored text. To review a finding, read the ordinary failure report on its own. Can a maintainer explain the scenario, expectation, and actual observation without opening the source? Count only what the test runner displays. The audit can show operand names or hypothetical inputs that the person reading the test failure will never see.
 
+For a direct strict comparison of supported named primitive values, the audit checks which operands the Boolean assertion receives separately or the message interpolates. For example:
+
+```ts
+assert(received === expected, `Cancellation returned HTTP ${received}`);
+```
+
+The caller supplied the observed status in the message. The expected status was reduced to part of a Boolean. The audit names `expected` as the missing operand. `assert.strictEqual(received, expected, 'HTTP status after cancelling a shipment')` preserves both status codes for the runner. Custom formatters or other evidence elsewhere in the report require review.
+
 Use `node scripts/check-typescript.mjs assertions --explain FILE` to preview supported comparisons and compound assertions, including ones the default audit leaves unflagged. For conditions over up to three named Boolean observations, it can enumerate failing assignments and render simple messages built from those names, templates, conditional expressions, and literal string arrays joined with a literal separator. The rows assume the supplied Boolean values. Earlier setup can rule out some assignments. Arbitrary formatters and unsupported expressions are marked unknown. The preview reads source without executing the inspected program.
 
 ## References
