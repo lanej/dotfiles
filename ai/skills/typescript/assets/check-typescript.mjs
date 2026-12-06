@@ -342,7 +342,7 @@ async function main() {
     const candidates = count === 1 ? 'candidate' : 'candidates';
     const sources = files.length === 1 ? 'file' : 'files';
     console.log(`Assertion audit: ${count} ${candidates} in ${files.length} ${sources}.`);
-    if (count) console.log('Review the failure output for the condition tested and its observed values.');
+    if (count || explain) console.log('Read the ordinary test failure on its own. Can you tell what was attempted, what was expected, and what happened?');
     return;
   }
   if (mode === 'fmt') {

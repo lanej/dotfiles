@@ -22,7 +22,15 @@ Apply the same diagnostic criterion to the original and revised reports. A crite
 
 Studio reopens an earlier Markdown read after switching projects. Both projects have `reports/assets/dashboard.png` with different contents. The test expects to find only the original project's image in the terminal replay. Its message, `Retained read displayed an image from the new cwd`, names a conclusion. The ordinary assertion output shows only `false` and `true`. The preceding wait and failed assertion together establish that the new project's image data appeared somewhere in the replay. They leave open whether the original image also appeared and which action emitted either image. [Failing step](https://github.com/lanej/studio/actions/runs/47582359274/job/145869506615#step:11:1) · [Assertion at the tested revision](https://github.com/lanej/studio/blob/ee7615a0cb6c47889322e4cd1e4749a3953d39f5/acceptance/markdown-images.ts#L448-L477)
 
-A repair can preserve the comparison and report the sources actually observed. Try both failing inputs below. The last column illustrates output for those inputs. The original run did not distinguish them.
+A standalone report for the hypothetical case where both images appeared could read:
+
+```text
+Reopened reports/release.md after switching to the second project.
+Expected dashboard image in terminal output: original project only.
+Dashboard images observed in terminal output since session start: original project and second project.
+```
+
+Give just these lines to someone unfamiliar with the test. They should be able to explain the discrepancy and identify the observation period. The original run left open which of the following occurred.
 
 | Expected after reopening the earlier read | Image data in the replay | What the message should let a reader say |
 | --- | --- | --- |
