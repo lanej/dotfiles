@@ -15,8 +15,9 @@ const toolManifest = path.join(tools, 'package.json');
 const baselinePath = '.typescript-quality-baseline.json';
 const require = createRequire(toolManifest);
 const [mode = 'all', ...args] = process.argv.slice(2);
-const modes = new Set(['all', 'alpha', 'lint', 'typecheck', 'fmt', 'test', 'audit', 'tools', 'baseline', 'ratchet']);
+const modes = new Set(['all', 'alpha', 'assertions', 'lint', 'typecheck', 'fmt', 'test', 'audit', 'tools', 'baseline', 'ratchet']);
 const sourcePattern = /\.(?:ts|tsx|mts|cts)$/u;
+const assertionSourcePattern = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 const declarationPattern = /\.d\.(?:ts|mts|cts)$/u;
 const readJSON = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const fail = (message) => { throw new Error(message); };
@@ -93,9 +94,9 @@ function excluded(file, settings) {
     settings.exclude.some(({ path: prefix }) => file === prefix || file.startsWith(`${prefix}/`));
 }
 
-function inventory(settings) {
+function inventory(settings, pattern = sourcePattern) {
   return [...new Set(run(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], true)
-    .split('\0').filter((file) => sourcePattern.test(file) && !excluded(file, settings)))].sort();
+    .split('\0').filter((file) => pattern.test(file) && !excluded(file, settings)))].sort();
 }
 
 function diagnostic(ts, item, tool = 'tsc') {
@@ -285,7 +286,7 @@ function enforce(findings, settings) {
 async function main() {
   process.chdir(root);
   if (process.env.DOTFILES_TYPESCRIPT_QUALITY_ACTIVE === root) fail('Recursive quality command: preserve the original project gate instead of calling this runner from it.');
-  if (!modes.has(mode) || (mode !== 'fmt' && args.length)) fail('Usage: node scripts/check-typescript.mjs [all|alpha|lint|typecheck|fmt FILE...|test|audit|tools|baseline|ratchet]');
+  if (!modes.has(mode) || (!['fmt', 'assertions'].includes(mode) && args.length)) fail('Usage: node scripts/check-typescript.mjs [all|alpha|assertions [FILE...]|lint|typecheck|fmt FILE...|test|audit|tools|baseline|ratchet]');
   if (Number(process.versions.node.split('.')[0]) < 22) fail('TypeScript quality requires Node 22+.');
   if (mode === 'tools') {
     run(['npm', existsSync(path.join(tools, 'package-lock.json')) ? 'ci' : 'install',
@@ -296,6 +297,27 @@ async function main() {
   const settings = policy();
   if (mode === 'test' || mode === 'audit') { run(settings.commands[mode]); return; }
   toolsReady();
+  if (mode === 'assertions') {
+    const files = args.length
+      ? [...new Set(args)]
+      : inventory(settings, assertionSourcePattern).filter((file) => !declarationPattern.test(file));
+    for (const file of files) {
+      if (!assertionSourcePattern.test(file) || declarationPattern.test(file) || excluded(file, settings)) {
+        fail(`Expected an included JavaScript or TypeScript source file: ${file}`);
+      }
+      safePath(file);
+    }
+    const { auditAssertions } = await import(pathToFileURL(path.join(tools, 'assertion-diagnostics.mjs')));
+    const findings = auditAssertions(require('typescript'), files);
+    for (const { file, line, column, condition } of findings) {
+      console.log(`${file}:${line}:${column}: Boolean assertion may hide runtime values: ${condition}`);
+    }
+    const candidates = findings.length === 1 ? 'candidate' : 'candidates';
+    const sources = files.length === 1 ? 'file' : 'files';
+    console.log(`Assertion audit: ${findings.length} ${candidates} in ${files.length} ${sources}.`);
+    if (findings.length) console.log('Review the failure output for the condition tested and its observed values.');
+    return;
+  }
   if (mode === 'fmt') {
     if (!args.length || args.some((file) => !sourcePattern.test(file))) fail('fmt requires explicit TypeScript file paths.');
     for (const file of args) {

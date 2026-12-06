@@ -119,6 +119,49 @@ export function count(value?: number): number {
   assert.match(output, /strict-boolean-expressions/u);
 });
 
+test('assertion audit locates compound Node assertions that hide the failing observations', (t) => {
+  const f = fixture(t, clean);
+  const replay = 'acceptance/replay.ts';
+  const fixed = 'acceptance/repaired.ts';
+  const other = 'checks/cache.cjs';
+  f.put(replay, `import assert from 'node:assert/strict';
+export function check(raw: string, original: string, destination: string) {
+  assert(raw.includes(original) && !raw.includes(destination), 'Reopened image came from the new project');
+}
+`);
+  f.put(fixed, `import assert from 'node:assert/strict';
+export function check(raw: string, original: string, destination: string) {
+  const sawOriginal = raw.includes(original);
+  const sawDestination = raw.includes(destination);
+  assert(sawOriginal && !sawDestination,
+    \`Original expected present, observed \${sawOriginal}; destination expected absent, observed \${sawDestination}\`);
+}
+export function forward(assert: (value: boolean) => void, expired: boolean, missing: boolean) {
+  assert(expired && missing);
+}
+`);
+  f.put(other, `const verify = require('node:assert/strict');
+module.exports = (fresh, complete) => verify.ok(fresh && complete, 'Invalid cache');
+exports.different = (actual, expected) => {
+  const same = actual === expected;
+  verify.ok(!same);
+};
+`);
+
+  const focused = f.check('assertions', 0, replay);
+  assert.match(focused, /acceptance\/replay\.ts:3:\d+:.*raw\.includes\(original\).*raw\.includes\(destination\)/u);
+  assert.doesNotMatch(focused, /checks\/cache\.cjs/u);
+  assert.match(f.check('assertions', 0, fixed), /\b0 candidates?\b/iu);
+
+  const whole = f.check('assertions');
+  assert.match(whole, /checks\/cache\.cjs:2:\d+:.*fresh.*complete/u);
+  assert.match(whole, /checks\/cache\.cjs:5:\d+:.*!same/u);
+  assert.match(whole, /\b3 candidates?\b/iu);
+
+  f.put(fixed, 'export const broken = ;\n');
+  assert.match(f.check('assertions', 1, fixed), /acceptance\/repaired\.ts:1:\d+/u);
+});
+
 test('retrofit budgets shrink; new files and untouched consumers have no exemption', (t) => {
   const f = fixture(t, indexDebt, 'ratchet');
   f.put('src/state.ts', 'export type State = "a" | "b";\n');

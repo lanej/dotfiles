@@ -112,6 +112,12 @@ Import restrictions, cycle checks, resource ownership, runtime schema validation
 
 Commit the installed profile, policy, tool lockfile, and any baseline. Make the `TypeScript quality` job required in branch rules; creating a workflow alone cannot prevent a merge. No Git hooks or GitHub administration settings are changed by bootstrap.
 
+### Reviewing Boolean assertions
+
+Run `node scripts/check-typescript.mjs assertions` for a repository scan or pass repository-relative paths such as `node scripts/check-typescript.mjs assertions acceptance/markdown-images.ts`. The audit reads JavaScript and TypeScript source with the installed TypeScript compiler. Each candidate includes a file, line, column, and condition. Findings return success for review. Invalid inputs or syntax errors fail the command.
+
+The audit recognizes Node's assertion API and looks for predicates whose underlying runtime values are lost in a Boolean result with a fixed or omitted message. Dynamic messages and custom assertion helpers require separate review. For each candidate, use the normal runner's output to decide whether a reader can identify the failed condition.
+
 ## References
 
 - [TypeScript compiler options](https://www.typescriptlang.org/tsconfig/)
