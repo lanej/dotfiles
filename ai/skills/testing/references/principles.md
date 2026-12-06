@@ -8,6 +8,10 @@ Failures must explain what went wrong. Before choosing an assertion, finish the 
 
 Write for the maintainer encountering that failure for the first time. Together, the case name, inputs, and assertion output should identify the operation, the expectation, and the discrepancy. Label roles or units if the values are ambiguous. A balance falling from $80 to $60 after a decline gives the maintainer a place to start. Naming the faulty line or prescribing a repair requires further evidence.
 
+When writing or repairing an assertion message, name the user's action and the objects involved in language a reader outside the project can follow. Inspect the values that fed the assertion. If a compound predicate collapses several outcomes into `false`, compare or print the underlying observations with their expected and actual roles. Use short identifiers for large values. A Boolean comparison suffices when the Boolean itself is the promised result.
+
+Match the verb in the message to what the test observed. A record collected across several actions tells you what appeared in that record. Attributing it to one action requires evidence from that action. Preserve the existing pass/fail rule when repairing a message. If the observation is too broad to establish the intended claim, report that as a separate test-design finding.
+
 ## Choose what to observe
 
 - **Use an independent expectation.** Derive the expected outcome from a rule, a worked example, or a relationship that must hold. Repeating the production calculation in the test can reproduce the same mistake on both sides.
@@ -28,7 +32,7 @@ When designing a test or changing how its failures reach readers, choose a repre
 | Can someone else explain the failure? | Give a reader unfamiliar with the test its ordinary failure output, including the case name. They have to open the test to tell what was attempted, what was expected, what actually happened, or where they could look next. |
 | Can the reader reproduce the discrepancy? | Rerun the case with the same relevant inputs and conditions. It passes while the fault is present, fails for a different reason, or stays red after the single introduced fault is removed. For generated cases, preserve the counterexample or the information needed to replay it. |
 
-Judge detection and explanation separately. A report containing only “assertion failed” can detect the same defect as a report that shows the balance changed. A criterion that accepts both cannot establish that a reader can explain the failure. If a diagnostic merits an automated regression test, check the facts and their roles while allowing the wording to vary. If setup never reaches the behavior, the trial leaves that claim untested.
+Judge detection and explanation separately. A report containing only “assertion failed” can detect the same defect as a report that shows the balance changed. For a compound assertion, pick two failing inputs that would send a maintainer looking in different places. Give someone the resulting messages without the inputs. If they cannot match each report to its failure, the diagnostic still loses information. If a diagnostic merits an automated regression test, check the facts and their roles while allowing the wording to vary. If setup never reaches the behavior, the trial leaves that claim untested.
 
 ## Run the checks
 

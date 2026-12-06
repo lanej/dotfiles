@@ -18,6 +18,17 @@ A dependency PR updated the Python profile's canonical lockfile. CI installed it
 
 Apply the same diagnostic criterion to the original and revised reports. A criterion that accepts the original filename alone cannot detect this regression. A second fault can test the comparison itself: leave the version fixed and change only an artifact hash. The copy check must still fail because it promises exact bytes. Restore matching files and the same focused command must pass. Dependency compatibility needs its own consumer operation with the candidate installed.
 
+### A replay assertion that hid which images appeared
+
+Studio reopens an earlier Markdown read after switching projects. Both projects have `reports/assets/dashboard.png` with different contents. The test expects to find only the original project's image in the terminal replay. Its message, `Retained read displayed an image from the new cwd`, names a conclusion. The ordinary assertion output shows only `false` and `true`. The preceding wait and failed assertion together establish that the new project's image data appeared somewhere in the replay. They leave open whether the original image also appeared and which action emitted either image. [Failing step](https://github.com/lanej/studio/actions/runs/47582359274/job/145869506615#step:11:1) · [Assertion at the tested revision](https://github.com/lanej/studio/blob/ee7615a0cb6c47889322e4cd1e4749a3953d39f5/acceptance/markdown-images.ts#L448-L477)
+
+A repair can preserve the comparison and report the sources actually observed. Try both failing inputs below. The last column illustrates output for those inputs. The original run did not distinguish them.
+
+| Expected after reopening the earlier read | Image data in the replay | What the message should let a reader say |
+| --- | --- | --- |
+| Original project's dashboard only | New project's dashboard only | The new project's dashboard appeared. The expected dashboard was missing. |
+| Original project's dashboard only | Both dashboards | The expected dashboard appeared along with the new project's dashboard. |
+
 ### Closing a verification gap without touching a port you don't own
 When mandatory browser/e2e verification is blocked because the project's fixed dev ports are legitimately held by another live worktree/session, don't kill it and don't skip the verification — confirm ownership (`lsof -p <pid> -a -d cwd`), then stand up your own instance on alternate ports (adjusting a dev-proxy target if needed to reach the alternate port), run the verification against it, and revert any temporary config edit before finishing (confirm `git status`/`git diff` clean). This resolves the tension between "never touch a process you didn't spawn" and "a plan's verification step isn't optional" without weakening either. (detail: memory "project_alternate_port_verification_instance")
 
