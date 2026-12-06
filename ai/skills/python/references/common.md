@@ -45,16 +45,20 @@ def test_frozen_account_declines_withdrawal_and_keeps_balance():
 
     decision = account.withdraw(20)
 
-    assert decision == "declined"
-    assert account.balance == starting_balance
+    observed = {"decision": decision, "balance_usd": account.balance}
+    expected = {"decision": "declined", "balance_usd": starting_balance}
+    assert observed == expected, "Withdrawing $20 from a frozen account with an $80 balance"
 ```
 
-If the ledger returns `"declined"` and still debits the account, pytest reaches the second assertion and prints both amounts.
+One labeled comparison lets pytest report both parts of this withdrawal. If the ledger approves it and debits the account, the failure includes both entries:
 
 ```text
-    assert account.balance == starting_balance
-E   assert 60 == 80
+Differing items:
+{'decision': 'approved'} != {'decision': 'declined'}
+{'balance_usd': 60} != {'balance_usd': 80}
 ```
+
+If the ledger declines it but still debits the account, the balance is the only differing field.
 
 Use descriptive IDs for parameterized cases so the failing inputs are recognizable. Rerun one case with `uv run --locked pytest '<node-id>'` using the identifier in the report. If collection or fixture setup fails, say which behavior remains unexercised. Use the [shared testing principles](../../testing/SKILL.md) to evaluate the explanation before adding a custom matcher or reporter.
 
