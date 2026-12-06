@@ -2,7 +2,7 @@
 // are simulated; they verify forwarding and failure propagation, not scanning.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -160,6 +160,59 @@ exports.different = (actual, expected) => {
 
   f.put(fixed, 'export const broken = ;\n');
   assert.match(f.check('assertions', 1, fixed), /acceptance\/repaired\.ts:1:\d+/u);
+});
+
+test('assertion audit predicts authored failure messages without executing the inspected module', (t) => {
+  const f = fixture(t, clean);
+  const subject = 'checks/diagnostics.cjs';
+  f.put(subject, `const assert = require('node:assert/strict');
+require('node:fs').writeFileSync('subject-executed', '');
+const fixedMessage = 'Dashboard "mismatch"\\nCheck the replay';
+exports.fixed = (original, destination) => assert(original && !destination, fixedMessage);
+exports.generated = (original, destination) => assert(original && !destination);
+exports.detailed = (original, destination) => assert(original && !destination, [
+  \`Original: \${original ? 'present' : 'absent'}\`,
+  \`Destination: \${destination ? 'present' : 'absent'}\`,
+].join('\\n'));
+exports.identical = (original, destination) => assert(original && !destination,
+  \`Expected original only: \${original && !destination}\`);
+exports.unknown = (original, destination, format) => assert(original && !destination, format());
+`);
+  const findings = f.check('assertions', 0, subject);
+  assert.match(findings, /\b3 candidates?\b/iu);
+  assert.match(findings, /runner-generated message/iu);
+  const expanded = f.check('assertions', 0, '--explain', subject);
+  assert.match(expanded, /message depends on an unsupported runtime expression/iu);
+  assert.doesNotMatch(expanded, /original=true, destination=false ->/u);
+  assert.equal(existsSync(path.join(f.root, 'subject-executed')), false,
+    'Static inspection loaded the project module');
+
+  const observed = JSON.parse(execute(f.root, [process.execPath, '-e', `
+    const subject = require('./checks/diagnostics.cjs');
+    function message(fn, original, destination) {
+      try { fn(original, destination); } catch (error) {
+        if (error.code !== 'ERR_ASSERTION') throw error;
+        return error.message;
+      }
+      throw new Error('expected assertion to fail');
+    }
+    const failing = [[false, false], [false, true], [true, true]];
+    console.log(JSON.stringify({
+      fixed: message(subject.fixed, false, true),
+      detailed: failing.map(([original, destination]) => ({
+        original, destination, message: message(subject.detailed, original, destination),
+      })),
+      identical: failing.map(([original, destination]) => message(subject.identical, original, destination)),
+    }));
+  `]));
+  assert.ok(findings.includes('Fixed message: ' + JSON.stringify(observed.fixed)), findings);
+  for (const { original, destination, message } of observed.detailed) {
+    const line = expanded.split('\n').find((value) => value.includes(JSON.stringify(message)));
+    assert.ok(line, `Missing predicted failure for original=${original}, destination=${destination}: ${expanded}`);
+    assert.ok(line.includes(`original=${original}`) && line.includes(`destination=${destination}`), line);
+  }
+  assert.equal(new Set(observed.identical).size, 1);
+  assert.ok(findings.includes(JSON.stringify(observed.identical[0])), findings);
 });
 
 test('retrofit budgets shrink; new files and untouched consumers have no exemption', (t) => {

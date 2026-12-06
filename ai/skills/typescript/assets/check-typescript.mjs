@@ -283,10 +283,32 @@ function enforce(findings, settings) {
   else if (stale) fail('Resolved allowances remain: run ratchet and commit the reduction.');
 }
 
+function printAssertionMessage(message, candidate) {
+  switch (message.kind) {
+    case 'fixed':
+      console.log(`  Fixed message: ${JSON.stringify(message.text)}`);
+      break;
+    case 'generated':
+      console.log('  Runner-generated message (no message supplied).');
+      break;
+    case 'examples':
+      console.log('  Predicted messages for failing Boolean inputs (setup may rule out some cases):');
+      for (const row of message.rows) {
+        const inputs = message.labels.map((name, index) => `${name}=${row.values[index]}`);
+        console.log(`  ${inputs.join(', ')} -> ${JSON.stringify(row.text)}`);
+      }
+      if (candidate) console.log('  Different failing inputs above produce the same message text.');
+      break;
+    case 'unknown':
+      console.log('  Message depends on an unsupported runtime expression.');
+      break;
+  }
+}
+
 async function main() {
   process.chdir(root);
   if (process.env.DOTFILES_TYPESCRIPT_QUALITY_ACTIVE === root) fail('Recursive quality command: preserve the original project gate instead of calling this runner from it.');
-  if (!modes.has(mode) || (!['fmt', 'assertions'].includes(mode) && args.length)) fail('Usage: node scripts/check-typescript.mjs [all|alpha|assertions [FILE...]|lint|typecheck|fmt FILE...|test|audit|tools|baseline|ratchet]');
+  if (!modes.has(mode) || (!['fmt', 'assertions'].includes(mode) && args.length)) fail('Usage: node scripts/check-typescript.mjs [all|alpha|assertions [--explain] [FILE...]|lint|typecheck|fmt FILE...|test|audit|tools|baseline|ratchet]');
   if (Number(process.versions.node.split('.')[0]) < 22) fail('TypeScript quality requires Node 22+.');
   if (mode === 'tools') {
     run(['npm', existsSync(path.join(tools, 'package-lock.json')) ? 'ci' : 'install',
@@ -298,8 +320,10 @@ async function main() {
   if (mode === 'test' || mode === 'audit') { run(settings.commands[mode]); return; }
   toolsReady();
   if (mode === 'assertions') {
-    const files = args.length
-      ? [...new Set(args)]
+    const explain = args[0] === '--explain';
+    const paths = explain ? args.slice(1) : args;
+    const files = paths.length
+      ? [...new Set(paths)]
       : inventory(settings, assertionSourcePattern).filter((file) => !declarationPattern.test(file));
     for (const file of files) {
       if (!assertionSourcePattern.test(file) || declarationPattern.test(file) || excluded(file, settings)) {
@@ -308,14 +332,17 @@ async function main() {
       safePath(file);
     }
     const { auditAssertions } = await import(pathToFileURL(path.join(tools, 'assertion-diagnostics.mjs')));
-    const findings = auditAssertions(require('typescript'), files);
-    for (const { file, line, column, condition } of findings) {
-      console.log(`${file}:${line}:${column}: Boolean assertion may hide runtime values: ${condition}`);
+    const results = auditAssertions(require('typescript'), files, explain);
+    for (const { file, line, column, condition, message, candidate } of results) {
+      const label = candidate ? 'Boolean assertion may hide runtime values' : 'Boolean assertion';
+      console.log(`${file}:${line}:${column}: ${label}: ${condition}`);
+      printAssertionMessage(message, candidate);
     }
-    const candidates = findings.length === 1 ? 'candidate' : 'candidates';
+    const count = results.filter((result) => result.candidate).length;
+    const candidates = count === 1 ? 'candidate' : 'candidates';
     const sources = files.length === 1 ? 'file' : 'files';
-    console.log(`Assertion audit: ${findings.length} ${candidates} in ${files.length} ${sources}.`);
-    if (findings.length) console.log('Review the failure output for the condition tested and its observed values.');
+    console.log(`Assertion audit: ${count} ${candidates} in ${files.length} ${sources}.`);
+    if (count) console.log('Review the failure output for the condition tested and its observed values.');
     return;
   }
   if (mode === 'fmt') {

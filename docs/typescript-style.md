@@ -116,7 +116,9 @@ Commit the installed profile, policy, tool lockfile, and any baseline. Make the 
 
 Run `node scripts/check-typescript.mjs assertions` for a repository scan or pass repository-relative paths such as `node scripts/check-typescript.mjs assertions acceptance/markdown-images.ts`. The audit reads JavaScript and TypeScript source with the installed TypeScript compiler. Each candidate includes a file, line, column, and condition. Findings return success for review. Invalid inputs or syntax errors fail the command.
 
-The audit recognizes Node's assertion API and looks for predicates whose underlying runtime values are lost in a Boolean result with a fixed or omitted message. Dynamic messages and custom assertion helpers require separate review. For each candidate, use the normal runner's output to decide whether a reader can identify the failed condition.
+The audit recognizes Node's assertion API. It quotes fixed messages verbatim using JSON escaping and identifies cases where the runner supplies the message. It also flags distinct modeled failures that produce identical authored text. Other runner output, such as assertion metadata, can provide additional evidence.
+
+Use `node scripts/check-typescript.mjs assertions --explain FILE` to preview supported comparisons and compound assertions, including ones the default audit leaves unflagged. For conditions over up to three named Boolean observations, it can enumerate failing assignments and render simple messages built from those names, templates, conditional expressions, and literal string arrays joined with a literal separator. The rows assume the supplied Boolean values. Earlier setup can rule out some assignments. Arbitrary formatters and unsupported expressions are marked unknown. The preview reads source without executing the inspected program.
 
 ## References
 
