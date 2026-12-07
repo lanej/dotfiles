@@ -123,7 +123,7 @@ The [shell configuration map](sh/README.md) shows where to edit aliases, command
 | **Configuration and source files** | [Architecture](docs/architecture.mdx) · [Components](docs/components.mdx) · [Tool catalog](bootstrap/tools.toml) |
 | **Platform setup** | [macOS](docs/stack-darwin.md) · [Linux](docs/stack-linux.md) · [Machine migration](docs/install.md#machine-migration) |
 | **Terminal controls** | [Zellij](docs/zellij.md) · [tmux](docs/tmux.md) · [Keybindings](docs/keybindings.md) |
-| **Agent and project workflows** | [Worktree manager](docs/worktree-manager.md) · [Source-code setup](docs/repository-bootstrap.md) · [Octo Manager](docs/octo-manager.md) |
+| **Agent and project workflows** | [Worktree manager](docs/worktree-manager.md) · [Source-code setup](docs/repository-bootstrap.md) · [Publisher](docs/octo-manager.md) |
 | **Maintenance and recovery** | [Shared shell history](docs/install.md#shared-shell-history) · [SSH approval status](docs/intent-ssh.md) · [Project updates](docs/project-updates.md) |
 
 Changes and experiments are frequent. The [tech radar](docs/radar.md) records what I use, what I’m evaluating, and why.

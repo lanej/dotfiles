@@ -138,7 +138,7 @@ def main():
         assert baseline["settings"]["codex.github_enabled"] is False
         assert baseline["settings"]["codex.easypost"] is False
         assert baseline["settings"]["features.nvim_ghlite"] is False
-        assert "octo-manager" not in {tool["name"] for tool in baseline["tools"]}
+        assert "publisher" not in {tool["name"] for tool in baseline["tools"]}
         assert "studio" not in {tool["name"] for tool in baseline["tools"]}
         assert "source-code" not in {tool["name"] for tool in baseline["tools"]}
         config = home / ".config/dotfiles/config.toml"
@@ -162,19 +162,19 @@ def main():
         config.write_text('sets = ["octo-manager"]\n')
         octo = json.loads(run(*command, "--platform", "macos", "--format", "json").stdout)
         octo_names = [tool["name"] for tool in octo["tools"]]
-        assert "octo-manager" in octo_names
-        assert all(octo_names.index(dependency) < octo_names.index("octo-manager") for dependency in ("git", "gh", "go", "bun"))
+        assert "publisher" in octo_names
+        assert all(octo_names.index(dependency) < octo_names.index("publisher") for dependency in ("git", "gh", "go", "bun"))
         assert not any("octo" in target for target in octo["setup"]), "Configuration must not install or start the service"
         linux_octo=json.loads(run(*command,"--platform","linux","--format","json").stdout)
-        assert "octo-manager" in {tool["name"] for tool in linux_octo["tools"]}
+        assert "publisher" in {tool["name"] for tool in linux_octo["tools"]}
         config.write_text('sets = ["octo-manager"]\n[tools]\nocto-manager = false\n')
         disabled = json.loads(run(*command, "--platform", "macos", "--format", "json").stdout)
-        assert "octo-manager" not in {tool["name"] for tool in disabled["tools"]}
+        assert "publisher" not in {tool["name"] for tool in disabled["tools"]}
         config.write_text('[tools]\nsource-code = true\n')
         for host in ("macos", "linux"):
             profile = json.loads(run(*command, "--platform", host, "--format", "json").stdout)
             names = [tool["name"] for tool in profile["tools"]]
-            assert "source-code" in names and "octo-manager" not in names
+            assert "source-code" in names and "publisher" not in names
             assert not any("octo" in target for target in profile["setup"])
         config.write_text('[tools]\nsource-code = true\nocto-manager = false\n')
         without_octo = json.loads(run(*command, "--format", "json").stdout)
@@ -192,7 +192,7 @@ def main():
             direct = json.loads(run(*command, "--platform", host, "--format", "json").stdout)
             studio = next(tool for tool in direct["tools"] if tool["name"] == "studio")
             assert studio["installer"] == "studio" and studio["requires"] == ["git", "bun"]
-            assert not {"pi", "octo-manager", "beads"} & {tool["name"] for tool in direct["tools"]}
+            assert not {"pi", "publisher", "beads"} & {tool["name"] for tool in direct["tools"]}
             assert not any("studio" in target for target in direct["setup"]), "Configuration must not download or install Studio"
 
         check_runtime_requirements(home, env, run, command, config)

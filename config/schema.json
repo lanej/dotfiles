@@ -24,6 +24,7 @@
               "macos",
               "octo-manager",
               "personal",
+              "publisher",
               "shell",
               "terminal",
               "workstation",
@@ -435,9 +436,9 @@
           "type": "boolean",
           "description": "Install Studio's Pi host and extension using the shared Bun runtime; optional integrations stay separately configured."
         },
-        "octo-manager": {
+        "publisher": {
           "type": "boolean",
-          "description": "Opt-in Octo service with Codex session, PR tracking and receipt hooks on macOS and Linux."
+          "description": "Opt-in Publisher service with Codex session, PR tracking and receipt hooks on macOS and Linux."
         },
         "treehouse": {
           "type": "boolean",
@@ -506,6 +507,10 @@
         "paseo": {
           "type": "boolean",
           "description": "Legacy machine alias for project_updates.paseo. Use the project setting for new configurations."
+        },
+        "octo-manager": {
+          "type": "boolean",
+          "description": "Legacy alias for tools.publisher."
         }
       }
     }

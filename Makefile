@@ -629,10 +629,17 @@ test-octo-manager-install:
 	@python3 "$(DOTFILES)/scripts/test-octo-manager-install.py"
 
 .PHONY: octo-manager-install octo-manager-reinstall octo-manager-pull-latest octo-manager-pull octo-manager-start octo-manager-restart
-octo-manager-install octo-manager-reinstall octo-manager-pull-latest octo-manager-start octo-manager-restart:
-	@python3 "$(DOTFILES)/scripts/install-octo-manager.py" "$(patsubst octo-manager-%,%,$@)" --home "$(HOME)"
+publisher-install publisher-reinstall publisher-pull-latest publisher-start publisher-restart:
+	@python3 "$(DOTFILES)/scripts/install-octo-manager.py" "$(patsubst publisher-%,%,$@)" --home "$(HOME)"
 
-octo-manager-pull: octo-manager-pull-latest
+.PHONY: publisher-install publisher-reinstall publisher-pull-latest publisher-pull publisher-start publisher-restart
+publisher-pull: publisher-pull-latest
+
+octo-manager-install: publisher-install
+octo-manager-reinstall: publisher-reinstall
+octo-manager-pull-latest octo-manager-pull: publisher-pull-latest
+octo-manager-start: publisher-start
+octo-manager-restart: publisher-restart
 
 # SSH transport activation awaits the stable-socket production integration.
 .PHONY: intent-install keylease-install intent-ssh intent-ssh-remove keylease-ssh-remove test-intent-ssh

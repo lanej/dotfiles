@@ -1,3 +1,2 @@
-# Explicitly opt into the local service and native Codex tracking/receipt hooks.
-[tools]
-octo-manager = true
+# Legacy selection. New machine configurations use the publisher set.
+sets = ["publisher"]

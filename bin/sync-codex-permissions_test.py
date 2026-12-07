@@ -114,8 +114,10 @@ def test_make_codex_permissions_installs_preserves_and_refreshes_rules(tmp_path)
             )
             return json.loads(result.stdout).get("decision")
 
-        launcher = str(home / ".local/bin/octo-manager")
-        for executable in ("octo-manager", launcher):
+        for executable in (
+            "publisher", str(home / ".local/bin/publisher"),
+            "octo-manager", str(home / ".local/bin/octo-manager"),
+        ):
             assert decision(executable, "inbox", "--agent-id", "owner") == "allow"
             assert decision(executable, "pr", "show", "44") == "allow"
             assert decision(executable, "publication", "show", "receipt") == "allow"
@@ -165,7 +167,7 @@ def test_make_codex_permissions_installs_preserves_and_refreshes_rules(tmp_path)
             ):
                 assert decision(executable, *arguments) != "allow", arguments
         assert decision("octo-manager", "ack", "receipt") == "prompt"
-        assert decision(launcher, "ack", "receipt") == "allow"
+        assert decision(str(home / ".local/bin/octo-manager"), "ack", "receipt") == "allow"
         assert decision("another-manager", "inbox") != "allow"
 
     install()

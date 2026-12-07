@@ -47,7 +47,7 @@ SETTINGS = {
 TOOL_FILE = ROOT / "bootstrap/tools.toml"
 TOOLS = tomllib.loads(TOOL_FILE.read_text())["tools"]
 TOOL_SOURCES = {name: TOOL_FILE for name in TOOLS}
-INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "treehouse", "firstmate", "macos-window-tool", "npm", "octo-manager"}
+INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "treehouse", "firstmate", "macos-window-tool", "npm", "publisher"}
 HOOKS = {"directory-picker", "github-auth", "bedrock-credentials", "bedrock-router", "agent-status-broker", "kitty-terminfo", "kitty-native-hints", "neovim", "lumis-queries", "atuin-sync", "sql-formatters", "zellij-status", "zellij-copy-hop"}
 NPM_PACKAGE = r"(?:@[a-z0-9_.-]+/)?[a-z0-9_.-]+"
 NATIVE_MANAGERS = {"apt-get", "brew", "dnf", "pacman", "yay"}
@@ -192,6 +192,10 @@ def validate(document, path):
             key = f"{section}.{name}"
             if key == "tools.paseo":
                 continue  # The project resolver validates this legacy machine option.
+            if key == "tools.octo-manager":
+                if "publisher" in fields and fields["publisher"] != value:
+                    raise ValueError(f"{path}: tools.publisher conflicts with legacy tools.octo-manager")
+                key = "tools.publisher"
             if key not in SETTINGS:
                 raise ValueError(f"{path}: unknown setting {key}")
             expected, choices = SETTINGS[key]["type"], SETTINGS[key].get("enum")
@@ -303,6 +307,10 @@ def editor_schema():
     properties["tools"]["properties"]["paseo"] = {
         "type": "boolean",
         "description": "Legacy machine alias for project_updates.paseo. Use the project setting for new configurations.",
+    }
+    properties["tools"]["properties"]["octo-manager"] = {
+        "type": "boolean",
+        "description": "Legacy alias for tools.publisher.",
     }
     return {
         "$schema": "http://json-schema.org/draft-04/schema#",
