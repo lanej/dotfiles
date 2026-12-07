@@ -746,7 +746,7 @@ return {
 ["fg"] = "#8FB9A8",
 },
 ["@variable.member"] = {
-["link"] = "Identifier",
+["fg"] = "#8FB9A8",
 },
 ["@variable.member.typescript"] = {
 ["fg"] = "#8FB9A8",
