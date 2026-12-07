@@ -145,10 +145,8 @@ def translate(event):
         tool_id = event.get("tool_use_id")
         if isinstance(tool_id, str) and tool_id:
             converted += ["--request-id", f"{session}:{tool_id}"]
-    install_bin = Path.home() / ".local/bin"
-    executable = next((str(path) for name in ("publisher", "octo-manager")
-                       if (path := install_bin / name).is_file()), None)
-    if executable is None:
+    executable = str(Path.home() / ".local/bin/octo-manager")
+    if not Path(executable).is_file():
         raise ValueError("Install Publisher before submitting; the PR has not been published.")
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": {**tool, "command": shlex.join([executable, "pr", "publish", *converted])}}}
 

@@ -71,10 +71,10 @@ def main():
         assert forwarded[1:3] == ["pr", "publish"]
         assert "--track" in forwarded and "stale" not in forwarded and "/stale" not in forwarded
         canonical = binary.with_name("publisher")
-        canonical.write_bytes(binary.read_bytes())
+        canonical.write_text("#!/bin/sh\nexit 99\n")
         canonical.chmod(0o755)
         selected = response("publisher pr publish --title done --body body")
-        assert shlex.split(selected["updatedInput"]["command"])[0] == str(canonical)
+        assert shlex.split(selected["updatedInput"]["command"])[0] == str(binary)
         canonical.unlink()
         retired = response("gh-pr-create-from description.md --base main")
         assert retired["permissionDecision"] == "deny"

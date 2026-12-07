@@ -1,6 +1,6 @@
 # Publisher
 
-Use the `publisher` set or `tools.publisher = true` for new machine configurations. The `octo-manager` set, tool override, and Make targets remain migration aliases. Existing project update keys, the pinned GitHub source, service IDs, and data paths retain their old names during the rollout. The installer and publication hook use the same Publisher journals and coordinator as existing installations.
+Use the `publisher` set or `tools.publisher = true` for new machine configurations. The `octo-manager` set, tool override, and Make targets remain migration aliases. Existing project update keys, the pinned GitHub source, service IDs, and data paths retain their old names during the rollout. The installer and publication hook use the same Publisher journals and coordinator as existing installations. The optional publication hook invokes the installed compatibility launcher to avoid selecting an unrelated executable named `publisher`.
 
 Publisher publishes caller-written GitHub PRs through local format validation and a durable pending receipt, without requiring the daemon. Its optional daemon monitors enrolled PRs and returns actionable checks and review feedback to the owning session. Install it explicitly before using [repository-selected PR publication](octo-pr-submission.md). Neither the default configuration nor the `ai` and `workstation` sets enable Publisher's local service or native hooks; configuration does not install software automatically.
 
