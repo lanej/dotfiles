@@ -83,6 +83,18 @@ else:
             self.assertEqual(json.loads(declaration.read_text())["engines"], {"bun": ">=1.4.4"})
             self.assertFalse((source.parent / ".install-lock").exists())
 
+    def test_clean_cache_with_original_repository_url_survives_cutover(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home, source, catalog, log, env = self.fixture(temporary)
+            with patch.dict(os.environ, env):
+                installer.run(["git", "remote", "set-url", "origin", installer.PREVIOUS_REPOSITORY], cwd=source)
+                self.assertEqual(installer.prepare_source(catalog, home), source)
+                self.assertEqual(installer.run(["git", "remote", "get-url", "origin"], cwd=source),
+                                 installer.PREVIOUS_REPOSITORY)
+                installer.run(["git", "remote", "set-url", "origin", "https://github.com/other/publisher.git"], cwd=source)
+                with self.assertRaisesRegex(ValueError, "modified or unrecognized"):
+                    installer.prepare_source(catalog, home)
+
     def test_runtime_failure_does_not_activate_or_register_project(self):
         with tempfile.TemporaryDirectory() as temporary:
             home, source, catalog, log, env = self.fixture(temporary)

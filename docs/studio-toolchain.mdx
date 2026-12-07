@@ -38,7 +38,7 @@ That's a design principle for this workflow, **not a claim that every run curren
 | **Producer** | Studio's task execution and verification lifecycle | Worktree allocation or publication policy |
 | **[Stagehand](https://github.com/lanej/worktree-manager)** | Isolated worktree creation, registration, protection, and safe cleanup | Which task should run |
 | **[Copydesk](https://github.com/lanej/editor-interop)** | The bridge between host-owned documents and Neovim | Approving or dispatching work |
-| **[Publisher](https://github.com/lanej/octo-manager)** | PR publication, check/review tracking, feedback delivery, and guarded GitHub actions | Deciding what the software should do |
+| **[Publisher](https://github.com/lanej/publisher)** | PR publication, check/review tracking, feedback delivery, and guarded GitHub actions | Deciding what the software should do |
 
 The boundaries are practical: they make it possible to change an agent runtime, editor, or GitHub integration without rebuilding the entire workflow. They also make authority visible. A tool that edits a document shouldn't quietly gain the right to approve it; a tool that manages a checkout shouldn't decide whether its work deserves merging.
 
@@ -49,6 +49,6 @@ The boundaries are practical: they make it possible to change an agent runtime, 
 - [Studio runtime and execution model](https://github.com/lanej/studio/blob/main/RUNTIME.md)
 - [Stagehand rename](https://github.com/lanej/worktree-manager/issues/7) and [current worktree manager guide](./worktree-manager.md)
 - [Copydesk rename](https://github.com/lanej/editor-interop/issues/4) and [current editor integration](https://github.com/lanej/editor-interop)
-- [Publisher rename](https://github.com/lanej/octo-manager/issues/62) and [current publication guide](./octo-manager.md)
+- [Publisher rename](https://github.com/lanej/publisher/issues/62) and [current publication guide](./octo-manager.md)
 
 This is a direction of travel, not a claim that every component is renamed or that every integration is complete. The aim is a workspace where people own judgment, agents do meaningful work, and the system preserves the context required to tell the difference.
