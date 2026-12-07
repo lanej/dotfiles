@@ -746,6 +746,12 @@ return {
 ["fg"] = "#8FB9A8",
 },
 ["@variable.member"] = {
+["link"] = "Identifier",
+},
+["@variable.member.rust"] = {
+["fg"] = "#8FB9A8",
+},
+["@lsp.type.property.rust"] = {
 ["fg"] = "#8FB9A8",
 },
 ["@variable.member.typescript"] = {
