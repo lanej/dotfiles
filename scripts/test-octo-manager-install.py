@@ -44,7 +44,7 @@ class Installation(unittest.TestCase):
         source = cache / revision
         repository.rename(source)
         (catalog / "bootstrap").mkdir(parents=True)
-        (catalog / "bootstrap/tools.toml").write_text(f'[tools.octo-manager]\nrevision = "{revision}"\n')
+        (catalog / "bootstrap/tools.toml").write_text(f'[tools.publisher]\nrevision = "{revision}"\n')
         log = root / "calls.jsonl"
         binary = home / ".local/bin/bun"
         binary.parent.mkdir(parents=True)
@@ -106,7 +106,7 @@ else:
             self.assertFalse(log.exists())
             failed = subprocess.run([sys.executable, str(ROOT / "scripts/install-octo-manager.py"), "reinstall", "--home", str(home)], text=True, capture_output=True, env={**os.environ, **env})
             self.assertNotEqual(failed.returncode, 0)
-            self.assertIn("Octo is not installed; run make octo-manager-install", failed.stderr)
+            self.assertIn("Publisher is not installed; run make publisher-install", failed.stderr)
             self.assertNotIn("Traceback", failed.stderr)
 
     def test_real_bootstrap_dispatch_stops_on_installer_failure(self):
@@ -114,7 +114,7 @@ else:
             log = Path(temporary) / "calls"
             script = '''source "$1"
 install_config_runtime() { :; }
-load_dotfiles_config() { DOTFILES_TOOLS=octo-manager; DOTFILES_INSTALL_PLAN=$'octo-manager\\tocto-manager\\tocto-manager\\t-\\nnext\\tpackage\\tnext\\t1'; }
+load_dotfiles_config() { DOTFILES_TOOLS=publisher; DOTFILES_INSTALL_PLAN=$'publisher\\tpublisher\\tpublisher\\t-\\nnext\\tpackage\\tnext\\t1'; }
 python3() { printf '%s\\n' "$*" >> "$TEST_LOG"; case "$1" in *prepare-project-runtimes.py) return 0;; *) return 17;; esac; }
 install_package_version() { printf 'unexpected next tool\\n' >> "$TEST_LOG"; }
 install_dependencies
@@ -156,9 +156,9 @@ else:
             env = {**os.environ, **env, "PATH": str(executables)+os.pathsep+env["PATH"], "TEST_LATEST_REV":latest_source.name}
             for action, expected in (("install", source.name), ("reinstall", source.name), ("pull-latest", latest_source.name)):
                 if action == "reinstall":
-                    (catalog / "bootstrap/tools.toml").write_text(f'[tools.octo-manager]\nrevision = "{latest_source.name}"\n')
+                    (catalog / "bootstrap/tools.toml").write_text(f'[tools.publisher]\nrevision = "{latest_source.name}"\n')
                 elif action == "pull-latest":
-                    (catalog / "bootstrap/tools.toml").write_text('[tools.octo-manager]\nrevision = "'+"0"*40+'"\n')
+                    (catalog / "bootstrap/tools.toml").write_text('[tools.publisher]\nrevision = "'+"0"*40+'"\n')
                 result = subprocess.run(["make", "--no-print-directory", "-f", str(ROOT / "Makefile"), f"DOTFILES={catalog}", f"HOME={home}", f"octo-manager-{action}"],
                                         cwd=ROOT, env=env, capture_output=True, text=True, timeout=20)
                 self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
@@ -171,7 +171,7 @@ else:
             with self.assertRaisesRegex(ValueError, "exact Octo main revision"):
                 installer.latest_revision()
         with tempfile.TemporaryDirectory() as temporary:
-            with self.assertRaisesRegex(ValueError, "octo-manager-install"):
+            with self.assertRaisesRegex(ValueError, "publisher-install"):
                 installer.installed_revision(Path(temporary))
 
 
@@ -201,7 +201,7 @@ class SharedBun(unittest.TestCase):
                 return namespace
 
             with patch.object(runpy, "run_path", side_effect=adapter):
-                prepared = preparation["prepare"](set(sources))
+                prepared = preparation["prepare"]({"studio", "publisher"})
             self.assertEqual(prepared, expected)
             requirements = home / "prepared.json"
             requirements.write_text(json.dumps(prepared))
@@ -220,7 +220,7 @@ printf '%s\\n' "$DOTFILES_INSTALL_PLAN"
             self.assertEqual([row for row in rows if row[0] == "bun"], [["bun", "package", "bun", "1.10.0"]])
             names = [row[0] for row in rows]
             self.assertLess(names.index("bun"), names.index("studio"))
-            self.assertLess(names.index("bun"), names.index("octo-manager"))
+            self.assertLess(names.index("bun"), names.index("publisher"))
             self.assertFalse((home / ".config/dotfiles/runtime-requirements.d").exists())
 
     def test_fallback_preserves_unrecognized_executables_and_symlinks(self):
@@ -401,7 +401,7 @@ class ServiceManagement(unittest.TestCase):
             definition.unlink()
             result = invoke("start")
             self.assertNotEqual(result.returncode,0)
-            self.assertIn("octo-manager-install",result.stderr)
+            self.assertIn("publisher-install",result.stderr)
             self.assertEqual(json.loads(state.read_text())["calls"],calls)
 
 

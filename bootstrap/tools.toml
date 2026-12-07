@@ -342,9 +342,9 @@ description = "Install Studio's Pi host and extension using the shared Bun runti
 installer = "studio"
 requires = ["git", "bun"]
 
-[tools.octo-manager]
-description = "Opt-in Octo service with Codex session, PR tracking and receipt hooks on macOS and Linux."
-installer = "octo-manager"
+[tools.publisher]
+description = "Opt-in Publisher service with Codex session, PR tracking and receipt hooks on macOS and Linux."
+installer = "publisher"
 requires = ["git", "gh", "go", "bun"]
 revision = "122edc74e42ff00a251885fb6f2d8f2706cbde91"
 

@@ -1354,7 +1354,7 @@ install_dependencies() {
 	local tool installer package version fallback fallback_package go_bin dotfiles_root requirements
 	local system_packages=()
 	dotfiles_root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
-	if dotfiles_has_tool studio || dotfiles_has_tool octo-manager; then
+	if dotfiles_has_tool studio || dotfiles_has_tool publisher; then
 		# Read every selected project's minimum before choosing one shared runtime.
 		requirements=$(mktemp) || return 1
 		if ! python3 "$dotfiles_root/scripts/prepare-project-runtimes.py" --tools "$DOTFILES_TOOLS" --output "$requirements"; then
@@ -1432,7 +1432,7 @@ install_dependencies() {
 			studio)
 				python3 "$dotfiles_root/scripts/install-studio.py" || return 1
 				;;
-			octo-manager)
+			publisher)
 				python3 "$dotfiles_root/scripts/install-octo-manager.py" || return 1
 				;;
 			treehouse) install_treehouse_tools || return 1 ;;

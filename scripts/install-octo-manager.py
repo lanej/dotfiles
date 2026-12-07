@@ -46,7 +46,7 @@ def prepare_source(root=ROOT, home=None, revision=None):
     _, target = host_target()
     home = home or Path.home()
     if revision is None:
-        recipe = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["octo-manager"]
+        recipe = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["publisher"]
         revision = recipe["revision"]
     if not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ValueError("Octo Manager requires a full source revision")
@@ -68,7 +68,7 @@ def latest_revision():
 def installed_revision(home):
     metadata = home / ".local/share/octo-manager/current/release.json"
     if not metadata.is_file():
-        raise ValueError("Octo is not installed; run make octo-manager-install")
+        raise ValueError("Publisher is not installed; run make publisher-install")
     release = json.loads(metadata.read_text())
     revision = release.get("revision") if isinstance(release, dict) else None
     if not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{40}", revision):
@@ -88,7 +88,7 @@ def manage_service(action, home):
     else:
         raise ValueError(f"Unsupported Octo service platform: {system}")
     if not definition.is_file():
-        raise ValueError(f"Missing Octo service definition: {definition}; run make octo-manager-install")
+        raise ValueError(f"Missing Publisher service definition: {definition}; run make publisher-install")
     if system == "Darwin":
         domain = f"gui/{os.getuid()}"
         target = f"{domain}/{label}"
@@ -145,4 +145,4 @@ if __name__ == "__main__":
     try:
         main()
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
-        sys.exit(f"install-octo-manager: {error}")
+        sys.exit(f"install-publisher: {error}")

@@ -70,9 +70,15 @@ def main():
         forwarded = shlex.split(grouped["updatedInput"]["command"])
         assert forwarded[1:3] == ["pr", "publish"]
         assert "--track" in forwarded and "stale" not in forwarded and "/stale" not in forwarded
+        canonical = binary.with_name("publisher")
+        canonical.write_bytes(binary.read_bytes())
+        canonical.chmod(0o755)
+        selected = response("publisher pr publish --title done --body body")
+        assert shlex.split(selected["updatedInput"]["command"])[0] == str(canonical)
+        canonical.unlink()
         retired = response("gh-pr-create-from description.md --base main")
         assert retired["permissionDecision"] == "deny"
-        assert "octo-manager pr publish" in retired["permissionDecisionReason"]
+        assert "publisher pr publish" in retired["permissionDecisionReason"]
         assert response("/old/bin/gh-pr-create-from description.md")["permissionDecision"] == "deny"
         assert response("echo gh-pr-create-from") is None
         run(["--uninstall"])

@@ -16,8 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def prepare(selected):
     projects = {}
-    for project, entrypoint in (("studio", "checkout"), ("octo-manager", "prepare_source")):
-        if project not in selected:
+    for tool, project, entrypoint in (
+        ("studio", "studio", "checkout"),
+        ("publisher", "octo-manager", "prepare_source"),
+    ):
+        if tool not in selected:
             continue
         adapter = runpy.run_path(str(ROOT / f"scripts/install-{project}.py"))
         source = adapter[entrypoint]()

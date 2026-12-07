@@ -23,12 +23,12 @@ def test_publication_requires_octo():
     ):
         response = hook_response(command)
         assert response["permissionDecision"] == "deny"
-        assert "octo-manager submit-pr" in response["permissionDecisionReason"]
+        assert "publisher submit-pr" in response["permissionDecisionReason"]
         assert "actual calling session identity" in response["permissionDecisionReason"]
     for command in (
         "gh pr create --help",
         "gh pr view 123",
         "echo gh-pr-create-from",
-        "octo-manager submit-pr --intent-file intent.json --thread-id actual-session",
+        "publisher submit-pr --intent-file intent.json --thread-id actual-session",
     ):
         assert hook_response(command) is None
