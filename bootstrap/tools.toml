@@ -346,7 +346,7 @@ requires = ["git", "bun"]
 description = "Opt-in Publisher service with Codex session, PR tracking and receipt hooks on macOS and Linux."
 installer = "publisher"
 requires = ["git", "gh", "go", "bun"]
-revision = "4619f07cf8948c7b58b77d8bff7b1fb69f17a1c4"
+revision = "9d746dfd8fd0238b2325c68aa78d769e8d876b4c"
 
 [tools.treehouse]
 installer = "treehouse"
