@@ -745,7 +745,7 @@ fg = "@syntax.receiver"
 fg = "@syntax.member"
 
 ["@variable.member"]
-link = "Identifier"
+fg = "@syntax.member"
 
 ["@variable.member.typescript"]
 fg = "@syntax.member"
