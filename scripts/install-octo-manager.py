@@ -14,7 +14,8 @@ from bun_runtime import ensure_runtime, host_target
 from runtime_requirements import project_requirements, register_requirements
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = "https://github.com/lanej/octo-manager.git"
+REPOSITORY = "https://github.com/lanej/publisher.git"
+PREVIOUS_REPOSITORY = "https://github.com/lanej/octo-manager.git"
 
 
 def run(argv, *, cwd=None, env=None):
@@ -34,7 +35,7 @@ def source_checkout(cache, revision):
             run(["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"], cwd=stage)
             stage.rename(source)
     if (run(["git", "rev-parse", "HEAD"], cwd=source) != revision or
-            run(["git", "remote", "get-url", "origin"], cwd=source) != REPOSITORY or
+            run(["git", "remote", "get-url", "origin"], cwd=source) not in (REPOSITORY, PREVIOUS_REPOSITORY) or
             run(["git", "status", "--porcelain"], cwd=source)):
         raise ValueError(f"Preserve modified or unrecognized Octo source cache: {source}")
     return source

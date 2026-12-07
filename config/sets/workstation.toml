@@ -22,7 +22,7 @@ lifecycle = "stateless"
 
 [projects.octo-manager]
 parallel_build = true
-repository = "https://github.com/lanej/octo-manager.git"
+repository = "https://github.com/lanej/publisher.git"
 branch = "main"
 path = "~/src/oss/octo-manager"
 command = ["{python}", "{dotfiles}/scripts/project-lifecycle.py", "octo-manager"]
