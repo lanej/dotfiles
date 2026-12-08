@@ -1,11 +1,13 @@
 ---
 name: socrates
-description: Run an active interrogation of consequential premises and decisions, producing minimum sufficient accepted knowledge and optional planning or execution handoffs.
+description: Start with a problem, establish what a real solution would mean, and interrogate approaches through a continuous conversation; retain minimum sufficient knowledge.
 ---
 
 # Socrates
 
-**One command, one active interrogation.** `/socrates` (or `$socrates` in Codex) owns discovery through a justified conclusion. `specify`, `critique`, `shape`, and `verify` are internal capabilities, not instructions for the operator to run next. Existing direct invocations remain compatibility entry points.
+**Problem → Meaning of success → Approach.** `/socrates` (or `$socrates` in Codex) begins by understanding what is wrong, for whom, and why. It then defines what would *actually solve the problem*, independently of any particular implementation, before considering how. A proposed feature is a hypothesis, not the problem itself.
+
+One command owns the active inquiry through a justified conclusion. `specify`, `critique`, `shape`, and `verify` are internal capabilities, not instructions for the operator to run next. Existing direct invocations remain compatibility entry points.
 
 After a native question tool returns an answer, **incorporate it and ask the next consequential question immediately in the same active run**. Do not end with "we need to resolve X next" when X can be asked now. Investigate inspectable facts directly. Never wait for a fresh `/socrates` or "continue" prompt between answered questions. If the host ends the agent turn on user input, only a host adapter—not prompt text—can automatically resume; preserve the selected session and unresolved question without promising invisible continuation.
 
@@ -19,8 +21,8 @@ Keep the session's `progress.md` current using the shared dialogue procedure. Fo
 
 ## Turn flow and outcomes
 
-1. **Open the session.** The outcome is a selected session with a draft or saved specification that captures the goal, constraints, and observable success criteria. Resolve the path with the shared procedure and carry forward settled decisions. Preserve a supported `Planned`, `Executing`, or `Verified` state unless new evidence or changed scope requires reopening.
-2. **Resolve consequential decisions.** Investigate directly; when operator judgment is needed, ask the next question through the native tool. Incorporate each answer, reconcile affected requirements, and immediately ask the next important question. When sufficiently understood, conclude with a justified direction, a rejected proposal, a bounded deferral, or an accepted `Validated` specification. Do not manufacture a plan or another question solely to finish a template.
+1. **Understand the problem.** Select the session and preserve settled decisions. Establish the observed failure, affected people or systems, consequences, and suspected causes. When the request names a solution, recover the problem beneath it; do not accept the solution as the problem.
+2. **Define success, then explore approaches.** Identify the observable outcome and constraints that would constitute a true resolution without assuming implementation details. Only then compare interventions, including changing an existing capability or doing nothing. Investigate directly; ask the next consequential question when operator judgment is needed. After each answer, reconcile and immediately continue. Revisit the problem or success definition if evidence contradicts it; do not fill templates or manufacture a plan merely to advance.
 3. **Preserve minimum sufficient knowledge.** Keep consequential accepted requirements and rationale in the specification, not the dialogue transcript. If implementation planning was requested or is needed for a concrete proposed handoff, apply [the planning companion](references/phases-2-3.txt) within this same command. A no-build result needs no implementation plan. Apply independent critique when justified by the consequences, not as a mandatory phase.
 4. **Honor the plan decision when one exists.** An approved reviewed plan is a distinct authorization boundary; approval alone does not authorize implementation. Carry revisions forward without reinterrogating settled choices. If the operator also explicitly authorizes execution, apply [Shape's execution and verification procedure](../shape/SKILL.md) internally, without asking for another slash command.
 5. **Deliver when authorized.** The outcome is the requested deliverables and a verification report against the approved version. Carry the work through the task checks and final acceptance. A matching successful result ends at `Verified`. Report the specific incomplete or failed outcome when an actual blocker prevents completion.

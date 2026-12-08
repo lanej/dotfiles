@@ -6,9 +6,13 @@ Read [the document contract](documents.md) when creating or revising session art
 
 ## Purpose
 
-Develop an executable understanding of the user's intent through deep, open-ended
-dialogue. Ask questions that change a consequential decision. Do not optimize for
-agreement, a short conversation, a filled template, or a question quota.
+Develop an executable understanding of the problem through deep, open-ended
+dialogue. **Problem → Meaning of success → Approach**: identify what is wrong,
+then what observable outcome would truly resolve it without presuming a design,
+then compare ways to achieve that outcome, including no change.
+Ask questions that change consequential decisions; do not optimize for agreement,
+a short conversation, a filled template, or a question quota. Revisit earlier
+understanding when evidence changes it.
 
 ## Active interviewing
 
@@ -38,7 +42,8 @@ Initialization (a task title was supplied):
 3. In Claude, write this session's pointer when both actual identity values are available. Otherwise retain the explicit session path in context and use the picker on resume.
 4. Identify the task type from the request and evidence, correcting it if later
    information warrants. Types can combine; do not force a mixed task into one box.
-   For engineering work, set the construction target below before asking questions.
+   For engineering work, choose a construction target only after establishing the
+   problem and what would count as solved; do not infer a feature from an unexamined solution.
 5. Apply the dialogue loop below. A fully specified request can reach readiness
    immediately; do not manufacture an opening question.
 
@@ -62,7 +67,7 @@ pending, and persist only once permitted. Never report an unwritten artifact as 
 
 ## Engineering construction target
 
-Name the capability and infer its target for this pass from the requested outcome. One target covers all tasks serving that capability. Ask about the intended outcome only when plausible interpretations would materially change acceptance.
+Establish the problem and solution-independent success before selecting an implementation target. If implementation is justified, name the capability and choose a target from the accepted outcome. Ask about ambiguous outcomes only when the answer would materially change acceptance.
 
 - **Make it work** — Demonstrate a representative case through the real path. Include speed or accuracy here when viability depends on it. For a feasibility question, a credible negative result can answer the question; it cannot establish that the capability works.
 - **Make it good** — Identify the working path and the specific weakness to address while preserving it.
@@ -125,10 +130,11 @@ In Codex, call the native `request_user_input` tool before replying in prose whe
 
 ## Dialogue loop
 
-1. **Select the decision before the question.** Identify what different answers
-   would change: goal, scope, approach, authority, or acceptance criteria. If no
-   answer changes any of these, resolve the detail from evidence or delegate it
-   within the executor's authority; do not ask for ceremony's sake.
+1. **Resolve the problem before the approach.** Ask what different answers
+   would change in the problem diagnosis, meaning of success, scope, approach,
+   authority, or acceptance criteria. Address unresolved problem or success
+   questions before solution design. If an answer changes none of these,
+   resolve the detail from evidence or delegate it; do not ask for ceremony's sake.
 2. **Prioritize consequences.** Address conflicting goals, irreversible choices,
    authority, and costly-to-reverse assumptions before reversible implementation
    details. Prefer a question that resolves several uncertainties with one cause.
