@@ -46,3 +46,24 @@ go = [
 
 [fallbacks]
 "property.python" = "Preserve established Python ordinary-member behavior; receiver is separate."
+
+# This is the configured-provider inventory, not a claim of runtime support.
+# "disabled" documents an explicit semanticTokens capability override.
+[providers]
+"rust-analyzer" = "captured"
+gopls = "captured"
+lua_ls = "disabled"
+csharp_ls = "disabled"
+ts_ls = "disabled"
+ruby_lsp = "unverified"
+bqls = "unverified"
+jsonls = "unverified"
+taplo = "unverified"
+pylsp = "unverified"
+html = "unverified"
+yamlls = "unverified"
+bashls = "unverified"
+zls = "unverified"
+tinymist = "unverified"
+texlab = "unverified"
+lemminx = "unverified"
