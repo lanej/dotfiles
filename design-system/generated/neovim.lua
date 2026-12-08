@@ -1156,11 +1156,20 @@ return {
 ["@lsp.type.variable"] = {
 ["link"] = "@variable",
 },
+["DotfilesSyntaxVariant"] = {
+["fg"] = "#D89DAE",
+},
 ["@lsp.type.property"] = {
 ["link"] = "@variable.member",
 },
+["@lsp.type.property.go"] = {
+["fg"] = "#8FB9A8",
+},
 ["@lsp.type.enumMember"] = {
-["link"] = "@constant",
+["link"] = "DotfilesSyntaxVariant",
+},
+["@lsp.type.enumMember.rust"] = {
+["link"] = "DotfilesSyntaxVariant",
 },
 ["@lsp.type.function"] = {
 ["link"] = "@function",
