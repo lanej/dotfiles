@@ -738,6 +738,12 @@ fg = "@syntax.receiver"
 ["@variable.builtin.python"]
 fg = "@syntax.receiver"
 
+# Rust Analyzer calls expression receivers `const`, a coarse category also
+# used by ordinary bindings. The exact Tree-sitter builtin capture identifies
+# `self` without recoloring every immutable binding.
+["@variable.builtin.rust"]
+fg = "@syntax.receiver"
+
 [pythonClassVar]
 fg = "@syntax.receiver"
 

@@ -739,6 +739,9 @@ return {
 ["@variable.builtin.python"] = {
 ["fg"] = "#ACC8B7",
 },
+["@variable.builtin.rust"] = {
+["fg"] = "#ACC8B7",
+},
 ["pythonClassVar"] = {
 ["fg"] = "#ACC8B7",
 },

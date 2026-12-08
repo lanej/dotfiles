@@ -49,7 +49,7 @@ def main():
     theme = json.loads((ROOT / "design-system/generated/colors.json").read_text())
     roles = theme["roles"]
     colors = {"type": roles["syntax.type"], "variant": roles["syntax.variant"],
-              "member": roles["syntax.member"]}
+              "member": roles["syntax.member"], "receiver": roles["syntax.receiver"]}
     expected = {k: color.lower().lstrip("#") for k, color in colors.items()}
     if len(set(expected.values())) != 3:
         raise AssertionError(f"type/variant/member palette must be distinguishable: {colors}")
@@ -89,12 +89,17 @@ def main():
                   if t["text"] == "NoSolution" and t["type"] == "enumMember"), None)
     if token is None:
         raise AssertionError("enum variant declaration not classified by rust-analyzer")
+    receiver_token = next((t for t in captured["tokens"] if t["text"] == "self"
+                           and t["line"] == 12 and "variable.builtin" in t.get("treesitter_captures", [])), None)
+    if receiver_token is None:
+        raise AssertionError("Rust expression `self` missing precise Tree-sitter receiver capture")
     native_colors = [c.get("foreground") for c in token.get("highlight_groups", [])
                      if c.get("group") == "@lsp.type.enumMember.rust"]
     if expected["variant"] not in {c.lower().lstrip("#") for c in native_colors if c}:
         raise AssertionError(f"rust-analyzer enum member extmark has wrong color: {native_colors}")
 
     actual = {
+        "receiver": observed_color(rows, "self.count + value", "self"),
         "type": observed_color(rows, "pub enum PackError", "PackError"),
         "variant": observed_color(rows, "NoSolution { rejection_counts: usize }", "NoSolution"),
         "member": observed_color(rows, "NoSolution { rejection_counts: usize }", "rejection_counts"),
@@ -114,7 +119,7 @@ def main():
                     "visible": {k: "#" + v.upper() for k, v in actual.items()},
                     "expected": colors,
                     "head": os.environ.get("GITHUB_SHA", "local")}, indent=2) + "\n")
-    print("Native rust-analyzer screenshot: type #{type}, variant #{variant}, field #{member}".format(**actual))
+    print("Native rust-analyzer screenshot: type #{type}, variant #{variant}, field #{member}, receiver #{receiver}".format(**actual))
 
 
 if __name__ == "__main__":
