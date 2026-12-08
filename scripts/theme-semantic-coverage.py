@@ -81,10 +81,15 @@ def audit(catalog, adapter, captures):
                              language=language, occurrences=sum(modifier in t.get("modifiers", [])
                                                                for t in tokens)))
         for example in languages.get(language, []):
-            found = [token["type"] for token in tokens if token.get("text") == example["text"]]
+            matching = [token for token in tokens if token.get("text") == example["text"]]
+            found = [token["type"] for token in matching]
+            native = sorted({kind for token in matching for kind in token.get("native_types", [])})
             if not found or not any(kind in example["types"] for kind in found):
                 failures.append(f"{provider}/{language}: {example['text']}: expected "
-                                f"{example['types']}; observed {found or 'none'}")
+                                f"{example['types']}; observed server tokens {found or 'none'}")
+            elif not any(kind in example["types"] for kind in native):
+                failures.append(f"{provider}/{language}: {example['text']}: correct server token "
+                                f"but Neovim highlighter emitted {native or 'none'}")
     observed_providers = {capture["provider"] for capture in captures}
     for provider, mode in catalog.get("providers", {}).items():
         if provider in observed_providers:
