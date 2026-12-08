@@ -1,5 +1,9 @@
 version = 1
 
+# Modifiers with no distinct hue by policy; audit their presence and keep neutral.
+neutral_modifiers = ["declaration", "definition", "readonly", "static", "deprecated", "abstract",
+                     "async", "modification", "documentation", "defaultLibrary"]
+
 # Shared semantic roles. Classifications, not colors, are the contract.
 # The native adapter decides whether a provider can express a distinction.
 [types]
@@ -39,3 +43,6 @@ go = [
   { text = "Compute", types = ["method", "function"] },
   { text = "Count", types = ["property"] },
 ]
+
+[fallbacks]
+"property.python" = "Preserve established Python ordinary-member behavior; receiver is separate."
