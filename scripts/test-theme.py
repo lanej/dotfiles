@@ -130,6 +130,10 @@ class ThemeTests(unittest.TestCase):
                             refinements["true-vs-false"]["to_color"])
         self.assertEqual([x["channel"] for x in report["precedence"]],
                          ["foreground", "background", "marker"])
+        self.assertEqual(len(report["role_slots"]), 45)
+        self.assertEqual(report["role_slots"]["syntax.variant"], "periwinkle.variant")
+        self.assertEqual(report["role_slots"]["syntax.boolean.true"], "blue")
+        self.assertEqual(report["role_slots"]["syntax.boolean.false"], "lavender")
         nord = theme.read(theme.SOURCE / "themes/nord.toml")
         nord_colors, _ = theme.resolve(nord, shared)
         nord_report = theme.validate_matrix(matrix, nord_colors,
@@ -164,6 +168,12 @@ class ThemeTests(unittest.TestCase):
         fails(catalog, roles=common_boolean, pattern="Oklab")
         broken_alias = dict(colors, **{"syntax.annotation": colors["status.error"]})
         fails(catalog, roles=broken_alias, pattern="identical foreground")
+        wrong_slot = copy.deepcopy(catalog)
+        wrong_slot["sage"]["role_slots"]["syntax.boolean.false"] = "rose"
+        fails(wrong_slot, pattern="must use palette slot")
+        missing_slot = copy.deepcopy(catalog)
+        missing_slot["sage"]["role_slots"].pop("syntax.variant")
+        fails(missing_slot, pattern="cover every matrix role")
         bad_order = copy.deepcopy(catalog)
         bad_order["precedence"][0]["highest_first"].reverse()
         fails(bad_order, pattern="precedence")
