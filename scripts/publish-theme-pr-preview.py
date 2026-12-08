@@ -17,6 +17,8 @@ import sys
 
 PREVIEW_BRANCH = "theme-pr-previews"
 MARKER = "<!-- sage-native-theme-preview -->"
+BODY_BEGIN = "<!-- sage-native-theme-body-start -->"
+BODY_END = "<!-- sage-native-theme-body-end -->"
 SURFACES = ("neovim-code-rust", "neovim-code-go")
 
 
@@ -76,7 +78,33 @@ def draw_palette(path, colors):
     path.write_text("\n".join(parts) + "\n")
 
 
-def render(review_dir, output):
+
+def verify_lsp_screen(semantic_dir, colors):
+    """Replay the actual TUI cells; reject palette-only illustrations."""
+    from theme_review import render_svg
+
+    source = semantic_dir / "rust-lsp-native.svg"
+    grid = json.loads((semantic_dir / "rust-lsp-native.grid.json").read_text())
+    assertion = json.loads((semantic_dir / "rust-lsp-native.assertions.json").read_text())
+    tokens = json.loads((semantic_dir / "rust-lsp-native.json").read_text())
+    roles = colors["roles"]
+    expected = {"type": roles["syntax.type"],
+                "variant": roles["syntax.variant"],
+                "member": roles["syntax.member"]}
+    if assertion["visible"] != {key: value.upper() for key, value in expected.items()}:
+        raise ValueError("native Rust screenshot did not prove current semantic colors")
+    if tokens.get("provider") != "rust-analyzer" or not any(
+        t.get("text") == "NoSolution" and t.get("type") == "enumMember"
+        for t in tokens.get("tokens", [])
+    ):
+        raise ValueError("not a verified rust-analyzer enum-variant capture")
+    rendered = render_svg("Rust LSP highlighting: type / variant / field", grid, colors)
+    if source.read_text() != rendered:
+        raise ValueError("Rust screenshot did not replay exactly from native terminal cells")
+    return source
+
+
+def render(review_dir, semantic_dir, output):
     output.mkdir(parents=True, exist_ok=True)
     for surface in SURFACES:
         for preset in ("nord", "sage"):
@@ -85,6 +113,12 @@ def render(review_dir, output):
             command("rsvg-convert", "--format", "png", "--output", str(dest), str(source))
             if not dest.is_file() or dest.stat().st_size < 1000:
                 raise ValueError(f"empty capture: {dest}")
+    native = verify_lsp_screen(
+        semantic_dir, json.loads((review_dir / "sage/colors.json").read_text()))
+    command("rsvg-convert", "--format", "png", "--output",
+            str(output / "rust-lsp-native.png"), str(native))
+    if (output / "rust-lsp-native.png").stat().st_size < 1000:
+        raise ValueError("empty native rust-analyzer screenshot")
     palette_svg = output / "semantic-palette.svg"
     draw_palette(palette_svg, json.loads((review_dir / "sage/colors.json").read_text()))
     command("rsvg-convert", "--format", "png", "--output", str(output / "semantic-palette.png"), str(palette_svg))
@@ -104,7 +138,7 @@ def ensure_preview_branch(repo):
     return base
 
 
-def publish_files(repo, pr, images):
+def publish_files(repo, pr, head_sha, images):
     current = ensure_preview_branch(repo)
     old_tree = github("GET", f"repos/{repo}/git/commits/{current}")["tree"]["sha"]
     elements = []
@@ -114,7 +148,7 @@ def publish_files(repo, pr, images):
             "encoding": "base64",
         })
         elements.append({
-            "path": f"pr/{pr}/{filename}", "mode": "100644",
+            "path": f"pr/{pr}/{head_sha}/{filename}", "mode": "100644",
             "type": "blob", "sha": blob["sha"],
         })
     tree = github("POST", f"repos/{repo}/git/trees", {"base_tree": old_tree, "tree": elements})
@@ -126,7 +160,7 @@ def publish_files(repo, pr, images):
 
 
 def post_comment(repo, pr, head_sha, run_id):
-    root = f"https://raw.githubusercontent.com/{repo}/{PREVIEW_BRANCH}/pr/{pr}"
+    root = f"https://raw.githubusercontent.com/{repo}/{PREVIEW_BRANCH}/pr/{pr}/{head_sha}"
     lines = [
         MARKER, "### Native theme preview", "",
         f"Generated from the native capture for PR head \`{head_sha[:12]}\` "
@@ -169,6 +203,7 @@ def post_comment(repo, pr, head_sha, run_id):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--review-dir", type=Path, required=True)
+    p.add_argument("--semantic-dir", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, required=True)
     p.add_argument("--repo", required=True)
     p.add_argument("--pr", type=int, required=True)
@@ -180,7 +215,7 @@ def main():
         p.error("invalid GitHub repository")
     if args.pr < 1 or not re.fullmatch("[0-9a-f]{40}", args.head_sha):
         p.error("invalid PR or source SHA")
-    images = render(args.review_dir, args.output_dir)
+    images = render(args.review_dir, args.semantic_dir, args.output_dir)
     if args.render_only:
         print("\n".join(str(path) for path in sorted(images.values())))
         return
@@ -189,7 +224,7 @@ def main():
         raise ValueError("only same-repository PRs can publish previews")
     if live["head"]["sha"] != args.head_sha:
         raise ValueError("stale PR workflow: branch head has changed")
-    publish_files(args.repo, args.pr, images)
+    publish_files(args.repo, args.pr, args.head_sha, images)
     post_comment(args.repo, args.pr, args.head_sha, args.run_id)
 
 
