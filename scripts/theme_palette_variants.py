@@ -5,6 +5,7 @@ OKLCH delta, with only a contrast-floor correction when necessary. No variant
 implies a semantic state; semantic roles must opt into one explicitly.
 """
 import math
+import re
 
 WEIGHTS = (0.2126, 0.7152, 0.0722)
 
@@ -57,6 +58,9 @@ def expand_palette_variants(theme):
     """Return all base colors plus coherent '<family>.variant' companions."""
     palette = dict(theme["palette"])
     spec = theme.get("palette_variants")
+    if not palette or any(not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color)
+                          for color in palette.values()):
+        raise ValueError("palette values must be #RRGGBB colors")
     if spec is None:
         return palette
     expected_keys = {"families", "excluded", "lightness_delta", "chroma_delta",
