@@ -36,12 +36,13 @@ Keep the language-independent identity of a symbol separate from the palette
 role used to render it. A type names a shape; a variant names one alternative
 of a sum type. They are not equivalent even when a renderer collapses them.
 
-Sage currently assigns nominal types periwinkle (`syntax.type`) and enum
-variants a restrained rose via `symbol.variant → syntax.null`. Reusing that
-color does not equate variants with null values: the two retain independent
-semantic identities and can be revised separately. Field access stays teal;
-callable names stay cyan. The Rust/Go live semantic audit tests the distinctions
-that those providers can actually report.
+Sage assigns nominal types periwinkle (`syntax.type`) and enum alternatives
+the lichen symbolic-value treatment (`symbol.variant → syntax.symbol`). Enum
+variants retain their own semantic identity even though they share a hue with
+other named or literal values. Rose is not appropriate for ordinary variants:
+`Err` is a variant, not necessarily an error at the point of reference.
+Field access stays teal; callable names stay cyan. The Rust/Go live semantic
+audit checks the distinctions those providers actually report.
 
 **Classification** (type, variant, field, callable, binding, literal) is the
 primary axis. **Usage** (definition/reference, mutable/readonly, static,

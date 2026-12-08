@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Negative controls for semantic token coverage (pure Python, no server required)."""
 import importlib.util
+import json
 import re
 from pathlib import Path
 import unittest
@@ -18,11 +19,11 @@ class SemanticCoverageTests(unittest.TestCase):
 
     def test_declared_mapping_has_independent_expected_role(self):
         self.assertEqual(self.catalog["types"]["enumMember"], "symbol.variant")
-        self.assertEqual(self.catalog["presentation"]["symbol.variant"], "syntax.null")
+        self.assertEqual(self.catalog["presentation"]["symbol.variant"], "syntax.symbol")
         actual = coverage.classify(self.adapter, self.catalog["types"], "enumMember", "rust",
                                    presentation=self.catalog["presentation"])
         self.assertEqual(actual["status"], "mapped")
-        self.assertEqual(actual["presentation"], "syntax.null")
+        self.assertEqual(actual["presentation"], "syntax.symbol")
         self.assertNotEqual(actual["presentation"], self.catalog["types"]["type"])
 
     def test_provider_inventory_tracks_lsp_configuration(self):
@@ -38,6 +39,13 @@ class SemanticCoverageTests(unittest.TestCase):
         self.assertEqual(go["status"], "mapped")
         self.assertEqual(go["actual"], "syntax.member")
         self.assertEqual(python["actual"], "syntax.variable")
+
+    def test_variant_styling_stays_out_of_error_family(self):
+        roles = json.loads((ROOT / "design-system/generated/colors.json").read_text())["roles"]
+        variant_color = roles[self.catalog["presentation"]["symbol.variant"]]
+        for distinct in ("status.error", "syntax.null", "syntax.type"):
+            with self.subTest(role=distinct):
+                self.assertNotEqual(variant_color, roles[distinct])
 
     def test_missing_enum_member_mapping_fails(self):
         adapter = {k: dict(v) for k, v in self.adapter.items()}

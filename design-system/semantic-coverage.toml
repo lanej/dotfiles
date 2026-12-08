@@ -70,9 +70,9 @@ selfKeyword = "syntax.receiver"
 # Expected token meanings from independently written fixtures. A missing token
 # is not silently interpreted as a neutral or correct highlight.
 # Visual assignments are separate from the semantic identity vocabulary.
-# The rose null/absence family doubles as the deliberately salient case family.
+# Enum variants belong to the symbolic-value family, not error or null.
 [presentation]
-"symbol.variant" = "syntax.null"
+"symbol.variant" = "syntax.symbol"
 
 [examples]
 rust = [

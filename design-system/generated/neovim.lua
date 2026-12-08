@@ -1157,7 +1157,7 @@ return {
 ["link"] = "@variable",
 },
 ["DotfilesSyntaxVariant"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B7CB91",
 },
 ["@lsp.type.property"] = {
 ["link"] = "@variable.member",
