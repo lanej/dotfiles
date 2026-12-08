@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Negative controls for semantic token coverage (pure Python, no server required)."""
+import importlib.util
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("semantic_coverage", ROOT / "scripts/theme-semantic-coverage.py")
+coverage = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(coverage)
+
+
+class SemanticCoverageTests(unittest.TestCase):
+    def setUp(self):
+        self.catalog = coverage.read(ROOT / "design-system/semantic-coverage.toml")
+        self.adapter = coverage.read(ROOT / "design-system/adapters/neovim.toml")
+
+    def test_declared_mapping_has_independent_expected_role(self):
+        self.assertEqual(self.catalog["types"]["enumMember"], "syntax.type")
+        actual = coverage.classify(self.adapter, self.catalog["types"], "enumMember", "rust")
+        self.assertIn(actual["status"], {"mapped", "fallback"})
+
+    def test_missing_enum_member_mapping_fails(self):
+        adapter = {k: dict(v) for k, v in self.adapter.items()}
+        adapter.pop("@lsp.type.enumMember", None)
+        adapter.pop("@lsp.type.enumMember.rust", None)
+        actual = coverage.classify(adapter, self.catalog["types"], "enumMember", "rust")
+        self.assertEqual(actual["status"], "unmapped")
+
+    def test_language_override_does_not_leak_into_python(self):
+        rust = coverage.classify(self.adapter, self.catalog["types"], "property", "rust")
+        python = coverage.classify(self.adapter, self.catalog["types"], "property", "python")
+        self.assertEqual(rust["status"], "mapped")
+        self.assertNotEqual(rust["source"], python["source"])
+
+    def test_advertised_unexercised_is_not_exact_coverage(self):
+        capture = {"provider": "fake", "language": "rust",
+                   "legend": {"tokenTypes": ["type", "enumMember"], "tokenModifiers": ["readonly"]},
+                   "tokens": [{"type": "type", "text": "Counter", "modifiers": []}]}
+        rows, failures = coverage.audit(self.catalog, self.adapter, [capture])
+        enum_row = next(x for x in rows if x["kind"] == "enumMember")
+        self.assertNotEqual(enum_row["status"], "mapped")
+        self.assertTrue(any("NoSolution" in f for f in failures))
+        self.assertTrue(any(r["kind"] == "modifier:readonly" for r in rows))
+
+    def test_wrong_semantic_classification_fails_with_name(self):
+        capture = {"provider": "fake", "language": "rust",
+                   "legend": {"tokenTypes": ["variable"], "tokenModifiers": []},
+                   "tokens": [{"type": "variable", "text": "NoSolution"}]}
+        _, failures = coverage.audit(self.catalog, self.adapter, [capture])
+        self.assertTrue(any("NoSolution" in f and "variable" in f for f in failures))
+
+
+if __name__ == "__main__":
+    unittest.main()
