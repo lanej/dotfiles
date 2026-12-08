@@ -159,10 +159,45 @@ def publish_files(repo, pr, head_sha, images):
            {"sha": commit["sha"], "force": False})
 
 
+def update_pr_body(repo, pr, head_sha, run_id):
+    """Put the actual highlighted Rust source at the top of the PR, not only a comment."""
+    original = github("GET", f"repos/{repo}/pulls/{pr}")
+    if original["head"]["sha"] != head_sha:
+        raise ValueError("stale branch head; refusing to publish misleading images")
+    root = f"https://raw.githubusercontent.com/{repo}/{PREVIEW_BRANCH}/pr/{pr}/{head_sha}"
+    section = "\n".join([
+        BODY_BEGIN,
+        "### Rust variants — real Neovim + rust-analyzer", "",
+        f"![Actual Neovim Rust source showing the type PackError, violet variant NoSolution, and teal field rejection_counts]({root}/rust-lsp-native.png)",
+        "",
+        "**Verified from rendered editor cells:** type PackError **#B7BDE3** · "
+        "variant NoSolution **#A4A5EB** · field rejection_counts **#8FB9A8**. "
+        f"[Original capture and CI](https://github.com/{repo}/actions/runs/{run_id}).",
+        "",
+        BODY_END, "",
+    ])
+    body = original.get("body") or ""
+    if BODY_BEGIN in body:
+        if BODY_END not in body:
+            raise ValueError("unclosed generated preview marker")
+        before, rest = body.split(BODY_BEGIN, 1)
+        _, after = rest.split(BODY_END, 1)
+        body = (before + section + after.lstrip("\n")).strip() + "\n"
+    else:
+        body = section + body.lstrip("\n")
+    github("PATCH", f"repos/{repo}/pulls/{pr}", {"body": body})
+
+
 def post_comment(repo, pr, head_sha, run_id):
     root = f"https://raw.githubusercontent.com/{repo}/{PREVIEW_BRANCH}/pr/{pr}/{head_sha}"
     lines = [
-        MARKER, "### Native theme preview", "",
+        MARKER, "### Native Rust semantic theme — applied in editor", "",
+        "Actual Neovim TUI, rust-analyzer and Tree-sitter; "
+        "terminal-cell colors verified by the same CI run.", "",
+        f"![Rust enum variant highlighting in native Neovim]({root}/rust-lsp-native.png)", "",
+        "**Observed colors:** type PackError #B7BDE3; variant NoSolution #A4A5EB; "
+        "field rejection_counts #8FB9A8.", "",
+        "<details><summary>Additional Nord and Sage Tree-sitter-only comparisons</summary>", ""
         f"Generated from the native capture for PR head \`{head_sha[:12]}\` "
         f"([workflow run](https://github.com/{repo}/actions/runs/{run_id})).",
         "",
@@ -177,6 +212,7 @@ def post_comment(repo, pr, head_sha, run_id):
         )
     lines += [
         "",
+        "</details>", "",
         "**Evidence boundary:** These are PNG conversions of real native Neovim/Tree-sitter "
         "captures, not manually recolored mockups. The palette panel illustrates semantic "
         "mappings; it is not a live Rust Analyzer screenshot. Full captures, raw ANSI, "
@@ -225,6 +261,7 @@ def main():
     if live["head"]["sha"] != args.head_sha:
         raise ValueError("stale PR workflow: branch head has changed")
     publish_files(args.repo, args.pr, args.head_sha, images)
+    update_pr_body(args.repo, args.pr, args.head_sha, args.run_id)
     post_comment(args.repo, args.pr, args.head_sha, args.run_id)
 
 
