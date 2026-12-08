@@ -164,8 +164,8 @@ def main(argv=None):
         a.output.write_text(result)
     else:
         print(result, end="")
-    return int((a.strict and any(r["status"] == "unmapped" for r in rows))
-               or ((a.strict or a.require_fixtures) and failures))
+    unmapped = any(row["status"] == "unmapped" for row in rows)
+    return int(bool((a.strict and unmapped) or ((a.strict or a.require_fixtures) and failures)))
 
 
 if __name__ == "__main__":
