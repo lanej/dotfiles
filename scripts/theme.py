@@ -11,6 +11,8 @@ import tomllib
 import unicodedata
 import xml.etree.ElementTree as ET
 
+from theme_palette_variants import expand_palette_variants
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "design-system"
 HEX = re.compile(r"#[0-9a-fA-F]{6}\Z")
@@ -73,7 +75,7 @@ def fuzzy_colors(styles):
 
 
 def resolve(theme, defaults=None):
-    palette = theme["palette"]
+    palette = expand_palette_variants(theme)
     definitions = {**theme["roles"], **{name: definition for name, definition in (defaults or {}).items() if name not in theme["roles"]}}
     if not palette or any(not isinstance(v, str) or not HEX.fullmatch(v) for v in palette.values()):
         raise ValueError("palette values must be #RRGGBB colors")
@@ -411,7 +413,8 @@ def compile_theme(source, theme_name, symbols="unicode"):
     output("pi.json", json.dumps(pi, indent=2))
     studio_statusline = expand(read(source / "adapters/studio-statusline.toml"), value, tokens, "studio")
     output("studio-statusline.json", json.dumps(studio_statusline, indent=2, ensure_ascii=False))
-    output("colors.json", json.dumps({"theme": theme_name, "symbols": symbols, "roles": c, "components": components, "ansi": ansi}, indent=2))
+    output("colors.json", json.dumps({"theme": theme_name, "symbols": symbols, "palette": expand_palette_variants(theme),
+                                      "roles": c, "components": components, "ansi": ansi}, indent=2))
     lumis = read(source / "adapters/lumis.toml")
     output("lumis.json", json.dumps({
         "$schema": "https://lumis.sh/schemas/themes/v1.0.0.json",
