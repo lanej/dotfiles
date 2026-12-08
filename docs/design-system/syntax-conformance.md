@@ -2,8 +2,10 @@
 
 The syntax audit checks whether the same reading task receives the same semantic
 treatment across native renderers. Its shared catalog covers JSON, TOML, YAML,
-Python, TypeScript, Bash, and Zsh. The expected roles are independent of the mappings being
-checked, so existing inconsistencies remain visible as failures.
+Python, TypeScript, Bash, Zsh, Rust and Go. The Rust/Go cases are currently scoped
+to native Tree-sitter and bat consumers with relevant fixtures; they do not
+imply equivalent support from every other renderer. Expected roles are independent
+of the mappings being checked, so inconsistencies remain visible as failures.
 
 This implements the [coding stylesheet's](coding.mdx) semantic-consistency,
 minimal-scope, and restrained-typography rules. It does not measure reading speed
