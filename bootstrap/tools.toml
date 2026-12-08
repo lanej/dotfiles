@@ -338,9 +338,9 @@ setup = ["codex-config", "codex-skills", "codex-tmux-config", "codex-worktree-ho
 version = "0.164.0"
 
 [tools.studio]
-description = "Install Studio's Pi host and extension using the shared Bun runtime; optional integrations stay separately configured."
+description = "Install Indie, Producer, Publisher, Copydesk, and Stagehand from one Studio checkout."
 installer = "studio"
-requires = ["git", "bun"]
+requires = ["git", "bun", "go", "gh"]
 
 [tools.publisher]
 description = "Opt-in Publisher service with Codex session, PR tracking and receipt hooks on macOS and Linux."

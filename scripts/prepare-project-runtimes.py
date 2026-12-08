@@ -24,11 +24,16 @@ def prepare(selected):
             continue
         adapter = runpy.run_path(str(ROOT / f"scripts/install-{project}.py"))
         source = adapter[entrypoint]()
-        requirements = project_requirements(source)
-        if "bun" not in requirements:
-            raise ValueError(f"{source / 'package.json'} must declare engines.bun")
-        projects[project] = {"engines": {name: f">={minimum}" for name, minimum in requirements.items()},
-                             "source": str(source / "package.json")}
+        components = {"indie": source / "indie", "publisher": source / "publisher",
+                      "producer": source / "producer"} if project == "studio" and (source / "indie").is_dir() else {
+                          project: source,
+                      }
+        for component, directory in components.items():
+            requirements = project_requirements(directory)
+            if "bun" not in requirements:
+                raise ValueError(f"{directory / 'package.json'} must declare engines.bun")
+            projects[component] = {"engines": {name: f">={minimum}" for name, minimum in requirements.items()},
+                                   "source": str(directory / "package.json")}
     return {"projects": projects}
 
 

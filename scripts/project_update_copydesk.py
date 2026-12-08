@@ -11,6 +11,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = "copydesk"
 REMOTE = "https://github.com/lanej/copydesk.git"
+COLLECTION = "https://github.com/lanej/studio.git"
 
 
 def git(plugin, *args):
@@ -74,8 +75,26 @@ def main():
         return 0
 
     source = Path.cwd()
-    if git(source, "remote", "get-url", "origin") != REMOTE:
-        raise ValueError(f"Expected the upstream Copydesk checkout: {source}")
+    origin = git(source, "remote", "get-url", "origin")
+    if origin == COLLECTION:
+        runtime = source / "copydesk"
+        if not (runtime / "lua/copydesk.lua").is_file() or not (runtime / "copydesk_schema.json").is_file():
+            raise ValueError(f"Copydesk runtime is missing from the Studio collection: {runtime}")
+        revision = git(source, "rev-parse", "HEAD")
+        if git(source, "status", "--porcelain", "--untracked-files=all", "--", "copydesk"):
+            raise ValueError(f"Preserving Copydesk source with local edits: {runtime}")
+        if action == "status":
+            print(json.dumps({"installed_revision": revision, "selected_revision": revision,
+                              "running_revision": None, "runtime": str(runtime)}))
+        elif action != "build":
+            print(json.dumps({"schema_version": 1, "targets": [{
+                "target": "local", "expected_identity": revision, "running_identity": revision,
+                "ready": True, "process": None, "sessions": [],
+                "reason": "Copydesk source is available to new Neovim processes",
+            }]}))
+        return 0
+    if origin != REMOTE:
+        raise ValueError(f"Expected a Studio collection or Copydesk checkout: {source}")
     expected = git(source, "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}")
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
     lazy_root = data / (os.environ.get("NVIM_APPNAME") or "nvim") / "lazy"

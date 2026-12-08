@@ -434,7 +434,7 @@
         },
         "studio": {
           "type": "boolean",
-          "description": "Install Studio's Pi host and extension using the shared Bun runtime; optional integrations stay separately configured."
+          "description": "Install Indie, Producer, Publisher, Copydesk, and Stagehand from one Studio checkout."
         },
         "publisher": {
           "type": "boolean",
