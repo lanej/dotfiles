@@ -12,6 +12,7 @@ import unicodedata
 import xml.etree.ElementTree as ET
 
 from theme_palette_variants import expand_palette_variants
+from theme_semantic_matrix import validate_matrix
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "design-system"
@@ -347,6 +348,10 @@ def compile_theme(source, theme_name, symbols="unicode"):
     if missing or unknown:
         raise ValueError(f"theme role schema mismatch: missing={sorted(missing)}, unknown={sorted(unknown)}")
     colors, value = resolve(theme, shared["roles"])
+    # The matrix is a compile-time semantic contract, not an adapter-created
+    # palette: all role distinctions and precedence claims are checked here.
+    validate_matrix(read(source / "semantic-matrix.toml"), colors,
+                    expand_palette_variants(theme), theme_name)
     components = expand(read(source / "components.toml"), value, tokens, "components")
     for style in components.values():
         validate_style(style, symbolic=True)
