@@ -5,6 +5,7 @@ const presets = import.meta.glob<Preset>('../generated-theme-inputs/themes/*.jso
 const sage = presets['../generated-theme-inputs/themes/sage.json'];
 if (!sage) throw new Error('Sage preset is required for the semantic matrix');
 const roles = sage.resolved_roles;
+const slots = matrix.sage.role_slots as Record<string, string>;
 const relations = matrix.relations.map(relation => ({
   ...relation,
   left: roles[relation.from as keyof typeof roles],
@@ -17,7 +18,7 @@ for (const axis of matrix.axes)
 
 <section class="semantic-matrix" aria-labelledby="semantic-matrix-title">
   <h3 id="semantic-matrix-title">Semantic precedence matrix</h3>
-  <p class="subtitle">Sage Midnight's roles are grouped by what they communicate, not by the chromatic swatch they happen to share. All cells use the compiled palette.</p>
+  <p class="subtitle">Seven semantic dimensions. Every role has one declared palette slot; related colors can signify refinement, while opposing states need distinguishable endpoints. Each swatch comes from the compiler.</p>
 
   <div class="axes">
     {matrix.axes.map(axis => (
@@ -31,7 +32,7 @@ for (const axis of matrix.axes)
             <div class="cell">
               <span class="swatch" style={{ backgroundColor: roles[role] }} aria-hidden="true"></span>
               <span class="role" title={role}>{role}</span>
-              <code>{roles[role]}</code>
+              <code>{slots[role]} · {roles[role]}</code>
             </div>
           ))}
         </div>
