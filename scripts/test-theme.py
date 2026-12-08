@@ -63,6 +63,16 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(colors["syntax.variant"], "#A4A5EB")
         self.assertEqual(palette["periwinkle.variant"], "#A4A5EB")
         self.assertEqual(colors["syntax.type"], palette["periwinkle"])
+        # Introducing palette companions must not silently recolor any existing
+        # semantic role, status, accent, surface, ANSI-derived role or diff.
+        before_variants = copy.deepcopy(data)
+        before_variants.pop("palette_variants")
+        before_variants["roles"]["syntax.variant"] = "$periwinkle"
+        old_roles, _ = theme.resolve(before_variants, shared)
+        self.assertEqual({name: value for name, value in colors.items()
+                          if name != "syntax.variant"},
+                         {name: value for name, value in old_roles.items()
+                          if name != "syntax.variant"})
         self.assertEqual(set(palette), set(data["palette"]) | {f + ".variant" for f in families})
         self.assertEqual(palette, json.loads(theme.compile_theme(theme.SOURCE, "sage")["colors.json"])["palette"])
         self.assertEqual(theme.expand_palette_variants(theme.read(theme.SOURCE / "themes/nord.toml")),
