@@ -269,6 +269,8 @@ def test_transient_prompt(temporary, env, executables):
         assert b"PROMPT_WIDTH:160" in plain, resized
         assert b"~/projects/field-notes" in plain, resized
         assert " main".encode() in plain, resized
+        # Drain the prompt after the resize probe before issuing a new command.
+        read_until(output=resized.split(b"PROMPT_WIDTH:160", 1)[1])
         stable = refresh_git(" main 1+ 2 1")
         stable_line = next((line for line in escape.sub(b"", stable).splitlines()
                             if files in line), b"")
