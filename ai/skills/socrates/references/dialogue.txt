@@ -160,8 +160,7 @@ In Codex, call the native `request_user_input` tool before replying in prose whe
 8. **Check readiness.** Continue as long as consequential ambiguity remains. There
    is no minimum, maximum, or target question count. Do not infer readiness from
    user impatience; explain the remaining blocker concisely or record a genuinely
-   accepted uncertainty. If no blockers remain, advance without asking permission
-   merely to start drafting the plan.
+   accepted uncertainty. If no blockers remain, conclude the interrogation and preserve the accepted understanding. When implementation planning belongs to the requested outcome, draft it internally without another phase command.
 
 ## Internal coverage checklist
 
