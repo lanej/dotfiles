@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="700" viewBox="0 0 1180 700" role="img" aria-label="Sage Midnight Zsh SSH prompt with full hostname on wide terminals, short hostname on compact terminals, and no identity on local terminals">
+  <defs>
+    <style>
+      .mono { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 20px; font-weight: 500; }
+      .ui { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .small { font-size: 14px; letter-spacing: 1.6px; font-weight: 650; }
+      .title { font-size: 30px; font-weight: 700; }
+    </style>
+  </defs>
+  <rect width="1180" height="700" rx="20" fill="#101815"/>
+  <text x="52" y="62" class="ui title" fill="#E6E8DB">SSH identity adapts to available width</text>
+  <text x="54" y="86" class="ui" font-size="15" fill="#9DAFA1">Sage Midnight · native Zsh · independent SSH, path, and Git segments</text>
+
+  <rect x="48" y="112" width="1084" height="164" rx="14" fill="#17211D" stroke="#425348" stroke-width="1"/>
+  <circle cx="76" cy="139" r="5.5" fill="#DF8F8A"/>
+  <circle cx="95" cy="139" r="5.5" fill="#DBB17A"/>
+  <circle cx="114" cy="139" r="5.5" fill="#749A7F"/>
+  <text x="148" y="144" class="ui small" fill="#92AA98">WIDE TERMINAL · FULL HOSTNAME</text>
+  <text x="1084" y="144" class="ui small" fill="#738D7C" text-anchor="end">160 COLS</text>
+
+  <rect x="76" y="164" width="439" height="49" fill="#26352D"/>
+  <polygon points="515,164 543,188.5 515,213" fill="#26352D"/>
+  <text x="92" y="195" class="mono" fill="#F0AF96">vagrant@builder.internal.example.com</text>
+  <text x="568" y="195" class="mono" fill="#D9E6D9">~/src/cartonization</text>
+  <polygon points="799,164 827,188.5 799,213" fill="#34453A"/>
+  <rect x="827" y="164" width="168" height="49" fill="#34453A"/>
+  <polygon points="995,164 1023,188.5 995,213" fill="#34453A"/>
+  <g fill="none" stroke="#D9BB91" stroke-width="2.5" stroke-linecap="round">
+    <path d="M853 181v15m0-15c0-7 12-7 12-14" />
+    <circle cx="853" cy="178" r="2.5" fill="#D9BB91"/>
+    <circle cx="853" cy="198" r="2.5" fill="#D9BB91"/>
+    <circle cx="865" cy="165" r="2.5" fill="#D9BB91"/>
+  </g>
+  <text x="879" y="195" class="mono" fill="#F1E7CE">main</text>
+  <text x="76" y="249" class="mono" fill="#E5E9D8">$</text>
+
+  <rect x="48" y="296" width="850" height="164" rx="14" fill="#17211D" stroke="#425348" stroke-width="1"/>
+  <circle cx="76" cy="323" r="5.5" fill="#DF8F8A"/>
+  <circle cx="95" cy="323" r="5.5" fill="#DBB17A"/>
+  <circle cx="114" cy="323" r="5.5" fill="#749A7F"/>
+  <text x="148" y="328" class="ui small" fill="#92AA98">COMPACT TERMINAL · SHORT HOSTNAME</text>
+  <text x="854" y="328" class="ui small" fill="#738D7C" text-anchor="end">64 COLS</text>
+
+  <rect x="76" y="348" width="197" height="49" fill="#26352D"/>
+  <polygon points="273,348 301,372.5 273,397" fill="#26352D"/>
+  <text x="92" y="379" class="mono" fill="#F0AF96">vagrant@builder</text>
+  <text x="322" y="379" class="mono" fill="#D9E6D9">~/src/cartonization</text>
+  <polygon points="553,348 581,372.5 553,397" fill="#34453A"/>
+  <rect x="581" y="348" width="161" height="49" fill="#34453A"/>
+  <polygon points="742,348 770,372.5 742,397" fill="#34453A"/>
+  <g fill="none" stroke="#D9BB91" stroke-width="2.5" stroke-linecap="round">
+    <path d="M607 365v15m0-15c0-7 12-7 12-14" />
+    <circle cx="607" cy="362" r="2.5" fill="#D9BB91"/>
+    <circle cx="607" cy="382" r="2.5" fill="#D9BB91"/>
+    <circle cx="619" cy="349" r="2.5" fill="#D9BB91"/>
+  </g>
+  <text x="633" y="379" class="mono" fill="#F1E7CE">main</text>
+  <text x="76" y="433" class="mono" fill="#E5E9D8">$</text>
+
+  <rect x="48" y="480" width="850" height="149" rx="14" fill="#17211D" stroke="#425348" stroke-width="1"/>
+  <circle cx="76" cy="507" r="5.5" fill="#DF8F8A"/>
+  <circle cx="95" cy="507" r="5.5" fill="#DBB17A"/>
+  <circle cx="114" cy="507" r="5.5" fill="#749A7F"/>
+  <text x="148" y="512" class="ui small" fill="#92AA98">LOCAL SESSION · NO SSH IDENTITY</text>
+  <text x="854" y="512" class="ui small" fill="#738D7C" text-anchor="end">NO SSH ENV</text>
+  <text x="76" y="562" class="mono" fill="#D9E6D9">~/src/cartonization</text>
+  <polygon points="307,531 335,555.5 307,580" fill="#34453A"/>
+  <rect x="335" y="531" width="161" height="49" fill="#34453A"/>
+  <polygon points="496,531 524,555.5 496,580" fill="#34453A"/>
+  <g fill="none" stroke="#D9BB91" stroke-width="2.5" stroke-linecap="round">
+    <path d="M361 548v15m0-15c0-7 12-7 12-14" />
+    <circle cx="361" cy="545" r="2.5" fill="#D9BB91"/>
+    <circle cx="361" cy="565" r="2.5" fill="#D9BB91"/>
+    <circle cx="373" cy="532" r="2.5" fill="#D9BB91"/>
+  </g>
+  <text x="387" y="562" class="mono" fill="#F1E7CE">main</text>
+  <text x="76" y="606" class="mono" fill="#E5E9D8">$</text>
+  <text x="53" y="670" class="ui" font-size="15" fill="#8FA494">The SSH segment never introduces spaces around @. Resizing changes only the hostname representation.</text>
+</svg>
