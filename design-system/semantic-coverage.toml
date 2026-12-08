@@ -17,7 +17,7 @@ typeParameter = "syntax.type"
 parameter = "syntax.variable"
 variable = "syntax.variable"
 property = "syntax.member"
-enumMember = "syntax.type"
+enumMember = "symbol.variant"
 function = "syntax.function"
 method = "syntax.function"
 macro = "syntax.function"
@@ -69,6 +69,11 @@ selfKeyword = "syntax.receiver"
 
 # Expected token meanings from independently written fixtures. A missing token
 # is not silently interpreted as a neutral or correct highlight.
+# Visual assignments are separate from the semantic identity vocabulary.
+# The rose null/absence family doubles as the deliberately salient case family.
+[presentation]
+"symbol.variant" = "syntax.null"
+
 [examples]
 rust = [
   { text = "NoSolution", types = ["enumMember"] },
