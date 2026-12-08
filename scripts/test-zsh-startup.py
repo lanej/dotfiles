@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Exercise Zsh startup, optional integrations, and transient prompt redraws."""
-import base64
 import fcntl
 import os
 from pathlib import Path
@@ -99,10 +98,6 @@ capture_picker '^O' file-stale
 
 
 def test_transient_prompt(temporary, env, executables):
-    def capture(label, data):
-        if os.environ.get("DOTFILES_CAPTURE_PROMPT") == "1":
-            print(f"PROMPT_CAPTURE:{label}:{base64.b64encode(data).decode()}", flush=True)
-
     home = temporary / "prompt-home"
     project = home / "projects" / "field-notes"
     project.mkdir(parents=True)
@@ -191,7 +186,6 @@ def test_transient_prompt(temporary, env, executables):
         git_gate.unlink()
         expected = "~/proj/field-notes  main 1 1 1+ 2 1".encode()
         initial = read_until(expected, plain=True)
-        capture('local_initial', initial)
         username = pwd.getpwuid(os.geteuid()).pw_name.encode() + b"@"
         plain = escape.sub(b"", initial)
         assert expected in plain and username not in plain, initial
@@ -242,7 +236,6 @@ def test_transient_prompt(temporary, env, executables):
         os.write(terminal, b"SSH_CONNECTION=fixture; cd ~/projects/field-notes\r")
         files = " main 1+ 2 1".encode()
         remote = read_until("1".encode(), output=read_until(), plain=True)
-        capture("remote_52col", remote)
         plain = escape.sub(b"", remote)
         ahead = "".encode()
         behind = "".encode()
@@ -272,7 +265,6 @@ def test_transient_prompt(temporary, env, executables):
         os.kill(child, signal.SIGWINCH)
         os.write(terminal, b'print -r -- "PROMPT_WIDTH:$_dotfiles_prompt_columns"\r')
         resized = read_until(b"PROMPT_WIDTH:160", plain=True)
-        capture("remote_160col", resized)
         plain = escape.sub(b"", resized)
         assert b"PROMPT_WIDTH:160" in plain, resized
         assert b"~/projects/field-notes" in plain, resized
@@ -286,7 +278,6 @@ def test_transient_prompt(temporary, env, executables):
 
         os.write(terminal, b"unset SSH_CONNECTION\r")
         local = read_until(files, output=read_until(), plain=True)
-        capture("local_160col", local)
         assert username not in escape.sub(b"", local), local
         assert b"~/projects/field-notes" in escape.sub(b"", local), local
 
