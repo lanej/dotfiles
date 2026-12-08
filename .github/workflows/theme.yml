@@ -7,6 +7,7 @@ on:
       - 'scripts/theme.py'
       - 'scripts/theme_palette_variants.py'
       - 'scripts/theme_semantic_matrix.py'
+      - 'scripts/semantic_matrix_preview.py'
       - 'scripts/publish-theme-pr-preview.py'
       - 'scripts/theme-ci-tools.py'
       - 'scripts/theme-nvim-tools.py'
