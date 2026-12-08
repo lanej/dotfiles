@@ -96,8 +96,8 @@ def main():
 
     actual = {
         "type": observed_color(rows, "pub enum PackError", "PackError"),
-        "variant": observed_color(rows, "NoSolution { rejection_counts:", "NoSolution"),
-        "member": observed_color(rows, "NoSolution { rejection_counts:", "rejection_counts"),
+        "variant": observed_color(rows, "NoSolution { rejection_counts: usize }", "NoSolution"),
+        "member": observed_color(rows, "NoSolution { rejection_counts: usize }", "rejection_counts"),
     }
     for kind, color in expected.items():
         if actual[kind] != color:
