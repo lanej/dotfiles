@@ -13,8 +13,13 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tomllib
+
+from theme_semantic_matrix import validate_matrix
+from semantic_matrix_preview import render_matrix_svg
 import sys
 
+ROOT = Path(__file__).resolve().parents[1]
 PREVIEW_BRANCH = "theme-pr-previews"
 MARKER = "<!-- sage-native-theme-preview -->"
 BODY_BEGIN = "<!-- sage-native-theme-body-start -->"
@@ -129,6 +134,17 @@ def render(review_dir, semantic_dir, output):
     palette_svg = output / "semantic-palette.svg"
     draw_palette(palette_svg, json.loads((review_dir / "sage/colors.json").read_text()))
     command("rsvg-convert", "--format", "png", "--output", str(output / "semantic-palette.png"), str(palette_svg))
+    # The relationship illustration is compiler-backed design evidence; the
+    # separate native editor screenshot remains the proof of actual code paint.
+    sage = json.loads((review_dir / "sage/colors.json").read_text())
+    matrix = tomllib.loads((ROOT / "design-system/semantic-matrix.toml").read_text())
+    report = validate_matrix(matrix, sage["roles"], sage["palette"], "sage")
+    illustration = output / "semantic-matrix.svg"
+    illustration.write_text(render_matrix_svg(report, sage["roles"]))
+    command("rsvg-convert", "--format", "png", "--output",
+            str(output / "semantic-matrix.png"), str(illustration))
+    if (output / "semantic-matrix.png").stat().st_size < 1000:
+        raise ValueError("empty compiled semantic matrix preview")
     return {path.name: path for path in output.glob("*.png")}
 
 
@@ -181,6 +197,8 @@ def update_pr_body(repo, pr, head_sha, run_id):
         "variant NoSolution **#A4A5EB** · field rejection_counts **#8FB9A8**. "
         f"[Original capture and CI](https://github.com/{repo}/actions/runs/{run_id}).",
         "",
+        "### Semantic relationship matrix (validated design, not native pixels)", "",
+        f"![Sage Midnight semantic refinement, polarity, severity and precedence matrix]({root}/semantic-matrix.png)", "",
         BODY_END, "",
     ])
     body = original.get("body") or ""
@@ -204,6 +222,8 @@ def post_comment(repo, pr, head_sha, run_id):
         f"![Rust enum variant highlighting in native Neovim]({root}/rust-lsp-native.png)", "",
         "**Observed colors:** type PackError #B7BDE3; variant NoSolution #A4A5EB; "
         "field rejection_counts #8FB9A8.", "",
+        "### Declared semantic relationship matrix", "",
+        f"![Sage Midnight matrix of refinement, opposition, severity and precedence]({root}/semantic-matrix.png)", "",
         "<details><summary>Additional Nord and Sage Tree-sitter-only comparisons</summary>", ""
         f"Generated from the native capture for PR head \`{head_sha[:12]}\` "
         f"([workflow run](https://github.com/{repo}/actions/runs/{run_id})).",
