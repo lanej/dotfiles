@@ -5,6 +5,7 @@ on:
     paths: &theme-paths
       - 'design-system/**'
       - 'scripts/theme.py'
+      - 'scripts/theme_palette_variants.py'
       - 'scripts/publish-theme-pr-preview.py'
       - 'scripts/theme-ci-tools.py'
       - 'scripts/theme-nvim-tools.py'
