@@ -1162,6 +1162,9 @@ return {
 ["@lsp.type.enumMember"] = {
 ["link"] = "@constant",
 },
+["@lsp.type.enumMember.rust"] = {
+["link"] = "@type",
+},
 ["@lsp.type.function"] = {
 ["link"] = "@function",
 },
