@@ -1195,6 +1195,108 @@ return {
 ["@lsp.type.decorator"] = {
 ["link"] = "@attribute",
 },
+["@lsp.type.attribute.rust"] = {
+["link"] = "@attribute",
+},
+["@lsp.type.derive.rust"] = {
+["link"] = "@attribute",
+},
+["@lsp.type.builtinAttribute.rust"] = {
+["link"] = "@attribute",
+},
+["@lsp.type.deriveHelper.rust"] = {
+["link"] = "@attribute",
+},
+["@lsp.type.trait.rust"] = {
+["link"] = "@type",
+},
+["@lsp.type.typeAlias.rust"] = {
+["link"] = "@type",
+},
+["@lsp.type.union.rust"] = {
+["link"] = "@type",
+},
+["@lsp.type.builtinType.rust"] = {
+["link"] = "@type",
+},
+["@lsp.type.selfTypeKeyword.rust"] = {
+["link"] = "@type",
+},
+["@lsp.type.character.rust"] = {
+["link"] = "@string",
+},
+["@lsp.type.escapeSequence.rust"] = {
+["link"] = "@string.escape",
+},
+["@lsp.type.formatSpecifier.rust"] = {
+["link"] = "@string",
+},
+["@lsp.type.arithmetic.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.bitwise.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.comparison.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.logical.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.punctuation.rust"] = {
+["link"] = "@punctuation.delimiter",
+},
+["@lsp.type.attributeBracket.rust"] = {
+["link"] = "@punctuation.delimiter",
+},
+["@lsp.type.angle.rust"] = {
+["link"] = "@punctuation.delimiter",
+},
+["@lsp.type.brace.rust"] = {
+["link"] = "@punctuation.delimiter",
+},
+["@lsp.type.bracket.rust"] = {
+["link"] = "@punctuation.delimiter",
+},
+["@lsp.type.parenthesis.rust"] = {
+["link"] = "@punctuation.delimiter",
+},
+["@lsp.type.colon.rust"] = {
+["link"] = "@punctuation.delimiter",
+},
+["@lsp.type.comma.rust"] = {
+["link"] = "@punctuation.delimiter",
+},
+["@lsp.type.dot.rust"] = {
+["link"] = "@punctuation.delimiter",
+},
+["@lsp.type.semi.rust"] = {
+["link"] = "@punctuation.delimiter",
+},
+["@lsp.type.macroBang.rust"] = {
+["link"] = "@punctuation.delimiter",
+},
+["@lsp.type.constParameter.rust"] = {
+["link"] = "@variable",
+},
+["@lsp.type.generic.rust"] = {
+["link"] = "@variable",
+},
+["@lsp.type.unresolvedReference.rust"] = {
+["link"] = "@variable",
+},
+["@lsp.type.toolModule.rust"] = {
+["link"] = "@type",
+},
+["@lsp.type.label.rust"] = {
+["link"] = "@label",
+},
+["@lsp.type.lifetime.rust"] = {
+["link"] = "@type.lifetime",
+},
+["@lsp.type.selfKeyword.rust"] = {
+["fg"] = "#ACC8B7",
+},
 ["FzfLuaNormal"] = {
 ["fg"] = "#D7DFD9",
 ["bg"] = "#0D1513",
