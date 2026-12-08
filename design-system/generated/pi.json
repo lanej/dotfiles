@@ -60,7 +60,7 @@
     "infoBg": "#17231E"
   },
   "vars": {
-    "syntaxNull": "#D89DAE",
+    "syntaxNull": "#B2BDB5",
     "framePassiveBorder": "#3C4D44",
     "frameIdleBorder": "#3C4D44",
     "frameBorderText": "#909F95",
