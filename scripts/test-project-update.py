@@ -1321,10 +1321,16 @@ command = {json.dumps([sys.executable, str(adapter)])}
         machine.write_text('sets = ["workstation"]\n\n[tools]\nneovim = true\n')
         data = self.base / "editor-data"
         env = {**self.env, "DOTFILES_CONFIG": str(machine), "XDG_DATA_HOME": str(data)}
-        source = self.base / "src/copydesk"
+        source = self.base / "src/studio"
         source.parent.mkdir()
         self.checkout.rename(source)
-        self.git(source, "remote", "set-url", "origin", "https://github.com/lanej/copydesk.git")
+        self.git(source, "remote", "set-url", "origin", "https://github.com/lanej/studio.git")
+        runtime = source / "copydesk"
+        (runtime / "lua").mkdir(parents=True)
+        (runtime / "lua/copydesk.lua").write_text("return {}\n")
+        (runtime / "copydesk_schema.json").write_text("{}\n")
+        self.git(source, "add", "copydesk")
+        self.git(source, "commit", "-m", "add collection Copydesk runtime")
         self.git(source, "update-ref", "refs/remotes/origin/main", "HEAD")
         selected = self.git(source, "rev-parse", "refs/remotes/origin/main")
         result = subprocess.run([sys.executable, str(COMMAND), "status", "copydesk"],
@@ -1332,14 +1338,15 @@ command = {json.dumps([sys.executable, str(adapter)])}
         self.assertEqual(result.returncode, 0, result.stderr)
         status = json.loads(result.stdout)[0]["runtime"]
         self.assertEqual(status["selected_revision"], selected)
-        self.assertIsNone(status["installed_revision"])
+        self.assertEqual(status["installed_revision"], selected)
+        self.assertEqual(status["runtime"], str(runtime))
         self.assertFalse(data.exists(), "Status created editor data")
 
     def test_copydesk_refuses_to_pull_an_unrelated_checkout(self):
         machine = self.base / "machine.toml"
         machine.write_text('sets = ["workstation"]\n')
         env = {**self.env, "DOTFILES_CONFIG": str(machine)}
-        source = self.base / "src/copydesk"
+        source = self.base / "src/studio"
         source.parent.mkdir()
         self.checkout.rename(source)
         before = self.git(source, "rev-parse", "HEAD")

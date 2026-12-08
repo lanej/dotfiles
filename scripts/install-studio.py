@@ -50,6 +50,9 @@ def main():
         return subprocess.call(build)
     source = Path.cwd()
     validate_source(source)
+    indie = source / "indie"
+    if (indie / "scripts/lifecycle.mjs").is_file():
+        source = indie
     home = Path.home()
     bun = ensure_runtime(source, home) if args.action == "build" else require_runtime(source, home)
     env = {**os.environ, "PATH": str(bun.parent) + os.pathsep + os.environ.get("PATH", "")}

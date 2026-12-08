@@ -22,9 +22,9 @@ lifecycle = "stateless"
 
 [projects.octo-manager]
 parallel_build = true
-repository = "https://github.com/lanej/publisher.git"
+repository = "https://github.com/lanej/studio.git"
 branch = "main"
-path = "~/src/oss/octo-manager"
+path = "~/src/studio"
 command = ["{python}", "{dotfiles}/scripts/project-lifecycle.py", "octo-manager"]
 
 # Dotfiles owns the curated runtime pin and compatible plugin revisions.
@@ -55,7 +55,7 @@ lifecycle = "consumer"
 depends_on = ["intent"]
 depends_on_if_present = ["bedrock-router"]
 
-# Dotfiles pins the manager and patches; pull also selects upstream stable Git.
+# Dotfiles owns the Git patches and selects the upstream Git runtime.
 [projects.worktree-manager]
 repository = "https://github.com/lanej/dotfiles.git"
 branch = "master"
@@ -75,11 +75,10 @@ depends_on = ["octo-manager", "intent"]
 
 [projects.copydesk]
 parallel_build = true
-repository = "https://github.com/lanej/copydesk.git"
+repository = "https://github.com/lanej/studio.git"
 branch = "main"
-path = "~/src/copydesk"
+path = "~/src/studio"
 remote = "origin"
 verify_remote = true
-hydrate_checkout = false
 command = ["{python}", "{dotfiles}/scripts/project_update_copydesk.py", "--branch", "{branch}"]
 lifecycle = "stateless"
