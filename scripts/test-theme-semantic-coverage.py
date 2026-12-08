@@ -17,9 +17,13 @@ class SemanticCoverageTests(unittest.TestCase):
         self.adapter = coverage.read(ROOT / "design-system/adapters/neovim.toml")
 
     def test_declared_mapping_has_independent_expected_role(self):
-        self.assertEqual(self.catalog["types"]["enumMember"], "syntax.type")
-        actual = coverage.classify(self.adapter, self.catalog["types"], "enumMember", "rust")
-        self.assertIn(actual["status"], {"mapped", "fallback", "ambiguous"})
+        self.assertEqual(self.catalog["types"]["enumMember"], "symbol.variant")
+        self.assertEqual(self.catalog["presentation"]["symbol.variant"], "syntax.null")
+        actual = coverage.classify(self.adapter, self.catalog["types"], "enumMember", "rust",
+                                   presentation=self.catalog["presentation"])
+        self.assertEqual(actual["status"], "mapped")
+        self.assertEqual(actual["presentation"], "syntax.null")
+        self.assertNotEqual(actual["presentation"], self.catalog["types"]["type"])
 
     def test_provider_inventory_tracks_lsp_configuration(self):
         source = (ROOT / "nvim/lua/lspconfig-spec.lua").read_text()
@@ -27,6 +31,13 @@ class SemanticCoverageTests(unittest.TestCase):
         configured = set(re.findall(r"^\t\t\t([a-z][a-z0-9_]+)\s*=", block, re.M))
         declared = set(self.catalog["providers"])
         self.assertEqual(configured | {"rust-analyzer"}, declared)
+
+    def test_go_member_is_distinct_from_python_member(self):
+        go = coverage.classify(self.adapter, self.catalog["types"], "property", "go")
+        python = coverage.classify(self.adapter, self.catalog["types"], "property", "python")
+        self.assertEqual(go["status"], "mapped")
+        self.assertEqual(go["actual"], "syntax.member")
+        self.assertEqual(python["actual"], "syntax.variable")
 
     def test_missing_enum_member_mapping_fails(self):
         adapter = {k: dict(v) for k, v in self.adapter.items()}
