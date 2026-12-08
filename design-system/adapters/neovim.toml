@@ -747,6 +747,13 @@ fg = "@syntax.member"
 ["@variable.member"]
 link = "Identifier"
 
+# Rust fields are members, while other languages can retain neutral captures.
+["@variable.member.rust"]
+fg = "@syntax.member"
+
+["@lsp.type.property.rust"]
+fg = "@syntax.member"
+
 ["@variable.member.typescript"]
 fg = "@syntax.member"
 

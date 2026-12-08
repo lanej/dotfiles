@@ -1227,8 +1227,15 @@ require("lazy").setup({
 					enabled = true,
 					timeout_ms = 500,
 				},
-				presets = { inc_rename = true },
+				presets = { inc_rename = true, lsp_doc_border = true },
 				views = {
+					-- Keep LSP documentation visually separate from code without changing its content.
+					hover = {
+						border = { style = "rounded", padding = { 1, 2 } },
+						win_options = {
+							winhighlight = "NormalFloat:NormalFloat,FloatBorder:FloatBorder",
+						},
+					},
 					cmdline_popup = {
 						border = {
 							style = "none",
