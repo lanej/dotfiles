@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Publish verified native theme captures as an inline PR visual review.
+
+The SVGs are produced by the existing native terminal capture. We convert
+them to PNG without recoloring and publish only same-repository PRs.
+"""
+import argparse
+import base64
+import hashlib
+from html import escape
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+PREVIEW_BRANCH = "theme-pr-previews"
+MARKER = "<!-- sage-native-theme-preview -->"
+SURFACES = ("neovim-code-rust", "neovim-code-go")
+
+
+def command(*args, input_data=None):
+    p = subprocess.run(args, input=input_data, text=True, capture_output=True)
+    if p.returncode:
+        raise RuntimeError(f"{' '.join(args[:3])}: {p.stderr.strip()}")
+    return p.stdout
+
+
+def github(method, endpoint, data=None):
+    args = ["gh", "api", "--method", method, endpoint]
+    if data is not None:
+        args += ["--input", "-"]
+    out = command(*args, input_data=json.dumps(data) if data is not None else None)
+    return json.loads(out) if out.strip() else {}
+
+
+def verify_capture(review_dir, preset, surface):
+    folder = review_dir / preset
+    manifest = json.loads((folder / "manifest.json").read_text())
+    entry = manifest["surfaces"][surface]
+    if entry.get("status") != "captured" or entry.get("contract_status") != "pass":
+        raise ValueError(f"{preset}/{surface}: not a verified native capture")
+    name = surface + ".svg"
+    original = folder / name
+    digest = hashlib.sha256(original.read_bytes()).hexdigest()
+    if entry.get("sha256", {}).get(name) != digest:
+        raise ValueError(f"{preset}/{surface}: SVG differs from verified native manifest")
+    if manifest.get("preset") != preset or manifest.get("mode") != "native-review":
+        raise ValueError(f"{preset}/{surface}: invalid manifest")
+    return original, manifest
+
+
+def draw_palette(path, colors):
+    roles = colors["roles"]
+    samples = (
+        ("TYPE", "PackError", "syntax.type"),
+        ("VARIANT", "NoSolution", "syntax.variant"),
+        ("FIELD", "rejection_counts", "syntax.member"),
+        ("ERROR", "DiagnosticError", "status.error"),
+    )
+    bg = roles["surface"]
+    parts = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="162" viewBox="0 0 1000 162">',
+        f'<rect width="1000" height="162" rx="14" fill="{bg}"/>',
+        '<text x="24" y="31" fill="#EEF1EE" font-size="17" font-family="sans-serif">Sage Midnight · semantic color mapping (not a native LSP screenshot)</text>',
+    ]
+    for i, (label, example, role) in enumerate(samples):
+        x = 24 + i * 245
+        ink = roles[role]
+        parts.append(f'<rect x="{x}" y="55" width="218" height="82" rx="7" fill="#17231E"/>')
+        parts.append(f'<rect x="{x + 12}" y="73" width="16" height="16" rx="3" fill="{ink}"/>')
+        parts.append(f'<text x="{x + 38}" y="86" fill="#A3B1A7" font-size="12" font-family="sans-serif">{escape(label)}</text>')
+        parts.append(f'<text x="{x + 12}" y="117" fill="{ink}" font-size="16" font-family="monospace">{escape(example)}</text>')
+    parts.append("</svg>")
+    path.write_text("\n".join(parts) + "\n")
+
+
+def render(review_dir, output):
+    output.mkdir(parents=True, exist_ok=True)
+    for surface in SURFACES:
+        for preset in ("nord", "sage"):
+            source, manifest = verify_capture(review_dir, preset, surface)
+            dest = output / f"{surface}-{preset}.png"
+            command("rsvg-convert", "--format", "png", "--output", str(dest), str(source))
+            if not dest.is_file() or dest.stat().st_size < 1000:
+                raise ValueError(f"empty capture: {dest}")
+    palette_svg = output / "semantic-palette.svg"
+    draw_palette(palette_svg, json.loads((review_dir / "sage/colors.json").read_text()))
+    command("rsvg-convert", "--format", "png", "--output", str(output / "semantic-palette.png"), str(palette_svg))
+    return {path.name: path for path in output.glob("*.png")}
+
+
+def ensure_preview_branch(repo):
+    endpoint = f"repos/{repo}/git/ref/heads/{PREVIEW_BRANCH}"
+    try:
+        return github("GET", endpoint)["object"]["sha"]
+    except RuntimeError as error:
+        if "404" not in str(error):
+            raise
+    default = github("GET", f"repos/{repo}")["default_branch"]
+    base = github("GET", f"repos/{repo}/git/ref/heads/{default}")["object"]["sha"]
+    github("POST", f"repos/{repo}/git/refs", {"ref": f"refs/heads/{PREVIEW_BRANCH}", "sha": base})
+    return base
+
+
+def publish_files(repo, pr, images):
+    current = ensure_preview_branch(repo)
+    old_tree = github("GET", f"repos/{repo}/git/commits/{current}")["tree"]["sha"]
+    elements = []
+    for filename, path in sorted(images.items()):
+        blob = github("POST", f"repos/{repo}/git/blobs", {
+            "content": base64.b64encode(path.read_bytes()).decode("ascii"),
+            "encoding": "base64",
+        })
+        elements.append({
+            "path": f"pr/{pr}/{filename}", "mode": "100644",
+            "type": "blob", "sha": blob["sha"],
+        })
+    tree = github("POST", f"repos/{repo}/git/trees", {"base_tree": old_tree, "tree": elements})
+    commit = github("POST", f"repos/{repo}/git/commits", {
+        "message": f"Native syntax previews for PR #{pr}", "tree": tree["sha"], "parents": [current],
+    })
+    github("PATCH", f"repos/{repo}/git/refs/heads/{PREVIEW_BRANCH}",
+           {"sha": commit["sha"], "force": False})
+
+
+def post_comment(repo, pr, head_sha, run_id):
+    root = f"https://raw.githubusercontent.com/{repo}/{PREVIEW_BRANCH}/pr/{pr}"
+    lines = [
+        MARKER, "### Native theme preview", "",
+        f"Generated from the native capture for PR head \`{head_sha[:12]}\` "
+        f"([workflow run](https://github.com/{repo}/actions/runs/{run_id})).",
+        "",
+        f"![Sage semantic palette]({root}/semantic-palette.png)", "",
+        "| Neovim syntax fixture | Nord | Sage Midnight |",
+        "| --- | --- | --- |",
+    ]
+    for label, surface in (("Rust", "neovim-code-rust"), ("Go", "neovim-code-go")):
+        lines.append(
+            f"| **{label}** | ![Nord {label}]({root}/{surface}-nord.png) "
+            f"| ![Sage {label}]({root}/{surface}-sage.png) |"
+        )
+    lines += [
+        "",
+        "**Evidence boundary:** These are PNG conversions of real native Neovim/Tree-sitter "
+        "captures, not manually recolored mockups. The palette panel illustrates semantic "
+        "mappings; it is not a live Rust Analyzer screenshot. Full captures, raw ANSI, "
+        "cell grids and semantic LSP data remain in the workflow artifacts.",
+        "",
+    ]
+    body = "\n".join(lines)
+    endpoint = f"repos/{repo}/issues/{pr}/comments"
+    found = None
+    for page in range(1, 11):
+        items = github("GET", endpoint + f"?per_page=100&page={page}")
+        for item in items:
+            if MARKER in item.get("body", ""):
+                found = item["id"]
+                break
+        if found or len(items) < 100:
+            break
+    if found:
+        github("PATCH", f"repos/{repo}/issues/comments/{found}", {"body": body})
+    else:
+        github("POST", endpoint, {"body": body})
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--review-dir", type=Path, required=True)
+    p.add_argument("--output-dir", type=Path, required=True)
+    p.add_argument("--repo", required=True)
+    p.add_argument("--pr", type=int, required=True)
+    p.add_argument("--head-sha", required=True)
+    p.add_argument("--run-id", required=True)
+    p.add_argument("--render-only", action="store_true")
+    args = p.parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.repo):
+        p.error("invalid GitHub repository")
+    if args.pr < 1 or not re.fullmatch("[0-9a-f]{40}", args.head_sha):
+        p.error("invalid PR or source SHA")
+    images = render(args.review_dir, args.output_dir)
+    if args.render_only:
+        print("\n".join(str(path) for path in sorted(images.values())))
+        return
+    live = github("GET", f"repos/{args.repo}/pulls/{args.pr}")
+    if live["head"]["repo"]["full_name"] != args.repo:
+        raise ValueError("only same-repository PRs can publish previews")
+    if live["head"]["sha"] != args.head_sha:
+        raise ValueError("stale PR workflow: branch head has changed")
+    publish_files(args.repo, args.pr, images)
+    post_comment(args.repo, args.pr, args.head_sha, args.run_id)
+
+
+if __name__ == "__main__":
+    main()
