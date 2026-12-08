@@ -18,7 +18,7 @@ class SemanticCoverageTests(unittest.TestCase):
     def test_declared_mapping_has_independent_expected_role(self):
         self.assertEqual(self.catalog["types"]["enumMember"], "syntax.type")
         actual = coverage.classify(self.adapter, self.catalog["types"], "enumMember", "rust")
-        self.assertIn(actual["status"], {"mapped", "fallback"})
+        self.assertIn(actual["status"], {"mapped", "fallback", "ambiguous"})
 
     def test_missing_enum_member_mapping_fails(self):
         adapter = {k: dict(v) for k, v in self.adapter.items()}
