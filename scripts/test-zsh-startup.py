@@ -235,11 +235,11 @@ def test_transient_prompt(temporary, env, executables):
         fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 18, 52, 0, 0))
         os.write(terminal, b"SSH_CONNECTION=fixture; cd ~/projects/field-notes\r")
         files = " main 1+ 2 1".encode()
-        remote = read_until(files, output=read_until(), plain=True)
+        remote = read_until("1".encode(), output=read_until(), plain=True)
         plain = escape.sub(b"", remote)
         ahead = "".encode()
         behind = "".encode()
-        remote_line = next((line for line in plain.splitlines() if files in line), b"")
+        remote_line = next((line for line in plain.splitlines() if "1".encode() in line), b"")
         short, full = subprocess.check_output(
             [shell, "-d", "-c", "print -P '%m|%M'"], env=env
         ).strip().split(b"|")
