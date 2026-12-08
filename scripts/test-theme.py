@@ -110,6 +110,67 @@ class ThemeTests(unittest.TestCase):
                     ValueError, "palette variants"):
                 theme.expand_palette_variants(altered)
 
+    def test_semantic_matrix_relationships_and_precedence(self):
+        matrix = theme.read(theme.SOURCE / "semantic-matrix.toml")
+        shared = theme.read(theme.SOURCE / "tokens.toml")["roles"]
+        sage = theme.read(theme.SOURCE / "themes/sage.toml")
+        colors, _ = theme.resolve(sage, shared)
+        palette = theme.expand_palette_variants(sage)
+        report = theme.validate_matrix(matrix, colors, palette, "sage")
+        self.assertEqual(len(report["axes"]), 7)
+        self.assertEqual({r["id"] for r in report["relations"]},
+                         {r["id"] for r in matrix["relations"]})
+        self.assertTrue(all(r["supported"] for r in report["relations"]))
+        refinements = {r["id"]: r for r in report["relations"]}
+        self.assertEqual(refinements["type-to-variant"]["kind"], "refinement")
+        self.assertEqual(refinements["type-to-variant"]["from_color"], "#B7BDE3")
+        self.assertEqual(refinements["type-to-variant"]["to_color"], "#A4A5EB")
+        self.assertEqual(refinements["true-vs-false"]["kind"], "opposition")
+        self.assertNotEqual(refinements["true-vs-false"]["from_color"],
+                            refinements["true-vs-false"]["to_color"])
+        self.assertEqual([x["channel"] for x in report["precedence"]],
+                         ["foreground", "background", "marker"])
+        nord = theme.read(theme.SOURCE / "themes/nord.toml")
+        nord_colors, _ = theme.resolve(nord, shared)
+        nord_report = theme.validate_matrix(matrix, nord_colors,
+                                            theme.expand_palette_variants(nord), "nord")
+        self.assertFalse(next(x["supported"] for x in nord_report["relations"]
+                              if x["id"] == "type-to-variant"))
+
+    def test_semantic_matrix_negative_controls(self):
+        catalog = theme.read(theme.SOURCE / "semantic-matrix.toml")
+        sage = theme.read(theme.SOURCE / "themes/sage.toml")
+        shared = theme.read(theme.SOURCE / "tokens.toml")["roles"]
+        colors, _ = theme.resolve(sage, shared)
+        palette = theme.expand_palette_variants(sage)
+
+        def fails(matrix, roles=colors, pattern="semantic matrix"):
+            with self.assertRaisesRegex(ValueError, pattern):
+                theme.validate_matrix(matrix, roles, palette, "sage")
+
+        missing = copy.deepcopy(catalog)
+        missing["axes"][1]["roles"].remove("syntax.boolean.false")
+        fails(missing, pattern="missing=")
+        duplicate = copy.deepcopy(catalog)
+        duplicate["axes"][1]["roles"].append("syntax.type")
+        fails(duplicate, pattern="multiply assigned")
+        reversed_lineage = copy.deepcopy(catalog)
+        reversed_lineage["relations"][0]["from"] = "syntax.variant"
+        reversed_lineage["relations"][0]["to"] = "syntax.type"
+        fails(reversed_lineage, pattern="related periwinkle")
+        false_is_error = dict(colors, **{"syntax.boolean.false": colors["status.error"]})
+        fails(catalog, roles=false_is_error, pattern="conflates truth and outcome")
+        common_boolean = dict(colors, **{"syntax.boolean.false": colors["syntax.boolean.true"]})
+        fails(catalog, roles=common_boolean, pattern="Oklab")
+        broken_alias = dict(colors, **{"syntax.annotation": colors["status.error"]})
+        fails(catalog, roles=broken_alias, pattern="identical foreground")
+        bad_order = copy.deepcopy(catalog)
+        bad_order["precedence"][0]["highest_first"].reverse()
+        fails(bad_order, pattern="precedence")
+        bad_channel = copy.deepcopy(catalog)
+        bad_channel["precedence"][1]["channel"] = "foreground"
+        fails(bad_channel, pattern="precedence")
+
     def test_sage_preset_contrast_and_native_outputs(self):
         def linear_srgb(color):
             channels = [int(color[i:i+2], 16) / 255 for i in (1, 3, 5)]
