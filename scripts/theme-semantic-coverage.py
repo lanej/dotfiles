@@ -8,7 +8,7 @@ import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-STATUSES = ("mapped", "fallback", "unmapped", "unexercised")
+STATUSES = ("mapped", "fallback", "ambiguous", "unmapped", "unsupported", "unexercised")
 
 
 def read(path):
@@ -34,7 +34,7 @@ def resolve(adapter, group, language=None):
     return origin, current
 
 
-def classify(adapter, roles, kind, language=None):
+def classify(adapter, roles, kind, language=None, fallbacks=None):
     expected = roles.get(kind)
     source, found = resolve(adapter, "@lsp.type." + kind, language)
     actual = found[1:] if isinstance(found, str) and found.startswith("@") else None
@@ -42,8 +42,10 @@ def classify(adapter, roles, kind, language=None):
         status = "unmapped"
     elif actual == expected:
         status = "mapped"
-    else:
+    elif (fallbacks or {}).get(kind + "." + (language or "*")) or (fallbacks or {}).get(kind):
         status = "fallback"
+    else:
+        status = "ambiguous"
     return dict(kind=kind, expected=expected, source=source, actual=actual,
                 status=status, detail=found if status != "mapped" else "")
 
@@ -52,7 +54,7 @@ def audit(catalog, adapter, captures):
     rows, failures = [], []
     languages = catalog.get("examples", {})
     if not captures:
-        return [dict(classify(adapter, catalog["types"], kind), provider="standard",
+        return [dict(classify(adapter, catalog["types"], kind, fallbacks=catalog.get("fallbacks")), provider="standard",
                      language="*", occurrences=0) for kind in catalog["types"]], failures
     for capture in captures:
         provider, language = capture["provider"], capture["language"]
@@ -60,7 +62,7 @@ def audit(catalog, adapter, captures):
         seen = Counter(token["type"] for token in tokens)
         legend = capture["legend"]
         for kind in legend["tokenTypes"]:
-            row = classify(adapter, catalog["types"], kind, language)
+            row = classify(adapter, catalog["types"], kind, language, catalog.get("fallbacks"))
             row.update(provider=provider, language=language, occurrences=seen[kind])
             if row["status"] == "mapped" and not seen[kind]:
                 row["status"] = "unexercised"
@@ -70,9 +72,10 @@ def audit(catalog, adapter, captures):
             mapped = source in adapter or any(
                 k.startswith("@lsp.typemod.") and k.endswith("." + modifier) for k in adapter
             )
+            intentional = modifier in catalog.get("neutral_modifiers", [])
             rows.append(dict(kind="modifier:" + modifier, expected=None, source=source if mapped else None,
-                             actual=None, detail="neutral fallback" if not mapped else "",
-                             status="mapped" if mapped else "fallback", provider=provider,
+                             actual=None, detail="approved neutral modifier" if intentional and not mapped else "",
+                             status="mapped" if mapped else ("fallback" if intentional else "unmapped"), provider=provider,
                              language=language, occurrences=sum(modifier in t.get("modifiers", [])
                                                                for t in tokens)))
         for example in languages.get(language, []):
@@ -109,6 +112,7 @@ def main(argv=None):
     p.add_argument("--adapter", type=Path, default=ROOT / "design-system/adapters/neovim.toml")
     p.add_argument("--capture", type=Path, action="append", default=[])
     p.add_argument("--output", type=Path)
+    p.add_argument("--json-output", type=Path, help="Machine-readable coverage rows and fixture failures")
     p.add_argument("--strict", action="store_true")
     p.add_argument("--require-fixtures", action="store_true",
                    help="Gate on decoded fixture assertions without treating known gaps as regressions")
@@ -119,6 +123,9 @@ def main(argv=None):
     rows, failures = audit(catalog, read(a.adapter),
                            [json.loads(path.read_text()) for path in a.capture])
     result = markdown(rows, failures)
+    if a.json_output:
+        a.json_output.parent.mkdir(parents=True, exist_ok=True)
+        a.json_output.write_text(json.dumps({"rows": rows, "failures": failures}, indent=2) + "\n")
     if a.output:
         a.output.parent.mkdir(parents=True, exist_ok=True)
         a.output.write_text(result)
