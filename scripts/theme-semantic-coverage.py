@@ -34,19 +34,20 @@ def resolve(adapter, group, language=None):
     return origin, current
 
 
-def classify(adapter, roles, kind, language=None, fallbacks=None):
+def classify(adapter, roles, kind, language=None, fallbacks=None, presentation=None):
     expected = roles.get(kind)
+    visual = (presentation or {}).get(expected, expected)
     source, found = resolve(adapter, "@lsp.type." + kind, language)
     actual = found[1:] if isinstance(found, str) and found.startswith("@") else None
     if expected is None or source is None:
         status = "unmapped"
-    elif actual == expected:
+    elif actual == visual:
         status = "mapped"
     elif (fallbacks or {}).get(kind + "." + (language or "*")) or (fallbacks or {}).get(kind):
         status = "fallback"
     else:
         status = "ambiguous"
-    return dict(kind=kind, expected=expected, source=source, actual=actual,
+    return dict(kind=kind, expected=expected, presentation=visual, source=source, actual=actual,
                 status=status, detail=found if status != "mapped" else "")
 
 
@@ -55,7 +56,7 @@ def audit(catalog, adapter, captures):
     languages = catalog.get("examples", {})
     colors = json.loads((ROOT / "design-system/generated/colors.json").read_text())["roles"]
     if not captures:
-        rows = [dict(classify(adapter, catalog["types"], kind, fallbacks=catalog.get("fallbacks")), provider="standard",
+        rows = [dict(classify(adapter, catalog["types"], kind, fallbacks=catalog.get("fallbacks"), presentation=catalog.get("presentation")), provider="standard",
                      language="*", occurrences=0) for kind in catalog["types"]]
     else:
         rows = []
@@ -65,7 +66,7 @@ def audit(catalog, adapter, captures):
         seen = Counter(token["type"] for token in tokens)
         legend = capture["legend"]
         for kind in legend["tokenTypes"]:
-            row = classify(adapter, catalog["types"], kind, language, catalog.get("fallbacks"))
+            row = classify(adapter, catalog["types"], kind, language, catalog.get("fallbacks"), catalog.get("presentation"))
             row.update(provider=provider, language=language, occurrences=seen[kind])
             if row["status"] == "mapped" and not seen[kind]:
                 row["status"] = "unexercised"
@@ -82,7 +83,7 @@ def audit(catalog, adapter, captures):
                 row["detail"] = "No resolved foreground on Neovim semantic extmarks"
             if native_colors:
                 row["foreground"] = max(native_colors)[1]
-                wanted = colors.get(row["expected"])
+                wanted = colors.get(row["presentation"])
                 if row["status"] == "mapped" and wanted and row["foreground"].upper() != wanted.upper():
                     row["status"] = "ambiguous"
                     row["detail"] = f"native extmark {row['foreground']} differs from {wanted}"
