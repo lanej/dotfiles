@@ -268,7 +268,7 @@ def test_transient_prompt(temporary, env, executables):
         plain = escape.sub(b"", resized)
         assert b"PROMPT_WIDTH:160" in plain, resized
         assert b"~/projects/field-notes" in plain, resized
-        assert b" main" in plain, resized
+        assert " main".encode() in plain, resized
 
         os.write(terminal, b"unset SSH_CONNECTION\r")
         local = read_until(files, output=read_until(), plain=True)
