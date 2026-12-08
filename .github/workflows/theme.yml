@@ -130,6 +130,25 @@ jobs:
       - name: Install locked Tree-sitter grammars and Markview
         id: markdown_tools
         run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/theme-nvim-tools.py "$RUNNER_TEMP/theme-nvim-tools"
+      - name: Validate compiler and configuration wiring
+        run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site" make theme-check test-theme
+      - name: Check shell highlighting on the bootstrap Neovim release
+        shell: bash
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["neovim"]["version"])')
+          install_dir="$RUNNER_TEMP/theme-bootstrap-nvim"
+          mkdir -p "$install_dir"
+          curl --fail --location --retry 3 "https://github.com/neovim/neovim/releases/download/v$version/nvim-linux-x86_64.tar.gz" |
+            tar -xz --strip-components=1 -C "$install_dir"
+          PATH="$install_dir/bin:$RUNNER_TEMP/theme-tools/bin:$PATH" THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site" \
+            python3 scripts/test-theme.py ThemeTests.test_legacy_shell_command_positions_on_the_native_grid
+      - name: Install pinned Lumis and configure native syntax queries
+        shell: bash
+        run: |
+          source ./bootstrap.sh
+          lumis_version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["lumis"]["version"])')
+          install_lumis_from_release "$lumis_version" "$RUNNER_TEMP/theme-tools/bin"
+          PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/lumis-queries.py --data-dir "$RUNNER_TEMP/lumis" --download
       - name: Audit live Rust and Go semantic token coverage
         shell: bash
         run: |
@@ -168,25 +187,6 @@ jobs:
           path: ${{ runner.temp }}/semantic-review
           if-no-files-found: warn
           retention-days: 14
-      - name: Validate compiler and configuration wiring
-        run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site" make theme-check test-theme
-      - name: Check shell highlighting on the bootstrap Neovim release
-        shell: bash
-        run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["neovim"]["version"])')
-          install_dir="$RUNNER_TEMP/theme-bootstrap-nvim"
-          mkdir -p "$install_dir"
-          curl --fail --location --retry 3 "https://github.com/neovim/neovim/releases/download/v$version/nvim-linux-x86_64.tar.gz" |
-            tar -xz --strip-components=1 -C "$install_dir"
-          PATH="$install_dir/bin:$RUNNER_TEMP/theme-tools/bin:$PATH" THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site" \
-            python3 scripts/test-theme.py ThemeTests.test_legacy_shell_command_positions_on_the_native_grid
-      - name: Install pinned Lumis and configure native syntax queries
-        shell: bash
-        run: |
-          source ./bootstrap.sh
-          lumis_version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["lumis"]["version"])')
-          install_lumis_from_release "$lumis_version" "$RUNNER_TEMP/theme-tools/bin"
-          PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/lumis-queries.py --data-dir "$RUNNER_TEMP/lumis" --download
       - name: Audit shared syntax semantics and enforce corrected consumers
         if: ${{ !cancelled() && steps.fixture_tools.outcome == 'success' && steps.markdown_tools.outcome == 'success' }}
         shell: bash
