@@ -54,29 +54,36 @@ def verify_capture(review_dir, preset, surface):
 
 
 def draw_palette(path, colors):
-    roles = colors["roles"]
-    samples = (
-        ("TYPE", "PackError", "syntax.type"),
-        ("VARIANT", "NoSolution", "syntax.variant"),
-        ("FIELD", "rejection_counts", "syntax.member"),
-        ("ERROR", "DiagnosticError", "status.error"),
-    )
-    bg = roles["surface"]
+    """Render the compiler's entire chromatic base/companion catalog."""
+    palette = colors["palette"]
+    families = [name.removesuffix(".variant") for name in palette if name.endswith(".variant")]
+    if not families:
+        raise ValueError("compiled palette does not contain chromatic companions")
+    width, columns, row_height = 1080, 3, 112
+    rows = (len(families) + columns - 1) // columns
+    height = 102 + rows * row_height + 47
     parts = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="162" viewBox="0 0 1000 162">',
-        f'<rect width="1000" height="162" rx="14" fill="{bg}"/>',
-        '<text x="24" y="31" fill="#EEF1EE" font-size="17" font-family="sans-serif">Sage Midnight · semantic color mapping (not a native LSP screenshot)</text>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+        f'<rect width="{width}" height="{height}" rx="14" fill="#0D1513"/>',
+        '<text x="24" y="36" fill="#EEF1EE" font-size="23" font-family="sans-serif">Sage Midnight · chromatic families</text>',
+        '<text x="24" y="60" fill="#A3B1A7" font-size="14" font-family="sans-serif">Uniform OKLCH companion tones; no automatic semantic role changes</text>',
     ]
-    for i, (label, example, role) in enumerate(samples):
-        x = 24 + i * 245
-        ink = roles[role]
-        parts.append(f'<rect x="{x}" y="55" width="218" height="82" rx="7" fill="#17231E"/>')
-        parts.append(f'<rect x="{x + 12}" y="73" width="16" height="16" rx="3" fill="{ink}"/>')
-        parts.append(f'<text x="{x + 38}" y="86" fill="#A3B1A7" font-size="12" font-family="sans-serif">{escape(label)}</text>')
-        parts.append(f'<text x="{x + 12}" y="117" fill="{ink}" font-size="16" font-family="monospace">{escape(example)}</text>')
-    parts.append("</svg>")
+    for i, family in enumerate(families):
+        x, y = 24 + (i % columns) * 354, 84 + (i // columns) * row_height
+        base, companion = palette[family], palette[family + ".variant"]
+        parts.extend([
+            f'<rect x="{x}" y="{y}" width="334" height="98" rx="8" fill="#17231E" stroke="#3C4D44"/>',
+            f'<text x="{x + 14}" y="{y + 23}" fill="#D7DFD9" font-size="15" font-family="sans-serif">{escape(family)}</text>',
+            f'<rect x="{x + 14}" y="{y + 37}" width="139" height="23" rx="4" fill="{base}"/>',
+            f'<rect x="{x + 179}" y="{y + 37}" width="139" height="23" rx="4" fill="{companion}"/>',
+            f'<text x="{x + 14}" y="{y + 82}" fill="#A3B1A7" font-size="12" font-family="monospace">base {base}</text>',
+            f'<text x="{x + 179}" y="{y + 82}" fill="#A3B1A7" font-size="12" font-family="monospace">variant {companion}</text>',
+        ])
+    parts += [
+        f'<text x="24" y="{height - 18}" fill="#A3B1A7" font-size="13" font-family="sans-serif">Semantic roles explicitly opt in to a companion. Bright rose remains the error-status color.</text>',
+        "</svg>",
+    ]
     path.write_text("\n".join(parts) + "\n")
-
 
 
 def verify_lsp_screen(semantic_dir, colors):
