@@ -1168,6 +1168,10 @@ link = "@variable.member"
 ["@lsp.type.enumMember"]
 link = "@constant"
 
+# Rust enum variants are named constructors of an enum, not ordinary constants.
+["@lsp.type.enumMember.rust"]
+link = "@type"
+
 ["@lsp.type.function"]
 link = "@function"
 
