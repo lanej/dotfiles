@@ -77,6 +77,9 @@ def audit(catalog, adapter, captures):
                 for group in token.get("highlight_groups", [])
                 if group.get("foreground")
             ]
+            if row["status"] == "mapped" and seen[kind] and not native_colors:
+                row["status"] = "unverified"
+                row["detail"] = "No resolved foreground on Neovim semantic extmarks"
             if native_colors:
                 row["foreground"] = max(native_colors)[1]
                 wanted = colors.get(row["expected"])
