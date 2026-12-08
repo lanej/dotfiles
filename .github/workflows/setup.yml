@@ -184,6 +184,6 @@ jobs:
       - run: make test-setup
       - run: node --test scripts/test-retire-firstmate.mjs
       - run: make test-directory-picker
-      - run: make test-zsh-startup
+      - run: DOTFILES_CAPTURE_PROMPT=1 make test-zsh-startup
       - run: make test-zsh-completions
       - run: make test-ssh-agent
