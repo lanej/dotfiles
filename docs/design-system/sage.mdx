@@ -34,45 +34,45 @@ distinction, **not** a severity or success/failure indicator.
 
 | Code role | Sage Midnight | Use |
 | --- | --- | --- |
-| \`syntax.type\` | \`#B7BDE3\` — periwinkle | Types, enums, structs, traits, and type references, e.g. \`PackError\` |
-| \`syntax.variant\` | \`#A4A5EB\` — variant periwinkle | Named enum alternatives, e.g. \`NoSolution\` |
-| \`syntax.member\` | \`#8FB9A8\` — teal | Fields and members, e.g. \`rejection_counts\` |
-| \`syntax.string\` | \`#B7CB91\` — lichen | Strings and literal text, not enum variants |
-| \`syntax.null\` | \`#D89DAE\` — dusty rose | Null-like literals where the parser identifies them |
-| \`status.error\` | \`#F18C96\` — rose | Actual failures and error diagnostics, not an \`Err\` enum constructor |
+| `syntax.type` | `#B7BDE3` — periwinkle | Types, enums, structs, traits, and type references, e.g. `PackError` |
+| `syntax.variant` | `#A4A5EB` — variant periwinkle | Named enum alternatives, e.g. `NoSolution` |
+| `syntax.member` | `#8FB9A8` — teal | Fields and members, e.g. `rejection_counts` |
+| `syntax.string` | `#B7CB91` — lichen | Strings and literal text, not enum variants |
+| `syntax.null` | `#D89DAE` — dusty rose | Null-like literals where the parser identifies them |
+| `status.error` | `#F18C96` — rose | Actual failures and error diagnostics, not an `Err` enum constructor |
 
-\`symbol.variant\` is the language-independent semantic concept; it resolves
-to the \`syntax.variant\` presentation role. The shared fallback maps
-\`syntax.variant\` to \`syntax.type\` for presets without a dedicated shade.
+`symbol.variant` is the language-independent semantic concept; it resolves
+to the `syntax.variant` presentation role. The shared fallback maps
+`syntax.variant` to `syntax.type` for presets without a dedicated shade.
 Sage opts into the distinct tint via
 [its palette source](../../design-system/themes/sage.toml). The role is
-independent of Rust, even though rust-analyzer supplies the \`enumMember\`
+independent of Rust, even though rust-analyzer supplies the `enumMember`
 classification used by the current Neovim adapter.
 
-In the Rust example \`PackError::NoSolution { rejection_counts: 1 }\`,
-\`PackError\` has the type role, \`NoSolution\` the variant role, and
-\`rejection_counts\` the member role. An \`Err\` or \`None\` enum variant is
+In the Rust example `PackError::NoSolution { rejection_counts: 1 }`,
+`PackError` has the type role, `NoSolution` the variant role, and
+`rejection_counts` the member role. An `Err` or `None` enum variant is
 **not** automatically a diagnostic or null literal; coloring a name does not
-assert the runtime outcome. Rust's use of \`?\`, \`unsafe\`, \`await\` and
+assert the runtime outcome. Rust's use of `?`, `unsafe`, `await` and
 other effects is a separate semantic axis and should not borrow diagnostic
 rose without an actual error signal.
 
 On Sage's solid surfaces, the two type-family colors exceed the 4.5:1
 ordinary-text contrast floor:
 
-| Foreground | Canvas \`#0D1513\` | Raised \`#17231E\` | Selected \`#26352D\` |
+| Foreground | Canvas `#0D1513` | Raised `#17231E` | Selected `#26352D` |
 | --- | ---: | ---: | ---: |
-| Type \`#B7BDE3\` | 10.06:1 | 8.80:1 | 7.00:1 |
-| Variant \`#A4A5EB\` | 8.08:1 | 7.07:1 | 5.62:1 |
+| Type `#B7BDE3` | 10.06:1 | 8.80:1 | 7.00:1 |
+| Variant `#A4A5EB` | 8.08:1 | 7.07:1 | 5.62:1 |
 
 The colors above are source-role definitions, **not evidence that a live
-editor applies them**. The \`theme-semantic-native-review.py\` check runs
+editor applies them**. The `theme-semantic-native-review.py` check runs
 Neovim with rust-analyzer against the checked-in
 [semantic Rust fixture](../../design-system/fixtures/semantic/rust/src/lib.rs),
 captures the actual terminal cells, and asserts the three distinct type,
-variant and member foregrounds. The Terminal design system workflow retains
-that verified screenshot and publishes it at the top of the same-repository
-PR description after successful checks; parser-only Nord/Sage comparisons are
+variant and member foregrounds. The Terminal design system workflow is configured to preserve
+that verified screenshot and publish it at the top of a same-repository
+PR description only after successful checks; parser-only Nord/Sage comparisons are
 supplementary and cannot establish the LSP variant treatment.
 
 ## Semantic states
