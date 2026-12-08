@@ -60,7 +60,10 @@ _dotfiles_prompt_ssh_identity() {
 }
 
 _dotfiles_prompt_columns_redraw() {
-	(( COLUMNS == _dotfiles_prompt_columns )) || _dotfiles_prompt_ssh_identity
+	if (( COLUMNS != _dotfiles_prompt_columns )); then
+		_dotfiles_prompt_ssh_identity
+		zle reset-prompt
+	fi
 }
 
 _dotfiles_prompt_git_group() {
