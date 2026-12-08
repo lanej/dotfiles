@@ -250,9 +250,9 @@ def test_transient_prompt(temporary, env, executables):
 
         # Exercise the explicit width fallback even when this test host has
         # no DNS suffix (where %m and %M render identically).
-        for width, expected in ((1, b"@%m"), (300, b"@%M")):
+        for width, expected in ((35, b"@%m"), (160, b"@%M")):
             command = (f'COLUMNS={width}; _dotfiles_prompt_ssh_identity; '
-                       'print -r -- "HOSTMODE:$_dotfiles_prompt_ssh_prefix"\r')
+                       'print -r -- "HOSTMODE:$_dotfiles_prompt_ssh_prefix"; COLUMNS=52\r')
             os.write(terminal, command.encode())
             probe = read_until()
             assert b"HOSTMODE:" + expected in escape.sub(b"", probe), probe
