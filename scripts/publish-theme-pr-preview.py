@@ -24,7 +24,7 @@ PREVIEW_BRANCH = "theme-pr-previews"
 MARKER = "<!-- sage-native-theme-preview -->"
 BODY_BEGIN = "<!-- sage-native-theme-body-start -->"
 BODY_END = "<!-- sage-native-theme-body-end -->"
-SURFACES = ("neovim-code-rust", "neovim-code-go")
+SURFACES = ("neovim-code-rust", "neovim-code-go", "neovim-code-json")
 
 
 def command(*args, input_data=None):
@@ -197,6 +197,10 @@ def update_pr_body(repo, pr, head_sha, run_id):
         "variant NoSolution **#A4A5EB** · field rejection_counts **#8FB9A8**. "
         f"[Original capture and CI](https://github.com/{repo}/actions/runs/{run_id}).",
         "",
+        "### Boolean polarity and neutral absence — native Neovim/Tree-sitter", "",
+        f"![Real Neovim JSON highlighting: true blue, false lavender, null neutral gray-green]({root}/neovim-code-json-sage.png)", "",
+        "**Expected source roles:** true **#95B5D3**, false **#C4B2D9**, null **#B2BDB5**. "
+        "This is a native Tree-sitter capture, not an LSP claim.", "",
         "### Semantic relationship matrix (validated design, not native pixels)", "",
         f"![Sage Midnight semantic refinement, polarity, severity and precedence matrix]({root}/semantic-matrix.png)", "",
         BODY_END, "",
@@ -222,6 +226,8 @@ def post_comment(repo, pr, head_sha, run_id):
         f"![Rust enum variant highlighting in native Neovim]({root}/rust-lsp-native.png)", "",
         "**Observed colors:** type PackError #B7BDE3; variant NoSolution #A4A5EB; "
         "field rejection_counts #8FB9A8.", "",
+        "### Real JSON syntax: truth vs absence", "",
+        f"![Real Neovim Tree-sitter JSON showing true false and gray null]({root}/neovim-code-json-sage.png)", "",
         "### Declared semantic relationship matrix", "",
         f"![Sage Midnight matrix of refinement, opposition, severity and precedence]({root}/semantic-matrix.png)", "",
         "<details><summary>Additional Nord and Sage Tree-sitter-only comparisons</summary>", ""
@@ -232,7 +238,7 @@ def post_comment(repo, pr, head_sha, run_id):
         "| Neovim syntax fixture | Nord | Sage Midnight |",
         "| --- | --- | --- |",
     ]
-    for label, surface in (("Rust", "neovim-code-rust"), ("Go", "neovim-code-go")):
+    for label, surface in (("Rust", "neovim-code-rust"), ("Go", "neovim-code-go"), ("JSON", "neovim-code-json")):
         lines.append(
             f"| **{label}** | ![Nord {label}]({root}/{surface}-nord.png) "
             f"| ![Sage {label}]({root}/{surface}-sage.png) |"
