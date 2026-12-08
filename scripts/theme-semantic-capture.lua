@@ -15,6 +15,8 @@ local function capture()
 	assert(vim.fn.executable(binary) == 1, "language server not executable: " .. binary)
 
 	vim.cmd("filetype on")
+	vim.cmd("syntax on")
+	vim.opt.termguicolors = true
 	local theme_file = vim.env.SEMANTIC_THEME_FILE
 	if theme_file and theme_file ~= "" then
 		local theme = dofile(theme_file)
@@ -134,12 +136,31 @@ local function capture()
 		tokens = tokens,
 	}
 	vim.fn.writefile({ vim.json.encode(data) }, output)
+
+	-- Optional real TUI capture: leave the editor on screen after the server has
+	-- applied semantic extmarks. The PTY harness records actual terminal cells.
+	local preview_ready = vim.env.SEMANTIC_REVIEW_READY
+	if preview_ready and preview_ready ~= "" then
+		vim.opt.number = true
+		vim.opt.relativenumber = false
+		vim.opt.signcolumn = "yes"
+		vim.opt.wrap = false
+		vim.opt.foldenable = false
+		vim.opt.cursorline = false
+		vim.opt.laststatus = 2
+		vim.opt.showmode = false
+		vim.opt.ruler = false
+		vim.opt.statusline = " Rust semantic fixture | Sage Midnight | rust-analyzer %=%l:%c "
+		vim.api.nvim_win_set_cursor(0, { 3, 0 })
+		vim.cmd("redraw!")
+		vim.fn.writefile({}, preview_ready)
+	end
 end
 
 local ok, err = pcall(capture)
 if not ok then
 	vim.api.nvim_err_writeln("semantic capture: " .. tostring(err))
 	vim.cmd("cquit 1")
-else
+elseif not (vim.env.SEMANTIC_REVIEW_READY and vim.env.SEMANTIC_REVIEW_READY ~= "") then
 	vim.cmd("qa!")
 end
