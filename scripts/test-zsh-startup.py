@@ -240,12 +240,38 @@ def test_transient_prompt(temporary, env, executables):
         ahead = "".encode()
         behind = "".encode()
         remote_line = next((line for line in plain.splitlines() if files in line), b"")
-        assert remote_line.startswith(username), remote
-        assert remote_line[len(username):len(username) + 1] not in (b"", b" "), remote
+        short, full = subprocess.check_output(
+            [shell, "-d", "-c", "print -P '%m|%M'"], env=env
+        ).strip().split(b"|")
+        separator = " ".encode()
+        assert any(remote_line.startswith(username + host + separator)
+                   for host in (short, full)), remote
         assert ahead not in remote_line and behind not in remote_line, remote
+
+        # Exercise the explicit width fallback even when this test host has
+        # no DNS suffix (where %m and %M render identically).
+        for width, expected in ((1, b"@%m"), (300, b"@%M")):
+            command = (f'COLUMNS={width}; _dotfiles_prompt_ssh_identity; '
+                       'print -r -- "HOSTMODE:$_dotfiles_prompt_ssh_prefix"\r')
+            os.write(terminal, command.encode())
+            probe = read_until()
+            assert b"HOSTMODE:" + expected in escape.sub(b"", probe), probe
+
+        # A live resize must refresh the identity choice without requiring
+        # a new shell or losing the directory and Git chevrons.
+        fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 18, 160, 0, 0))
+        os.kill(child, signal.SIGWINCH)
+        os.write(terminal, b'print -r -- "PROMPT_WIDTH:$_dotfiles_prompt_columns"\r')
+        resized = read_until()
+        plain = escape.sub(b"", resized)
+        assert b"PROMPT_WIDTH:160" in plain, resized
+        assert b"~/projects/field-notes" in plain, resized
+        assert b" main" in plain, resized
+
         os.write(terminal, b"unset SSH_CONNECTION\r")
         local = read_until(files, output=read_until(), plain=True)
         assert username not in escape.sub(b"", local), local
+        assert b"~/projects/field-notes" in escape.sub(b"", local), local
 
         git_gate.touch()
         os.write(terminal, b"true\r")
