@@ -24,7 +24,7 @@ def render_matrix_svg(report, roles):
         '<text x="26" y="66" fill="#A3B1A7" font-size="14" font-family="sans-serif">'
         'Relationships have different color rules: refinement ≠ opposition ≠ severity</text>',
         f'<text x="26" y="91" fill="#8FB9A8" font-size="12" font-family="monospace">'
-        f'{len(report["axes"])} dimensions  ·  {len(roles)} compiled roles  ·  '
+        f'{len(report["axes"])} dimensions  ·  {len(report["role_slots"])} matrix roles  ·  '
         f'{len(relations)} relations  ·  {len(precedence)} precedence channels</text>',
     ]
     for i, relation in enumerate(relations):
