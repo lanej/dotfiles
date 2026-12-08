@@ -40,6 +40,11 @@ class SemanticCoverageTests(unittest.TestCase):
         python = coverage.classify(self.adapter, self.catalog["types"], "property", "python")
         self.assertEqual(rust["status"], "mapped")
         self.assertNotEqual(rust["source"], python["source"])
+        self.assertEqual(python["actual"], "syntax.variable")
+        broad = {k: dict(v) for k, v in self.adapter.items()}
+        broad["@variable.member"] = {"fg": "@syntax.member"}
+        self.assertNotEqual(coverage.classify(broad, self.catalog["types"], "property", "python")["actual"],
+                            "syntax.variable")
 
     def test_advertised_unexercised_is_not_exact_coverage(self):
         capture = {"provider": "fake", "language": "rust",
