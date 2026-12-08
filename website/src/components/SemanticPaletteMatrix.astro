@@ -1,0 +1,112 @@
+---
+import matrix from '../generated-theme-inputs/semantic-matrix.json';
+interface Preset { resolved_roles: Record<string, string> }
+const presets = import.meta.glob<Preset>('../generated-theme-inputs/themes/*.json', { eager: true, import: 'default' });
+const sage = presets['../generated-theme-inputs/themes/sage.json'];
+if (!sage) throw new Error('Sage preset is required for the semantic matrix');
+const roles = sage.resolved_roles;
+const relations = matrix.relations.map(relation => ({
+  ...relation,
+  left: roles[relation.from as keyof typeof roles],
+  right: roles[relation.to as keyof typeof roles],
+}));
+for (const axis of matrix.axes)
+  for (const role of axis.roles)
+    if (!roles[role]) throw new Error('Matrix role missing in generated Sage: ' + role);
+---
+
+<section class="semantic-matrix" aria-labelledby="semantic-matrix-title">
+  <h3 id="semantic-matrix-title">Semantic precedence matrix</h3>
+  <p class="subtitle">Sage Midnight's roles are grouped by what they communicate, not by the chromatic swatch they happen to share. All cells use the compiled palette.</p>
+
+  <div class="axes">
+    {matrix.axes.map(axis => (
+      <div class="axis">
+        <header>
+          <strong>{axis.title}</strong>
+          <span>{axis.description}</span>
+        </header>
+        <div class="cells">
+          {axis.roles.map(role => (
+            <div class="cell">
+              <span class="swatch" style={{ backgroundColor: roles[role] }} aria-hidden="true"></span>
+              <span class="role" title={role}>{role}</span>
+              <code>{roles[role]}</code>
+            </div>
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+
+  <h4>Named relationships</h4>
+  <p class="subtitle">Refinement uses a related family tint. Opposition requires distinguishable endpoints. An alias must resolve to the same ink; neither semantics nor precedence can be inferred from color alone.</p>
+  <div class="relations">
+    {relations.map(relation => (
+      <div class="relation">
+        <div class="relationship">
+          <span class="kind">{relation.kind}</span>
+          <strong>{relation.id.replaceAll('-', ' ')}</strong>
+        </div>
+        <div class="endpoints">
+          <span class="sample"><span class="swatch" style={{ backgroundColor: relation.left }} aria-hidden="true"></span><code>{relation.from}</code></span>
+          <span class="link-mark">{relation.kind === 'opposition' ? '↔' : '→'}</span>
+          <span class="sample"><span class="swatch" style={{ backgroundColor: relation.right }} aria-hidden="true"></span><code>{relation.to}</code></span>
+        </div>
+      </div>
+    ))}
+  </div>
+
+  <h4>Presentation precedence</h4>
+  <p class="subtitle">Highest first, separately by channel. These are adapter design rules, not a claim that an external native renderer already implements them.</p>
+  <div class="precedence">
+    {matrix.precedence.map(item => (
+      <div class="lane">
+        <strong>{item.channel}</strong>
+        <div class="order">
+          {item.highest_first.map((layer, i) => (
+            <span class="layer">{layer}{i < item.highest_first.length - 1 && <span class="separator"> › </span>}</span>
+          ))}
+        </div>
+        <span class="description">{item.reason}</span>
+      </div>
+    ))}
+  </div>
+</section>
+
+<style>
+  .semantic-matrix { --matrix-surface: #0D1513; --matrix-raised: #17231E; --matrix-border: #3C4D44; color: #D7DFD9; background: var(--matrix-surface); border: 1px solid var(--matrix-border); border-radius: .65rem; padding: 1.1rem; margin: 1.25rem 0 1.75rem; }
+  .semantic-matrix h3, .semantic-matrix h4 { color: #EEF1EE; margin: 0; }
+  .semantic-matrix h4 { font-size: 1rem; margin-top: 1.5rem; }
+  .subtitle { color: #A3B1A7; font-size: .83rem; line-height: 1.5; margin: .35rem 0 1rem; }
+  .axes { display: grid; gap: .65rem; }
+  .axis { display: grid; grid-template-columns: minmax(9.8rem, 13rem) minmax(0, 1fr); gap: 1rem; padding: .8rem; border: 1px solid var(--matrix-border); border-radius: .35rem; min-width: 0; }
+  .axis header { display: flex; flex-direction: column; gap: .25rem; }
+  .axis header strong { font-size: .85rem; color: #EEF1EE; }
+  .axis header span, .description { font-size: .73rem; line-height: 1.45; color: #A3B1A7; }
+  .cells { display: flex; gap: .32rem; flex-wrap: wrap; align-items: start; }
+  .cell { display: grid; grid-template-columns: .72rem minmax(5rem, 1fr); gap: .12rem .3rem; min-width: min(100%, 8.5rem); max-width: 12.5rem; background: var(--matrix-raised); border-radius: .25rem; padding: .35rem; }
+  .swatch { display: inline-block; width: .72rem; height: .72rem; border-radius: .15rem; flex-shrink: 0; }
+  .cell .swatch { margin-top: .18rem; grid-row: span 2; }
+  .role { display: block; font: .7rem/1.35 ui-monospace, monospace; color: #D7DFD9; overflow-wrap: anywhere; }
+  .cell code { color: #A3B1A7; font-size: .67rem; background: transparent; padding: 0; }
+  .relations { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); gap: .5rem; }
+  .relation { display: grid; gap: .6rem; padding: .75rem; border: 1px solid var(--matrix-border); background: var(--matrix-raised); border-radius: .35rem; min-width: 0; }
+  .relationship { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; font-size: .8rem; }
+  .kind { font: .68rem ui-monospace, monospace; color: #A3B1A7; }
+  .relationship strong { font-size: .83rem; color: #EEF1EE; text-transform: capitalize; }
+  .endpoints { display: flex; align-items: center; gap: .5rem; min-width: 0; flex-wrap: wrap; }
+  .sample { display: inline-flex; gap: .35rem; align-items: center; min-width: 0; }
+  .sample code { color: #D7DFD9; font-size: .7rem; white-space: normal; overflow-wrap: anywhere; background: transparent; padding: 0; }
+  .link-mark { color: #A3B1A7; }
+  .precedence { display: grid; gap: .65rem; }
+  .lane { display: grid; gap: .35rem; padding: .75rem; border: 1px solid var(--matrix-border); border-radius: .35rem; background: var(--matrix-raised); }
+  .lane strong { color: #EEF1EE; font-size: .82rem; text-transform: capitalize; }
+  .order { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .77rem; }
+  .layer { color: #ACC8B7; white-space: nowrap; }
+  .separator { color: #909F95; }
+  @media (max-width: 55rem) {
+    .axis { grid-template-columns: 1fr; gap: .6rem; }
+    .cell { min-width: min(100%, 8rem); }
+  }
+</style>
