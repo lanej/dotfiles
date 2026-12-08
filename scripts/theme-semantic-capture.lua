@@ -14,6 +14,7 @@ local function capture()
   local output = required("SEMANTIC_OUTPUT")
   assert(vim.fn.executable(binary) == 1, "language server not executable: " .. binary)
 
+  vim.cmd("filetype on")
   vim.cmd.cd(vim.fn.fnameescape(project))
   vim.cmd.edit(vim.fn.fnameescape(source))
   local bufnr = vim.api.nvim_get_current_buf()
