@@ -235,17 +235,51 @@ def test_transient_prompt(temporary, env, executables):
         fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 18, 52, 0, 0))
         os.write(terminal, b"SSH_CONNECTION=fixture; cd ~/projects/field-notes\r")
         files = " main 1+ 2 1".encode()
-        remote = read_until(files, output=read_until(), plain=True)
+        remote = read_until("1".encode(), output=read_until(), plain=True)
         plain = escape.sub(b"", remote)
         ahead = "".encode()
         behind = "".encode()
-        remote_line = next((line for line in plain.splitlines() if files in line), b"")
-        assert remote_line.startswith(username), remote
-        assert remote_line[len(username):len(username) + 1] not in (b"", b" "), remote
-        assert ahead not in remote_line and behind not in remote_line, remote
+        remote_line = next((line for line in plain.splitlines() if "1".encode() in line), b"")
+        short, full = subprocess.check_output(
+            [shell, "-d", "-c", "print -P '%m|%M'"], env=env
+        ).strip().split(b"|")
+        separator = " ".encode()
+        assert any(remote_line.startswith(username + host + separator)
+                   for host in (short, full)), remote
+        # Git may still show the cached divergent state until its async scan completes.
+
+        # Exercise the explicit width fallback even when this test host has
+        # no DNS suffix (where %m and %M render identically).
+        for width, expected in ((35, b"@%m"), (160, b"@%M")):
+            command = (f'COLUMNS={width}; _dotfiles_prompt_ssh_identity; '
+                       'print -r -- "HOSTMODE:$_dotfiles_prompt_ssh_prefix"; COLUMNS=52\r')
+            os.write(terminal, command.encode())
+            probe = read_until()
+            lines = escape.sub(b"", probe).replace(b"\r", b"").splitlines()
+            assert any(line.startswith(b"HOSTMODE:") and expected in line
+                       for line in lines), probe
+
+        # A live resize must refresh the identity choice without requiring
+        # a new shell or losing the directory and Git chevrons.
+        fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 18, 160, 0, 0))
+        os.kill(child, signal.SIGWINCH)
+        os.write(terminal, b'print -r -- "PROMPT_WIDTH:$_dotfiles_prompt_columns"\r')
+        resized = read_until(b"PROMPT_WIDTH:160", plain=True)
+        plain = escape.sub(b"", resized)
+        assert b"PROMPT_WIDTH:160" in plain, resized
+        assert b"~/projects/field-notes" in plain, resized
+        assert " main".encode() in plain, resized
+        # Drain the prompt after the resize probe before issuing a new command.
+        read_until(output=resized.split(b"PROMPT_WIDTH:160", 1)[1])
+        stable = refresh_git(" main 1+ 2 1")
+        stable_line = next((line for line in escape.sub(b"", stable).splitlines()
+                            if files in line), b"")
+        assert stable_line and ahead not in stable_line and behind not in stable_line, stable
+
         os.write(terminal, b"unset SSH_CONNECTION\r")
         local = read_until(files, output=read_until(), plain=True)
         assert username not in escape.sub(b"", local), local
+        assert b"~/projects/field-notes" in escape.sub(b"", local), local
 
         git_gate.touch()
         os.write(terminal, b"true\r")
