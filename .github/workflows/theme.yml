@@ -5,6 +5,7 @@ on:
     paths: &theme-paths
       - 'design-system/**'
       - 'scripts/theme.py'
+      - 'scripts/publish-theme-pr-preview.py'
       - 'scripts/theme-ci-tools.py'
       - 'scripts/theme-nvim-tools.py'
       - 'scripts/theme-markview-review.lua'
@@ -280,3 +281,45 @@ jobs:
           path: ${{ runner.temp }}/theme-review
           if-no-files-found: error
           retention-days: 14
+
+  publish-pr-preview:
+    name: Publish native PR preview
+    needs: native
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.native.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: native-theme-preview-publisher
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-theme-review
+          path: ${{ runner.temp }}/native-theme-review
+      - name: Install SVG renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y librsvg2-bin
+      - name: Publish verified Rust and Go visual previews to PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/publish-theme-pr-preview.py \
+            --review-dir "$RUNNER_TEMP/native-theme-review" \
+            --output-dir "$RUNNER_TEMP/native-theme-previews" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pr "${{ github.event.pull_request.number }}" \
+            --head-sha "${{ github.event.pull_request.head.sha }}" \
+            --run-id "$GITHUB_RUN_ID"
