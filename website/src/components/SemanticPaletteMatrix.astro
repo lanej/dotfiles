@@ -40,6 +40,17 @@ for (const axis of matrix.axes)
     ))}
   </div>
 
+  <h4>Neutral / grayscale row</h4>
+  <p class="subtitle">Sage's desaturated neutral scale is ordered by emphasis; null uses a distinct gray-green value, not diagnostic rose.</p>
+  <div class="neutral-matrix-row">
+    {matrix.sage.neutral_scale.roles.map(role => (
+      <div class="neutral-cell">
+        <span class="swatch" style={{ backgroundColor: roles[role] }} aria-hidden="true"></span>
+        <code>{role}</code><code>{roles[role]}</code>
+      </div>
+    ))}
+  </div>
+
   <h4>Named relationships</h4>
   <p class="subtitle">Refinement uses a related family tint. Opposition requires distinguishable endpoints. An alias must resolve to the same ink; neither semantics nor precedence can be inferred from color alone.</p>
   <div class="relations">
@@ -91,6 +102,10 @@ for (const axis of matrix.axes)
   .cell .swatch { margin-top: .18rem; grid-row: span 2; }
   .role { display: block; font: .7rem/1.35 ui-monospace, monospace; color: #D7DFD9; overflow-wrap: anywhere; }
   .cell code { color: #A3B1A7; font-size: .67rem; background: transparent; padding: 0; }
+  .neutral-matrix-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .5rem; }
+  .neutral-cell { min-width: 0; display: grid; grid-template-columns: .9rem minmax(0,1fr); grid-template-rows: auto auto; gap: .1rem .4rem; border: 1px solid var(--matrix-border); background: var(--matrix-raised); border-radius: .3rem; padding: .6rem; }
+  .neutral-cell .swatch { grid-row: span 2; margin-top: .17rem; }
+  .neutral-cell code { padding: 0; background: transparent; font-size: .7rem; color: #D7DFD9; overflow-wrap: anywhere; }
   .relations { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); gap: .5rem; }
   .relation { display: grid; gap: .6rem; padding: .75rem; border: 1px solid var(--matrix-border); background: var(--matrix-raised); border-radius: .35rem; min-width: 0; }
   .relationship { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; font-size: .8rem; }
