@@ -255,14 +255,16 @@ def test_transient_prompt(temporary, env, executables):
                        'print -r -- "HOSTMODE:$_dotfiles_prompt_ssh_prefix"; COLUMNS=52\r')
             os.write(terminal, command.encode())
             probe = read_until()
-            assert b"HOSTMODE:" + expected in escape.sub(b"", probe), probe
+            lines = escape.sub(b"", probe).replace(b"\\r", b"").splitlines()
+            assert any(line.startswith(b"HOSTMODE:") and expected in line
+                       for line in lines), probe
 
         # A live resize must refresh the identity choice without requiring
         # a new shell or losing the directory and Git chevrons.
         fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 18, 160, 0, 0))
         os.kill(child, signal.SIGWINCH)
         os.write(terminal, b'print -r -- "PROMPT_WIDTH:$_dotfiles_prompt_columns"\r')
-        resized = read_until()
+        resized = read_until(b"PROMPT_WIDTH:160", plain=True)
         plain = escape.sub(b"", resized)
         assert b"PROMPT_WIDTH:160" in plain, resized
         assert b"~/projects/field-notes" in plain, resized
