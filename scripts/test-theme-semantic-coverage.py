@@ -19,11 +19,11 @@ class SemanticCoverageTests(unittest.TestCase):
 
     def test_declared_mapping_has_independent_expected_role(self):
         self.assertEqual(self.catalog["types"]["enumMember"], "symbol.variant")
-        self.assertEqual(self.catalog["presentation"]["symbol.variant"], "syntax.symbol")
+        self.assertEqual(self.catalog["presentation"]["symbol.variant"], "syntax.variant")
         actual = coverage.classify(self.adapter, self.catalog["types"], "enumMember", "rust",
                                    presentation=self.catalog["presentation"])
         self.assertEqual(actual["status"], "mapped")
-        self.assertEqual(actual["presentation"], "syntax.symbol")
+        self.assertEqual(actual["presentation"], "syntax.variant")
         self.assertNotEqual(actual["presentation"], self.catalog["types"]["type"])
 
     def test_provider_inventory_tracks_lsp_configuration(self):
@@ -43,9 +43,24 @@ class SemanticCoverageTests(unittest.TestCase):
     def test_variant_styling_stays_out_of_error_family(self):
         roles = json.loads((ROOT / "design-system/generated/colors.json").read_text())["roles"]
         variant_color = roles[self.catalog["presentation"]["symbol.variant"]]
-        for distinct in ("status.error", "syntax.null", "syntax.type"):
+        for distinct in ("status.error", "syntax.null", "syntax.type", "syntax.string", "syntax.number"):
             with self.subTest(role=distinct):
                 self.assertNotEqual(variant_color, roles[distinct])
+
+    def test_variant_contrast_on_dark_surfaces(self):
+        roles = json.loads((ROOT / "design-system/generated/colors.json").read_text())["roles"]
+
+        def luminance(color):
+            rgb = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            channels = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
+            return sum(v * weight for v, weight in zip(channels, (0.2126, 0.7152, 0.0722)))
+
+        ink = luminance(roles[self.catalog["presentation"]["symbol.variant"]])
+        for surface in ("surface", "surface.raised", "surface.selected"):
+            with self.subTest(surface=surface):
+                bg = luminance(roles[surface])
+                ratio = (max(ink, bg) + 0.05) / (min(ink, bg) + 0.05)
+                self.assertGreaterEqual(ratio, 4.5)
 
     def test_missing_enum_member_mapping_fails(self):
         adapter = {k: dict(v) for k, v in self.adapter.items()}
