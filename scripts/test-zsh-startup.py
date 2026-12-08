@@ -255,7 +255,7 @@ def test_transient_prompt(temporary, env, executables):
                        'print -r -- "HOSTMODE:$_dotfiles_prompt_ssh_prefix"; COLUMNS=52\r')
             os.write(terminal, command.encode())
             probe = read_until()
-            lines = escape.sub(b"", probe).replace(b"\\r", b"").splitlines()
+            lines = escape.sub(b"", probe).replace(b"\r", b"").splitlines()
             assert any(line.startswith(b"HOSTMODE:") and expected in line
                        for line in lines), probe
 
