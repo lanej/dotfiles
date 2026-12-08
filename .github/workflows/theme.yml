@@ -130,6 +130,41 @@ jobs:
       - name: Install locked Tree-sitter grammars and Markview
         id: markdown_tools
         run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/theme-nvim-tools.py "$RUNNER_TEMP/theme-nvim-tools"
+      - name: Audit live Rust and Go semantic token coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$RUNNER_TEMP/theme-tools/bin:$PATH"
+          python3 scripts/test-theme-semantic-coverage.py
+          rustup component add rust-analyzer
+          mkdir -p "$RUNNER_TEMP/semantic-bin" "$RUNNER_TEMP/semantic-review"
+          GOBIN="$RUNNER_TEMP/semantic-bin" go install golang.org/x/tools/gopls@v0.18.1
+          export SEMANTIC_OUTPUT="$RUNNER_TEMP/semantic-review/rust.json"
+          export SEMANTIC_PROVIDER=rust-analyzer
+          export SEMANTIC_PROJECT_DIR="$PWD/design-system/fixtures/semantic/rust"
+          export SEMANTIC_PROJECT_FILE="$SEMANTIC_PROJECT_DIR/src/lib.rs"
+          export SEMANTIC_LSP_BIN="$(rustup which rust-analyzer)"
+          nvim --headless -u NONE -l scripts/theme-semantic-capture.lua
+          export SEMANTIC_OUTPUT="$RUNNER_TEMP/semantic-review/go.json"
+          export SEMANTIC_PROVIDER=gopls
+          export SEMANTIC_PROJECT_DIR="$PWD/design-system/fixtures/semantic/go"
+          export SEMANTIC_PROJECT_FILE="$SEMANTIC_PROJECT_DIR/retry.go"
+          export SEMANTIC_LSP_BIN="$RUNNER_TEMP/semantic-bin/gopls"
+          nvim --headless -u NONE -l scripts/theme-semantic-capture.lua
+          python3 scripts/theme-semantic-coverage.py \
+            --capture "$RUNNER_TEMP/semantic-review/rust.json" \
+            --capture "$RUNNER_TEMP/semantic-review/go.json" \
+            --require-fixtures \
+            --output "$RUNNER_TEMP/semantic-review/coverage.md"
+          cat "$RUNNER_TEMP/semantic-review/coverage.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload semantic provider coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: semantic-provider-coverage
+          path: ${{ runner.temp }}/semantic-review
+          if-no-files-found: warn
+          retention-days: 14
       - name: Validate compiler and configuration wiring
         run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site" make theme-check test-theme
       - name: Check shell highlighting on the bootstrap Neovim release
