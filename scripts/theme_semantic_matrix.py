@@ -115,6 +115,17 @@ def validate_matrix(matrix, roles, palette, preset):
                          "from": left, "to": right, "from_color": a, "to_color": b,
                          "oklab_distance": round(span, 4), "supported": supported})
 
+    slots = matrix.get("sage", {}).get("role_slots")
+    if (not isinstance(slots, dict) or set(slots) != set(coverage)
+            or any(not isinstance(name, str) or not name for name in slots.values())):
+        raise ValueError("semantic matrix: Sage color slots must cover every matrix role exactly")
+    if preset == "sage":
+        for role, slot in slots.items():
+            expected_color = palette.get(slot)
+            if expected_color is None or roles[role] != expected_color:
+                raise ValueError(f"semantic matrix: Sage role {role} must use palette slot "
+                                 f"{slot}, observed {roles[role]}")
+
     mapped_precedence = {}
     for entry in precedence:
         channel, order = entry.get("channel"), entry.get("highest_first")
@@ -127,6 +138,6 @@ def validate_matrix(matrix, roles, palette, preset):
         raise ValueError("semantic matrix: every presentation channel needs precedence")
 
     return {"version": 1, "preset": preset, "axes": axes,
-            "relations": resolved, "precedence": precedence,
+            "relations": resolved, "role_slots": slots, "precedence": precedence,
             "scope": "Declared semantic relationships and adapter precedence policy; "
                      "native rendering and interaction require separate evidence."}
