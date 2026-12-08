@@ -5,6 +5,8 @@ description: Evaluate execution evidence against a saved Socrates specification 
 
 # Specification verification
 
+Verification remains independently invocable, but Socrates can perform it internally for authorized work. Do not demand a separate `/verify` command solely to complete an active Socrates workflow.
+
 Read [the shared evidence and session contract](../socrates/references/dialogue.txt) and [the linked-document contract](../socrates/references/documents.md). Resolve the explicitly supplied spec/session or the bound session without starting its interview. For an execution artifact, require its explicit session/version reference; ask when that association is ambiguous rather than choosing the newest nearby spec.
 
 Read the entire declared specification and approved planning sets, decision record, relevant critique dispositions, and execution evidence. Record the specification version, approved plan revision when known, reviewed set, and exact artifact or commit being verified. Check their association using the document contract; an unchanged index cannot establish approval of modified supporting files. Old plans, reviews, or results establish only the version and content they covered. Where legacy records lack a plan revision, use them only when the association can be established from the evidence. Do not migrate or rewrite the spec during verification.

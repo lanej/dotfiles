@@ -5,6 +5,8 @@ description: Adversarially review a Socrates specification for ambiguity, missin
 
 # Specification critique
 
+Internal adversarial review capability and explicit legacy endpoint. Socrates invokes it when useful; the operator need not run `/critique` as the next phase.
+
 Read [the shared evidence and session contract](../socrates/references/dialogue.txt) and [the linked-document contract](../socrates/references/documents.md). Resolve the supplied spec path/session directory, or use the contract's resolver without starting its interview or migrating the spec. Read the entire declared specification set and existing critique/reconciliation records. Missing required content is an evidence gap, not permission to infer its requirements.
 
 Run two independent fresh-context critics, with no inherited conversation history. Give each the complete relevant linked specification set and the shared evidence/readiness and document contracts, including the contents of linked requirements, decisions, designs, and validation rules rather than the index alone. Ask for findings inline; the parent owns the saved report. Critics must not edit the spec or dispatch further agents.
