@@ -38,6 +38,7 @@ local function capture()
     name = provider,
     cmd = { binary },
     root_dir = project,
+    settings = provider == "gopls" and { gopls = { semanticTokens = true } } or nil,
   }, { bufnr = bufnr })
   assert(client_id, "failed to start " .. provider)
   local attached = vim.wait(30000, function()
