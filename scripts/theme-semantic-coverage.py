@@ -110,6 +110,8 @@ def main(argv=None):
     p.add_argument("--capture", type=Path, action="append", default=[])
     p.add_argument("--output", type=Path)
     p.add_argument("--strict", action="store_true")
+    p.add_argument("--require-fixtures", action="store_true",
+                   help="Gate on decoded fixture assertions without treating known gaps as regressions")
     a = p.parse_args(argv)
     catalog = read(a.catalog)
     if catalog.get("version") != 1 or not catalog.get("types"):
@@ -122,7 +124,8 @@ def main(argv=None):
         a.output.write_text(result)
     else:
         print(result, end="")
-    return int(a.strict and (failures or any(r["status"] == "unmapped" for r in rows)))
+    return int((a.strict and any(r["status"] == "unmapped" for r in rows))
+               or ((a.strict or a.require_fixtures) and failures))
 
 
 if __name__ == "__main__":
