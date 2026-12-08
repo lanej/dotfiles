@@ -18,8 +18,9 @@ jobs:
         run: |
           mkdir -p "$HOME/.local/share/fonts"
           curl --fail --location --retry 3 --silent --show-error \
-            https://raw.githubusercontent.com/ryanoasis/nerd-fonts/master/patched-fonts/JetBrainsMono/Ligatures/Regular/JetBrainsMonoNerdFont-Regular.ttf \
-            -o "$HOME/.local/share/fonts/JetBrainsMonoNerdFont-Regular.ttf"
+            https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.tar.xz \
+            -o "$RUNNER_TEMP/JetBrainsMono.tar.xz"
+          tar -xJf "$RUNNER_TEMP/JetBrainsMono.tar.xz" -C "$HOME/.local/share/fonts"
           fc-cache -f "$HOME/.local/share/fonts"
           fc-match 'JetBrainsMono Nerd Font'
       - name: Run Zsh in Xterm and capture windows
