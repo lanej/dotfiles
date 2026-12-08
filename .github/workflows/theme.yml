@@ -180,6 +180,13 @@ jobs:
             --json-output "$RUNNER_TEMP/semantic-review/coverage.json" \
             --output "$RUNNER_TEMP/semantic-review/coverage.md"
           cat "$RUNNER_TEMP/semantic-review/coverage.md" >> "$GITHUB_STEP_SUMMARY"
+          # Capture the real TUI only after rust-analyzer has applied its LSP
+          # highlights. Fail if observed terminal cells do not show the variant
+          # color distinct from type/member colors.
+          export SEMANTIC_PROVIDER=rust-analyzer
+          export SEMANTIC_LSP_BIN="$(rustup which rust-analyzer)"
+          uv run --script scripts/theme-semantic-native-review.py \
+            --output-dir "$RUNNER_TEMP/semantic-review"
       - name: Upload semantic provider coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -308,6 +315,10 @@ jobs:
         with:
           name: native-theme-review
           path: ${{ runner.temp }}/native-theme-review
+      - uses: actions/download-artifact@v4
+        with:
+          name: semantic-provider-coverage
+          path: ${{ runner.temp }}/semantic-review
       - name: Install SVG renderer
         run: |
           sudo apt-get update -qq
@@ -318,6 +329,7 @@ jobs:
         run: |
           python3 scripts/publish-theme-pr-preview.py \
             --review-dir "$RUNNER_TEMP/native-theme-review" \
+            --semantic-dir "$RUNNER_TEMP/semantic-review" \
             --output-dir "$RUNNER_TEMP/native-theme-previews" \
             --repo "$GITHUB_REPOSITORY" \
             --pr "${{ github.event.pull_request.number }}" \
