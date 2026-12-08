@@ -15,11 +15,25 @@ local function capture()
   assert(vim.fn.executable(binary) == 1, "language server not executable: " .. binary)
 
   vim.cmd("filetype on")
+  local theme_file = vim.env.SEMANTIC_THEME_FILE
+  if theme_file and theme_file ~= "" then
+    local theme = dofile(theme_file)
+    for group, style in pairs(theme.highlights) do
+      vim.api.nvim_set_hl(0, group, style)
+    end
+  end
+  local parser_site = vim.env.THEME_TREESITTER_SITE
+  if parser_site and parser_site ~= "" then
+    vim.opt.runtimepath:append(parser_site)
+  end
   vim.cmd.cd(vim.fn.fnameescape(project))
   vim.cmd.edit(vim.fn.fnameescape(source))
   local bufnr = vim.api.nvim_get_current_buf()
   local language = vim.bo[bufnr].filetype
   assert(language == "rust" or language == "go", "unexpected filetype: " .. language)
+  if parser_site and parser_site ~= "" then
+    vim.treesitter.start(bufnr, language)
+  end
   local client_id = vim.lsp.start({
     name = provider,
     cmd = { binary },
@@ -69,6 +83,31 @@ local function capture()
       type = assert(legend.tokenTypes[kind + 1], "invalid semantic type index"),
       modifiers = modifiers,
     })
+  end
+  -- Verify Neovim's own LSP semantic highlighter consumes the response, not
+  -- just that the server can answer a raw RPC.
+  vim.lsp.semantic_tokens.enable(true, { bufnr = bufnr, client_id = client_id })
+  vim.lsp.semantic_tokens.force_refresh(bufnr)
+  local rendered = vim.wait(15000, function()
+    for _, token in ipairs(tokens) do
+      local current = vim.lsp.semantic_tokens.get_at_pos(bufnr, token.line, token.column)
+      if current and #current > 0 then return true end
+    end
+    return false
+  end, 100)
+  assert(rendered, "Neovim did not activate semantic token highlighting")
+  for _, token in ipairs(tokens) do
+    local current = vim.lsp.semantic_tokens.get_at_pos(bufnr, token.line, token.column) or {}
+    token.native_types = vim.tbl_map(function(item) return item.type end, current)
+    local ok_inspect, inspection = pcall(vim.inspect_pos, bufnr, token.line, token.column)
+    if ok_inspect and inspection then
+      token.highlight_groups = vim.tbl_map(function(item)
+        return item.hl_group or item.capture or ""
+      end, inspection.semantic_tokens or {})
+      token.treesitter_captures = vim.tbl_map(function(item)
+        return item.capture or item.hl_group or ""
+      end, inspection.treesitter or {})
+    end
   end
   local data = {
     provider = provider, language = language,
