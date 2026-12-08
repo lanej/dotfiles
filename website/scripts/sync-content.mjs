@@ -27,6 +27,7 @@ for p in source.glob("themes/*.toml"):
     data = read(p)
     compiled = compile_theme(source, p.stem)
     colors = json.loads(compiled["colors.json"])
+    data["resolved_palette"] = colors["palette"]
     data["resolved_roles"] = colors["roles"]
     data["resolved_ansi"] = colors["ansi"]
     data["resolved_tokens"] = json.loads(compiled["tokens.json"])
