@@ -122,9 +122,15 @@ theme-cache:
 lumis-queries:
 	@python3 "$(DOTFILES)/scripts/lumis-queries.py"
 test-theme:
+	@python3 "$(DOTFILES)/scripts/test-theme-semantic-coverage.py"
 	@python3 "$(DOTFILES)/scripts/test-theme.py"
 	@python3 "$(DOTFILES)/scripts/test-theme-review-contract.py"
 	@python3 "$(DOTFILES)/scripts/test-theme-syntax-contract.py"
+# Static semantic mapping report; live server evidence is generated in CI.
+.PHONY: theme-semantic-audit
+theme-semantic-audit:
+	@python3 "$(DOTFILES)/scripts/theme-semantic-coverage.py"
+
 test-theme-presentation:
 	@"$(UV)" run --script "$(DOTFILES)/scripts/test-theme-presentation.py"
 test-theme-native:
