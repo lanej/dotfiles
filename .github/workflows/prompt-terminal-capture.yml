@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install terminal and shell
-        run: sudo apt-get update && sudo apt-get install -y zsh xterm xvfb imagemagick fontconfig
+        run: sudo apt-get update && sudo apt-get install -y zsh xterm xvfb imagemagick fontconfig x11-apps
       - name: Install Nerd Font for terminal capture
         run: |
           mkdir -p "$HOME/.local/share/fonts"
@@ -55,7 +55,7 @@ jobs:
             local wid
             wid=$(xwininfo -display "$DISPLAY" -name "$label" | sed -n 's/^xwininfo: Window id: \(0x[0-9a-fA-F]*\).*/\1/p')
             test -n "$wid"
-            import -display "$DISPLAY" -window "$wid" "$sandbox/$label.png"
+            xwd -display "$DISPLAY" -id "$wid" -out "$sandbox/$label.xwd"\n            convert "$sandbox/$label.xwd" "$sandbox/$label.png"
             test -s "$sandbox/$label.png"
             kill "$pid" || true
             wait "$pid" || true
