@@ -1244,37 +1244,37 @@ return {
 ["link"] = "@operator",
 },
 ["@lsp.type.punctuation.rust"] = {
-["link"] = "@punctuation.delimiter",
+["link"] = "@operator",
 },
 ["@lsp.type.attributeBracket.rust"] = {
-["link"] = "@punctuation.delimiter",
+["link"] = "@operator",
 },
 ["@lsp.type.angle.rust"] = {
-["link"] = "@punctuation.delimiter",
+["link"] = "@operator",
 },
 ["@lsp.type.brace.rust"] = {
-["link"] = "@punctuation.delimiter",
+["link"] = "@operator",
 },
 ["@lsp.type.bracket.rust"] = {
-["link"] = "@punctuation.delimiter",
+["link"] = "@operator",
 },
 ["@lsp.type.parenthesis.rust"] = {
-["link"] = "@punctuation.delimiter",
+["link"] = "@operator",
 },
 ["@lsp.type.colon.rust"] = {
-["link"] = "@punctuation.delimiter",
+["link"] = "@operator",
 },
 ["@lsp.type.comma.rust"] = {
-["link"] = "@punctuation.delimiter",
+["link"] = "@operator",
 },
 ["@lsp.type.dot.rust"] = {
-["link"] = "@punctuation.delimiter",
+["link"] = "@operator",
 },
 ["@lsp.type.semi.rust"] = {
-["link"] = "@punctuation.delimiter",
+["link"] = "@operator",
 },
 ["@lsp.type.macroBang.rust"] = {
-["link"] = "@punctuation.delimiter",
+["link"] = "@operator",
 },
 ["@lsp.type.constParameter.rust"] = {
 ["link"] = "@variable",
