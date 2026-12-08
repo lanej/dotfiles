@@ -1162,11 +1162,22 @@ link = "@variable.parameter"
 ["@lsp.type.variable"]
 link = "@variable"
 
+# Semantic identity and presentation are separate: enum cases are named alternatives,
+# not types. Reuse the rose reserved for absence/alternatives; no new palette token.
+[DotfilesSyntaxVariant]
+fg = "@syntax.null"
+
 ["@lsp.type.property"]
 link = "@variable.member"
 
+["@lsp.type.property.go"]
+fg = "@syntax.member"
+
 ["@lsp.type.enumMember"]
-link = "@constant"
+link = "DotfilesSyntaxVariant"
+
+["@lsp.type.enumMember.rust"]
+link = "DotfilesSyntaxVariant"
 
 ["@lsp.type.function"]
 link = "@function"
