@@ -8,7 +8,7 @@ import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-STATUSES = ("mapped", "fallback", "ambiguous", "unmapped", "unsupported", "unexercised")
+STATUSES = ("mapped", "fallback", "ambiguous", "unmapped", "unsupported", "unverified", "unexercised")
 
 
 def read(path):
@@ -54,8 +54,10 @@ def audit(catalog, adapter, captures):
     rows, failures = [], []
     languages = catalog.get("examples", {})
     if not captures:
-        return [dict(classify(adapter, catalog["types"], kind, fallbacks=catalog.get("fallbacks")), provider="standard",
-                     language="*", occurrences=0) for kind in catalog["types"]], failures
+        rows = [dict(classify(adapter, catalog["types"], kind, fallbacks=catalog.get("fallbacks")), provider="standard",
+                     language="*", occurrences=0) for kind in catalog["types"]]
+    else:
+        rows = []
     for capture in captures:
         provider, language = capture["provider"], capture["language"]
         tokens = capture.get("tokens", [])
@@ -83,6 +85,14 @@ def audit(catalog, adapter, captures):
             if not found or not any(kind in example["types"] for kind in found):
                 failures.append(f"{provider}/{language}: {example['text']}: expected "
                                 f"{example['types']}; observed {found or 'none'}")
+    observed_providers = {capture["provider"] for capture in captures}
+    for provider, mode in catalog.get("providers", {}).items():
+        if provider in observed_providers:
+            continue
+        rows.append(dict(kind="server-capability", expected="semantic-token legend",
+                         source=None, actual=None, detail="explicitly disabled" if mode == "disabled" else "no live capture",
+                         status="unsupported" if mode == "disabled" else "unverified",
+                         provider=provider, language="*", occurrences=0))
     return rows, failures
 
 
