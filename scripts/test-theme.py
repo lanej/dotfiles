@@ -134,6 +134,9 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(report["role_slots"]["syntax.variant"], "periwinkle.variant")
         self.assertEqual(report["role_slots"]["syntax.boolean.true"], "blue")
         self.assertEqual(report["role_slots"]["syntax.boolean.false"], "lavender")
+        self.assertEqual(report["neutral_scale"], ["text.strong", "text", "syntax.null",
+                                                     "text.muted", "syntax.comment", "text.subtle"])
+        self.assertEqual(colors["syntax.null"], "#B2BDB5")
         nord = theme.read(theme.SOURCE / "themes/nord.toml")
         nord_colors, _ = theme.resolve(nord, shared)
         nord_report = theme.validate_matrix(matrix, nord_colors,
@@ -174,6 +177,12 @@ class ThemeTests(unittest.TestCase):
         missing_slot = copy.deepcopy(catalog)
         missing_slot["sage"]["role_slots"].pop("syntax.variant")
         fails(missing_slot, pattern="cover every matrix role")
+        broken_neutral = copy.deepcopy(catalog)
+        broken_neutral["sage"]["neutral_scale"]["roles"].reverse()
+        fails(broken_neutral, pattern="neutral scale")
+        missing_neutral = copy.deepcopy(catalog)
+        missing_neutral["sage"]["neutral_scale"]["roles"].remove("syntax.null")
+        fails(missing_neutral, pattern="neutral scale")
         bad_order = copy.deepcopy(catalog)
         bad_order["precedence"][0]["highest_first"].reverse()
         fails(bad_order, pattern="precedence")
