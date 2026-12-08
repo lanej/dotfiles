@@ -39,28 +39,28 @@
       "fg": "#D7DFD9"
     },
     "constant.null": {
-      "fg": "#D89DAE"
+      "fg": "#B2BDB5"
     },
     "constant.builtin.lua": {
-      "fg": "#D89DAE"
+      "fg": "#B2BDB5"
     },
     "constant.builtin.javascript": {
-      "fg": "#D89DAE"
+      "fg": "#B2BDB5"
     },
     "constant.builtin.json": {
-      "fg": "#D89DAE"
+      "fg": "#B2BDB5"
     },
     "constant.builtin.python": {
-      "fg": "#D89DAE"
+      "fg": "#B2BDB5"
     },
     "constant.builtin.typescript": {
-      "fg": "#D89DAE"
+      "fg": "#B2BDB5"
     },
     "constant.builtin.tsx": {
-      "fg": "#D89DAE"
+      "fg": "#B2BDB5"
     },
     "constant.builtin.yaml": {
-      "fg": "#D89DAE"
+      "fg": "#B2BDB5"
     },
     "keyword": {
       "fg": "#ACC8B7"
