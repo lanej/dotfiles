@@ -10,6 +10,7 @@ import tarfile
 import tempfile
 
 from bun_runtime import ensure_runtime
+from project_update_operations import read_json, write_json
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,10 +53,44 @@ def installed_producer():
     return package.name if package.parent == store and candidate.is_file() else None
 
 
+def legacy_producer(binary):
+    source = Path.home() / "src/producer"
+    launcher = source / "scripts/producer"
+    if not binary.is_symlink() or binary.resolve() != launcher or not launcher.is_file():
+        return False
+    origin = git(source, "remote", "get-url", "origin").decode().strip()
+    return origin in {
+        "https://github.com/lanej/producer.git", "https://github.com/lanej/producer",
+        "git@github.com:lanej/producer.git", "ssh://git@github.com/lanej/producer.git",
+    } and git(source, "show", "HEAD:scripts/producer") == launcher.read_bytes()
+
+
+def verify_producer_launcher():
+    _, binary = producer_locations()
+    if (binary.exists() or binary.is_symlink()) and installed_producer() is None and not legacy_producer(binary):
+        raise ValueError(f"Preserving existing Producer launcher: {binary}")
+
+
+def publisher_inventory(directory):
+    operation = Path(directory)
+    frozen = read_json(operation / "studio-inventory.json")
+    if frozen.get("schema_version") != 1 or not isinstance(frozen.get("targets"), list):
+        raise ValueError("Invalid Studio collection inventory")
+    targets = [{**target, "target": "local"} for target in frozen["targets"] if target["target"] == "publisher/local"]
+    if len(targets) != 1:
+        raise ValueError("The Publisher target must be present exactly once in the Studio inventory")
+    path = operation / "octo-manager-inventory.json"
+    evidence = {"schema_version": 1, "targets": targets}
+    if path.exists() or path.is_symlink():
+        if read_json(path) != evidence:
+            raise ValueError("The frozen Publisher inventory changed")
+    else:
+        write_json(path, evidence)
+
+
 def install_producer(source):
     store, binary = producer_locations()
-    if (binary.exists() or binary.is_symlink()) and installed_producer() is None:
-        raise ValueError(f"Preserving existing Producer launcher: {binary}")
+    verify_producer_launcher()
     revision = producer_revision(source)
     if installed_producer() == revision:
         return
@@ -83,7 +118,23 @@ def install_producer(source):
         with tempfile.TemporaryDirectory(prefix=".producer-", dir=binary.parent) as switch:
             replacement = Path(switch) / "producer"
             replacement.symlink_to(package / "scripts/producer")
+            verify_producer_launcher()
             replacement.replace(binary)
+
+
+def initialize_publisher(source):
+    home = Path.home()
+    launchers = [home / ".local/bin" / name for name in ("publisher", "octo-manager")]
+    current = home / ".local/share/octo-manager/current"
+    if any(path.exists() or path.is_symlink() for path in [*launchers, current]):
+        return
+    publisher = source / "publisher"
+    bun = ensure_runtime(publisher, home)
+    env = {**os.environ, "PATH": str(bun.parent) + os.pathsep + os.environ.get("PATH", "")}
+    subprocess.run([str(bun), "scripts/install-local.ts", "--home", str(home), "--codex"],
+                   cwd=publisher, env=env, check=True)
+    if not (home / ".local/bin/publisher").is_file():
+        raise ValueError("The Publisher installer did not create its launcher")
 
 
 def invoke(source, component, action, env, target):
@@ -106,9 +157,13 @@ def invoke(source, component, action, env, target):
         local_env.pop("PROJECT_UPDATE_TARGET", None)
     else:
         local_env["PROJECT_UPDATE_TARGET"] = target
+    if component == "publisher" and action in ("restart", "restore") and local_env.get("PROJECT_UPDATE_OPERATION_DIR"):
+        publisher_inventory(local_env["PROJECT_UPDATE_OPERATION_DIR"])
     result = subprocess.run([*adapter(component), action], cwd=cwd, env=local_env,
                             text=True, stdout=None if action == "build" else subprocess.PIPE)
     if action == "build":
+        if component == "publisher" and result.returncode == 0:
+            initialize_publisher(source)
         return result.returncode, None
     value = json.loads(result.stdout) if result.returncode in (0, 3) and result.stdout.strip() else None
     return result.returncode, value
@@ -125,12 +180,16 @@ def main(action):
     if not all((source / component).is_dir() for component in INSTALL_COMPONENTS):
         raise ValueError("The Studio checkout does not contain the five collection projects")
 
+    if action == "build":
+        verify_producer_launcher()
     selection = env.get("PROJECT_UPDATE_TARGET")
     components = INSTALL_COMPONENTS
     target = None
     if selection:
         component, separator, target = selection.partition("/")
-        if not separator or not target or component not in INSTALL_COMPONENTS:
+        if not separator:
+            component, target = "indie", selection
+        elif not target or component not in INSTALL_COMPONENTS or component == "indie":
             raise ValueError(f"Unknown Studio collection target: {selection}")
         components = (component,)
 
@@ -147,7 +206,10 @@ def main(action):
         if action == "status":
             statuses[component] = value
         elif value.get("schema_version") == 1 and isinstance(value.get("targets"), list):
-            targets.extend({**row, "target": f"{component}/{row['target']}"} for row in value["targets"])
+            targets.extend(
+                row if component == "indie" else {**row, "target": f"{component}/{row['target']}"}
+                for row in value["targets"]
+            )
         else:
             raise ValueError(f"{component} returned invalid {action} evidence")
         outcome = max(outcome, code)

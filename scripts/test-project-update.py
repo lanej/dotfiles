@@ -1454,13 +1454,57 @@ command = {json.dumps([sys.executable, str(adapter)])}
             with redirect_stdout(output):
                 self.assertEqual(adapter.main("inventory"), 0)
             self.assertEqual([target["target"] for target in json.loads(output.getvalue())["targets"]],
-                             [f"{component}/local" for component in adapter.INSTALL_COMPONENTS])
+                             ["local" if component == "indie" else f"{component}/local"
+                              for component in adapter.INSTALL_COMPONENTS])
             invoked.reset_mock()
             output = io.StringIO()
             with patch.dict(os.environ, {"PROJECT_UPDATE_TARGET": "publisher/local"}), redirect_stdout(output):
                 self.assertEqual(adapter.main("restart"), 3)
             self.assertEqual(invoked.call_count, 1)
             self.assertEqual(json.loads(output.getvalue())["targets"][0]["target"], "publisher/local")
+
+    def test_studio_collection_binds_publisher_replacement_to_frozen_process(self):
+        adapter = importlib.import_module("studio-collection-update")
+        from project_update_operations import read_json, write_json
+
+        operation = self.base / "operation"
+        operation.mkdir(mode=0o700)
+        observed = {"target": "publisher/local", "expected_identity": "publisher-build",
+                    "running_identity": "old-build", "process": {"pid": 123}, "scheduler_paused": False}
+        write_json(operation / "studio-inventory.json",
+                   {"schema_version": 1, "targets": [{"target": "local"}, observed]})
+
+        def restart(command, **kwargs):
+            self.assertEqual(command[-2:], ["octo-manager", "restart"])
+            self.assertEqual(kwargs["env"]["PROJECT_UPDATE_TARGET"], "local")
+            inventory = read_json(operation / "octo-manager-inventory.json")
+            self.assertEqual(inventory, {"schema_version": 1, "targets": [{**observed, "target": "local"}]})
+            return subprocess.CompletedProcess(command, 0, stdout=json.dumps(inventory))
+
+        with patch.object(adapter.subprocess, "run", side_effect=restart):
+            code, evidence = adapter.invoke(
+                self.checkout, "publisher", "restart", {"PROJECT_UPDATE_OPERATION_DIR": str(operation)}, "local"
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(evidence["targets"][0]["process"], observed["process"])
+
+    def test_studio_collection_initializes_only_a_fresh_publisher(self):
+        adapter = importlib.import_module("studio-collection-update")
+        binary = self.base / ".local/bin/publisher"
+
+        def install(command, **kwargs):
+            self.assertEqual(command[1:], ["scripts/install-local.ts", "--home", str(self.base), "--codex"])
+            self.assertEqual(kwargs["cwd"], self.checkout / "publisher")
+            binary.parent.mkdir(parents=True)
+            binary.write_text("publisher")
+            return subprocess.CompletedProcess(command, 0)
+
+        with patch.object(adapter.Path, "home", return_value=self.base), \
+             patch.object(adapter, "ensure_runtime", return_value=self.base / "bun"), \
+             patch.object(adapter.subprocess, "run", side_effect=install) as run_install:
+            adapter.initialize_publisher(self.checkout)
+            adapter.initialize_publisher(self.checkout)
+        self.assertEqual(run_install.call_count, 1)
 
     def test_studio_bootstrap_installs_selected_source_with_shared_runtime(self):
         self.git(self.source, "switch", "-c", "main")
