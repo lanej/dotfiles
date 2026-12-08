@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Negative controls for semantic token coverage (pure Python, no server required)."""
 import importlib.util
+import re
 from pathlib import Path
 import unittest
 
@@ -19,6 +20,13 @@ class SemanticCoverageTests(unittest.TestCase):
         self.assertEqual(self.catalog["types"]["enumMember"], "syntax.type")
         actual = coverage.classify(self.adapter, self.catalog["types"], "enumMember", "rust")
         self.assertIn(actual["status"], {"mapped", "fallback", "ambiguous"})
+
+    def test_provider_inventory_tracks_lsp_configuration(self):
+        source = (ROOT / "nvim/lua/lspconfig-spec.lua").read_text()
+        block = source.split("servers = {", 1)[1].split("\n\t\t},\n\t\topts", 1)[0]
+        configured = set(re.findall(r"^\t\t\t([a-z][a-z0-9_]+)\s*=", block, re.M))
+        declared = set(self.catalog["providers"])
+        self.assertEqual(configured | {"rust-analyzer"}, declared)
 
     def test_missing_enum_member_mapping_fails(self):
         adapter = {k: dict(v) for k, v in self.adapter.items()}
