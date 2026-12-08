@@ -187,7 +187,7 @@ reason = "An error marker remains identifiable even when selected text uses inve
 "syntax.symbol" = "lichen"
 "syntax.boolean.true" = "blue"
 "syntax.boolean.false" = "lavender"
-"syntax.null" = "dusty_rose"
+"syntax.null" = "null_gray"
 "syntax.string" = "lichen"
 "syntax.number" = "lavender"
 "syntax.keyword" = "sage"
@@ -219,3 +219,9 @@ reason = "An error marker remains identifiable even when selected text uses inve
 "match" = "dusty_rose"
 "selection.content.fg" = "charcoal"
 "selection.row.fg" = "snow"
+
+# Achromatic reading hierarchy; Sage neutrals retain a subtle green undertone.
+# This is a tonal/presentation row, not a replacement for the seven semantic axes.
+[sage.neutral_scale]
+roles = ["text.strong", "text", "syntax.null", "text.muted",
+         "syntax.comment", "text.subtle"]
