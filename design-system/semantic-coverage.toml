@@ -1,0 +1,41 @@
+version = 1
+
+# Shared semantic roles. Classifications, not colors, are the contract.
+# The native adapter decides whether a provider can express a distinction.
+[types]
+namespace = "syntax.type"
+type = "syntax.type"
+class = "syntax.type"
+enum = "syntax.type"
+interface = "syntax.type"
+struct = "syntax.type"
+typeParameter = "syntax.type"
+parameter = "syntax.variable"
+variable = "syntax.variable"
+property = "syntax.member"
+enumMember = "syntax.type"
+function = "syntax.function"
+method = "syntax.function"
+macro = "syntax.function"
+keyword = "syntax.keyword"
+modifier = "syntax.keyword"
+comment = "syntax.comment"
+string = "syntax.string"
+number = "syntax.number"
+regexp = "syntax.special"
+operator = "syntax.operator"
+decorator = "syntax.annotation"
+event = "syntax.function"
+
+# Expected token meanings from independently written fixtures. A missing token
+# is not silently interpreted as a neutral or correct highlight.
+[examples]
+rust = [
+  { text = "NoSolution", types = ["enumMember"] },
+  { text = "rejection_counts", types = ["property"] },
+  { text = "calculate", types = ["method", "function"] },
+]
+go = [
+  { text = "Compute", types = ["method", "function"] },
+  { text = "Count", types = ["property"] },
+]
