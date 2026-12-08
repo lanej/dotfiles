@@ -135,6 +135,8 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$RUNNER_TEMP/theme-tools/bin:$PATH"
+          export THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site"
+          export SEMANTIC_THEME_FILE="$PWD/design-system/generated/neovim.lua"
           python3 scripts/test-theme-semantic-coverage.py
           rustup component add rust-analyzer
           mkdir -p "$RUNNER_TEMP/semantic-bin" "$RUNNER_TEMP/semantic-review"
@@ -155,6 +157,7 @@ jobs:
             --capture "$RUNNER_TEMP/semantic-review/rust.json" \
             --capture "$RUNNER_TEMP/semantic-review/go.json" \
             --require-fixtures \
+            --json-output "$RUNNER_TEMP/semantic-review/coverage.json" \
             --output "$RUNNER_TEMP/semantic-review/coverage.md"
           cat "$RUNNER_TEMP/semantic-review/coverage.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload semantic provider coverage
