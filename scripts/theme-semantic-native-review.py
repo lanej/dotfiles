@@ -51,7 +51,7 @@ def main():
     colors = {"type": roles["syntax.type"], "variant": roles["syntax.variant"],
               "member": roles["syntax.member"], "receiver": roles["syntax.receiver"]}
     expected = {k: color.lower().lstrip("#") for k, color in colors.items()}
-    if len(set(expected.values())) != 3:
+    if len(set(expected.values())) != 4:
         raise AssertionError(f"type/variant/member palette must be distinguishable: {colors}")
 
     with tempfile.TemporaryDirectory(prefix="rust-semantic-native-") as tmp:
