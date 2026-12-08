@@ -30,6 +30,29 @@ Copper means a native `return`, `throw`, or `raise` construct. It does not mean 
 
 Amber is reserved within code for escapes and precise embedded-expression delimiters. It does not spread across the interpolated expression, a whole string, or a statement. Named shell expansions such as `$name` and `${name}` use the reference role. Decorators, Rust lifetimes, and Ruby symbols have their own roles instead of inheriting an amber catch-all. Unclassified `syntax.special` content is neutral. Markdown list markers, table headers, diagnostics, and status indicators have separate namespaces and meanings.
 
+## Semantic identity and presentation
+
+Keep the language-independent identity of a symbol separate from the palette
+role used to render it. A type names a shape; a variant names one alternative
+of a sum type. They are not equivalent even when a renderer collapses them.
+
+Sage currently assigns nominal types periwinkle (`syntax.type`) and enum
+variants a restrained rose via `symbol.variant → syntax.null`. Reusing that
+color does not equate variants with null values: the two retain independent
+semantic identities and can be revised separately. Field access stays teal;
+callable names stay cyan. The Rust/Go live semantic audit tests the distinctions
+that those providers can actually report.
+
+**Classification** (type, variant, field, callable, binding, literal) is the
+primary axis. **Usage** (definition/reference, mutable/readonly, static,
+async, deprecated) is a second axis, exposed as metadata rather than new
+colors by default. Only add a modifier treatment when it answers a specific
+reading task without drowning the source. For example, read/write emphasis
+may matter during mutation tracing, but bolding every declaration does not.
+
+No role is promised a unique hue. A missing native distinction is reported as
+a fallback or unverified classification, never guessed from naming conventions.
+
 ## Falsifiable rules
 
 These are contracts for the owned Sage coding styles, not claims of universal aesthetic superiority.
