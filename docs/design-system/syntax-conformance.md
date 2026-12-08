@@ -353,6 +353,10 @@ Do not derive the expected role from an adapter or replace it with today's
 observed color. Add a limitation only after examining the native grammar's
 scopes and a counterexample that demonstrates the missing distinction.
 
+## Semantic palette matrix
+
+The [semantic matrix](../../design-system/semantic-matrix.toml) partitions syntax, status, prose and interaction roles into seven explicit dimensions, records refinements versus oppositions and aliases, and defines independent foreground, background and marker precedence. `scripts/theme_semantic_matrix.py` validates all Sage palette slots and the named relationship counterexamples during theme compilation. This is a **semantic-policy test**; native captured cells are still needed to prove a renderer's actual highlight priorities and applied colors.
+
 ## Live semantic token coverage
 
 The native syntax fixtures primarily exercise Tree-sitter and legacy syntax.
