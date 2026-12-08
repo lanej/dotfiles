@@ -138,7 +138,7 @@ jobs:
           python3 scripts/test-theme-semantic-coverage.py
           rustup component add rust-analyzer
           mkdir -p "$RUNNER_TEMP/semantic-bin" "$RUNNER_TEMP/semantic-review"
-          GOBIN="$RUNNER_TEMP/semantic-bin" go install golang.org/x/tools/gopls@v0.18.1
+          GOBIN="$RUNNER_TEMP/semantic-bin" go install golang.org/x/tools/gopls@v0.23.0
           export SEMANTIC_OUTPUT="$RUNNER_TEMP/semantic-review/rust.json"
           export SEMANTIC_PROVIDER=rust-analyzer
           export SEMANTIC_PROJECT_DIR="$PWD/design-system/fixtures/semantic/rust"
