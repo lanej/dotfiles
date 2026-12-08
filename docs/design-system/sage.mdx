@@ -17,63 +17,72 @@ The same composition uses each preset's input colors. This is an illustrative HT
 
 ## Design
 
-The selected Midnight treatment uses the website’s exact near-black canvas (`#0D1513`), a raised surface (`#17231E`), and a selected surface (`#26352D`). The three surface colors stay fixed after variant selection; the contrast review refines the border, error and subtle-text tones. Pale sage identifies headings, navigation, and the recurring structure of code. Lavender identifies focus. Code uses sage keywords, neutral operators, cyan functions, periwinkle types, a deeper violet-periwinkle tint for enum variants, and lichen strings. Copper gives `return`, `throw`, and `raise` a narrow exit role at normal weight; branches, loops, exception handlers, `break`, `continue`, and `yield` retain their ordinary syntax roles. Success uses yellow-green, warnings amber, errors a more saturated rose (`#F18C96`), and attention copper. ANSI slots retain their conventional semantic families.
+The selected Midnight treatment uses the website’s exact near-black canvas (`#0D1513`), a raised surface (`#17231E`), and a selected surface (`#26352D`). The three surface colors are fixed; the contrast review refines the border, error and subtle-text tones. Pale sage identifies headings, navigation, and the recurring structure of code. Lavender identifies focus. Code uses sage keywords, neutral operators, cyan functions, periwinkle types, a deeper violet-periwinkle tint for enum variants, and lichen strings. Copper gives `return`, `throw`, and `raise` a narrow exit role at normal weight; branches, loops, exception handlers, `break`, `continue`, and `yield` retain their ordinary syntax roles. Success uses yellow-green, warnings amber, errors a more saturated rose (`#F18C96`), and attention copper. ANSI slots retain their conventional semantic families.
 
 The [preset input](../../design-system/themes/sage.toml) defines the base palette and role assignments. Shared presentation defaults and ANSI-derived Git roles are inherited. Sage overrides emphasized add/delete diff tinting from 30% to 20%; ordinary diffs retain 16% tinting. Ordinary foreground roles, including comments and diagnostics, target at least 4.5:1 contrast on the solid base, raised and selected surfaces. Regression tests also require 3:1 for essential borders on the three solid surfaces and 4.5:1 for syntax/error foregrounds on diff backgrounds. Passive frames and separators follow the optional-guide target below. The native contrast contract also tests 4.5:1 for dim Git file counts and inactive labels, and 3:1 for staged/branch gutter symbols. Transparent compositing remains a separate native review.
 
 <PresetPalette preset="sage" />
 
 
-### Type and variant spectrum
+## Chromatic palette families
 
-Nominal types and their named alternatives are related, but not interchangeable.
-Sage gives them adjacent colors in the **same periwinkle family**. The variant
-shade is deeper and slightly more saturated, without using rose (reserved for
-error status and separate dusty-rose treatments). This is a code syntax
-distinction, **not** a severity or success/failure indicator.
+Sage Midnight's palette is organized into **paired chromatic families**, rather
+than accumulating ad hoc colors for individual languages, UI controls or
+products. Every chromatic base swatch has a systematically derived companion.
+The pairs are color relationships, **not** semantic aliases. A role must
+explicitly opt into a companion; generating it does not change the default
+color of an error, warning, string, member or UI element.
 
-| Code role | Sage Midnight | Use |
+The [palette source](../../design-system/themes/sage.toml) declares the same
+OKLCH transform for all twelve chromatic families:
+
+- **Lightness:** −0.0589
+- **Chroma:** +0.0463
+- **Hue:** +5°
+- **Contrast:** at least **4.5:1** on charcoal, raised and selected surfaces;
+  if necessary, the compiler raises companion lightness in 0.0005 increments
+  until this floor is met (currently required for the rose family)
+
+The compiler converts the existing sRGB base swatches to OKLCH, applies the
+recipe, and returns a valid sRGB companion. It does not generate new colors
+for neutral text, backgrounds, frames, borders or fills; those are deliberately
+excluded and retain independent contrast and geometry rules. Adding a new
+palette swatch requires declaring it either a chromatic family or an explicit
+exclusion. A pair must remain in the same hue neighborhood, differ perceptually
+from its base, fit the sRGB gamut and meet the declared contrast floor. An
+impossible recipe fails compilation instead of silently recoloring a role.
+
+The full base/companion catalog appears above in the **Palette** section;
+its swatches come from the resolved palette produced by the theme compiler,
+not a second handwritten image.
+
+The first consumer is the Rust enum distinction:
+
+| Concept | Semantic role | Sage foreground |
 | --- | --- | --- |
-| `syntax.type` | `#B7BDE3` — periwinkle | Types, enums, structs, traits, and type references, e.g. `PackError` |
-| `syntax.variant` | `#A4A5EB` — variant periwinkle | Named enum alternatives, e.g. `NoSolution` |
-| `syntax.member` | `#8FB9A8` — teal | Fields and members, e.g. `rejection_counts` |
-| `syntax.string` | `#B7CB91` — lichen | Strings and literal text, not enum variants |
-| `syntax.null` | `#D89DAE` — dusty rose | Null-like literals where the parser identifies them |
-| `status.error` | `#F18C96` — rose | Actual failures and error diagnostics, not an `Err` enum constructor |
+| Nominal type, e.g. `PackError `| `syntax.type `| Periwinkle **#B7BDE3** |
+| Named alternative, e.g. `NoSolution `| `symbol.variant `→ `syntax.variant `| Periwinkle companion **#A4A5EB** |
+| Field, e.g. `rejection_counts `| `syntax.member `| Teal **#8FB9A8** |
+| Error diagnostic | `status.error `| Original rose **#F18C96** |
 
-`symbol.variant` is the language-independent semantic concept; it resolves
-to the `syntax.variant` presentation role. The shared fallback maps
-`syntax.variant` to `syntax.type` for presets without a dedicated shade.
-Sage opts into the distinct tint via
-[its palette source](../../design-system/themes/sage.toml). The role is
-independent of Rust, even though rust-analyzer supplies the `enumMember`
-classification used by the current Neovim adapter.
+The type and variant remain related but distinguishable. **Color family is not
+behavior:** `Err`, `Ok`, `None`, or any other Rust enum alternative is not
+automatically a failure, null literal or runtime exception. The generated
+rose companion exists in the palette, but does not reassign the error role.
+Dusty rose remains a separate authored base used by null, search and strong
+Markdown emphasis; those treatments are not silently reinterpreted by the
+companion system. Other presets retain the shared `syntax.variant `fallback to
+`syntax.type `until they explicitly opt into a distinct tone.
 
-In the Rust example `PackError::NoSolution { rejection_counts: 1 }`,
-`PackError` has the type role, `NoSolution` the variant role, and
-`rejection_counts` the member role. An `Err` or `None` enum variant is
-**not** automatically a diagnostic or null literal; coloring a name does not
-assert the runtime outcome. Rust's use of `?`, `unsafe`, `await` and
-other effects is a separate semantic axis and should not borrow diagnostic
-rose without an actual error signal.
-
-On Sage's solid surfaces, the two type-family colors exceed the 4.5:1
-ordinary-text contrast floor:
-
-| Foreground | Canvas `#0D1513` | Raised `#17231E` | Selected `#26352D` |
-| --- | ---: | ---: | ---: |
-| Type `#B7BDE3` | 10.06:1 | 8.80:1 | 7.00:1 |
-| Variant `#A4A5EB` | 8.08:1 | 7.07:1 | 5.62:1 |
-
-The colors above are source-role definitions, **not evidence that a live
-editor applies them**. The `theme-semantic-native-review.py` check runs
-Neovim with rust-analyzer against the checked-in
-[semantic Rust fixture](../../design-system/fixtures/semantic/rust/src/lib.rs),
-captures the actual terminal cells, and asserts the three distinct type,
-variant and member foregrounds. The Terminal design system workflow is configured to preserve
-that verified screenshot and publish it at the top of a same-repository
-PR description only after successful checks; parser-only Nord/Sage comparisons are
-supplementary and cannot establish the LSP variant treatment.
+The new variant shade retains **8.08:1** contrast on charcoal **#0D1513**,
+**7.07:1** on raised **#17231E**, and **5.62:1** on selected **#26352D**.
+All other companions are checked against the same 4.5:1 floor, along with
+the existing text, status, guide, diff and literal-separation requirements.
+No generated companion guarantees that a native editor actually applies it.
+The [Rust semantic fixture](../../design-system/fixtures/semantic/rust/src/lib.rs)
+and `theme-semantic-native-review.py `are intended to verify applied
+rust-analyzer highlights and capture their terminal cells; CI must complete
+before the screenshot can be treated as evidence.
 
 ## Semantic states
 
