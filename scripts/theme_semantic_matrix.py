@@ -8,7 +8,7 @@ support in renderers that do not expose independent layers.
 """
 import math
 
-from theme_palette_variants import oklch
+from theme_palette_variants import oklch, contrast, luminance
 
 KINDS = {"refinement", "opposition", "distinction", "effect", "alias", "progression"}
 CHANNELS = {"foreground", "background", "marker"}
@@ -126,6 +126,26 @@ def validate_matrix(matrix, roles, palette, preset):
                 raise ValueError(f"semantic matrix: Sage role {role} must use palette slot "
                                  f"{slot}, observed {roles[role]}")
 
+    # The grayscale row is a hierarchy of authored Sage-tinted neutrals, not
+    # an invitation to turn Boolean false or actual errors into gray statuses.
+    neutral = matrix.get("sage", {}).get("neutral_scale", {}).get("roles")
+    expected_neutral = ["text.strong", "text", "syntax.null", "text.muted",
+                        "syntax.comment", "text.subtle"]
+    if neutral != expected_neutral:
+        raise ValueError("semantic matrix: neutral scale must preserve the declared hierarchy")
+    if preset == "sage":
+        inks = [roles[role] for role in neutral]
+        if (any(inks[i] == inks[j] for i in range(len(inks)) for j in range(i+1, len(inks)))
+                or any(luminance(inks[i]) <= luminance(inks[i+1]) for i in range(len(inks)-1))):
+            raise ValueError("semantic matrix: neutral scale must have strictly descending luminance")
+        for role in neutral:
+            for surface in ("surface", "surface.raised", "surface.selected"):
+                if contrast(roles[role], roles[surface]) < 4.5:
+                    raise ValueError(f"semantic matrix: neutral {role} lacks 4.5:1 on {surface}")
+        for polar in ("syntax.boolean.true", "syntax.boolean.false", "status.error"):
+            if distance(roles["syntax.null"], roles[polar]) < 0.060:
+                raise ValueError(f"semantic matrix: null gray conflates absence and {polar}")
+
     mapped_precedence = {}
     for entry in precedence:
         channel, order = entry.get("channel"), entry.get("highest_first")
@@ -138,6 +158,7 @@ def validate_matrix(matrix, roles, palette, preset):
         raise ValueError("semantic matrix: every presentation channel needs precedence")
 
     return {"version": 1, "preset": preset, "axes": axes,
-            "relations": resolved, "role_slots": slots, "precedence": precedence,
+            "relations": resolved, "role_slots": slots, "neutral_scale": neutral,
+            "precedence": precedence,
             "scope": "Declared semantic relationships and adapter precedence policy; "
                      "native rendering and interaction require separate evidence."}
