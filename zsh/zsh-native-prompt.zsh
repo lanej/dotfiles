@@ -30,7 +30,7 @@ ${_dotfiles_prompt_color}%B${_dotfiles_prompt_character}%b%f '
 _dotfiles_prompt_visible_width() {
 	emulate -L zsh -o extendedglob
 	local rendered=${(%)1}
-	rendered=${rendered//$'\\e'\\[[0-9;]##m/}
+	rendered=${rendered//$'\e'\[[0-9;]##m/}
 	REPLY=${#rendered}
 }
 
@@ -41,7 +41,7 @@ _dotfiles_prompt_ssh_identity() {
 
 	local username=${(%):-%n} full_hostname=${(%):-%M} hostname='%m'
 	local chevron=${DOTFILES_PROMPT_CHEVRON:-›}
-	chevron=${chevron//\\%/%%}
+	chevron=${chevron//\%/%%}
 
 	_dotfiles_prompt_visible_width "${_dotfiles_prompt_context}${_dotfiles_prompt_git_segment}"
 	# Reserve the rest of the first line, a chevron, a separator, and two
@@ -55,7 +55,7 @@ _dotfiles_prompt_ssh_identity() {
 		_dotfiles_prompt_ssh_prefix="%K{$background}%F{11}%n@${hostname}%f%k%F{$background}$chevron%f "
 	else
 		local outline=${DOTFILES_PROMPT_OUTLINE:-›}
-		_dotfiles_prompt_ssh_prefix="%F{11}%n@${hostname}%f %F{${DOTFILES_PROMPT_BORDER:-8}}${outline//\\%/%%}%f "
+		_dotfiles_prompt_ssh_prefix="%F{11}%n@${hostname}%f %F{${DOTFILES_PROMPT_BORDER:-8}}${outline//\%/%%}%f "
 	fi
 }
 
