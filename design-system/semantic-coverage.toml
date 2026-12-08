@@ -70,9 +70,9 @@ selfKeyword = "syntax.receiver"
 # Expected token meanings from independently written fixtures. A missing token
 # is not silently interpreted as a neutral or correct highlight.
 # Visual assignments are separate from the semantic identity vocabulary.
-# Enum variants belong to the symbolic-value family, not error or null.
+# Enum variants use a distinct tint in the same family as their nominal type.
 [presentation]
-"symbol.variant" = "syntax.symbol"
+"symbol.variant" = "syntax.variant"
 
 [examples]
 rust = [
