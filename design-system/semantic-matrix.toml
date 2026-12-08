@@ -1,0 +1,169 @@
+version = 1
+
+# A role has exactly one primary row. The axes describe reading tasks,
+# not color names. They apply to every preset.
+[[axes]]
+id = "identity"
+title = "Symbol identity"
+description = "Nominal shapes, alternatives, callables, bindings and their members"
+roles = ["syntax.type", "syntax.variant", "syntax.lifetime", "syntax.function",
+         "syntax.annotation", "syntax.variable", "syntax.member",
+         "syntax.variable.reference", "syntax.receiver", "syntax.constant",
+         "syntax.symbol"]
+
+[[axes]]
+id = "value"
+title = "Literal values"
+description = "Truth polarity, absence, text and numeric values"
+roles = ["syntax.boolean.true", "syntax.boolean.false", "syntax.null",
+         "syntax.string", "syntax.number"]
+
+[[axes]]
+id = "flow"
+title = "Structure and effect"
+description = "Ordinary structure differs from exits and embedded-expression boundaries"
+roles = ["syntax.keyword", "syntax.exit", "syntax.operator", "syntax.special",
+         "syntax.escape", "syntax.interpolation", "syntax.section"]
+
+[[axes]]
+id = "context"
+title = "Explanatory context"
+description = "Comments are intentionally subordinate to executable code"
+roles = ["syntax.comment"]
+
+[[axes]]
+id = "state"
+title = "Observed states"
+description = "Outcomes and severity must not be inferred from symbolic syntax"
+roles = ["status.success", "status.warning", "status.error", "status.info",
+         "status.attention", "status.idle", "status.off"]
+
+[[axes]]
+id = "prose"
+title = "Document semantics"
+description = "Prose emphasis is independent of executable syntax and diagnostics"
+roles = ["markup.heading", "markup.link", "markup.link.destination",
+         "markup.code", "markup.list", "markup.quote", "markup.strong",
+         "markup.table.header"]
+
+[[axes]]
+id = "interaction"
+title = "Interaction"
+description = "Focus, matching and selection are contextual, not intrinsic source colors"
+roles = ["accent", "accent.secondary", "focus", "match",
+         "selection.content.fg", "selection.row.fg"]
+
+# Refinement and opposition are deliberately NOT the same relationship.
+# Refinement shares a color family; opposition needs discriminable endpoints.
+[[relations]]
+id = "type-to-variant"
+axis = "identity"
+kind = "refinement"
+from = "syntax.type"
+to = "syntax.variant"
+family = "periwinkle"
+minimum_oklab = 0.060
+max_hue_delta_degrees = 12
+
+[[relations]]
+id = "true-vs-false"
+axis = "value"
+kind = "opposition"
+from = "syntax.boolean.true"
+to = "syntax.boolean.false"
+minimum_oklab = 0.060
+forbidden_aliases = ["status.success", "status.error"]
+
+[[relations]]
+id = "true-vs-null"
+axis = "value"
+kind = "distinction"
+from = "syntax.boolean.true"
+to = "syntax.null"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "false-vs-null"
+axis = "value"
+kind = "distinction"
+from = "syntax.boolean.false"
+to = "syntax.null"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "syntax-keyword-to-exit"
+axis = "flow"
+kind = "effect"
+from = "syntax.keyword"
+to = "syntax.exit"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "binding-to-field"
+axis = "identity"
+kind = "refinement"
+from = "syntax.variable"
+to = "syntax.member"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "callable-to-annotation"
+axis = "identity"
+kind = "alias"
+from = "syntax.function"
+to = "syntax.annotation"
+
+[[relations]]
+id = "string-to-symbol"
+axis = "identity"
+kind = "alias"
+from = "syntax.string"
+to = "syntax.symbol"
+
+[[relations]]
+id = "escape-to-interpolation"
+axis = "flow"
+kind = "alias"
+from = "syntax.escape"
+to = "syntax.interpolation"
+
+[[relations]]
+id = "status-info-to-warning"
+axis = "state"
+kind = "progression"
+from = "status.info"
+to = "status.warning"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "status-warning-to-error"
+axis = "state"
+kind = "progression"
+from = "status.warning"
+to = "status.error"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "success-vs-failure"
+axis = "state"
+kind = "opposition"
+from = "status.success"
+to = "status.error"
+minimum_oklab = 0.060
+
+# These orderings describe adapter intent, not a claim that an LSP or
+# terminal renderer already implements them. Distinct channels retain meaning.
+[[precedence]]
+channel = "foreground"
+highest_first = ["selection", "diagnostic", "semantic-state", "syntax", "text"]
+reason = "Selection uses readable inverse ink; actual errors outrank ordinary syntax outside selection"
+
+[[precedence]]
+channel = "background"
+highest_first = ["selection", "diff", "surface"]
+reason = "A selection fill outranks a diff tint, never all foreground semantics"
+
+[[precedence]]
+channel = "marker"
+highest_first = ["diagnostic", "state", "decoration"]
+reason = "An error marker remains identifiable even when selected text uses inverse ink"
