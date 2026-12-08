@@ -103,7 +103,13 @@ local function capture()
     local ok_inspect, inspection = pcall(vim.inspect_pos, bufnr, token.line, token.column)
     if ok_inspect and inspection then
       token.highlight_groups = vim.tbl_map(function(item)
-        return item.hl_group or item.capture or ""
+        local group = item.hl_group or (item.opts and item.opts.hl_group) or ""
+        local style = group ~= "" and vim.api.nvim_get_hl(0, { name = group, link = false }) or {}
+        return {
+          group = group,
+          priority = item.opts and item.opts.priority or 0,
+          foreground = style.fg and string.format("#%06X", style.fg) or nil,
+        }
       end, inspection.semantic_tokens or {})
       token.treesitter_captures = vim.tbl_map(function(item)
         return item.capture or item.hl_group or ""
