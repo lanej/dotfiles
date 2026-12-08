@@ -6,6 +6,7 @@ description: A near-black midnight green terminal palette with sage accents and 
 import PresetPalette from '@components/PresetPalette.astro';
 import PresetComparison from '@components/PresetComparison.astro';
 import SemanticStateCatalog from '@components/SemanticStateCatalog.astro';
+import SemanticPaletteMatrix from '@components/SemanticPaletteMatrix.astro';
 
 Sage is a selectable preset for my [terminal design system](../design-system.mdx), inspired by the deep green surfaces and pale sage accents of [my website](https://lanej.io/). It preserves the separation of palette, semantic roles, components and native adapters established by [Nord](nord.mdx).
 
@@ -83,6 +84,58 @@ The [Rust semantic fixture](../../design-system/fixtures/semantic/rust/src/lib.r
 and `theme-semantic-native-review.py `are intended to verify applied
 rust-analyzer highlights and capture their terminal cells; CI must complete
 before the screenshot can be treated as evidence.
+
+## Semantic relationship matrix
+
+A single companion recipe is insufficient to describe code. The palette must
+also express **what two concepts mean in relation to one another**. The
+[semantic matrix](../../design-system/semantic-matrix.toml) is a separate,
+language-independent contract over the **resolved** Sage roles, partitioned
+into seven reading dimensions: identity, values, flow/effect, explanatory
+context, observed states, prose and interaction.
+
+| Relationship | Example | Color rule | Important counterexample |
+| --- | --- | --- | --- |
+| **Refinement** | `Enum → Variant `| Same periwinkle family, with a distinct companion and at least 0.060 Oklab distance | Variant indistinguishable from its parent type |
+| **Opposition** | `True ↔ False `| Separate, contrasting endpoints (blue vs lavender) | `false `rendered as an error or `true `as success |
+| **Progression** | `Info → Warning → Error `| Distinct severity colors in the status namespace | Null or `Err `treated as an observed failure |
+| **Effect** | `keyword → exit `| Structural sage vs precise copper transfer | Entire conditional, operand or ordinary flow turns copper |
+| **Alias** | `callable → annotation `| Identical hue by explicit policy | Alias colors drift despite equivalent reading tasks |
+
+These are *different operators*. A variant is a member of an enum; `false`
+is not a subtype of `true`. Nor does a red status swatch imply that a
+Rust `Err `constructor is itself an error diagnostic. We do not apply the
+same color-transform formula to inheritance, polarity and severity.
+
+The current resolved truth pair is `syntax.boolean.true `in muted blue
+`#95B5D3 `and `syntax.boolean.false `in lavender `#C4B2D9`.
+The matrix's independence checks preserve their discriminability and protect
+them from reuse of `status.success `or `status.error`. These semantic
+assignments are allowed to remain different color families: a polarity
+relationship does not imply shared hue.
+
+### Precedence is channel-specific
+
+Multiple signals can apply at once. The matrix defines **foreground**,
+**background** and **marker** channels independently, with highest priority
+first. Selection uses inverse text for readability; actual diagnostic ink
+takes priority over ordinary syntax outside selection. Selection backgrounds
+take priority over diff tint, while a diagnostic marker remains separately
+identifiable. Neither a high-contrast foreground nor a palette-family
+relationship automatically implements native highlight priority.
+
+These are adapter **design constraints**, not evidence that every renderer
+supports every layer. The Neovim native fixture and independent contract remain
+responsible for observing actual rendered cells, priorities and contrast.
+
+<SemanticPaletteMatrix />
+
+The theme compiler validates the complete seven-row role partition, every
+relation, and the independent precedence channels. The regression suite
+deliberately mutates the type/variant relationship, truth value, aliases,
+role coverage and precedence to demonstrate specific failures. Nord can
+report a documented fallback for refinements it does not distinguish; it is
+not recolored to Sage merely to make the matrix pass.
 
 ## Semantic states
 
