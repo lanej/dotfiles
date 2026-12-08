@@ -1,0 +1,132 @@
+"""Validate a semantic relationship matrix independently of palette assignments.
+
+Relationships are not all hue transformations. Refinements can share a
+spectral family, polarity uses distinguishable endpoints, aliases share ink,
+and observed failure/diagnostics never inherit a code symbol's semantics.
+The documented precedence is a policy for host adapters, not invented runtime
+support in renderers that do not expose independent layers.
+"""
+import math
+
+from theme_palette_variants import oklch
+
+KINDS = {"refinement", "opposition", "distinction", "effect", "alias", "progression"}
+CHANNELS = {"foreground", "background", "marker"}
+PRECEDENCE = {
+    "foreground": ["selection", "diagnostic", "semantic-state", "syntax", "text"],
+    "background": ["selection", "diff", "surface"],
+    "marker": ["diagnostic", "state", "decoration"],
+}
+EXTRA_ROLES = {"accent", "accent.secondary", "focus", "match",
+               "selection.content.fg", "selection.row.fg"}
+
+
+def distance(a, b):
+    left, right = oklch(a), oklch(b)
+    return math.dist((left[0], left[1] * math.cos(left[2]), left[1] * math.sin(left[2])),
+                     (right[0], right[1] * math.cos(right[2]), right[1] * math.sin(right[2])))
+
+
+def hue_delta(a, b):
+    first, second = oklch(a)[2], oklch(b)[2]
+    return abs((math.degrees(second - first) + 180) % 360 - 180)
+
+
+def validate_matrix(matrix, roles, palette, preset):
+    """Return a report; reject incorrect Sage semantics and invalid matrices."""
+    if matrix.get("version") != 1:
+        raise ValueError("semantic matrix: expected version 1")
+    axes = matrix.get("axes")
+    relations = matrix.get("relations")
+    precedence = matrix.get("precedence")
+    if (not isinstance(axes, list) or not axes or not isinstance(relations, list)
+            or not relations or not isinstance(precedence, list)):
+        raise ValueError("semantic matrix: missing axes, relations or precedence")
+
+    coverage = {}
+    axis_names = set()
+    for axis in axes:
+        name, members = axis.get("id"), axis.get("roles")
+        if (not isinstance(name, str) or not name or name in axis_names
+                or not isinstance(axis.get("title"), str) or not axis["title"]
+                or not isinstance(axis.get("description"), str) or not axis["description"]
+                or not isinstance(members, list) or not members or
+                len(members) != len(set(members))):
+            raise ValueError(f"semantic matrix: invalid axis {name!r}")
+        axis_names.add(name)
+        for role in members:
+            if role not in roles or role in coverage:
+                raise ValueError(f"semantic matrix: unknown or multiply assigned role {role}")
+            coverage[role] = name
+    expected = {r for r in roles if r.startswith(("syntax.", "status.", "markup."))} | EXTRA_ROLES
+    if set(coverage) != expected:
+        raise ValueError(f"semantic matrix: missing={sorted(expected-set(coverage))}, "
+                         f"unexpected={sorted(set(coverage)-expected)}")
+
+    seen_relations = set()
+    resolved = []
+    for relation in relations:
+        name, kind = relation.get("id"), relation.get("kind")
+        left, right = relation.get("from"), relation.get("to")
+        axis = relation.get("axis")
+        if (not isinstance(name, str) or not name or name in seen_relations
+                or kind not in KINDS or axis not in axis_names or left == right
+                or left not in coverage or right not in coverage or
+                axis not in (coverage[left], coverage[right])):
+            raise ValueError(f"semantic matrix: invalid relation {name!r}")
+        seen_relations.add(name)
+        minimum = relation.get("minimum_oklab")
+        if kind == "alias":
+            if minimum is not None:
+                raise ValueError(f"semantic matrix: alias {name} may not demand color separation")
+        elif type(minimum) not in (float, int) or not 0.03 <= minimum <= 0.30:
+            raise ValueError(f"semantic matrix: invalid color-separation requirement for {name}")
+        if kind == "refinement" and relation.get("family") is not None:
+            family = relation["family"]
+            max_hue = relation.get("max_hue_delta_degrees")
+            if (not isinstance(family, str) or not family or
+                    type(max_hue) not in (float, int) or not 0 < max_hue <= 30):
+                raise ValueError(f"semantic matrix: invalid refinement lineage for {name}")
+        forbidden = relation.get("forbidden_aliases", [])
+        if (not isinstance(forbidden, list) or
+                any(role not in roles for role in forbidden) or len(set(forbidden)) != len(forbidden)):
+            raise ValueError(f"semantic matrix: invalid forbidden aliases for {name}")
+
+        a, b = roles[left], roles[right]
+        span = distance(a, b)
+        supported = True
+        if preset == "sage":
+            if kind == "alias" and a != b:
+                raise ValueError(f"semantic matrix: {name} expects identical foregrounds ({a}, {b})")
+            if kind != "alias" and span < minimum:
+                raise ValueError(f"semantic matrix: {name} Oklab {span:.4f} below {minimum:.3f}")
+            if kind == "refinement" and relation.get("family") is not None:
+                family = relation["family"]
+                if (palette.get(family) != a or palette.get(family + ".variant") != b
+                        or hue_delta(a, b) > relation["max_hue_delta_degrees"]):
+                    raise ValueError(f"semantic matrix: {name} must use a related {family} companion")
+            if kind == "opposition":
+                for forbidden_role in forbidden:
+                    if b == roles[forbidden_role] or a == roles[forbidden_role]:
+                        raise ValueError(f"semantic matrix: {name} conflates truth and outcome ({forbidden_role})")
+        else:
+            supported = (a == b) if kind == "alias" else (span >= minimum)
+        resolved.append({"id": name, "axis": axis, "kind": kind,
+                         "from": left, "to": right, "from_color": a, "to_color": b,
+                         "oklab_distance": round(span, 4), "supported": supported})
+
+    mapped_precedence = {}
+    for entry in precedence:
+        channel, order = entry.get("channel"), entry.get("highest_first")
+        if (channel not in CHANNELS or channel in mapped_precedence
+                or not isinstance(entry.get("reason"), str) or not entry["reason"]
+                or order != PRECEDENCE[channel]):
+            raise ValueError(f"semantic matrix: ambiguous or unsafe {channel} precedence")
+        mapped_precedence[channel] = order
+    if set(mapped_precedence) != CHANNELS:
+        raise ValueError("semantic matrix: every presentation channel needs precedence")
+
+    return {"version": 1, "preset": preset, "axes": axes,
+            "relations": resolved, "precedence": precedence,
+            "scope": "Declared semantic relationships and adapter precedence policy; "
+                     "native rendering and interaction require separate evidence."}
