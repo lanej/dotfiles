@@ -53,6 +53,7 @@ def classify(adapter, roles, kind, language=None, fallbacks=None):
 def audit(catalog, adapter, captures):
     rows, failures = [], []
     languages = catalog.get("examples", {})
+    colors = json.loads((ROOT / "design-system/generated/colors.json").read_text())["roles"]
     if not captures:
         rows = [dict(classify(adapter, catalog["types"], kind, fallbacks=catalog.get("fallbacks")), provider="standard",
                      language="*", occurrences=0) for kind in catalog["types"]]
@@ -68,6 +69,20 @@ def audit(catalog, adapter, captures):
             row.update(provider=provider, language=language, occurrences=seen[kind])
             if row["status"] == "mapped" and not seen[kind]:
                 row["status"] = "unexercised"
+            # Inspect the extmark actually applied by Neovim, including its
+            # priority. A declaration in the adapter alone does not prove paint.
+            native_colors = [
+                (group.get("priority", 0), group["foreground"])
+                for token in tokens if token["type"] == kind
+                for group in token.get("highlight_groups", [])
+                if group.get("foreground")
+            ]
+            if native_colors:
+                row["foreground"] = max(native_colors)[1]
+                wanted = colors.get(row["expected"])
+                if row["status"] == "mapped" and wanted and row["foreground"].upper() != wanted.upper():
+                    row["status"] = "ambiguous"
+                    row["detail"] = f"native extmark {row['foreground']} differs from {wanted}"
             rows.append(row)
         for modifier in legend.get("tokenModifiers", []):
             source = "@lsp.mod." + modifier
