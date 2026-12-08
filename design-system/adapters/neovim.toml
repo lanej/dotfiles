@@ -1162,10 +1162,10 @@ link = "@variable.parameter"
 ["@lsp.type.variable"]
 link = "@variable"
 
-# Enum variants are symbolic values, not failures. Preserve their distinct
-# identity without borrowing the diagnostic/error color family.
+# Enum variants are alternatives of a type: use the same periwinkle spectrum
+# but a distinct tint, independent of strings, literals and diagnostics.
 [DotfilesSyntaxVariant]
-fg = "@syntax.symbol"
+fg = "@syntax.variant"
 
 ["@lsp.type.property"]
 link = "@variable.member"
