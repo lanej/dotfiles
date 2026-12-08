@@ -1171,6 +1171,10 @@ require("lazy").setup({
 		branch = "main",
 		config = function()
 			require("noice").setup({
+				-- Blink renders signature help; Noice handles hover documentation.
+				lsp = {
+					signature = { enabled = false },
+				},
 				routes = {
 					{
 						filter = {
