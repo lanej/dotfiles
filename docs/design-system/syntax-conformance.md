@@ -350,3 +350,43 @@ small source example, select a unique line and token, then inspect native output
 Do not derive the expected role from an adapter or replace it with today's
 observed color. Add a limitation only after examining the native grammar's
 scopes and a counterexample that demonstrates the missing distinction.
+
+## Live semantic token coverage
+
+The native syntax fixtures primarily exercise Tree-sitter and legacy syntax.
+They do not confirm which semantic tokens an LSP advertises or emits.
+
+Run `make theme-semantic-audit` for a static inventory of the Neovim adapter against the shared taxonomy in
+`design-system/semantic-coverage.toml`. The **Terminal design system**
+workflow additionally starts pinned versions of rust-analyzer and gopls against
+minimal Rust and Go projects, requests full semantic tokens, and attaches the
+raw provider legends, decoded token positions, and an audit report.
+
+Coverage states have deliberately different meanings:
+
+- **mapped**: adapter resolves a classification to the intended semantic role
+- **fallback**: a classification is explicitly styled, but with a different
+  role or inherited neutral treatment
+- **unmapped**: provider classification has no corresponding adapter role
+- **unexercised**: mapping exists, but the fixture did not emit that classification
+
+Modifiers are inventoried separately; the absence of special styling is not
+automatically a defect. Inlays are outside this scope and are preserved.
+
+The gate checks that selected live semantic fixtures decode into the expected
+classifications. New provider-specific types are reported, not silently
+claimed as covered. The raw JSON includes server legends and versions; it is
+not a substitute for on-screen pixel/color verification. The existing native
+Tree-sitter screenshot and Python receiver assertions remain separate gates,
+preventing an overbroad cross-language member override.
+
+Regenerate the report locally with two captured provider JSON files:
+
+~~~sh
+python3 scripts/theme-semantic-coverage.py \
+  --capture rust.json --capture go.json --require-fixtures
+~~~
+
+Do not edit the generated Neovim palette merely to silence a coverage gap.
+Correct the shared semantic expectation or the precise native adapter, then
+add a positive sample and a neighboring negative control.
