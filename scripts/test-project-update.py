@@ -1339,7 +1339,7 @@ command = {json.dumps([sys.executable, str(adapter)])}
         status = json.loads(result.stdout)[0]["runtime"]
         self.assertEqual(status["selected_revision"], selected)
         self.assertEqual(status["installed_revision"], selected)
-        self.assertEqual(status["runtime"], str(runtime))
+        self.assertEqual(Path(status["runtime"]).resolve(), runtime.resolve())
         self.assertFalse(data.exists(), "Status created editor data")
 
     def test_copydesk_refuses_to_pull_an_unrelated_checkout(self):
