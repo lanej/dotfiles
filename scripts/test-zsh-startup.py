@@ -246,7 +246,7 @@ def test_transient_prompt(temporary, env, executables):
         separator = " ".encode()
         assert any(remote_line.startswith(username + host + separator)
                    for host in (short, full)), remote
-        assert ahead not in remote_line and behind not in remote_line, remote
+        # Git may still show the cached divergent state until its async scan completes.
 
         # Exercise the explicit width fallback even when this test host has
         # no DNS suffix (where %m and %M render identically).
@@ -269,6 +269,10 @@ def test_transient_prompt(temporary, env, executables):
         assert b"PROMPT_WIDTH:160" in plain, resized
         assert b"~/projects/field-notes" in plain, resized
         assert " main".encode() in plain, resized
+        stable = refresh_git(" main 1+ 2 1")
+        stable_line = next((line for line in escape.sub(b"", stable).splitlines()
+                            if files in line), b"")
+        assert stable_line and ahead not in stable_line and behind not in stable_line, stable
 
         os.write(terminal, b"unset SSH_CONNECTION\r")
         local = read_until(files, output=read_until(), plain=True)
