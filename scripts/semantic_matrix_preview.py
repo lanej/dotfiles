@@ -10,9 +10,11 @@ import math
 def render_matrix_svg(report, roles):
     relations = report["relations"]
     precedence = report["precedence"]
+    neutral = report["neutral_scale"]
     width, margin, gap, col_width, row_height = 1200, 26, 16, 566, 82
     nrows = math.ceil(len(relations) / 2)
-    lanes_y = 114 + nrows * (row_height + 10) + 38
+    neutral_y = 114 + nrows * (row_height + 10) + 8
+    lanes_y = neutral_y + 118
     height = lanes_y + len(precedence) * 83 + 35
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
@@ -51,6 +53,20 @@ def render_matrix_svg(report, roles):
             f'<text x="{x+14}" y="{y+69}" fill="#909F95" font-size="11" '
             f'font-family="monospace">Oklab Δ {relation["oklab_distance"]:.4f}'
             f' · {"supported" if relation["supported"] else "fallback"}</text>',
+        ])
+    parts.append(f'<text x="{margin}" y="{neutral_y + 15}" fill="#EEF1EE" '
+                 f'font-size="17" font-family="sans-serif" font-weight="600">'
+                 'Neutral / grayscale reading hierarchy</text>')
+    for i, role in enumerate(neutral):
+        x, y = margin + i * 192, neutral_y + 28
+        ink = roles[role]
+        parts.extend([
+            f'<rect x="{x}" y="{y}" width="182" height="67" rx="6" fill="#17231E" stroke="#3C4D44"/>',
+            f'<rect x="{x+10}" y="{y+12}" width="18" height="18" rx="3" fill="{ink}"/>',
+            f'<text x="{x+36}" y="{y+25}" fill="#D7DFD9" font-family="monospace" '
+            f'font-size="11">{escape(role)}</text>',
+            f'<text x="{x+10}" y="{y+51}" fill="#A3B1A7" font-family="monospace" '
+            f'font-size="12">{ink}</text>',
         ])
     parts.append(f'<text x="{margin}" y="{lanes_y - 14}" fill="#EEF1EE" '
                  f'font-size="17" font-family="sans-serif" font-weight="600">'
