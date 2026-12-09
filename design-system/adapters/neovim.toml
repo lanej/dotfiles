@@ -104,7 +104,7 @@ fg = "@syntax.function"
 fg = "@syntax.keyword"
 
 [Conditional]
-fg = "@syntax.branch"
+fg = "@syntax.keyword"
 
 [DotfilesSyntaxBranch]
 fg = "@syntax.branch"
