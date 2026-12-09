@@ -44,7 +44,7 @@ return {
 ["syntax.string"] = "#B7CB91",
 ["syntax.type"] = "#B7BDE3",
 ["syntax.variant"] = "#A4A5EB",
-["syntax.number"] = "#C4B2D9",
+["syntax.number"] = "#DDB448",
 ["syntax.boolean.true"] = "#95B5D3",
 ["syntax.boolean.false"] = "#C4B2D9",
 ["syntax.null"] = "#B2BDB5",
