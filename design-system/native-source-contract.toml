@@ -1,0 +1,74 @@
+# Redesign hypotheses: do not silently rewrite these expectations to match
+# the current rendered palette. The structural coverage report is exhaustive;
+# these semantic checks deliberately expose currently unimplemented choices.
+version = 1
+provider = "rust-analyzer"
+language = "rust"
+fixture = "design-system/fixtures/semantic/rust/src/lib.rs"
+
+[[checks]]
+id = "nominal-type"
+anchor = "pub enum PackError {"
+token = "PackError"
+role = "syntax.type"
+
+[[checks]]
+id = "enum-alternative"
+anchor = "NoSolution { rejection_counts: usize }"
+token = "NoSolution"
+role = "syntax.variant"
+
+[[checks]]
+id = "field"
+anchor = "NoSolution { rejection_counts: usize }"
+token = "rejection_counts"
+role = "syntax.member"
+
+[[checks]]
+id = "explicit-return"
+anchor = "if total == 0 { return Err("
+token = "return"
+role = "syntax.exit"
+
+[[checks]]
+id = "integer"
+anchor = "if total > 1000 { panic!"
+token = "1000"
+role = "syntax.number"
+
+# Known design gaps. A conditional needs a first-class visual identity,
+# rather than borrowing the ordinary keyword color.
+[[checks]]
+id = "conditional-if"
+anchor = "if total > 1000 { panic!"
+token = "if"
+role = "syntax.branch"
+
+[[checks]]
+id = "conditional-else"
+anchor = "else { Ok(double(total)) }"
+token = "else"
+role = "syntax.branch"
+
+# Panic remains a macro in the source ontology, but its visible severity
+# should be red/rose rather than the ordinary cyan callable color. Reusing
+# status.error here is an interim ink contract, not a type classification.
+[[checks]]
+id = "panic-severity"
+anchor = 'panic!("unexpected total")'
+token = "panic"
+role = "status.error"
+
+# The present integer hue is perceptually adjacent to nominal identities.
+# 45 degrees is a provisional design threshold, independently recorded.
+[[separations]]
+id = "integer-vs-type-family"
+left = "syntax.number"
+right = "syntax.type"
+minimum_hue_degrees = 45
+
+[[separations]]
+id = "integer-vs-variant-family"
+left = "syntax.number"
+right = "syntax.variant"
+minimum_hue_degrees = 45
