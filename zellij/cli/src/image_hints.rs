@@ -154,15 +154,5 @@ fn open(session: &str, origin: u64, pane: &Value, cwd: &Path, reply: &str) -> Re
 }
 
 pub fn view(path: &str) -> Result<()> {
-    // Keep the pane's normal line discipline. Enter works even when the mux
-    // and icat negotiate different extended-keyboard modes for the hold prompt.
-    let result = std::process::Command::new("kitten")
-        .args(["icat", "--fit=both", "--transfer-mode=stream", "--", path])
-        .status()?;
-    if !result.success() {
-        eprintln!("icat exited with {result}");
-    }
-    println!("Press Enter to close.");
-    io::stdin().read_line(&mut String::new())?;
-    Ok(())
+    crate::image_view::view(Path::new(path))
 }
