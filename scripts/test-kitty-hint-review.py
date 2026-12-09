@@ -148,9 +148,9 @@ def main():
                         if w["title"] != title:
                             continue
                         output = remote("get-text", "--match", f'id:{w["id"]}')
-                        if ("easypost-sandbox/usps-address-data" in output and
+                        if ("example-org/preview-app" in output and
                                 "127.0.0.1:5173" in output and
-                                "https://github.com/easypost-sandbox" not in output and
+                                "https://github.com/example-org" not in output and
                                 "http://127.0.0.1" not in output):
                             return w["id"]
                     return None
