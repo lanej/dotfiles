@@ -310,10 +310,14 @@ jobs:
   publish-pr-preview:
     name: Publish native PR preview
     needs: native
+    # Expected red semantic assertions must not suppress native screenshots.
+    # The publisher still verifies replayed terminal cells before posting.
     if: >-
+      always() &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      needs.native.result == 'success'
+      needs.native.result != 'skipped' &&
+      needs.native.result != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
