@@ -18,7 +18,7 @@ The same composition uses each preset's input colors. This is an illustrative HT
 
 ## Design
 
-The selected Midnight treatment uses the website’s exact near-black canvas (`#0D1513`), a raised surface (`#17231E`), and a selected surface (`#26352D`). The three surface colors are fixed; the contrast review refines the border, error and subtle-text tones. Pale sage identifies headings, navigation, and the recurring structure of code. Lavender identifies focus. Code uses sage keywords, neutral operators, cyan functions, periwinkle types, a deeper violet-periwinkle tint for enum variants, and lichen strings. Copper gives `return`, `throw`, and `raise` a narrow exit role at normal weight; branches, loops, exception handlers, `break`, `continue`, and `yield` retain their ordinary syntax roles. Success uses yellow-green, warnings amber, errors a more saturated rose (`#F18C96`), and attention copper. ANSI slots retain their conventional semantic families.
+The selected Midnight treatment uses the website’s exact near-black canvas (`#0D1513`), a raised surface (`#17231E`), and a selected surface (`#26352D`). The three surface colors are fixed; the contrast review refines the border, error and subtle-text tones. Pale sage identifies headings, navigation, and the recurring structure of code. Lavender identifies focus. Code uses sage keywords, neutral operators, cyan functions, periwinkle types, a deeper violet-periwinkle tint for enum variants, and lichen strings. Copper gives `return`, `throw`, and `raise` a narrow exit role at normal weight. Rust `if`/`else`/`match` use a distinct blue branch role; `panic!` uses a rose abort role without asserting that an LSP diagnostic exists. Loops, exception handlers, `break`, `continue`, and `yield` retain ordinary structural syntax roles. Success uses yellow-green, warnings amber, errors a more saturated rose (`#F18C96`), and attention copper. ANSI slots retain their conventional semantic families.
 
 The [preset input](../../design-system/themes/sage.toml) defines the base palette and role assignments. Shared presentation defaults and ANSI-derived Git roles are inherited. Sage overrides emphasized add/delete diff tinting from 30% to 20%; ordinary diffs retain 16% tinting. Ordinary foreground roles, including comments and diagnostics, target at least 4.5:1 contrast on the solid base, raised and selected surfaces. Regression tests also require 3:1 for essential borders on the three solid surfaces and 4.5:1 for syntax/error foregrounds on diff backgrounds. Passive frames and separators follow the optional-guide target below. The native contrast contract also tests 4.5:1 for dim Git file counts and inactive labels, and 3:1 for staged/branch gutter symbols. Transparent compositing remains a separate native review.
 
@@ -109,12 +109,19 @@ context, observed states, prose and interaction.
 | **Opposition** | `True ↔ False` | Separate, contrasting endpoints (blue vs lavender) | `false` rendered as an error or `true` as success |
 | **Progression** | `Info → Warning → Error` | Distinct severity colors in the status namespace | Null or `Err` treated as an observed failure |
 | **Effect** | `keyword → exit` | Structural sage vs precise copper transfer | Entire conditional, operand or ordinary flow turns copper |
+| **Effect** | `keyword → branch` | Sage vs scoped blue conditional branches | Ordinary keywords and returns become blue |
+| **Effect** | `callable → abort` | Cyan callable vs rose terminating macro | All macros inherit abort severity |
 | **Alias** | `callable → annotation` | Identical hue by explicit policy | Alias colors drift despite equivalent reading tasks |
 
 These are *different operators*. A variant is a member of an enum; `false`
 is not a subtype of `true`. Nor does a red status swatch imply that a
 Rust `Err` constructor is itself an error diagnostic. We do not apply the
 same color-transform formula to inheritance, polarity and severity.
+
+The current source-level numeric-role comparison deliberately remains red:
+integers and Boolean false share lavender, which is too close in hue to the
+type family. The independent [numeric candidate experiment](../../scripts/theme-number-color-experiment.py)
+reports real palette options without silently replacing this baseline.
 
 The current resolved truth pair is `syntax.boolean.true` in muted blue
 `#95B5D3` and `syntax.boolean.false` in lavender `#C4B2D9`.
