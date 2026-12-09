@@ -153,16 +153,127 @@ fn open(session: &str, origin: u64, pane: &Value, cwd: &Path, reply: &str) -> Re
     crate::file_routes::open(session, origin, pane, cwd, target)
 }
 
-pub fn view(path: &str) -> Result<()> {
-    // Keep the pane's normal line discipline. Enter works even when the mux
-    // and icat negotiate different extended-keyboard modes for the hold prompt.
-    let result = std::process::Command::new("kitten")
-        .args(["icat", "--fit=both", "--transfer-mode=stream", "--", path])
-        .status()?;
-    if !result.success() {
-        eprintln!("icat exited with {result}");
+/// A bounded preview rectangle. The outer two rows are reserved for the
+/// filename and keyboard help; icat owns scaling in *pixel* coordinates.
+fn image_rectangle(columns: u16, rows: u16) -> Option<String> {
+    if columns == 0 || rows < 3 {
+        return None;
     }
-    println!("Press Enter to close.");
-    io::stdin().read_line(&mut String::new())?;
+    Some(format!("{columns}x{}@0x1", rows - 2))
+}
+
+fn terminal_dimensions() -> Result<(u16, u16)> {
+    let mut size: libc::winsize = unsafe { std::mem::zeroed() };
+    if unsafe { libc::ioctl(0, libc::TIOCGWINSZ, &mut size) } < 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    Ok((size.ws_col, size.ws_row))
+}
+
+struct PreviewTerminal(libc::termios);
+
+impl PreviewTerminal {
+    fn enter() -> Result<Self> {
+        let mut original = std::mem::MaybeUninit::uninit();
+        if unsafe { libc::tcgetattr(0, original.as_mut_ptr()) } != 0 {
+            return Err(io::Error::last_os_error().into());
+        }
+        let original = unsafe { original.assume_init() };
+        let mut raw = original;
+        unsafe { libc::cfmakeraw(&mut raw) };
+        // A short read timeout lets a resize be observed even when Zellij does
+        // not forward SIGWINCH to the child process.
+        raw.c_cc[libc::VMIN] = 0;
+        raw.c_cc[libc::VTIME] = 1;
+        if unsafe { libc::tcsetattr(0, libc::TCSANOW, &raw) } != 0 {
+            return Err(io::Error::last_os_error().into());
+        }
+        print!("\x1b[?1049h\x1b[?25l");
+        io::stdout().flush()?;
+        Ok(Self(original))
+    }
+}
+
+impl Drop for PreviewTerminal {
+    fn drop(&mut self) {
+        print!("\x1b[?25h\x1b[?1049l");
+        let _ = io::stdout().flush();
+        unsafe { libc::tcsetattr(0, libc::TCSANOW, &self.0) };
+    }
+}
+
+fn render_image(path: &str, columns: u16, rows: u16) -> Result<()> {
+    print!("\x1b[2J\x1b[H");
+    if let Some(place) = image_rectangle(columns, rows) {
+        let filename = Path::new(path)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(path);
+        // Truncate the chrome so wrapping never shifts the image rectangle.
+        let heading: String = filename.chars().take(columns as usize).collect();
+        print!("\x1b[1;1H{heading}");
+        let footer = "q/Esc/Enter close  |  Fit: 100% maximum";
+        let footer: String = footer.chars().take(columns as usize).collect();
+        print!("\x1b[{rows};1H{footer}");
+        io::stdout().flush()?;
+        // --place limits the image to the pane. --scale-up=no is essential:
+        // a tiny image remains tiny even inside a fullscreen pane.
+        // icat owns actual pixel dimensions (not terminal-cell approximations).
+        let status = std::process::Command::new("kitten")
+            .args([
+                "icat",
+                "--place",
+                &place,
+                "--scale-up=no",
+                "--align=center",
+                "--transfer-mode=stream",
+                "--stdin=no",
+                "--",
+                path,
+            ])
+            .status()?;
+        ensure!(status.success(), "icat exited with {status}");
+    }
+    io::stdout().flush()?;
     Ok(())
+}
+
+pub fn view(path: &str) -> Result<()> {
+    ensure!(unsafe { libc::isatty(0) } == 1, "Image preview requires a terminal");
+    let _terminal = PreviewTerminal::enter()?;
+    let mut last_dimensions = None;
+    let mut stdin = io::stdin();
+    let mut buffer = [0u8; 32];
+    loop {
+        let dimensions = terminal_dimensions()?;
+        if last_dimensions != Some(dimensions) {
+            render_image(path, dimensions.0, dimensions.1)?;
+            last_dimensions = Some(dimensions);
+        }
+        match stdin.read(&mut buffer) {
+            Ok(0) => {} // VTIME expiration, not EOF on a raw tty.
+            Ok(count) if buffer[..count].iter().any(|key| matches!(key, b'q' | 27 | b'\r' | b'\n')) => break,
+            Ok(_) => {}
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+            Err(err) => return Err(err.into()),
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod image_viewer_tests {
+    use super::image_rectangle;
+
+    #[test]
+    fn viewport_reserves_chrome_and_uses_all_available_width() {
+        assert_eq!(image_rectangle(120, 40).as_deref(), Some("120x38@0x1"));
+        assert_eq!(image_rectangle(40, 12).as_deref(), Some("40x10@0x1"));
+    }
+
+    #[test]
+    fn too_small_for_image_returns_none() {
+        assert_eq!(image_rectangle(0, 30), None);
+        assert_eq!(image_rectangle(80, 2), None);
+    }
 }
