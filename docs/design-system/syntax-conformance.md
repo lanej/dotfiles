@@ -372,8 +372,12 @@ emits `Debug` as `generic` with the `attribute` modifier (therefore the
 alternatives. The Rust Tree-sitter query restricts constructor highlighting
 to **call-expression callee positions** with priority above the LSP fallback.
 This is intentionally not a global `@lsp.type.function` override and must
-not recolor ordinary function calls. A `panic!` invocation is a macro,
-not an error diagnostic; `return` is copper control-flow, not a failure.
+not recolor ordinary function calls. The scoped `panic!` macro receives
+`syntax.abort` rose, not a diagnostic classification; an ordinary macro keeps
+callable cyan. `if`/`else`/`match` use `syntax.branch` blue at an explicitly
+higher query priority than coarse rust-analyzer controlFlow tokens. `return`
+stays copper. All semantic checks join the Tree-sitter tree, LSP tokens and
+final terminal-cell colors using source-to-screen coordinates.
 
 ## Live semantic token coverage
 
