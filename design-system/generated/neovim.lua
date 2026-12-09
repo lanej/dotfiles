@@ -107,7 +107,17 @@ return {
 ["fg"] = "#ACC8B7",
 },
 ["Conditional"] = {
-["fg"] = "#ACC8B7",
+["fg"] = "#95B5D3",
+},
+["DotfilesSyntaxBranch"] = {
+["fg"] = "#95B5D3",
+["bold"] = false,
+["italic"] = false,
+},
+["DotfilesSyntaxAbort"] = {
+["fg"] = "#F18C96",
+["bold"] = false,
+["italic"] = false,
 },
 ["Repeat"] = {
 ["fg"] = "#ACC8B7",
@@ -823,6 +833,9 @@ return {
 ["@function.macro"] = {
 ["link"] = "Macro",
 },
+["@function.macro.abort.rust"] = {
+["link"] = "DotfilesSyntaxAbort",
+},
 ["@constructor"] = {
 ["link"] = "Type",
 },
@@ -855,6 +868,9 @@ return {
 },
 ["@keyword.conditional"] = {
 ["link"] = "Conditional",
+},
+["@keyword.branch.rust"] = {
+["link"] = "DotfilesSyntaxBranch",
 },
 ["@keyword.repeat"] = {
 ["link"] = "Repeat",
@@ -1704,6 +1720,8 @@ return {
 ["syntax.comment"] = "#9CAB9F",
 ["syntax.keyword"] = "#ACC8B7",
 ["syntax.exit"] = "#DDA783",
+["syntax.branch"] = "#95B5D3",
+["syntax.abort"] = "#F18C96",
 ["syntax.function"] = "#8CC5CC",
 ["syntax.string"] = "#B7CB91",
 ["syntax.type"] = "#B7BDE3",
