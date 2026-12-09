@@ -199,7 +199,31 @@ signal.pause()
                 colors = image.getcolors(image.width * image.height)
                 return any(color == (245, 35, 40) and count >= 200 for count, color in colors)
             until("the source worktree's red image pixels", red_pixels)
-            until("the viewer to accept Enter", lambda: "Press Enter to close." in remote("get-text"))
+            until("the image viewer controls", lambda: "q / Esc / Enter  close" in remote("get-text"))
+            # Inspect actual Kitty pixels, not merely an icat exit status. The
+            # solid-color source is 120x96 and must never be auto-upscaled.
+            def image_bounds():
+                image = ImageGrab.grab().convert("RGB")
+                pixels = image.load()
+                matches = [(x, y) for y in range(image.height) for x in range(image.width)
+                           if pixels[x, y] == (245, 35, 40)]
+                if len(matches) < 200:
+                    return None
+                xs, ys = zip(*matches)
+                return min(xs), min(ys), max(xs) + 1, max(ys) + 1
+
+            def bounded(bounds):
+                x0, y0, x1, y1 = bounds
+                if x1 - x0 > 120 or y1 - y0 > 96:
+                    raise AssertionError(f"Image exceeded its 120x96 native pixels: {bounds}")
+                return bounds
+
+            before = bounded(until("bounded image pixels", image_bounds))
+            command("xdotool", "windowsize", xid, "940", "620")
+            after = bounded(until("image to recenter after terminal resize",
+                                  lambda: (new if (new := image_bounds()) and new != before else None)))
+            if after == before:
+                raise AssertionError("Image did not redraw/recenter after resize")
             key("Return")
             until("the preview pane to close", lambda: not any("image-view" in (p.get("terminal_command") or "") for p in panes()))
             hint("lease notes", "Escape")
