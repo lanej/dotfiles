@@ -100,6 +100,22 @@ to = "syntax.exit"
 minimum_oklab = 0.060
 
 [[relations]]
+id = "number-vs-warning"
+axis = "value"
+kind = "distinction"
+from = "syntax.number"
+to = "status.warning"
+minimum_oklab = 0.070
+
+[[relations]]
+id = "number-vs-exit"
+axis = "value"
+kind = "distinction"
+from = "syntax.number"
+to = "syntax.exit"
+minimum_oklab = 0.070
+
+[[relations]]
 id = "keyword-to-branch"
 axis = "flow"
 kind = "effect"
@@ -213,7 +229,7 @@ reason = "An error marker remains identifiable even when selected text uses inve
 "syntax.boolean.false" = "lavender"
 "syntax.null" = "null_gray"
 "syntax.string" = "lichen"
-"syntax.number" = "lavender"
+"syntax.number" = "amber.variant"
 "syntax.keyword" = "sage"
 "syntax.exit" = "copper"
 "syntax.branch" = "blue"
