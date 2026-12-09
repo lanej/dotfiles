@@ -89,7 +89,7 @@ fg = "@syntax.string"
 fg = "@syntax.number"
 
 [Boolean]
-fg = "@syntax.constant" # Coarse Boolean capture must not impersonate numeric literals
+fg = "@syntax.boolean.false" # Legacy lexical Boolean fallback; precise true captures override
 
 [Float]
 fg = "@syntax.number"
