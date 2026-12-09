@@ -252,7 +252,7 @@ pub fn view(path: &str) -> Result<()> {
         }
         match stdin.read(&mut buffer) {
             Ok(0) => {} // VTIME expiration, not EOF on a raw tty.
-            Ok(count) if buffer[..count].iter().any(|key| matches!(key, b'q' | 27 | b'\r' | b'\n')) => break,
+            Ok(count) if buffer[..count].iter().any(|key| matches!(*key, b'q' | 27 | b'\r' | b'\n')) => break,
             Ok(_) => {}
             Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
             Err(err) => return Err(err.into()),
