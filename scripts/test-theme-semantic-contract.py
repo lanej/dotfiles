@@ -74,5 +74,28 @@ class SourceContractTests(unittest.TestCase):
                             for f in result["failures"]))
 
 
+    def test_expected_numeric_gap_is_visible_xfail_not_ci_failure(self):
+        self.roles["syntax.type"] = "#B7BDE3"
+        self.policy["separations"] = [{
+            "id": "number-vs-type", "left": "syntax.number", "right": "syntax.type",
+            "minimum_hue_degrees": 45, "expected_failure": True,
+        }]
+        result = contract.build_contract(self.capture, self.grid, self.roles, self.policy)
+        self.assertEqual(result["checks"][-1]["status"], "xfail")
+        self.assertEqual(result["failures"], [])
+        self.assertIn("number-vs-type", contract.markdown(result))
+
+    def test_resolved_numeric_gap_fails_until_xfail_annotation_is_removed(self):
+        self.roles["syntax.type"] = "#E8C88B"
+        self.policy["separations"] = [{
+            "id": "number-vs-type", "left": "syntax.number", "right": "syntax.type",
+            "minimum_hue_degrees": 45, "expected_failure": True,
+        }]
+        result = contract.build_contract(self.capture, self.grid, self.roles, self.policy)
+        self.assertEqual(result["checks"][-1]["status"], "xpass")
+        self.assertTrue(any("remove expected_failure" in f for f in result["failures"]))
+
+
+
 if __name__ == "__main__":
     unittest.main()
