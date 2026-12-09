@@ -215,12 +215,31 @@ def publish_files(repo, pr, head_sha, images):
            {"sha": commit["sha"], "force": False})
 
 
-def update_pr_body(repo, pr, head_sha, run_id):
+def update_pr_body(repo, pr, head_sha, run_id, semantic_dir):
     """Put the actual highlighted Rust source at the top of the PR, not only a comment."""
     original = github("GET", f"repos/{repo}/pulls/{pr}")
     if original["head"]["sha"] != head_sha:
         raise ValueError("stale branch head; refusing to publish misleading images")
     root = f"https://raw.githubusercontent.com/{repo}/{PREVIEW_BRANCH}/pr/{pr}/{head_sha}"
+    roles = json.loads((ROOT / "design-system/generated/colors.json").read_text())["roles"]
+    role_legend = [
+        ("Integer", "syntax.number"), ("Nominal type", "syntax.type"),
+        ("Enum variant", "syntax.variant"), ("Branch", "syntax.branch"),
+        ("Return", "syntax.exit"), ("Panic / abort", "syntax.abort"),
+        ("Ordinary macro", "syntax.function"), ("Field", "syntax.member"),
+        ("Boolean true", "syntax.boolean.true"), ("Boolean false", "syntax.boolean.false"),
+        ("Null", "syntax.null"),
+    ]
+    role_rows = [f"| {label} | {markdown_color(roles[role], root)} |"
+                 for label, role in role_legend]
+    numeric_candidates = json.loads((semantic_dir / "numeric-candidates.json").read_text())
+    numeric_rows = [
+        f"| {candidate['slot']} | {markdown_color(candidate['foreground'], root)} | "
+        f"{min(candidate['hue_degrees'].values()):.1f}° | "
+        f"{min(candidate['contrast_ratios'].values()):.2f}:1 | "
+        f"{'candidate' if candidate['visual_gate'] and candidate['no_alias_gate'] else 'reject'} |"
+        for candidate in numeric_candidates
+    ]
     section = "\n".join([
         BODY_BEGIN,
         "### Rust semantics — verified Neovim + rust-analyzer", "",
@@ -233,6 +252,14 @@ def update_pr_body(repo, pr, head_sha, run_id):
         "return **#DDA783** · field rejection_counts **#8FB9A8**. "
         f"[Original capture and CI](https://github.com/{repo}/actions/runs/{run_id}).",
         "",
+        "### Semantic colors — exact swatches and hex codes", "",
+        "Swatches are resolved palette values; the native screenshot above verifies their applied source colors.", "",
+        "| Syntax concept | Color / hex |", "| --- | --- |",
+        *role_rows, "",
+        "<details><summary>Compare numeric color candidates</summary>", "",
+        "| Palette slot | Color / hex | Min hue separation | Min contrast | Gate |",
+        "| --- | --- | ---: | ---: | --- |",
+        *numeric_rows, "", "</details>", "",
         "### Boolean polarity and neutral absence — native Neovim/Tree-sitter", "",
         f"![Real Neovim JSON highlighting: true blue, false lavender, null neutral gray-green]({root}/neovim-code-json-sage.png)", "",
         "**Expected source roles:** true **#95B5D3**, false **#C4B2D9**, null **#B2BDB5**. "
@@ -332,7 +359,7 @@ def main():
     if live["head"]["sha"] != args.head_sha:
         raise ValueError("stale PR workflow: branch head has changed")
     publish_files(args.repo, args.pr, args.head_sha, images)
-    update_pr_body(args.repo, args.pr, args.head_sha, args.run_id)
+    update_pr_body(args.repo, args.pr, args.head_sha, args.run_id, args.semantic_dir)
     post_comment(args.repo, args.pr, args.head_sha, args.run_id)
 
 
