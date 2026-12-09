@@ -8,7 +8,7 @@ The URL and link/file shortcuts use a Kitty launcher to start the local Go picke
 
 When upgrading separately from `make install`, rebuild the native helper before applying `make kitty-config` and reloading Kitty. The launcher waits for the helper's readiness signal, which older helpers only send on successful startup.
 
-Ctrl+Shift+E selects visible URLs. Cmd+Shift+U selects OSC 8 hyperlinks and files in the originating Zellij pane. Escape cancels; ordinary mouse clicks select highlighted targets.
+Both Ctrl+Shift+E (URL picker) and Cmd+Shift+U (link/file picker) recognize printed URLs and OSC 8 hyperlinks, including mixed output from coding agents. Explicit OSC 8 destinations take precedence when a printed URL overlaps their visible label; distinct printed occurrences remain independently selectable. Cmd+Shift+U additionally recognizes files in the originating Zellij pane and routes them through its file receiver. Only actual OSC 8 hyperlinks use Kitty's `allow_hyperlinks` policy; plain URLs use the configured URL opener. Escape cancels; ordinary mouse clicks select highlighted targets.
 
 The Zellij receiver validates the ticket, source pane and working directory before opening a file; the picker also checks the source Kitty window and cursor marker immediately before dispatch. A successful socket write is not a confirmation that the receiver opened the file. The existing socket API cannot make the marker check and send a single atomic operation.
 

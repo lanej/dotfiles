@@ -39,6 +39,78 @@ func TestDotfilesNativeHyperlink(t *testing.T){
 	if len(p)<1||p[0].text!="a " {t.Fatalf("wide glyph replacement did not preserve width: %#v",p)}
 }
 
+
+func TestDotfilesMixedAgentReply(t *testing.T) {
+	github := "https://github.com/example-org/preview-app/blob/main/docs/README.md#run-locally"
+	local := "http://127.0.0.1:5173"
+	ansi := "• The Preview App " +
+		"\x1b]8;;" + github + "\x1b\\README\x1b]8;;\x1b\\" +
+		" (" + github + ") lists " + local + " after running just preview-app."
+	for _, mode := range []string{"url", "hyperlink"} {
+		t.Run(mode, func(t *testing.T) {
+			req := testRequest(ansi)
+			req.Type = mode
+			req.Cols = 256
+			frame, err := newStyledFrame(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(frame.marks) != 3 {
+				t.Fatalf("expected linked README and both printed URLs, got %d marks: %#v", len(frame.marks), frame.marks)
+			}
+			for i, want := range []struct {
+				target string
+				explicit bool
+			}{
+				{github, true},
+				{github, false},
+				{local, false},
+			} {
+				mark := frame.marks[i]
+				if mark.Text != want.target || mark.Is_hyperlink != want.explicit {
+					t.Fatalf("mark %d = %#v; want target %q explicit=%t", i, mark, want.target, want.explicit)
+				}
+			}
+		})
+	}
+}
+
+func TestDotfilesExplicitHyperlinkWinsOverVisibleURL(t *testing.T) {
+	explicit := "https://example.org/actual"
+	visible := "https://example.org/visible"
+	plain := "https://example.org/other"
+	req := testRequest("\x1b]8;;" + explicit + "\x1b\\" + visible +
+		"\x1b]8;;\x1b\\ " + plain)
+	req.Type = "hyperlink"
+	frame, err := newStyledFrame(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(frame.marks) != 2 || frame.marks[0].Text != explicit ||
+		!frame.marks[0].Is_hyperlink || frame.marks[1].Text != plain ||
+		frame.marks[1].Is_hyperlink {
+		t.Fatalf("overlapping visible URL must not override or duplicate OSC 8 target: %#v", frame.marks)
+	}
+}
+
+func TestDotfilesFileAndPlainURLInSamePicker(t *testing.T) {
+	req := testRequest("src/main.rs:42:7 and http://127.0.0.1:5173")
+	req.Type = "hyperlink"
+	req.Pane = &FilePane{Width:80, Height:1, Files:true}
+	frame, err := newStyledFrame(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(frame.marks) != 2 || frame.marks[0].Text != "src/main.rs" ||
+		frame.marks[1].Text != "http://127.0.0.1:5173" {
+		t.Fatalf("file and URL should both be selectable: %#v", frame.marks)
+	}
+	target, ok := frame.marks[0].Groupdict["file"].(fileTarget)
+	if !ok || target.Path != "src/main.rs" || target.Line != 42 || target.Column != 7 {
+		t.Fatalf("file route was lost: %#v", frame.marks[0])
+	}
+}
+
 func TestDotfilesFilePolicy(t *testing.T) {
 	for _, tc := range []struct {
 		text, path string
