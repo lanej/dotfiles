@@ -33,6 +33,11 @@ class NumericPaletteExperimentTests(unittest.TestCase):
         self.assertIn("syntax.boolean.false", amber["semantic_collisions"])
         self.assertFalse(amber["no_alias_gate"])
 
+    def test_prose_emphasis_is_not_a_numeric_color_alias(self):
+        dusty_rose = self.candidate("dusty_rose")
+        self.assertIn("markup.strong", dusty_rose["semantic_collisions"])
+        self.assertFalse(dusty_rose["no_alias_gate"])
+
     def test_candidate_is_rejected_when_contrast_drops_below_floor(self):
         self.roles["surface"] = self.palette["lavender"]
         self.assertFalse(self.candidate("lavender")["visual_gate"])
