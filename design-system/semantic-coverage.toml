@@ -76,9 +76,14 @@ selfKeyword = "syntax.receiver"
 
 [examples]
 rust = [
-  { text = "NoSolution", types = ["enumMember"] },
+  { text = "NoSolution", types = ["enumMember", "struct"] },
   { text = "rejection_counts", types = ["property"] },
   { text = "calculate", types = ["method", "function"] },
+  { text = "Debug", types = ["generic"] }, # derive argument: provider modifier=attribute
+  { text = "double", types = ["function"] }, # inline function declaration and invocation
+  { text = "Ok", types = ["function", "enumMember"] }, # LSP often reports standard variants as functions
+  { text = "Err", types = ["function", "enumMember"] },
+  { text = "panic", types = ["macro"] },
 ]
 go = [
   { text = "Compute", types = ["method", "function"] },
