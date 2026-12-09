@@ -50,6 +50,15 @@ class NumericPaletteExperimentTests(unittest.TestCase):
         self.roles["surface"] = self.palette["lavender"]
         self.assertFalse(self.candidate("lavender")["visual_gate"])
 
+    def test_github_report_shows_actual_palette_swatch_and_hex(self):
+        rows = experiment.evaluate(self.roles, self.palette)
+        preview = "https://raw.githubusercontent.com/lanej/dotfiles/theme-pr-previews/pr/547/abc"
+        report = experiment.markdown(rows, preview)
+        self.assertIn("swatch-ddb448.png", report)
+        self.assertIn(chr(96) + "#DDB448" + chr(96), report)
+        self.assertIn("swatch-c4b2d9.png", report)
+        self.assertIn("45°", report)
+
     def test_report_does_not_confuse_color_difference_with_comprehension(self):
         report = experiment.markdown(experiment.evaluate(self.roles, self.palette))
         self.assertIn("comprehension", report)
