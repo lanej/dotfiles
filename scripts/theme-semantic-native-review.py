@@ -112,6 +112,17 @@ def main():
                   and t["type"] == "generic" and "attribute" in t["modifiers"]), None)
     if debug is None:
         raise AssertionError("rust-analyzer must classify derive(Debug) as generic+attribute")
+    for attribute in ("derive", "inline"):
+        native_attribute = next((t for t in captured["tokens"] if t["text"] == attribute
+                                 and t["type"] == "namespace"
+                                 and "attribute" in t.get("modifiers", [])), None)
+        if native_attribute is None:
+            raise AssertionError(f"Rust outer attribute {attribute} missing namespace+attribute classification")
+        foregrounds = {x.get("foreground", "").lower().lstrip("#")
+                       for x in native_attribute.get("highlight_groups", [])
+                       if x.get("group") == "@lsp.typemod.namespace.attribute.rust"}
+        if expected["annotation"] not in foregrounds:
+            raise AssertionError(f"Rust attribute {attribute} missing annotation ink: {foregrounds}")
     debug_colors = {item.get("foreground", "").lower().lstrip("#")
                     for item in debug.get("highlight_groups", [])
                     if item.get("group") == "@lsp.typemod.generic.attribute.rust"}
@@ -127,6 +138,7 @@ def main():
         "variant": ("NoSolution { rejection_counts: usize }", "NoSolution", "variant"),
         "member": ("NoSolution { rejection_counts: usize }", "rejection_counts", "member"),
         "receiver": ("self.count + value", "self", "receiver"),
+        "derive_macro": ("#[derive(Debug)]", "derive", "annotation"),
         "derive_trait": ("#[derive(Debug)]", "Debug", "annotation"),
         "inline_attribute": ("#[inline]", "inline", "annotation"),
         "inline_definition": ("fn double(value: usize)", "double", "function"),

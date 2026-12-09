@@ -103,6 +103,7 @@ def verify_lsp_screen(semantic_dir, colors):
     mapping = {
         "type": "syntax.type", "variant": "syntax.variant",
         "member": "syntax.member", "receiver": "syntax.receiver",
+        "derive_macro": "syntax.annotation",
         "derive_trait": "syntax.annotation", "inline_attribute": "syntax.annotation",
         "inline_definition": "syntax.function", "inline_usage": "syntax.function",
         "return": "syntax.exit", "Err": "syntax.variant", "Ok": "syntax.variant",

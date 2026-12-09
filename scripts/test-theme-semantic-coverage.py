@@ -67,6 +67,8 @@ class SemanticCoverageTests(unittest.TestCase):
         # elsewhere must not all become annotations.
         group = "@lsp.typemod.generic.attribute.rust"
         self.assertEqual(self.adapter[group]["fg"], "@syntax.annotation")
+        self.assertEqual(self.adapter["@lsp.typemod.namespace.attribute.rust"]["fg"],
+                         "@syntax.annotation")
         self.assertNotEqual(self.adapter.get("@lsp.type.generic.rust"),
                             {"fg": "@syntax.annotation"})
 
