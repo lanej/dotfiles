@@ -417,7 +417,7 @@ bat_language = "JSON"
 anchors = ["retry.json","\"enabled\": true","\"delays_ms\"","\"reason\": null","\"labels\"","Review retry policy"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
-  { kind = "syntax-diversity", anchors = ["\"enabled\": true","\"delays_ms\"","\"reason\": null","\"labels\""], minimum_colors = 3 },
+  { kind = "syntax-diversity", anchors = ["\"enabled\": true","\"delays_ms\": [100, 200, 400]","\"reason\": null","\"labels\""], minimum_colors = 3 },
   { kind = "syntax-roles", name = "key-and-value", anchor = '"state": "blocked"', tokens = { state = "syntax.member", blocked = "syntax.string" }, distinct = true },
   { kind = "syntax-roles", name = "true-literal", anchor = '"enabled": true', tokens = { true = "syntax.boolean.true" } },
   { kind = "syntax-roles", name = "false-literal", anchor = '"retryable": false', tokens = { false = "syntax.boolean.false" } },
@@ -428,7 +428,7 @@ primitives = [
 anchors = ["retry.json","\"enabled\": true","\"delays_ms\"","\"reason\": null","\"labels\""]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
-  { kind = "syntax-diversity", anchors = ["\"enabled\": true","\"delays_ms\"","\"reason\": null","\"labels\""], minimum_colors = 3 },
+  { kind = "syntax-diversity", anchors = ["\"enabled\": true","\"delays_ms\": [100, 200, 400]","\"reason\": null","\"labels\""], minimum_colors = 3 },
   { kind = "syntax-roles", name = "key-and-value", anchor = '"state": "blocked"', tokens = { state = "syntax.member", blocked = "syntax.string" }, distinct = true },
 ]
 
