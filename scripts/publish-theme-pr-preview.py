@@ -107,7 +107,7 @@ def verify_lsp_screen(semantic_dir, colors):
         "derive_trait": "syntax.annotation", "inline_attribute": "syntax.annotation",
         "inline_definition": "syntax.function", "inline_usage": "syntax.function",
         "return": "syntax.exit", "Err": "syntax.variant", "Ok": "syntax.variant",
-        "panic": "syntax.abort", "panic_bang": "syntax.abort",
+        "panic": "syntax.abort", "panic_bang": "syntax.abort", "panic_full": "syntax.abort",
         "format": "syntax.function", "if": "syntax.branch", "else": "syntax.branch",
     }
     expected = {name: roles[role] for name, role in mapping.items()}
