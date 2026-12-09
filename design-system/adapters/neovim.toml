@@ -104,7 +104,17 @@ fg = "@syntax.function"
 fg = "@syntax.keyword"
 
 [Conditional]
-fg = "@syntax.keyword"
+fg = "@syntax.branch"
+
+[DotfilesSyntaxBranch]
+fg = "@syntax.branch"
+bold = false
+italic = false
+
+[DotfilesSyntaxAbort]
+fg = "@syntax.abort"
+bold = false
+italic = false
 
 [Repeat]
 fg = "@syntax.keyword"
@@ -827,6 +837,9 @@ link = "Function"
 ["@function.macro"]
 link = "Macro"
 
+["@function.macro.abort.rust"]
+link = "DotfilesSyntaxAbort"
+
 ["@constructor"]
 link = "Type"
 
@@ -862,6 +875,9 @@ link = "Include"
 
 ["@keyword.conditional"]
 link = "Conditional"
+
+["@keyword.branch.rust"]
+link = "DotfilesSyntaxBranch"
 
 ["@keyword.repeat"]
 link = "Repeat"
