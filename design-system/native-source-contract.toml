@@ -71,8 +71,8 @@ anchor = 'format!("value={total}")'
 token = "format"
 role = "syntax.function"
 
-# The present integer hue is perceptually adjacent to nominal identities.
-# 45 degrees is a provisional design threshold, independently recorded.
+# Numerical separation is a permanent regression gate. The 45-degree hue floor
+# is provisional and still needs a human comprehension experiment.
 [[separations]]
 id = "integer-vs-type-family"
 left = "syntax.number"
@@ -81,7 +81,6 @@ minimum_hue_degrees = 45
 
 [[separations]]
 id = "integer-vs-variant-family"
-expected_failure = true # Outstanding numeric-hue decision; report red but don't block screenshots
 left = "syntax.number"
 right = "syntax.variant"
 minimum_hue_degrees = 45
