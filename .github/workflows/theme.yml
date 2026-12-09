@@ -167,6 +167,7 @@ jobs:
           export SEMANTIC_THEME_FILE="$PWD/design-system/generated/neovim.lua"
           python3 scripts/test-theme-semantic-coverage.py
           python3 scripts/test-theme-semantic-contract.py
+          python3 scripts/test-theme-number-color-experiment.py
           rustup component add rust-analyzer
           mkdir -p "$RUNNER_TEMP/semantic-bin" "$RUNNER_TEMP/semantic-review"
           GOBIN="$RUNNER_TEMP/semantic-bin" go install golang.org/x/tools/gopls@v0.23.0
