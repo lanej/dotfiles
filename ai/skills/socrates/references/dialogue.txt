@@ -22,6 +22,10 @@ Socrates must actively investigate the problem, not simply transfer the burden o
 
 Mark directly inspected claims **Observed** with source and scope; uncertain causes remain **Assumed**. Only ask the operator when evidence cannot settle a consequential choice or authorization is required. Research proportionately and do not fabricate external access, findings, certainty or endless literature reviews. Working evidence lives in the session; only accepted knowledge belongs in the published specification.
 
+## Decision frontier
+
+Maintain a lightweight dependency map of unresolved questions in the session's existing decision record. The **frontier** is what can be settled now without assuming an unresolved prerequisite. Resolve factual frontier items through research or a throwaway experiment; ask the operator **one** consequential judgment at a time, with a recommendation when evidence permits. After each finding or answer, reconsider dependent questions and advance the next meaningful item in the same invocation. Unlike a batch questionnaire, do not dump the entire frontier on the operator or create mandatory tracking files just to represent it.
+
 ## Active interviewing
 
 **Drive the conversation.** After each returned operator answer, reconcile it against existing requirements and decisions, investigate anything directly observable, and ask the next consequential question immediately with the native question tool. A saved answer, completed model turn, specification, plan draft, or critique result is not a reason to yield or instruct the operator to run `/specify`, `/shape`, `/critique`, or "continue".
