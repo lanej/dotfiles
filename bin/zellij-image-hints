@@ -16,7 +16,7 @@ binary=$checkout/zellij/target/release/lane-zellij
 fail() {
     printf 'zellij-image-hints: %s\n' "$1" >&2
     if [[ -t 0 && -t 1 ]]; then
-        printf '\033[H\033]8;;dotfiles-hints-error\033\\File opener update failed. Press Enter to close.\033]8;;\033\\\r'
+        printf '\033[H\033]8;;dotfiles-hints-error\033\\File opener unavailable. Press Enter to close.\033]8;;\033\\\r'
         IFS= read -r _ || true
     fi
     exit 1
