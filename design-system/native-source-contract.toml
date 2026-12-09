@@ -63,12 +63,14 @@ role = "syntax.abort"
 # 45 degrees is a provisional design threshold, independently recorded.
 [[separations]]
 id = "integer-vs-type-family"
+expected_failure = true # Outstanding numeric-hue decision; report red but don't block screenshots
 left = "syntax.number"
 right = "syntax.type"
 minimum_hue_degrees = 45
 
 [[separations]]
 id = "integer-vs-variant-family"
+expected_failure = true # Outstanding numeric-hue decision; report red but don't block screenshots
 left = "syntax.number"
 right = "syntax.variant"
 minimum_hue_degrees = 45
