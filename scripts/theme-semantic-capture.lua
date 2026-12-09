@@ -142,8 +142,6 @@ local function capture()
 		legend = legend,
 		tokens = tokens,
 	}
-	vim.fn.writefile({ vim.json.encode(data) }, output)
-
 	-- Optional real TUI capture: leave the editor on screen after the server has
 	-- applied semantic extmarks. The PTY harness records actual terminal cells.
 	local preview_ready = vim.env.SEMANTIC_REVIEW_READY
@@ -160,7 +158,16 @@ local function capture()
 		vim.opt.statusline = " Rust semantic fixture | Sage Midnight | rust-analyzer %=%l:%c "
 		vim.api.nvim_win_set_cursor(0, { 3, 0 })
 		vim.cmd("redraw!")
+		local script = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h")
+		local snapshot = dofile(script .. "/theme-semantic-source-contract.lua")(bufnr, lines, tokens)
+		for key, value in pairs(snapshot) do
+			data[key] = value
+		end
+		-- Save the structured capture before the PTY observer sees ready.
+		vim.fn.writefile({ vim.json.encode(data) }, output)
 		vim.fn.writefile({}, preview_ready)
+	else
+		vim.fn.writefile({ vim.json.encode(data) }, output)
 	end
 end
 
