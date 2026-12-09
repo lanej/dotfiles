@@ -830,6 +830,12 @@ link = "Macro"
 ["@constructor"]
 link = "Type"
 
+# Rust call-site constructors that correspond to named enum alternatives.
+# High-priority structural Tree-sitter capture must beat coarse rust-analyzer
+# `function` classification for Ok/Err/Some without recoloring all functions.
+["@constructor.rust"]
+link = "DotfilesSyntaxVariant"
+
 ["@constructor.lua"]
 link = "Delimiter"
 
