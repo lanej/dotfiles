@@ -50,10 +50,9 @@ fn placement(screen: Screen, dimensions: Option<(u32, u32)>) -> Placement {
     let chrome = screen.rows >= 3;
     let body_top = if chrome { 1 } else { 0 };
     let body_rows = if chrome { screen.rows - 2 } else { screen.rows };
-    let (pixel_width, pixel_height) = screen.pixels.unwrap_or((
-        u32::from(screen.cols) * 8,
-        u32::from(screen.rows) * 16,
-    ));
+    let (pixel_width, pixel_height) = screen
+        .pixels
+        .unwrap_or((u32::from(screen.cols) * 8, u32::from(screen.rows) * 16));
     let cell_width = f64::from(pixel_width) / f64::from(screen.cols);
     let cell_height = f64::from(pixel_height) / f64::from(screen.rows);
 
@@ -85,72 +84,78 @@ fn dimensions_from_bytes(bytes: &[u8]) -> Option<(u32, u32)> {
     let le16 = |i: usize| Some(u16::from_le_bytes(bytes.get(i..i + 2)?.try_into().ok()?));
     let be16 = |i: usize| Some(u16::from_be_bytes(bytes.get(i..i + 2)?.try_into().ok()?));
 
-    let dimensions = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") && bytes.get(12..16) == Some(b"IHDR") {
-        (be32(16)?, be32(20)?)
-    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
-        (u32::from(le16(6)?), u32::from(le16(8)?))
-    } else if bytes.starts_with(b"BM") {
-        (le32(18)?, le32(22)? & 0x7fff_ffff)
-    } else if bytes.starts_with(b"\xff\xd8") {
-        // Walk JPEG segments to a frame header, not a thumbnail or EXIF width.
-        let mut offset = 2;
-        loop {
-            if *bytes.get(offset)? != 0xff {
-                return None;
-            }
-            while bytes.get(offset) == Some(&0xff) {
-                offset += 1;
-            }
-            let marker = *bytes.get(offset)?;
-            offset += 1;
-            if marker == 0xda || marker == 0xd9 {
-                return None;
-            }
-            if matches!(marker, 0x01 | 0xd0..=0xd8) {
-                continue;
-            }
-            let length = usize::from(be16(offset)?);
-            if length < 2 || offset.checked_add(length)? > bytes.len() {
-                return None;
-            }
-            if matches!(marker, 0xc0..=0xc3 | 0xc5..=0xc7 | 0xc9..=0xcb | 0xcd..=0xcf) {
-                if length < 7 {
+    let dimensions =
+        if bytes.starts_with(b"\x89PNG\r\n\x1a\n") && bytes.get(12..16) == Some(b"IHDR") {
+            (be32(16)?, be32(20)?)
+        } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+            (u32::from(le16(6)?), u32::from(le16(8)?))
+        } else if bytes.starts_with(b"BM") {
+            (le32(18)?, le32(22)? & 0x7fff_ffff)
+        } else if bytes.starts_with(b"\xff\xd8") {
+            // Walk JPEG segments to a frame header, not a thumbnail or EXIF width.
+            let mut offset = 2;
+            loop {
+                if *bytes.get(offset)? != 0xff {
                     return None;
                 }
-                return Some((u32::from(be16(offset + 5)?), u32::from(be16(offset + 3)?)));
+                while bytes.get(offset) == Some(&0xff) {
+                    offset += 1;
+                }
+                let marker = *bytes.get(offset)?;
+                offset += 1;
+                if marker == 0xda || marker == 0xd9 {
+                    return None;
+                }
+                if matches!(marker, 0x01 | 0xd0..=0xd8) {
+                    continue;
+                }
+                let length = usize::from(be16(offset)?);
+                if length < 2 || offset.checked_add(length)? > bytes.len() {
+                    return None;
+                }
+                if matches!(marker, 0xc0..=0xc3 | 0xc5..=0xc7 | 0xc9..=0xcb | 0xcd..=0xcf) {
+                    if length < 7 {
+                        return None;
+                    }
+                    return Some((u32::from(be16(offset + 5)?), u32::from(be16(offset + 3)?)));
+                }
+                offset += length;
             }
-            offset += length;
-        }
-    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-        match bytes.get(12..16)? {
-            b"VP8X" if bytes.len() >= 30 => {
-                let read24 = |i: usize| {
-                    u32::from(bytes[i]) | (u32::from(bytes[i + 1]) << 8) | (u32::from(bytes[i + 2]) << 16)
-                };
-                (read24(24) + 1, read24(27) + 1)
-            }
-            b"VP8L" if bytes.len() >= 25 && bytes[20] == 0x2f => {
-                (
+        } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+            match bytes.get(12..16)? {
+                b"VP8X" if bytes.len() >= 30 => {
+                    let read24 = |i: usize| {
+                        u32::from(bytes[i])
+                            | (u32::from(bytes[i + 1]) << 8)
+                            | (u32::from(bytes[i + 2]) << 16)
+                    };
+                    (read24(24) + 1, read24(27) + 1)
+                }
+                b"VP8L" if bytes.len() >= 25 && bytes[20] == 0x2f => (
                     1 + u32::from(bytes[21]) + (u32::from(bytes[22] & 0x3f) << 8),
-                    1 + u32::from(bytes[22] >> 6) + (u32::from(bytes[23]) << 2)
+                    1 + u32::from(bytes[22] >> 6)
+                        + (u32::from(bytes[23]) << 2)
                         + (u32::from(bytes[24] & 0x0f) << 10),
-                )
+                ),
+                b"VP8 " if bytes.len() >= 30 && bytes.get(23..26) == Some(b"\x9d\x01\x2a") => {
+                    (u32::from(le16(26)? & 0x3fff), u32::from(le16(28)? & 0x3fff))
+                }
+                _ => return None,
             }
-            b"VP8 " if bytes.len() >= 30 && bytes.get(23..26) == Some(b"\x9d\x01\x2a") => {
-                (u32::from(le16(26)? & 0x3fff), u32::from(le16(28)? & 0x3fff))
-            }
-            _ => return None,
-        }
-    } else {
-        return None;
-    };
+        } else {
+            return None;
+        };
     (dimensions.0 > 0 && dimensions.1 > 0).then_some(dimensions)
 }
 
 fn dimensions(path: &Path) -> Option<(u32, u32)> {
     // Headers are small; avoid reading a multi-megabyte image into memory.
     let mut bytes = Vec::new();
-    File::open(path).ok()?.take(1024 * 1024).read_to_end(&mut bytes).ok()?;
+    File::open(path)
+        .ok()?
+        .take(1024 * 1024)
+        .read_to_end(&mut bytes)
+        .ok()?;
     if let Some(size) = dimensions_from_bytes(&bytes) {
         return Some(size);
     }
@@ -218,7 +223,8 @@ impl Kitten {
         let width: u32 = width.parse().ok()?;
         let height: u32 = height.parse().ok()?;
         // Ignore a whole-window response if it clearly cannot belong to this pane.
-        (width > 0 && height > 0
+        (width > 0
+            && height > 0
             && width / u32::from(size.cols) >= 3
             && height / u32::from(size.rows) >= 6
             && width / u32::from(size.cols) <= 40
@@ -235,7 +241,11 @@ impl Kitten {
 
         let mut command = self.command();
         command
-            .args(["--stdin=no", "--transfer-mode=stream", "--detection-timeout=2"])
+            .args([
+                "--stdin=no",
+                "--transfer-mode=stream",
+                "--detection-timeout=2",
+            ])
             .args(["--scale-up=no", "--align=center", "--place"])
             .arg(place.to_string());
         if let Some((width, height)) = pixels {
@@ -244,7 +254,11 @@ impl Kitten {
                 screen.cols, screen.rows, width, height
             ));
         }
-        let status = command.arg("--").arg(path).status().context("Cannot launch icat")?;
+        let status = command
+            .arg("--")
+            .arg(path)
+            .status()
+            .context("Cannot launch icat")?;
         if !status.success() {
             bail!("icat failed with {status}");
         }
@@ -253,7 +267,9 @@ impl Kitten {
                 .file_name()
                 .map(|file| file.to_string_lossy().into_owned())
                 .unwrap_or_else(|| path.display().to_string());
-            let details = dims.map(|(w, h)| format!("  {}×{} px", w, h)).unwrap_or_default();
+            let details = dims
+                .map(|(w, h)| format!("  {}×{} px", w, h))
+                .unwrap_or_default();
             let header = clip(&format!(" {name}{details}"), usize::from(screen.cols));
             let footer = clip(" q / Esc / Enter  close", usize::from(screen.cols));
             print!(
@@ -312,7 +328,9 @@ impl Drop for Terminal {
 }
 
 fn close_key(bytes: &[u8]) -> bool {
-    bytes.iter().any(|b| matches!(b, b'q' | b'Q' | 13 | 10 | 27 | 3))
+    bytes
+        .iter()
+        .any(|b| matches!(b, b'q' | b'Q' | 13 | 10 | 27 | 3))
 }
 
 pub fn view(path: &Path) -> Result<()> {
@@ -336,7 +354,13 @@ pub fn view(path: &Path) -> Result<()> {
             events: libc::POLLIN,
             revents: 0,
         };
-        let ready = unsafe { libc::poll(&mut descriptor, 1, Duration::from_millis(150).as_millis() as i32) };
+        let ready = unsafe {
+            libc::poll(
+                &mut descriptor,
+                1,
+                Duration::from_millis(150).as_millis() as i32,
+            )
+        };
         if ready < 0 {
             if io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
                 return Err(io::Error::last_os_error()).context("Image preview input failed");
@@ -360,21 +384,49 @@ mod tests {
     use super::*;
 
     fn screen(cols: u16, rows: u16, width: u32, height: u32) -> Screen {
-        Screen { cols, rows, pixels: Some((width, height)) }
+        Screen {
+            cols,
+            rows,
+            pixels: Some((width, height)),
+        }
     }
 
     #[test]
     fn tiny_image_never_claims_more_than_one_cell() {
         let place = placement(screen(100, 40, 1000, 800), Some((4, 4)));
-        assert_eq!(place, Placement { cols: 1, rows: 1, left: 49, top: 19 });
+        assert_eq!(
+            place,
+            Placement {
+                cols: 1,
+                rows: 1,
+                left: 49,
+                top: 19
+            }
+        );
     }
 
     #[test]
     fn resize_down_and_restore_up_to_native_dimensions() {
         let small = placement(screen(50, 20, 500, 400), Some((1600, 900)));
-        assert_eq!(small, Placement { cols: 50, rows: 15, left: 0, top: 2 });
+        assert_eq!(
+            small,
+            Placement {
+                cols: 50,
+                rows: 15,
+                left: 0,
+                top: 2
+            }
+        );
         let large = placement(screen(200, 80, 2000, 1600), Some((1600, 900)));
-        assert_eq!(large, Placement { cols: 160, rows: 45, left: 20, top: 17 });
+        assert_eq!(
+            large,
+            Placement {
+                cols: 160,
+                rows: 45,
+                left: 20,
+                top: 17
+            }
+        );
         assert!(small.cols < large.cols);
     }
 
@@ -382,10 +434,29 @@ mod tests {
     fn portrait_and_unknown_dimensions_stay_inside_body() {
         let viewport = screen(100, 40, 1000, 800);
         let portrait = placement(viewport, Some((600, 1200)));
-        assert_eq!(portrait, Placement { cols: 38, rows: 38, left: 31, top: 1 });
+        assert_eq!(
+            portrait,
+            Placement {
+                cols: 38,
+                rows: 38,
+                left: 31,
+                top: 1
+            }
+        );
         let unknown = placement(viewport, None);
-        assert_eq!(unknown, Placement { cols: 100, rows: 38, left: 0, top: 1 });
-        assert_eq!(placement(screen(1, 1, 8, 16), Some((400, 400))).to_string(), "1x1@0x0");
+        assert_eq!(
+            unknown,
+            Placement {
+                cols: 100,
+                rows: 38,
+                left: 0,
+                top: 1
+            }
+        );
+        assert_eq!(
+            placement(screen(1, 1, 8, 16), Some((400, 400))).to_string(),
+            "1x1@0x0"
+        );
     }
 
     #[test]
