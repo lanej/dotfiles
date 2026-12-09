@@ -14,6 +14,8 @@ import re
 import sys
 import tomllib
 
+from theme_color_swatch import markdown_color
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -199,7 +201,7 @@ def build_contract(capture, grid, roles, policy):
     }
 
 
-def markdown(contract):
+def markdown(contract, preview_base=None):
     counts = contract["coverage"]
     out = [
         "# Native source-to-render semantic contract", "",
@@ -215,7 +217,8 @@ def markdown(contract):
             "| --- | --- | --- | --- |"]
     for check in contract["checks"]:
         role = check.get("role") or f"{check.get('left')} vs {check.get('right')}"
-        observed = ", ".join(check.get("observed", [])) if "role" in check else str(check.get("observed_hue_degrees", "unknown"))
+        observed = (", ".join(markdown_color(item, preview_base) for item in check.get("observed", []))
+                    if "role" in check else str(check.get("observed_hue_degrees", "unknown")))
         out.append(f"| {check['id']} | {role} | {observed or 'none'} | {check['status']} |")
     out += ["", "## Visible neutral / unclassified source spans", "",
             "Neutral text is recorded, not automatically considered wrong.",
@@ -228,7 +231,7 @@ def markdown(contract):
                 not data["treesitter"] and not data["semantic_tokens"]):
             out.append(
                 f"| {span['row'] + 1} | `{span['text'].replace(chr(96), chr(39))}` "
-                f"| {data['foreground'] or 'unresolved'} "
+                "f"| {markdown_color(data['foreground'], preview_base) if data['foreground'] else 'unresolved'} "
                 f"| {data['node_path'][-1] if data['node_path'] else 'none'} "
                 f"| {','.join(t['type'] for t in data['semantic_tokens']) or 'none'} |")
             if sum(line.startswith("| ") for line in out) > 45:
@@ -253,6 +256,7 @@ def main(argv=None):
     parser.add_argument("--colors", type=Path, default=ROOT / "design-system/generated/colors.json")
     parser.add_argument("--policy", type=Path, default=ROOT / "design-system/native-source-contract.toml")
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--preview-base", help="Verified PR-preview image base URL for Actions summary swatches")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     policy = tomllib.loads(args.policy.read_text())
@@ -264,7 +268,7 @@ def main(argv=None):
     contract = build_contract(capture, grid, roles, policy)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "rust-semantic-contract.json").write_text(json.dumps(contract, indent=2) + "\n")
-    report = markdown(contract)
+    report = markdown(contract, args.preview_base)
     (args.output_dir / "rust-semantic-contract.md").write_text(report)
     print(report, end="")
     return 1 if args.check and contract["failures"] else 0
