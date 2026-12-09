@@ -24,6 +24,7 @@ on:
       - 'zellij/file-routes.toml'
       - 'zellij/config*.kdl'
       - 'zellij/cli/src/image_hints.rs'
+      - 'zellij/cli/src/image_view.rs'
       - 'zellij/cli/src/file_routes.rs'
       - 'zellij/cli/src/editor.rs'
       - 'zellij/cli/src/context.rs'
