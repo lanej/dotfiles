@@ -57,7 +57,7 @@ role = "syntax.branch"
 id = "panic-severity"
 anchor = 'panic!("unexpected total")'
 token = "panic"
-role = "status.error"
+role = "syntax.abort"
 
 # The present integer hue is perceptually adjacent to nominal identities.
 # 45 degrees is a provisional design threshold, independently recorded.
