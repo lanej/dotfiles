@@ -8,7 +8,7 @@ import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-STATUSES = ("mapped", "contextual", "neutral", "fallback", "ambiguous",
+STATUSES = ("mapped", "contextual", "structural", "neutral", "fallback", "ambiguous",
             "unmapped", "unsupported", "unverified", "unexercised")
 
 
@@ -127,10 +127,17 @@ def audit(catalog, adapter, captures):
             neutral = modifier in catalog.get("neutral_modifiers", []) or \
                 modifier + "." + language in catalog.get("neutral_modifiers", [])
             contextual = any(contextual_role(catalog, t, language) for t in instances)
+            structural = (modifier + "." + language in catalog.get("structural_modifiers", [])
+                          and bool(instances)
+                          and all(any(capture.startswith("keyword.")
+                                      for capture in t.get("treesitter_captures", []))
+                                  for t in instances))
             if not instances:
                 status = "unexercised"
             elif contextual:
                 status = "contextual"
+            elif structural:
+                status = "structural"
             elif neutral:
                 status = "neutral"
             elif mapped:
@@ -141,7 +148,8 @@ def audit(catalog, adapter, captures):
                              source=source if mapped else None,
                              actual=None, detail=("no exercised tokens" if not instances else
                                                   "deliberately color-neutral" if neutral else
-                                                  "modifier-specific presentation" if contextual else ""),
+                                                  "modifier-specific presentation" if contextual else
+                                                  "handled by Tree-sitter structural capture" if structural else ""),
                              status=status, provider=provider, language=language,
                              occurrences=len(instances)))
         for example in languages.get(language, []):
