@@ -219,11 +219,19 @@ signal.pause()
                 return bounds
 
             before = bounded(until("bounded image pixels", image_bounds))
-            command("xdotool", "windowsize", xid, "940", "620")
+            geometry = dict(line.split("=", 1) for line in command(
+                "xdotool", "getwindowgeometry", "--shell", xid).splitlines())
+            original_width, original_height = (int(geometry[k]) for k in ("WIDTH", "HEIGHT"))
+            resized_width = original_width - 100 if original_width > 700 else original_width + 100
+            resized_height = original_height - 80 if original_height > 500 else original_height + 80
+            command("xdotool", "windowsize", xid, str(resized_width), str(resized_height))
             after = bounded(until("image to recenter after terminal resize",
                                   lambda: (new if (new := image_bounds()) and new != before else None)))
-            if after == before:
-                raise AssertionError("Image did not redraw/recenter after resize")
+            # Subsequent hint labels depend on line wrapping. Restore the Kitty
+            # window before testing hyperlink selection and editor integration.
+            command("xdotool", "windowsize", xid, str(original_width), str(original_height))
+            bounded(until("image to recenter after restoring terminal dimensions",
+                          lambda: (new if (new := image_bounds()) and new != after else None)))
             key("Return")
             until("the preview pane to close", lambda: not any("image-view" in (p.get("terminal_command") or "") for p in panes()))
             hint("lease notes", "Escape")
