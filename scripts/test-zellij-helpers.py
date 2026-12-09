@@ -50,7 +50,10 @@ class Launcher(unittest.TestCase):
         self.bin = self.work_path / "bin"
         self.bin.mkdir()
         self.cargo = self.bin / "cargo"
-        self.cargo.write_text("#!/bin/sh\\necho invoked >> \\"$FIXTURE/builds\\"\\nexit 99\\n")
+        self.cargo.write_text('''#!/bin/sh
+echo invoked >> "$FIXTURE/builds"
+exit 99
+''')
         self.cargo.chmod(0o755)
         self.env = {**os.environ, "PATH": str(self.bin) + os.pathsep + os.defpath,
                     "FIXTURE": str(self.work_path), "USER_SETTING": "preserved"}
@@ -63,7 +66,7 @@ class Launcher(unittest.TestCase):
                               capture_output=True, text=True, check=check, timeout=10)
 
     def test_installed_helper_preserves_arguments_environment_and_input_without_building(self):
-        self.binary.write_text(f"#!{sys.executable}\\n" + '''
+        self.binary.write_text(f"#!{sys.executable}\n" + '''
 import json, os, sys
 print(json.dumps({"args": sys.argv[1:], "stdin": sys.stdin.read(),
                   "setting": os.environ["USER_SETTING"]}))
@@ -72,9 +75,9 @@ print(json.dumps({"args": sys.argv[1:], "stdin": sys.stdin.read(),
         # Staleness is handled by installation, never by the keybinding.
         os.utime(self.binary, (1, 1))
         args = ["--literal", "$(touch never)", "a 'quoted' argument"]
-        result = self.run_launcher(*args, data="terminal input\\n")
+        result = self.run_launcher(*args, data="terminal input\n")
         self.assertEqual(json.loads(result.stdout),
-                         {"args": ["image-hints", *args], "stdin": "terminal input\\n",
+                         {"args": ["image-hints", *args], "stdin": "terminal input\n",
                           "setting": "preserved"})
         self.assertFalse((self.work_path / "builds").exists())
         self.assertFalse((self.work_path / "never").exists())
