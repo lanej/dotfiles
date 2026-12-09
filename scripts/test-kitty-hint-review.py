@@ -133,6 +133,42 @@ def main():
                 command("xdotool", "key", "--clearmodifiers", "Escape")
                 until("source restored after delayed startup", lambda:
                     all(w["title"] != "Choose URL" for w in windows()) and remote("get-text", "--ansi") == source)
+
+                # Reproduce mixed agent output in a *real* Kitty tab. Both
+                # shortcuts must offer the OSC 8 README plus the two URLs.
+                installed.unlink()
+                installed.symlink_to(helper)
+                remote("launch", "--type=tab", "python3",
+                       str(ROOT / "scripts/fixtures/kitty-hint-review.py"), "--mixed")
+                until("mixed-link source", lambda: "Worked for 3s" in remote("get-text"))
+                mixed_source = remote("get-text", "--ansi")
+
+                def mixed_overlay(title):
+                    for w in windows():
+                        if w["title"] != title:
+                            continue
+                        output = remote("get-text", "--match", f'id:{w["id"]}')
+                        if ("easypost-sandbox/usps-address-data" in output and
+                                "127.0.0.1:5173" in output and
+                                "https://github.com/easypost-sandbox" not in output and
+                                "http://127.0.0.1" not in output):
+                            return w["id"]
+                    return None
+
+                for screenshot, shortcut, title in (
+                        ("review-mixed-file-hints.png", "super+shift+u", "Choose text"),
+                        ("review-mixed-url-hints.png", "ctrl+shift+e", "Choose URL")):
+                    command("xdotool", "key", "--clearmodifiers", shortcut)
+                    overlay_id = until("rendered " + title + " mixed links",
+                                       lambda: mixed_overlay(title))
+                    actual = next(w for w in windows() if w["id"] == overlay_id)
+                    if not actual.get("cmdline") or Path(actual["cmdline"][0]).resolve() != helper:
+                        raise AssertionError(f"Unexpected mixed-link picker: {actual.get('cmdline')}")
+                    capture(screenshot, xid)
+                    command("xdotool", "key", "--clearmodifiers", "Escape")
+                    until("restored mixed source after " + title, lambda:
+                        all(w["title"] != title for w in windows()) and
+                        remote("get-text", "--ansi") == mixed_source)
             except Exception:
                 print((work / "kitty.log").read_text()[-6000:])
                 try:
