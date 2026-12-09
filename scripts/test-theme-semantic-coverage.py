@@ -91,7 +91,7 @@ class SemanticCoverageTests(unittest.TestCase):
         self.assertEqual(self.adapter["@function.macro.abort.rust"]["link"], "DotfilesSyntaxAbort")
         self.assertEqual(self.adapter["DotfilesSyntaxAbort"]["fg"], "@syntax.abort")
         self.assertNotEqual(self.adapter["Macro"], self.adapter["DotfilesSyntaxAbort"])
-        self.assertEqual(self.adapter["Conditional"]["fg"], "@syntax.branch")
+        self.assertEqual(self.adapter["Conditional"]["fg"], "@syntax.keyword")
 
     def test_missing_enum_member_mapping_fails(self):
         adapter = {k: dict(v) for k, v in self.adapter.items()}
