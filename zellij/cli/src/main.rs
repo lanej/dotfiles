@@ -11,6 +11,7 @@ mod context;
 mod editor;
 mod file_routes;
 mod image_hints;
+mod image_view;
 mod ipc;
 mod navigation;
 mod notify;
