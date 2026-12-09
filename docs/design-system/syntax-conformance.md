@@ -392,11 +392,15 @@ raw provider legends, decoded token positions, and an audit report.
 
 Coverage states have deliberately different meanings:
 
-- **mapped**: adapter resolves a classification to the intended semantic role
-- **fallback**: a classification is explicitly styled, but with a different
-  role or inherited neutral treatment
-- **unmapped**: provider classification has no corresponding adapter role
-- **unexercised**: mapping exists, but the fixture did not emit that classification
+- **mapped**: exercised base role is supported by the adapter and matching native LSP extmarks
+- **contextual**: modifier-specific overrides (e.g. `namespace+attribute`) were verified per token
+- **structural**: broad LSP modifier delegates to a narrower Tree-sitter capture (e.g. branch vs return)
+- **neutral**: an exercised modifier is deliberately color-neutral
+- **fallback**: provider-specific token type intentionally inherits a precise Tree-sitter or neutral treatment
+- **unmapped**: an exercised provider classification has no intentional mapping or neutral policy
+- **unexercised**: type/modifier advertised by the server but absent from the fixture, irrespective of mapping
+- **ambiguous**: an exercised role's effective native LSP foreground contradicts its expected base or modifier role
+- **unverified / unsupported**: server was not captured or semantic tokens were explicitly disabled
 
 Modifiers are inventoried separately; the absence of special styling is not
 automatically a defect. Inlays are outside this scope and are preserved.
