@@ -68,11 +68,13 @@ class ThemeTests(unittest.TestCase):
         before_variants = copy.deepcopy(data)
         before_variants.pop("palette_variants")
         before_variants["roles"]["syntax.variant"] = "$periwinkle"
+        # Numbers now explicitly opt in to the amber companion as well.
+        before_variants["roles"]["syntax.number"] = "$lavender"
         old_roles, _ = theme.resolve(before_variants, shared)
         self.assertEqual({name: value for name, value in colors.items()
-                          if name != "syntax.variant"},
+                          if name not in ("syntax.variant", "syntax.number")},
                          {name: value for name, value in old_roles.items()
-                          if name != "syntax.variant"})
+                          if name not in ("syntax.variant", "syntax.number")})
         self.assertEqual(set(palette), set(data["palette"]) | {f + ".variant" for f in families})
         self.assertEqual(palette, json.loads(theme.compile_theme(theme.SOURCE, "sage")["colors.json"])["palette"])
         self.assertEqual(theme.expand_palette_variants(theme.read(theme.SOURCE / "themes/nord.toml")),
