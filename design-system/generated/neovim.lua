@@ -107,7 +107,7 @@ return {
 ["fg"] = "#ACC8B7",
 },
 ["Conditional"] = {
-["fg"] = "#95B5D3",
+["fg"] = "#ACC8B7",
 },
 ["DotfilesSyntaxBranch"] = {
 ["fg"] = "#95B5D3",
