@@ -42,6 +42,21 @@ def fixture():
     ])
 
 
+
+def mixed_fixture():
+    """Regression: one OSC 8 hyperlink alongside two plain URLs in agent output."""
+    github = "https://github.com/easypost-sandbox/usps-address-data/blob/main/map/README.md#run-locally"
+    return "\n".join([
+        "> what's the url?",
+        "",
+        "• The Delivery Map " +
+        "\x1b]8;;" + github + "\x1b\\README\x1b]8;;\x1b\\" +
+        " (" + github + ") lists http://127.0.0.1:5173 after running just delivery-map.",
+        "",
+        "Worked for 3s • 15:40",
+    ])
+
+
 if __name__ == "__main__":
-    print(fixture(), flush=True)
+    print(mixed_fixture() if "--mixed" in sys.argv else fixture(), flush=True)
     signal.pause()
