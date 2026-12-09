@@ -11,6 +11,7 @@ on:
       - 'scripts/theme-semantic-source-contract.lua'
       - 'scripts/theme-semantic-contract.py'
       - 'scripts/theme-number-color-experiment.py'
+      - 'scripts/theme_color_swatch.py'
       - 'scripts/theme-semantic-native-review.py'
       - 'scripts/semantic_matrix_preview.py'
       - 'scripts/publish-theme-pr-preview.py'
@@ -171,6 +172,7 @@ jobs:
           python3 scripts/test-theme-semantic-coverage.py
           python3 scripts/test-theme-semantic-contract.py
           python3 scripts/test-theme-number-color-experiment.py
+          python3 scripts/test-theme-color-swatch.py
           rustup component add rust-analyzer
           mkdir -p "$RUNNER_TEMP/semantic-bin" "$RUNNER_TEMP/semantic-review"
           GOBIN="$RUNNER_TEMP/semantic-bin" go install golang.org/x/tools/gopls@v0.23.0
@@ -200,6 +202,12 @@ jobs:
           export SEMANTIC_LSP_BIN="$(rustup which rust-analyzer)"
           uv run --script scripts/theme-semantic-native-review.py \
             --output-dir "$RUNNER_TEMP/semantic-review"
+          # GitHub Actions logs are text-only. The PR run summary can render
+          # exact RGB PNG swatches after the preview publisher has uploaded them.
+          preview_args=()
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            preview_args=(--preview-base "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/theme-pr-previews/pr/${{ github.event.pull_request.number }}/${{ github.event.pull_request.head.sha }}")
+          fi
           # Source-to-screen evidence is generated from the same real TUI grid.
           # Intentionally retain genuinely failing design hypotheses in the PR;
           # always upload the complete contract before failing CI.
@@ -207,10 +215,10 @@ jobs:
           python3 scripts/theme-semantic-contract.py \
             --capture "$RUNNER_TEMP/semantic-review/rust-lsp-native.json" \
             --grid "$RUNNER_TEMP/semantic-review/rust-lsp-native.grid.json" \
-            --output-dir "$RUNNER_TEMP/semantic-review" --check || contract_status=$?
+            --output-dir "$RUNNER_TEMP/semantic-review" "${preview_args[@]}" --check || contract_status=$?
           cat "$RUNNER_TEMP/semantic-review/rust-semantic-contract.md" >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/theme-number-color-experiment.py \
-            --output-dir "$RUNNER_TEMP/semantic-review"
+            --output-dir "$RUNNER_TEMP/semantic-review" "${preview_args[@]}"
           cat "$RUNNER_TEMP/semantic-review/numeric-candidates.md" >> "$GITHUB_STEP_SUMMARY"
           exit "$contract_status"
       - name: Upload semantic provider coverage
