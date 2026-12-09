@@ -1297,6 +1297,9 @@ return {
 ["@lsp.type.generic.rust"] = {
 ["link"] = "@variable",
 },
+["@lsp.typemod.generic.attribute.rust"] = {
+["fg"] = "#8CC5CC",
+},
 ["@lsp.type.unresolvedReference.rust"] = {
 ["link"] = "@variable",
 },
