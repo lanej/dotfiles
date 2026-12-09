@@ -150,6 +150,7 @@ def main():
         "Ok": ("Ok(total)", "Ok", "variant"),
         "panic": ('panic!("unexpected total")', "panic", "abort"),
         "panic_bang": ('panic!("unexpected total")', "!", "abort"),
+        "panic_full": ('panic!("unexpected total")', "panic!", "abort"),
         "format": ('format!("value={total}")', "format", "function"),
         "if": ("if total > 1000 { panic!", "if", "branch"),
         "else": ("else { Ok(double(total)) }", "else", "branch"),
