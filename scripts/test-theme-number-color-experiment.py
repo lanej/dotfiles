@@ -22,10 +22,18 @@ class NumericPaletteExperimentTests(unittest.TestCase):
         return next(row for row in experiment.evaluate(self.roles, self.palette)
                     if row["slot"] == name)
 
-    def test_current_integer_hue_is_not_independent_of_boolean_false(self):
+    def test_rejected_lavender_option_collides_with_boolean_false(self):
         lavender = self.candidate("lavender")
         self.assertIn("syntax.boolean.false", lavender["semantic_collisions"])
         self.assertFalse(lavender["no_alias_gate"])
+
+    def test_selected_numeric_is_distinct_from_types_variants_and_false(self):
+        selected = self.candidate("amber.variant")
+        self.assertEqual(self.roles["syntax.number"], selected["foreground"])
+        self.assertTrue(selected["visual_gate"])
+        self.assertTrue(selected["no_alias_gate"])
+        self.assertGreaterEqual(min(selected["hue_degrees"].values()), 45)
+        self.assertGreaterEqual(min(selected["contrast_ratios"].values()), 4.5)
 
     def test_candidate_is_rejected_when_it_reuses_a_distinct_semantic_role(self):
         self.roles["syntax.boolean.false"] = self.palette["amber"]
