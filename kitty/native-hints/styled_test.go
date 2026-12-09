@@ -41,11 +41,11 @@ func TestDotfilesNativeHyperlink(t *testing.T){
 
 
 func TestDotfilesMixedAgentReply(t *testing.T) {
-	github := "https://github.com/easypost-sandbox/usps-address-data/blob/main/map/README.md#run-locally"
+	github := "https://github.com/example-org/preview-app/blob/main/docs/README.md#run-locally"
 	local := "http://127.0.0.1:5173"
-	ansi := "• The Delivery Map " +
+	ansi := "• The Preview App " +
 		"\x1b]8;;" + github + "\x1b\\README\x1b]8;;\x1b\\" +
-		" (" + github + ") lists " + local + " after running just delivery-map."
+		" (" + github + ") lists " + local + " after running just preview-app."
 	for _, mode := range []string{"url", "hyperlink"} {
 		t.Run(mode, func(t *testing.T) {
 			req := testRequest(ansi)
