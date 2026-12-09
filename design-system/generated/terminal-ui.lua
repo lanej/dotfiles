@@ -38,6 +38,8 @@ return {
 ["syntax.comment"] = "#9CAB9F",
 ["syntax.keyword"] = "#ACC8B7",
 ["syntax.exit"] = "#DDA783",
+["syntax.branch"] = "#95B5D3",
+["syntax.abort"] = "#F18C96",
 ["syntax.function"] = "#8CC5CC",
 ["syntax.string"] = "#B7CB91",
 ["syntax.type"] = "#B7BDE3",
