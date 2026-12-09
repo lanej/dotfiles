@@ -10,6 +10,7 @@ on:
       - 'scripts/theme-semantic-capture.lua'
       - 'scripts/theme-semantic-source-contract.lua'
       - 'scripts/theme-semantic-contract.py'
+      - 'scripts/theme-number-color-experiment.py'
       - 'scripts/theme-semantic-native-review.py'
       - 'scripts/semantic_matrix_preview.py'
       - 'scripts/publish-theme-pr-preview.py'
@@ -204,6 +205,9 @@ jobs:
             --grid "$RUNNER_TEMP/semantic-review/rust-lsp-native.grid.json" \
             --output-dir "$RUNNER_TEMP/semantic-review" --check || contract_status=$?
           cat "$RUNNER_TEMP/semantic-review/rust-semantic-contract.md" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/theme-number-color-experiment.py \
+            --output-dir "$RUNNER_TEMP/semantic-review"
+          cat "$RUNNER_TEMP/semantic-review/numeric-candidates.md" >> "$GITHUB_STEP_SUMMARY"
           exit "$contract_status"
       - name: Upload semantic provider coverage
         if: ${{ !cancelled() }}
