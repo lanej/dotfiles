@@ -62,6 +62,22 @@ class SemanticCoverageTests(unittest.TestCase):
                 ratio = (max(ink, bg) + 0.05) / (min(ink, bg) + 0.05)
                 self.assertGreaterEqual(ratio, 4.5)
 
+    def test_rust_derive_annotation_is_scoped_by_modifier(self):
+        # rust-analyzer emits Debug as generic+attribute; generic arguments
+        # elsewhere must not all become annotations.
+        group = "@lsp.typemod.generic.attribute.rust"
+        self.assertEqual(self.adapter[group]["fg"], "@syntax.annotation")
+        self.assertNotEqual(self.adapter.get("@lsp.type.generic.rust"),
+                            {"fg": "@syntax.annotation"})
+
+    def test_builtin_result_constructors_require_call_position(self):
+        query = (ROOT / "nvim/after/queries/rust/highlights.scm").read_text()
+        self.assertIn("(call_expression function: (identifier) @constructor)", query)
+        self.assertIn('(#any-of? @constructor "Some" "Ok" "Err")', query)
+        self.assertIn("(#set! priority 150)", query)
+        self.assertEqual(self.adapter["@constructor.rust"]["link"], "DotfilesSyntaxVariant")
+        self.assertEqual(self.adapter["@lsp.type.macro"]["link"], "@function.macro")
+
     def test_missing_enum_member_mapping_fails(self):
         adapter = {k: dict(v) for k, v in self.adapter.items()}
         adapter.pop("@lsp.type.enumMember", None)
