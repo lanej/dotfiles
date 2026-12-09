@@ -7,6 +7,10 @@ on:
       - 'scripts/theme.py'
       - 'scripts/theme_palette_variants.py'
       - 'scripts/theme_semantic_matrix.py'
+      - 'scripts/theme-semantic-capture.lua'
+      - 'scripts/theme-semantic-source-contract.lua'
+      - 'scripts/theme-semantic-contract.py'
+      - 'scripts/theme-semantic-native-review.py'
       - 'scripts/semantic_matrix_preview.py'
       - 'scripts/publish-theme-pr-preview.py'
       - 'scripts/theme-ci-tools.py'
@@ -161,6 +165,7 @@ jobs:
           export THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site"
           export SEMANTIC_THEME_FILE="$PWD/design-system/generated/neovim.lua"
           python3 scripts/test-theme-semantic-coverage.py
+          python3 scripts/test-theme-semantic-contract.py
           rustup component add rust-analyzer
           mkdir -p "$RUNNER_TEMP/semantic-bin" "$RUNNER_TEMP/semantic-review"
           GOBIN="$RUNNER_TEMP/semantic-bin" go install golang.org/x/tools/gopls@v0.23.0
@@ -190,6 +195,16 @@ jobs:
           export SEMANTIC_LSP_BIN="$(rustup which rust-analyzer)"
           uv run --script scripts/theme-semantic-native-review.py \
             --output-dir "$RUNNER_TEMP/semantic-review"
+          # Source-to-screen evidence is generated from the same real TUI grid.
+          # Intentionally retain genuinely failing design hypotheses in the PR;
+          # always upload the complete contract before failing CI.
+          contract_status=0
+          python3 scripts/theme-semantic-contract.py \
+            --capture "$RUNNER_TEMP/semantic-review/rust-lsp-native.json" \
+            --grid "$RUNNER_TEMP/semantic-review/rust-lsp-native.grid.json" \
+            --output-dir "$RUNNER_TEMP/semantic-review" --check || contract_status=$?
+          cat "$RUNNER_TEMP/semantic-review/rust-semantic-contract.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$contract_status"
       - name: Upload semantic provider coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
