@@ -214,7 +214,7 @@ def markdown(contract):
         if (data["foreground"] == "#D7DFD9" or
                 not data["treesitter"] and not data["semantic_tokens"]):
             out.append(
-                f"| {span['row'] + 1} | \\u0060{span['text'].replace(chr(96), chr(39))}\\u0060 "
+                f"| {span['row'] + 1} | `{span['text'].replace(chr(96), chr(39))}` "
                 f"| {data['foreground'] or 'unresolved'} "
                 f"| {data['node_path'][-1] if data['node_path'] else 'none'} "
                 f"| {','.join(t['type'] for t in data['semantic_tokens']) or 'none'} |")
