@@ -79,6 +79,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Compile screenshot publisher and semantic contract
+        run: |
+          python3 -m py_compile scripts/publish-theme-pr-preview.py scripts/theme-semantic-contract.py scripts/theme-number-color-experiment.py scripts/test-theme-semantic-contract.py
       - uses: astral-sh/setup-uv@v6
       - name: Check out the pinned Studio component capture
         uses: actions/checkout@v5
@@ -350,6 +353,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y librsvg2-bin
+      - name: Verify screenshot publishing script syntax
+        run: python3 -m py_compile scripts/publish-theme-pr-preview.py
       - name: Publish verified Rust and Go visual previews to PR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
