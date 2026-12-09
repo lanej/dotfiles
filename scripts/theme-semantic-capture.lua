@@ -24,6 +24,13 @@ local function capture()
 			vim.api.nvim_set_hl(0, group, style)
 		end
 	end
+	-- Use the checked-in production queries, including Rust constructor and exit
+	-- specificity, rather than testing only Neovim bundled Tree-sitter queries.
+	local query_root = vim.env.SEMANTIC_QUERY_ROOT
+	if query_root and query_root ~= "" then
+		vim.opt.runtimepath:prepend(query_root)
+		vim.opt.runtimepath:append(query_root .. "/after")
+	end
 	local parser_site = vim.env.THEME_TREESITTER_SITE
 	if parser_site and parser_site ~= "" then
 		vim.opt.runtimepath:append(parser_site)
