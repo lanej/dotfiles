@@ -5,7 +5,7 @@ can render these small PNGs, published from SVGs generated from compiled colors.
 """
 import re
 
-HEX = re.compile(r"#[0-9A-Fa-f]{6}\\Z")
+HEX = re.compile(r"#[0-9A-Fa-f]{6}\Z")
 
 
 def canonical_color(color):
@@ -26,7 +26,7 @@ def swatch_svg(color):
         f'aria-label="Color {color}">'
         '<rect width="42" height="22" rx="5" fill="#17231E"/>'
         f'<rect x="2" y="2" width="38" height="18" rx="3" fill="{color}"/>'
-        '</svg>\\n'
+        '</svg>\n'
     )
 
 
