@@ -11,7 +11,7 @@ from theme_palette_variants import contrast
 from theme_semantic_matrix import distance, hue_delta
 
 ROOT = Path(__file__).resolve().parents[1]
-CANDIDATES = ("lavender", "amber", "lichen", "blue", "copper", "teal",
+CANDIDATES = ("lavender", "amber.variant", "amber", "lichen", "blue", "copper", "teal",
               "success", "dusty_rose", "sage")
 DISTINCTIONS = ("syntax.type", "syntax.variant", "syntax.boolean.false")
 NO_ALIAS_PREFIXES = ("syntax.", "status.", "markup.")
@@ -46,6 +46,7 @@ def markdown(rows):
     out = ["# Numeric syntax palette experiment", "",
            "Sage candidates are all real authored palette swatches, not invented colors.",
            "45° minimum hue separation and 4.5:1 contrast are *candidate* design constraints.",
+           "The selected numeric role uses the existing amber.variant ink; comparisons remain independent.",
            "Neither is a measured comprehension improvement.", "",
            "| Slot | Ink | Min hue vs type/variant/false | Min contrast | Collisions | Gate |",
            "| --- | --- | ---: | ---: | --- | --- |"]
