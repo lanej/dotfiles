@@ -107,7 +107,7 @@ def verify_lsp_screen(semantic_dir, colors):
         "derive_trait": "syntax.annotation", "inline_attribute": "syntax.annotation",
         "inline_definition": "syntax.function", "inline_usage": "syntax.function",
         "return": "syntax.exit", "Err": "syntax.variant", "Ok": "syntax.variant",
-        "panic": "syntax.function",
+        "panic": "syntax.abort", "if": "syntax.branch", "else": "syntax.branch",
     }
     expected = {name: roles[role] for name, role in mapping.items()}
     visible = {key: value.upper() for key, value in expected.items()}
@@ -203,7 +203,8 @@ def update_pr_body(repo, pr, head_sha, run_id):
         "",
         "**Verified on rendered terminal cells:** type PackError **#B7BDE3** · "
         "variants NoSolution / Ok / Err **#A4A5EB** · receiver self **#ACC8B7** · "
-        "derive(Debug), inline fn definition/call and panic! **#8CC5CC** · "
+        "derive(Debug), inline fn definition/call **#8CC5CC** · "
+        "branches **#95B5D3** · panic! **#F18C96** · "
         "return **#DDA783** · field rejection_counts **#8FB9A8**. "
         f"[Original capture and CI](https://github.com/{repo}/actions/runs/{run_id}).",
         "",
@@ -235,7 +236,8 @@ def post_comment(repo, pr, head_sha, run_id):
         "terminal-cell colors verified by the same CI run.", "",
         f"![Rust source with actual Debug, inline fn, Ok/Err, panic and return colors in native Neovim]({root}/rust-lsp-native.png)", "",
         "**Verified cells:** PackError #B7BDE3; NoSolution / Ok / Err #A4A5EB; "
-        "Debug / inline helper / panic! #8CC5CC; return #DDA783; "
+        "Debug / inline helper #8CC5CC; if/else #95B5D3; "
+        "panic! #F18C96; return #DDA783; 
         "self #ACC8B7; rejection_counts #8FB9A8.", "",
         "### Real JSON syntax: truth vs absence", "",
         f"![Real Neovim Tree-sitter JSON showing true false and gray null]({root}/neovim-code-json-sage.png)", "",
