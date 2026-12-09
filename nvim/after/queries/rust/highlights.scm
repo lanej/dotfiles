@@ -10,7 +10,9 @@
 
 ; Only the terminating macro invocation, not other macros or a matching name
 ; in comments/strings, receives abort/severity ink.
-((macro_invocation macro: (identifier) @function.macro.abort)
+((macro_invocation
+   macro: (identifier) @function.macro.abort
+   "!" @punctuation.macro.abort)
   (#eq? @function.macro.abort "panic")
   (#set! priority 150))
 
