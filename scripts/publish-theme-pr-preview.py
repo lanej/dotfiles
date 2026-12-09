@@ -17,6 +17,7 @@ import tomllib
 
 from theme_semantic_matrix import validate_matrix
 from semantic_matrix_preview import render_matrix_svg
+from theme_color_swatch import canonical_color, markdown_color, swatch_filename, swatch_svg
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -154,6 +155,29 @@ def render(review_dir, semantic_dir, output):
             str(output / "semantic-matrix.png"), str(illustration))
     if (output / "semantic-matrix.png").stat().st_size < 1000:
         raise ValueError("empty compiled semantic matrix preview")
+
+    # Provide independently rendered RGB swatches for the Actions summary and
+    # PR tables. Image URLs resolve only after this publisher commits them to
+    # the per-PR preview branch; never depend on a third-party swatch service.
+    candidates = json.loads((semantic_dir / "numeric-candidates.json").read_text())
+    source_contract = json.loads((semantic_dir / "rust-semantic-contract.json").read_text())
+    swatch_colors = {sage["roles"][role] for role in sage["roles"]
+                     if role.startswith(("syntax.", "status."))}
+    for candidate in candidates:
+        if sage["palette"].get(candidate["slot"]) != candidate["foreground"]:
+            raise ValueError("numeric candidate swatch disagrees with compiled palette")
+        swatch_colors.add(candidate["foreground"])
+    swatch_colors.update(source_contract["coverage"]["foregrounds"])
+    for color in sorted(swatch_colors):
+        if color == "unresolved":
+            continue
+        ink = canonical_color(color)
+        target = output / swatch_filename(ink)
+        vector = output / target.with_suffix(".svg").name
+        vector.write_text(swatch_svg(ink))
+        command("rsvg-convert", "--format", "png", "--output", str(target), str(vector))
+        if not target.is_file() or target.stat().st_size < 80:
+            raise ValueError(f"empty RGB swatch: {ink}")
     return {path.name: path for path in output.glob("*.png")}
 
 
