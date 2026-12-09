@@ -142,10 +142,23 @@ def build_contract(capture, grid, roles, policy):
             record["observed_hue_degrees"] = round(distance, 1)
             message = (f"{label}: {left} and {right} separated by {distance:.1f} degrees, "
                        f"minimum {threshold} degrees") if distance < threshold else None
-        record["status"] = "fail" if message else "pass"
-        if message:
-            record["failure"] = message
-            failures.append(message)
+        # A known experimental color deficit is XFAIL: still red in the report,
+        # but not a CI infrastructure failure. XPASS fails the run so that a
+        # resolved design debt cannot silently remain in the exclusion list.
+        expected_failure = relation.get("expected_failure", False)
+        if expected_failure:
+            record["status"] = "xfail" if message else "xpass"
+            if message:
+                record["known_gap"] = message
+            else:
+                failure = f"{label}: unexpected pass; remove expected_failure from the contract"
+                record["failure"] = failure
+                failures.append(failure)
+        else:
+            record["status"] = "fail" if message else "pass"
+            if message:
+                record["failure"] = message
+                failures.append(message)
         checks.append(record)
 
     # Compress adjacent source bytes only when their complete semantic/rendered
@@ -221,10 +234,15 @@ def markdown(contract):
             if sum(line.startswith("| ") for line in out) > 45:
                 out.append("| ... | Remaining spans in JSON artifact | | | |")
                 break
-    out += ["", "## Failing expectations", ""]
-    out += ["- " + item for item in contract["failures"]]
+    out += ["", "## Known unresolved design experiments (XFAIL)", ""]
+    known = [check["known_gap"] for check in contract["checks"] if check["status"] == "xfail"]
+    out.extend("- " + item for item in known)
+    if not known:
+        out.append("No known design gaps.")
+    out += ["", "## Unexpected regressions (CI failures)", ""]
+    out.extend("- " + item for item in contract["failures"])
     if not contract["failures"]:
-        out.append("All expectations pass.")
+        out.append("No unexpected regressions.")
     return "\n".join(out) + "\n"
 
 
