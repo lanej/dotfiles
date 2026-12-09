@@ -46,28 +46,32 @@ func TestDotfilesMixedAgentReply(t *testing.T) {
 	ansi := "• The Delivery Map " +
 		"\x1b]8;;" + github + "\x1b\\README\x1b]8;;\x1b\\" +
 		" (" + github + ") lists " + local + " after running just delivery-map."
-	req := testRequest(ansi)
-	req.Type = "hyperlink"
-	req.Cols = 256
-	frame, err := newStyledFrame(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(frame.marks) != 3 {
-		t.Fatalf("expected linked README and both printed URLs, got %d marks: %#v", len(frame.marks), frame.marks)
-	}
-	for i, want := range []struct {
-		target string
-		explicit bool
-	}{
-		{github, true},
-		{github, false},
-		{local, false},
-	} {
-		mark := frame.marks[i]
-		if mark.Text != want.target || mark.Is_hyperlink != want.explicit {
-			t.Fatalf("mark %d = %#v; want target %q explicit=%t", i, mark, want.target, want.explicit)
-		}
+	for _, mode := range []string{"url", "hyperlink"} {
+		t.Run(mode, func(t *testing.T) {
+			req := testRequest(ansi)
+			req.Type = mode
+			req.Cols = 256
+			frame, err := newStyledFrame(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(frame.marks) != 3 {
+				t.Fatalf("expected linked README and both printed URLs, got %d marks: %#v", len(frame.marks), frame.marks)
+			}
+			for i, want := range []struct {
+				target string
+				explicit bool
+			}{
+				{github, true},
+				{github, false},
+				{local, false},
+			} {
+				mark := frame.marks[i]
+				if mark.Text != want.target || mark.Is_hyperlink != want.explicit {
+					t.Fatalf("mark %d = %#v; want target %q explicit=%t", i, mark, want.target, want.explicit)
+				}
+			}
+		})
 	}
 }
 
