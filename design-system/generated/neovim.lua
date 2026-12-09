@@ -826,6 +826,9 @@ return {
 ["@constructor"] = {
 ["link"] = "Type",
 },
+["@constructor.rust"] = {
+["link"] = "DotfilesSyntaxVariant",
+},
 ["@constructor.lua"] = {
 ["link"] = "Delimiter",
 },
