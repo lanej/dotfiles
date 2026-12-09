@@ -117,5 +117,69 @@ class SemanticCoverageTests(unittest.TestCase):
         self.assertTrue(any("NoSolution" in f and "variable" in f for f in failures))
 
 
+    def test_contextual_modifier_uses_token_specific_native_foreground(self):
+        capture = {
+            "provider": "rust-analyzer", "language": "rust",
+            "legend": {"tokenTypes": ["namespace", "generic"], "tokenModifiers": ["attribute"]},
+            "tokens": [
+                {"type": "namespace", "text": "derive", "modifiers": ["attribute"],
+                 "native_types": ["namespace"], "treesitter_captures": ["function.macro"],
+                 "highlight_groups": [
+                     {"group": "@lsp.type.namespace.rust", "foreground": "#B7BDE3", "priority": 125},
+                     {"group": "@lsp.typemod.namespace.attribute.rust", "foreground": "#8CC5CC", "priority": 127},
+                 ]},
+                {"type": "generic", "text": "Debug", "modifiers": ["attribute"],
+                 "native_types": ["generic"], "treesitter_captures": ["type"],
+                 "highlight_groups": [
+                     {"group": "@lsp.type.generic.rust", "foreground": "#D7DFD9", "priority": 125},
+                     {"group": "@lsp.typemod.generic.attribute.rust", "foreground": "#8CC5CC", "priority": 127},
+                 ]},
+            ],
+        }
+        trimmed = dict(self.catalog, examples={})
+        rows, failures = coverage.audit(trimmed, self.adapter, [capture])
+        self.assertEqual(failures, [])
+        self.assertEqual({r["kind"]: r["status"] for r in rows if r["provider"] == "rust-analyzer"},
+                         {"namespace": "contextual", "generic": "contextual",
+                          "modifier:attribute": "contextual"})
+
+    def test_broad_control_flow_modifier_requires_structural_capture(self):
+        capture = {
+            "provider": "rust-analyzer", "language": "rust",
+            "legend": {"tokenTypes": ["keyword"], "tokenModifiers": ["controlFlow"]},
+            "tokens": [
+                {"type": "keyword", "text": "return", "modifiers": ["controlFlow"],
+                 "native_types": ["keyword"], "treesitter_captures": ["keyword.return"],
+                 "highlight_groups": [{"group": "@lsp.type.keyword.rust", "foreground": "#ACC8B7",
+                                      "priority": 125}]}
+            ],
+        }
+        trimmed = dict(self.catalog, examples={})
+        rows, _ = coverage.audit(trimmed, self.adapter, [capture])
+        self.assertEqual(next(r for r in rows if r["kind"] == "modifier:controlFlow")["status"],
+                         "structural")
+        capture["tokens"][0]["treesitter_captures"] = []
+        rows, _ = coverage.audit(trimmed, self.adapter, [capture])
+        self.assertEqual(next(r for r in rows if r["kind"] == "modifier:controlFlow")["status"],
+                         "unmapped")
+
+    def test_unused_advertised_modifier_is_unexercised_not_missing(self):
+        capture = {
+            "provider": "gopls", "language": "go",
+            "legend": {"tokenTypes": ["number"], "tokenModifiers": ["array", "signature"]},
+            "tokens": [],
+        }
+        trimmed = dict(self.catalog, examples={})
+        rows, _ = coverage.audit(trimmed, self.adapter, [capture])
+        self.assertEqual([r["status"] for r in rows if r["provider"] == "gopls"],
+                         ["unexercised"] * 3)
+
+    def test_fallback_const_preserves_precise_self_capture(self):
+        result = coverage.classify(self.adapter, self.catalog["types"], "const", "rust",
+                                   fallbacks=self.catalog["fallbacks"])
+        self.assertEqual(result["status"], "fallback")
+        self.assertEqual(result["expected"], "syntax.variable")
+
+
 if __name__ == "__main__":
     unittest.main()
