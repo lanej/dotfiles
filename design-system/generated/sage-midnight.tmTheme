@@ -85,11 +85,20 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>constant.numeric, constant.language</string>
+        <string>constant.numeric</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
-          <string>#C4B2D9</string>
+          <string>#DDB448</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>constant.language</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#D7DFD9</string>
         </dict>
       </dict>
       <dict>
