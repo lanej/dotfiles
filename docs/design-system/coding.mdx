@@ -15,21 +15,25 @@ Rust's `Ok` and `Err` are named enum alternatives, not success/error
 diagnostics. They use the same `syntax.variant` treatment as ordinary
 variants. `Debug` in `#[derive(Debug)]` uses annotation/callable cyan,
 an inline helper uses the function color at both declaration and call, and
-`panic!` remains a macro rather than acquiring diagnostic rose. The native
-Rust fixture enforces these distinctions on actual terminal cells.
+`panic!` retains macro identity but receives the separate `syntax.abort` rose
+ink to make termination easy to locate; this is not an LSP error diagnostic.
+Rust `if`/`else`/`match` use branch blue without recoloring `return`.
+The native Rust fixture verifies all of these on terminal cells.
 
 ## Reading tasks and treatments
 
 | Reading task | Semantic role | Sage treatment |
 | --- | --- | --- |
-| Find declarations, branches, loops, and handlers | `syntax.keyword` | Sage `#ACC8B7` |
+| Find declarations, loops, and handlers | `syntax.keyword` | Sage `#ACC8B7` |
+| Identify Rust conditional branches (`if`/`else`/`match`) | `syntax.branch` | Blue `#95B5D3`, scoped by grammar |
+| Identify terminating Rust macro `panic!` | `syntax.abort` | Rose `#F18C96`; neither ordinary macro ink nor a diagnostic |
 | Find explicit returns and throw/raise sites | `syntax.exit` | Copper `#DDA783`, normal weight |
 | See encoded characters and embedded-expression boundaries | `syntax.escape`, `syntax.interpolation` | Amber `#E8C88B`, confined to the escape or delimiter |
 | Find callable names and annotations | `syntax.function`, `syntax.annotation` | Cyan `#8CC5CC` |
 | Read types and lifetime relationships | `syntax.type`, `syntax.lifetime` | Periwinkle `#B7BDE3` |
 | Identify named alternatives belonging to a type | `symbol.variant` → `syntax.variant` | Violet-periwinkle `#A4A5EB`; distinct from types, strings and diagnostics |
 | Separate literal text and symbols from executable syntax | `syntax.string`, `syntax.symbol` | Lichen `#B7CB91` |
-| Read numeric values and distinguish boolean/null values | `syntax.number`, `syntax.boolean.*`, `syntax.null` | Lavender numbers/false, blue true, neutral gray-green null |
+| Read numeric values and distinguish boolean/null values | `syntax.number`, `syntax.boolean.*`, `syntax.null` | Number/false currently both lavender (tracked as a failing design test); blue true, neutral gray-green null |
 | Follow members and variable references | `syntax.member`, `syntax.variable.reference` | Teal `#8FB9A8`; receiver names use sage |
 | Read ordinary operands, operators, and punctuation | `syntax.variable`, `syntax.operator`, general punctuation | Neutral `#D7DFD9` |
 | Read explanatory context | `syntax.comment` | Muted `#9CAB9F`, regular roman text |
@@ -49,8 +53,8 @@ alternatives a deeper tint from the same spectrum (`symbol.variant → syntax.va
 `#A4A5EB`). Both are recognizably type-related without being identical. Enum
 variants retain their own semantic identity; `Err` is an enum alternative,
 not necessarily an error at the point of reference. Field access stays teal;
-callable names stay cyan. The Rust/Go live semantic audit checks distinctions
-those providers actually report.
+callable names stay cyan, while Rust `panic!` uses scoped abort ink.
+The Rust/Go live semantic audit checks distinctions those providers actually report.
 
 **Classification** (type, variant, field, callable, binding, literal) is the
 primary axis. **Usage** (definition/reference, mutable/readonly, static,
