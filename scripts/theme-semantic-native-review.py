@@ -149,6 +149,8 @@ def main():
         "Err": ("return Err(PackError", "Err", "variant"),
         "Ok": ("Ok(total)", "Ok", "variant"),
         "panic": ('panic!("unexpected total")', "panic", "abort"),
+        "panic_bang": ('panic!("unexpected total")', "!", "abort"),
+        "format": ('format!("value={total}")', "format", "function"),
         "if": ("if total > 1000 { panic!", "if", "branch"),
         "else": ("else { Ok(double(total)) }", "else", "branch"),
     }
