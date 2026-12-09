@@ -63,6 +63,13 @@ class SourceContractTests(unittest.TestCase):
         result = contract.build_contract(self.capture, self.grid, self.roles, self.policy)
         self.assertTrue(any("not defined" in f for f in result["failures"]))
 
+    def test_github_contract_shows_actual_swatch_and_hex(self):
+        result = contract.build_contract(self.capture, self.grid, self.roles, self.policy)
+        preview = "https://raw.githubusercontent.com/lanej/dotfiles/theme-pr-previews/pr/547/abc"
+        report = contract.markdown(result, preview)
+        self.assertIn("swatch-acc8b7.png", report)
+        self.assertIn(chr(96) + "#ACC8B7" + chr(96), report)
+
     def test_hue_family_conflict_is_red(self):
         self.roles["syntax.type"] = "#B7BDE3"
         self.policy["separations"] = [{
