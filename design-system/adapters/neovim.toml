@@ -840,6 +840,11 @@ link = "Macro"
 ["@function.macro.abort.rust"]
 link = "DotfilesSyntaxAbort"
 
+# Capture the bang from the *same* panic macro invocation as its name.
+# Scope to Rust so ordinary macro punctuation remains unchanged.
+["@punctuation.macro.abort.rust"]
+link = "DotfilesSyntaxAbort"
+
 ["@constructor"]
 link = "Type"
 
