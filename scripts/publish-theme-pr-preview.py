@@ -237,7 +237,7 @@ def post_comment(repo, pr, head_sha, run_id):
         f"![Rust source with actual Debug, inline fn, Ok/Err, panic and return colors in native Neovim]({root}/rust-lsp-native.png)", "",
         "**Verified cells:** PackError #B7BDE3; NoSolution / Ok / Err #A4A5EB; "
         "Debug / inline helper #8CC5CC; if/else #95B5D3; "
-        "panic! #F18C96; return #DDA783; 
+        "panic! #F18C96; return #DDA783; "
         "self #ACC8B7; rejection_counts #8FB9A8.", "",
         "### Real JSON syntax: truth vs absence", "",
         f"![Real Neovim Tree-sitter JSON showing true false and gray null]({root}/neovim-code-json-sage.png)", "",
