@@ -382,7 +382,7 @@ mod tests {
     fn portrait_and_unknown_dimensions_stay_inside_body() {
         let viewport = screen(100, 40, 1000, 800);
         let portrait = placement(viewport, Some((600, 1200)));
-        assert_eq!(portrait, Placement { cols: 19, rows: 38, left: 40, top: 1 });
+        assert_eq!(portrait, Placement { cols: 38, rows: 38, left: 31, top: 1 });
         let unknown = placement(viewport, None);
         assert_eq!(unknown, Placement { cols: 100, rows: 38, left: 0, top: 1 });
         assert_eq!(placement(screen(1, 1, 8, 16), Some((400, 400))).to_string(), "1x1@0x0");
