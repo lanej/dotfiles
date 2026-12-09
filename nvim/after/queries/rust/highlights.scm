@@ -3,6 +3,17 @@
 ("return" @keyword.exit
   (#set! priority 130))
 
+; Branch identity must outrank the coarse rust-analyzer keyword+controlFlow
+; LSP classification without overwriting returns or ordinary keywords.
+(["if" "else" "match"] @keyword.branch
+  (#set! priority 150))
+
+; Only the terminating macro invocation, not other macros or a matching name
+; in comments/strings, receives abort/severity ink.
+((macro_invocation macro: (identifier) @function.macro.abort)
+  (#eq? @function.macro.abort "panic")
+  (#set! priority 150))
+
 ((boolean_literal) @boolean.true
   (#eq? @boolean.true "true"))
 
