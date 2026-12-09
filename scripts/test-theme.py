@@ -130,13 +130,16 @@ class ThemeTests(unittest.TestCase):
                             refinements["true-vs-false"]["to_color"])
         self.assertEqual([x["channel"] for x in report["precedence"]],
                          ["foreground", "background", "marker"])
-        self.assertEqual(len(report["role_slots"]), 45)
+        self.assertEqual(len(report["role_slots"]), 47)
         self.assertEqual(report["role_slots"]["syntax.variant"], "periwinkle.variant")
         self.assertEqual(report["role_slots"]["syntax.boolean.true"], "blue")
         self.assertEqual(report["role_slots"]["syntax.boolean.false"], "lavender")
         self.assertEqual(report["neutral_scale"], ["text.strong", "text", "syntax.null",
                                                      "text.muted", "syntax.comment", "text.subtle"])
         self.assertEqual(colors["syntax.null"], "#B2BDB5")
+        self.assertEqual(colors["syntax.branch"], "#95B5D3")
+        self.assertEqual(colors["syntax.abort"], colors["status.error"])
+        self.assertNotEqual(colors["syntax.branch"], colors["syntax.keyword"])
         nord = theme.read(theme.SOURCE / "themes/nord.toml")
         nord_colors, _ = theme.resolve(nord, shared)
         nord_report = theme.validate_matrix(matrix, nord_colors,
