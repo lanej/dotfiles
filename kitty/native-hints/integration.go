@@ -280,6 +280,8 @@ func RunDirectHints(mode string,id uint) (err error){
 		if ok{return c.releaseReceiver(&req,original,r,&target)}
 		if err=c.releaseReceiver(&req,original,r,nil);err!=nil{return err}
 	}
-	return c.openLink(chosen.Text,mode=="hyperlink",permission)
+	// Kitty marks preserve their source: only actual OSC 8 links require
+	// hyperlink permission. A URL printed in hyperlink mode is a plain URL.
+	return c.openLink(chosen.Text,chosen.Is_hyperlink,permission)
 }
 
