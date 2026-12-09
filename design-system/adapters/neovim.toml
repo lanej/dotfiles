@@ -1313,6 +1313,11 @@ link = "@variable"
 ["@lsp.type.generic.rust"]
 link = "@variable"
 
+# rust-analyzer reports derive trait arguments such as `Debug` as
+# generic+attribute; do not brighten unrelated generic identifiers.
+["@lsp.typemod.generic.attribute.rust"]
+fg = "@syntax.annotation"
+
 ["@lsp.type.unresolvedReference.rust"]
 link = "@variable"
 
