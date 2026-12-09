@@ -357,6 +357,24 @@ scopes and a counterexample that demonstrates the missing distinction.
 
 The [semantic matrix](../../design-system/semantic-matrix.toml) partitions syntax, status, prose and interaction roles into seven explicit dimensions, records refinements versus oppositions and aliases, and defines independent foreground, background and marker precedence. `scripts/theme_semantic_matrix.py` validates all Sage palette slots and the named relationship counterexamples during theme compilation. This is a **semantic-policy test**; native captured cells are still needed to prove a renderer's actual highlight priorities and applied colors.
 
+### Rust semantic fixture: actual editor evidence
+
+The native Rust screenshot must demonstrate `#[derive(Debug)]`, a
+`#[inline]` helper **at both definition and call**, `return`, `panic!`,
+`Ok`, `Err`, `self` and enum/field declarations in one real Neovim +
+rust-analyzer buffer. The test compares the final *displayed terminal cells*,
+not just the theme's intended color roles.
+
+Two provider-specific semantic gaps require precise handling: rust-analyzer
+emits `Debug` as `generic` with the `attribute` modifier (therefore the
+`@lsp.typemod.generic.attribute.rust` group uses annotation cyan), and
+`Ok`/`Err` are reported as functions although they are built-in enum
+alternatives. The Rust Tree-sitter query restricts constructor highlighting
+to **call-expression callee positions** with priority above the LSP fallback.
+This is intentionally not a global `@lsp.type.function` override and must
+not recolor ordinary function calls. A `panic!` invocation is a macro,
+not an error diagnostic; `return` is copper control-flow, not a failure.
+
 ## Live semantic token coverage
 
 The native syntax fixtures primarily exercise Tree-sitter and legacy syntax.
