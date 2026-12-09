@@ -81,6 +81,18 @@ class SemanticCoverageTests(unittest.TestCase):
         self.assertEqual(self.adapter["@constructor.rust"]["link"], "DotfilesSyntaxVariant")
         self.assertEqual(self.adapter["@lsp.type.macro"]["link"], "@function.macro")
 
+    def test_abort_macro_and_branch_tokens_are_scoped_structurally(self):
+        query = (ROOT / "nvim/after/queries/rust/highlights.scm").read_text()
+        self.assertIn('(["if" "else" "match"] @keyword.branch', query)
+        self.assertIn('(macro_invocation macro: (identifier) @function.macro.abort)', query)
+        self.assertIn('(#eq? @function.macro.abort "panic")', query)
+        self.assertIn('(#set! priority 150)', query)
+        self.assertEqual(self.adapter["@keyword.branch.rust"]["link"], "DotfilesSyntaxBranch")
+        self.assertEqual(self.adapter["@function.macro.abort.rust"]["link"], "DotfilesSyntaxAbort")
+        self.assertEqual(self.adapter["DotfilesSyntaxAbort"]["fg"], "@syntax.abort")
+        self.assertNotEqual(self.adapter["Macro"], self.adapter["DotfilesSyntaxAbort"])
+        self.assertEqual(self.adapter["Conditional"]["fg"], "@syntax.branch")
+
     def test_missing_enum_member_mapping_fails(self):
         adapter = {k: dict(v) for k, v in self.adapter.items()}
         adapter.pop("@lsp.type.enumMember", None)
