@@ -231,7 +231,7 @@ def markdown(contract, preview_base=None):
                 not data["treesitter"] and not data["semantic_tokens"]):
             out.append(
                 f"| {span['row'] + 1} | `{span['text'].replace(chr(96), chr(39))}` "
-                "f"| {markdown_color(data['foreground'], preview_base) if data['foreground'] else 'unresolved'} "
+                f"| {markdown_color(data['foreground'], preview_base) if data['foreground'] else 'unresolved'} "
                 f"| {data['node_path'][-1] if data['node_path'] else 'none'} "
                 f"| {','.join(t['type'] for t in data['semantic_tokens']) or 'none'} |")
             if sum(line.startswith("| ") for line in out) > 45:
