@@ -23,7 +23,8 @@ id = "flow"
 title = "Structure and effect"
 description = "Ordinary structure differs from exits and embedded-expression boundaries"
 roles = ["syntax.keyword", "syntax.exit", "syntax.operator", "syntax.special",
-         "syntax.escape", "syntax.interpolation", "syntax.section"]
+         "syntax.escape", "syntax.interpolation", "syntax.section",
+         "syntax.branch", "syntax.abort"]
 
 [[axes]]
 id = "context"
@@ -97,6 +98,29 @@ kind = "effect"
 from = "syntax.keyword"
 to = "syntax.exit"
 minimum_oklab = 0.060
+
+[[relations]]
+id = "keyword-to-branch"
+axis = "flow"
+kind = "effect"
+from = "syntax.keyword"
+to = "syntax.branch"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "callable-to-abort"
+axis = "flow"
+kind = "effect"
+from = "syntax.function"
+to = "syntax.abort"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "abort-severity-ink"
+axis = "flow"
+kind = "alias"
+from = "syntax.abort"
+to = "status.error"
 
 [[relations]]
 id = "binding-to-field"
@@ -192,6 +216,8 @@ reason = "An error marker remains identifiable even when selected text uses inve
 "syntax.number" = "lavender"
 "syntax.keyword" = "sage"
 "syntax.exit" = "copper"
+"syntax.branch" = "blue"
+"syntax.abort" = "rose"
 "syntax.operator" = "text"
 "syntax.special" = "text"
 "syntax.escape" = "amber"
