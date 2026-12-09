@@ -75,6 +75,7 @@ class SemanticCoverageTests(unittest.TestCase):
     def test_builtin_result_constructors_require_call_position(self):
         query = (ROOT / "nvim/after/queries/rust/highlights.scm").read_text()
         self.assertIn("(call_expression function: (identifier) @constructor)", query)
+        self.assertIn("(tuple_struct_pattern type: (identifier) @constructor)", query)
         self.assertIn('(#any-of? @constructor "Some" "Ok" "Err")', query)
         self.assertIn("(#set! priority 150)", query)
         self.assertEqual(self.adapter["@constructor.rust"]["link"], "DotfilesSyntaxVariant")

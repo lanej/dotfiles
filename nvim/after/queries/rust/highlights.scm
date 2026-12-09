@@ -15,6 +15,12 @@
   (#any-of? @constructor "Some" "Ok" "Err")
   (#set! priority 150))
 
+; An enum variant in a match pattern is not a call expression. Preserve its
+; variant identity without matching unrelated variables named Ok or Err.
+((tuple_struct_pattern type: (identifier) @constructor)
+  (#any-of? @constructor "Some" "Ok" "Err")
+  (#set! priority 150))
+
 ((lifetime) @type.lifetime
   (#set! priority 130))
 
