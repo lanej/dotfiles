@@ -1300,6 +1300,9 @@ return {
 ["@lsp.typemod.generic.attribute.rust"] = {
 ["fg"] = "#8CC5CC",
 },
+["@lsp.typemod.namespace.attribute.rust"] = {
+["fg"] = "#8CC5CC",
+},
 ["@lsp.type.unresolvedReference.rust"] = {
 ["link"] = "@variable",
 },
