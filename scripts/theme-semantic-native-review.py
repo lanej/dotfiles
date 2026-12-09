@@ -56,9 +56,11 @@ def main():
         "function": roles["syntax.function"],
         "annotation": roles["syntax.annotation"],
         "exit": roles["syntax.exit"],
+        "branch": roles["syntax.branch"],
+        "abort": roles["syntax.abort"],
     }
     expected = {k: color.lower().lstrip("#") for k, color in colors.items()}
-    independent = ("type", "variant", "member", "receiver", "function", "exit")
+    independent = ("type", "variant", "member", "receiver", "function", "exit", "branch", "abort")
     if len({expected[k] for k in independent}) != len(independent):
         raise AssertionError(f"independent Rust roles must be distinguishable: {colors}")
 
@@ -146,7 +148,9 @@ def main():
         "return": ("if total == 0 { return Err(", "return", "exit"),
         "Err": ("return Err(PackError", "Err", "variant"),
         "Ok": ("Ok(total)", "Ok", "variant"),
-        "panic": ('panic!("unexpected total")', "panic", "function"),
+        "panic": ('panic!("unexpected total")', "panic", "abort"),
+        "if": ("if total > 1000 { panic!", "if", "branch"),
+        "else": ("else { Ok(double(total)) }", "else", "branch"),
     }
     actual = {name: observed_color(rows, anchor, word)
               for name, (anchor, word, _) in observed.items()}
