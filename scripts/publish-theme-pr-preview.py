@@ -100,17 +100,24 @@ def verify_lsp_screen(semantic_dir, colors):
     assertion = json.loads((semantic_dir / "rust-lsp-native.assertions.json").read_text())
     tokens = json.loads((semantic_dir / "rust-lsp-native.json").read_text())
     roles = colors["roles"]
-    expected = {"type": roles["syntax.type"],
-                "variant": roles["syntax.variant"],
-                "member": roles["syntax.member"]}
-    if assertion["visible"] != {key: value.upper() for key, value in expected.items()}:
-        raise ValueError("native Rust screenshot did not prove current semantic colors")
+    mapping = {
+        "type": "syntax.type", "variant": "syntax.variant",
+        "member": "syntax.member", "receiver": "syntax.receiver",
+        "derive_trait": "syntax.annotation", "inline_attribute": "syntax.annotation",
+        "inline_definition": "syntax.function", "inline_usage": "syntax.function",
+        "return": "syntax.exit", "Err": "syntax.variant", "Ok": "syntax.variant",
+        "panic": "syntax.function",
+    }
+    expected = {name: roles[role] for name, role in mapping.items()}
+    visible = {key: value.upper() for key, value in expected.items()}
+    if assertion.get("visible") != visible or assertion.get("expected") != expected:
+        raise ValueError("native Rust screenshot did not prove all current semantic colors")
     if tokens.get("provider") != "rust-analyzer" or not any(
         t.get("text") == "NoSolution" and t.get("type") == "enumMember"
         for t in tokens.get("tokens", [])
     ):
         raise ValueError("not a verified rust-analyzer enum-variant capture")
-    rendered = render_svg("Rust LSP highlighting: type / variant / field", grid, colors)
+    rendered = render_svg("Rust LSP: enum, derive, inline, control flow", grid, colors)
     if source.read_text() != rendered:
         raise ValueError("Rust screenshot did not replay exactly from native terminal cells")
     return source
@@ -190,11 +197,13 @@ def update_pr_body(repo, pr, head_sha, run_id):
     root = f"https://raw.githubusercontent.com/{repo}/{PREVIEW_BRANCH}/pr/{pr}/{head_sha}"
     section = "\n".join([
         BODY_BEGIN,
-        "### Rust variants — real Neovim + rust-analyzer", "",
-        f"![Actual Neovim Rust source showing the type PackError, violet variant NoSolution, and teal field rejection_counts]({root}/rust-lsp-native.png)",
+        "### Rust semantics — verified Neovim + rust-analyzer", "",
+        f"![Actual Neovim Rust source with derive Debug, inline helper definition and invocation, Ok Err, return, panic and self]({root}/rust-lsp-native.png)",
         "",
-        "**Verified from rendered editor cells:** type PackError **#B7BDE3** · "
-        "variant NoSolution **#A4A5EB** · field rejection_counts **#8FB9A8**. "
+        "**Verified on rendered terminal cells:** type PackError **#B7BDE3** · "
+        "variants NoSolution / Ok / Err **#A4A5EB** · receiver self **#ACC8B7** · "
+        "derive(Debug), inline fn definition/call and panic! **#8CC5CC** · "
+        "return **#DDA783** · field rejection_counts **#8FB9A8**. "
         f"[Original capture and CI](https://github.com/{repo}/actions/runs/{run_id}).",
         "",
         "### Boolean polarity and neutral absence — native Neovim/Tree-sitter", "",
@@ -223,9 +232,10 @@ def post_comment(repo, pr, head_sha, run_id):
         MARKER, "### Native Rust semantic theme — applied in editor", "",
         "Actual Neovim TUI, rust-analyzer and Tree-sitter; "
         "terminal-cell colors verified by the same CI run.", "",
-        f"![Rust enum variant highlighting in native Neovim]({root}/rust-lsp-native.png)", "",
-        "**Observed colors:** type PackError #B7BDE3; variant NoSolution #A4A5EB; "
-        "field rejection_counts #8FB9A8.", "",
+        f"![Rust source with actual Debug, inline fn, Ok/Err, panic and return colors in native Neovim]({root}/rust-lsp-native.png)", "",
+        "**Verified cells:** PackError #B7BDE3; NoSolution / Ok / Err #A4A5EB; "
+        "Debug / inline helper / panic! #8CC5CC; return #DDA783; "
+        "self #ACC8B7; rejection_counts #8FB9A8.", "",
         "### Real JSON syntax: truth vs absence", "",
         f"![Real Neovim Tree-sitter JSON showing true false and gray null]({root}/neovim-code-json-sage.png)", "",
         "### Declared semantic relationship matrix", "",
