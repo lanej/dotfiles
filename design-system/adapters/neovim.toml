@@ -1318,6 +1318,11 @@ link = "@variable"
 ["@lsp.typemod.generic.attribute.rust"]
 fg = "@syntax.annotation"
 
+# Rust outer attribute names (`derive`, `inline`) are namespace+attribute.
+# Keep ordinary namespaces typed; only attribute-modified names are callable.
+["@lsp.typemod.namespace.attribute.rust"]
+fg = "@syntax.annotation"
+
 ["@lsp.type.unresolvedReference.rust"]
 link = "@variable"
 
