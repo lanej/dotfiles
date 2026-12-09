@@ -1,3 +1,4 @@
+-- luacheck: globals vim
 -- Export Tree-sitter structure and the highlight provenance of every
 -- non-whitespace source byte. The terminal grid is joined separately, since
 -- only the UI owns the effective post-precedence foreground/background.
