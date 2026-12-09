@@ -15,6 +15,7 @@ fn double(value: usize) -> usize { value * 2 }
 pub fn attempt(counter: &Counter) -> Result<usize, PackError> {
     let total = double(counter.calculate(2));
     if total == 0 { return Err(PackError::NoSolution { rejection_counts: 1 }); }
+    let _message = format!("value={total}");
     if total > 1000 { panic!("unexpected total"); }
     if total > 1 { Ok(total) } else { Ok(double(total)) }
 }
