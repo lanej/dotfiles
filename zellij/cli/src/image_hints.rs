@@ -6,6 +6,7 @@ use serde_json::Value;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::fd::{AsFd, AsRawFd};
 use std::path::Path;
+use unicode_width::UnicodeWidthChar;
 
 struct RawInput(libc::termios);
 
@@ -202,6 +203,22 @@ impl Drop for PreviewTerminal {
     }
 }
 
+/// Trim to terminal *cells*, not Unicode codepoints. Image paths can contain
+/// terminal control characters and must never be printed unsanitized.
+fn chrome_label(value: &str, columns: usize) -> String {
+    let mut result = String::new();
+    let mut used = 0;
+    for character in value.chars().filter(|c| !c.is_control()) {
+        let width = character.width().unwrap_or(0);
+        if used + width > columns {
+            break;
+        }
+        used += width;
+        result.push(character);
+    }
+    result
+}
+
 fn render_image(path: &str, columns: u16, rows: u16) -> Result<()> {
     print!("\x1b[2J\x1b[H");
     if let Some(place) = image_rectangle(columns, rows) {
@@ -210,10 +227,10 @@ fn render_image(path: &str, columns: u16, rows: u16) -> Result<()> {
             .and_then(|name| name.to_str())
             .unwrap_or(path);
         // Truncate the chrome so wrapping never shifts the image rectangle.
-        let heading: String = filename.chars().take(columns as usize).collect();
+        let heading = chrome_label(filename, columns as usize);
         print!("\x1b[1;1H{heading}");
         let footer = "q/Esc/Enter close  |  Fit: 100% maximum";
-        let footer: String = footer.chars().take(columns as usize).collect();
+        let footer = chrome_label(footer, columns as usize);
         print!("\x1b[{rows};1H{footer}");
         io::stdout().flush()?;
         // --place limits the image to the pane. --scale-up=no is essential:
@@ -239,7 +256,10 @@ fn render_image(path: &str, columns: u16, rows: u16) -> Result<()> {
 }
 
 pub fn view(path: &str) -> Result<()> {
-    ensure!(unsafe { libc::isatty(0) } == 1, "Image preview requires a terminal");
+    ensure!(
+        unsafe { libc::isatty(0) } == 1,
+        "Image preview requires a terminal"
+    );
     let _terminal = PreviewTerminal::enter()?;
     let mut last_dimensions = None;
     let mut stdin = io::stdin();
@@ -252,7 +272,13 @@ pub fn view(path: &str) -> Result<()> {
         }
         match stdin.read(&mut buffer) {
             Ok(0) => {} // VTIME expiration, not EOF on a raw tty.
-            Ok(count) if buffer[..count].iter().any(|key| matches!(*key, b'q' | 27 | b'\r' | b'\n')) => break,
+            Ok(count)
+                if buffer[..count]
+                    .iter()
+                    .any(|key| matches!(*key, b'q' | 27 | b'\r' | b'\n' | 3)) =>
+            {
+                break
+            }
             Ok(_) => {}
             Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
             Err(err) => return Err(err.into()),
@@ -263,12 +289,19 @@ pub fn view(path: &str) -> Result<()> {
 
 #[cfg(test)]
 mod image_viewer_tests {
-    use super::image_rectangle;
+    use super::{chrome_label, image_rectangle};
 
     #[test]
     fn viewport_reserves_chrome_and_uses_all_available_width() {
         assert_eq!(image_rectangle(120, 40).as_deref(), Some("120x38@0x1"));
         assert_eq!(image_rectangle(40, 12).as_deref(), Some("40x10@0x1"));
+    }
+
+    #[test]
+    fn filename_chrome_respects_cell_width_and_strips_control_codes() {
+        assert_eq!(chrome_label("A界B", 3), "A界");
+        assert_eq!(chrome_label("bad\x1b[2Jfile.png", 40), "bad[2Jfile.png");
+        assert_eq!(chrome_label("a\nb.png", 40), "ab.png");
     }
 
     #[test]
