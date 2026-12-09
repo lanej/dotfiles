@@ -14,9 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CANDIDATES = ("lavender", "amber", "lichen", "blue", "copper", "teal",
               "success", "dusty_rose", "sage")
 DISTINCTIONS = ("syntax.type", "syntax.variant", "syntax.boolean.false")
-NO_ALIAS = ("syntax.type", "syntax.variant", "syntax.boolean.true",
-            "syntax.boolean.false", "syntax.branch", "syntax.string",
-            "syntax.member", "syntax.exit", "status.warning", "status.error")
+NO_ALIAS_PREFIXES = ("syntax.", "status.", "markup.")
+NO_ALIAS_NAMES = {"accent", "accent.secondary", "focus", "match"}
 SURFACES = ("surface", "surface.raised", "surface.selected")
 
 
@@ -27,7 +26,10 @@ def evaluate(roles, palette):
         deltas = {role: round(hue_delta(ink, roles[role]), 1) for role in DISTINCTIONS}
         separation = {role: round(distance(ink, roles[role]), 4) for role in DISTINCTIONS}
         ink_contrast = {s: round(contrast(ink, roles[s]), 2) for s in SURFACES}
-        collisions = [role for role in NO_ALIAS if ink == roles[role]]
+        collisions = sorted(role for role, value in roles.items()
+                            if role != "syntax.number" and ink == value
+                            and (role.startswith(NO_ALIAS_PREFIXES)
+                                 or role in NO_ALIAS_NAMES))
         evaluations.append({
             "slot": slot, "foreground": ink,
             "hue_degrees": deltas, "oklab_distance": separation,
