@@ -9,9 +9,11 @@
 ((boolean_literal) @boolean.false
   (#eq? @boolean.false "false"))
 
-((identifier) @constructor
+; Restrict built-in enum constructors to the callee position, not an
+; arbitrary variable or a declaration spelled `Ok` or `Err`.
+((call_expression function: (identifier) @constructor)
   (#any-of? @constructor "Some" "Ok" "Err")
-  (#set! priority 105))
+  (#set! priority 150))
 
 ((lifetime) @type.lifetime
   (#set! priority 130))
