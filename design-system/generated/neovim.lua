@@ -92,7 +92,7 @@ return {
 ["fg"] = "#DDB448",
 },
 ["Boolean"] = {
-["fg"] = "#D7DFD9",
+["fg"] = "#C4B2D9",
 },
 ["Float"] = {
 ["fg"] = "#DDB448",
