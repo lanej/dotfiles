@@ -217,22 +217,27 @@ func newStyledFrame(req *StyledRequest) (*styledFrame,error) {
 	frame:=&styledFrame{req:req,text:styled,cache:make(colorPolicy)}
 	plain, links := process_escape_codes(input)
 	if plain!=styled.plain {return nil,fmt.Errorf("ANSI and native matcher offsets diverged")}
-	var marks []Mark
-	if req.Type=="hyperlink" {
-		marks=links
-		if req.Pane!=nil {
-			marks=fileMarks(plain,links,*req.Pane)
+	// Explicit OSC 8 links and pane-scoped files take precedence. Add URLs
+	// printed in the terminal independently of their escape-sequence source,
+	// so both picker shortcuts work for mixed agent output.
+	marks:=links
+	if req.Type=="hyperlink" && req.Pane!=nil {
+		marks=fileMarks(plain,links,*req.Pane)
+	}
+	prefixes,excluded:=req.URLPrefixes,req.URLExcludedCharacters
+	if prefixes=="" {prefixes="default"}
+	if excluded=="" {excluded="default"}
+	opts:=&Options{Type:"url",Alphabet:styledAlphabet,Ascending:true,PrefixFree:true,
+		MinimumMatchLength:3,UrlPrefixes:prefixes,UrlExcludedCharacters:excluded}
+	_,urls,_,err:=find_marks(input,opts)
+	var none *ErrNoMatches
+	if err!=nil && !errors.As(err,&none) {return nil,err}
+	for _,u:=range urls {
+		overlap:=false
+		for _,m:=range marks {
+			if u.Start<m.End && m.Start<u.End {overlap=true;break}
 		}
-	} else {
-		prefixes,excluded:=req.URLPrefixes,req.URLExcludedCharacters
-		if prefixes=="" {prefixes="default"}
-		if excluded=="" {excluded="default"}
-		opts:=&Options{Type:req.Type,Alphabet:styledAlphabet,Ascending:true,PrefixFree:true,
-			MinimumMatchLength:3,UrlPrefixes:prefixes,UrlExcludedCharacters:excluded}
-		_,marks,_,err=find_marks(input,opts)
-		var none *ErrNoMatches
-		if errors.As(err,&none) {return frame,nil}
-		if err!=nil{return nil,err}
+		if !overlap {marks=append(marks,u)}
 	}
 	sort.SliceStable(marks,func(i,j int)bool{return marks[i].Start<marks[j].Start})
 	offset:=hints_to_skip(len(marks),len(styledAlphabet))
