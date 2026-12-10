@@ -118,7 +118,7 @@ jobs:
           Xvfb "$DISPLAY" -screen 0 1280x800x24 &
           trap 'kill $(jobs -pr)' EXIT
           for attempt in {1..30}; do
-            if xdpyinfo >/dev/null 2>&1; then break; fi
+            if xdotool getdisplaygeometry >/dev/null 2>&1; then break; fi
             sleep 1
           done
           "$RUNNER_TEMP/chrome-linux64/chrome" --no-sandbox --disable-dev-shm-usage --disable-background-networking \
@@ -127,7 +127,6 @@ jobs:
             --load-extension="$PWD/design-system/generated/chrome-sage-midnight" \
             chrome://version/ chrome://settings/appearance chrome://newtab/ >"$RUNNER_TEMP/chrome.log" 2>&1 &
           sleep 6
-          xwininfo -root -tree
           window=$(xdotool search --onlyvisible --name 'Google Chrome|New Tab|About Version|Settings' | tail -n 1) || true
           if [[ -n "$window" ]]; then
             xdotool windowfocus --sync "$window"
@@ -135,6 +134,7 @@ jobs:
           fi
           xdotool mousemove 1260 790
           sleep 3
+          python3 -c 'import json,sys; print("Chrome theme:", json.load(open(sys.argv[1])).get("extensions", {}).get("theme"))' "$RUNNER_TEMP/sage-profile/Default/Preferences"
           import -window root "$RUNNER_TEMP/sage-midnight-chrome.png"
           convert "$RUNNER_TEMP/sage-midnight-chrome.png" -format '%[pixel:p{540,20}] %[pixel:p{570,62}] %[pixel:p{50,300}]\n' info:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
