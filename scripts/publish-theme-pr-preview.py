@@ -145,11 +145,11 @@ def render(review_dir, semantic_dir, output):
             str(native_png), str(native))
     if native_png.stat().st_size < 1000:
         raise ValueError("empty native rust-analyzer screenshot")
-    match = re.search(r'<svg[^>]+width="(\\d+)" height="(\\d+)"', native.read_text())
+    match = re.search(r'<svg[^>]+width="(\d+)" height="(\d+)"', native.read_text())
     if not match:
         raise ValueError("native Rust capture has no SVG dimensions")
     pixels = native_png.read_bytes()
-    if pixels[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+    if pixels[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("native Rust capture is not a PNG")
     dimensions = struct.unpack(">II", pixels[16:24])
     expected = tuple(2 * int(size) for size in match.groups())
