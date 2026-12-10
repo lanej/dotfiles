@@ -160,7 +160,7 @@ jobs:
           retention-days: 7
 
   integration:
-    name: ${{ matrix.suite }} (ubuntu-latest)
+    name: ${{ matrix.suite }} (ubuntu-24.04)
     needs: runtime
     strategy:
       fail-fast: false
@@ -170,7 +170,9 @@ jobs:
           - command-palette
           - status-theme
           - sessions
-    runs-on: ubuntu-latest
+    # Runner 26.04 image may contain only vendor apt sources; fzf/zsh then disappear.
+    # Pin Ubuntu archive packages needed by the full PTY integration suite.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       ZELLIJ_TEST_ARTIFACTS: ${{ github.workspace }}/.zellij-diagnostics
