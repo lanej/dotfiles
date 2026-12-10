@@ -8,10 +8,11 @@ import subprocess
 import sys
 import tempfile
 
+from dotfiles_project_config import STUDIO_REPOSITORY_URLS
+
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = "copydesk"
 REMOTE = "https://github.com/lanej/copydesk.git"
-COLLECTION = "https://github.com/lanej/studio.git"
 
 
 def git(plugin, *args):
@@ -76,7 +77,7 @@ def main():
 
     source = Path.cwd()
     origin = git(source, "remote", "get-url", "origin")
-    if origin == COLLECTION:
+    if origin in STUDIO_REPOSITORY_URLS:
         runtime = source / "copydesk"
         if not (runtime / "lua/copydesk.lua").is_file() or not (runtime / "copydesk_schema.json").is_file():
             raise ValueError(f"Copydesk runtime is missing from the Studio collection: {runtime}")
