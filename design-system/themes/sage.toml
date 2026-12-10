@@ -30,6 +30,21 @@ statusline_model = "#2A4034"
 tool_output = "#121D18"
 inlay = "#B1B1B1"
 
+# Chromatic foregrounds share one perceptual companion-tone recipe.
+# Surface, neutral, and presentation-specific colors are explicit exclusions.
+# The selected variant is derived from periwinkle, not hard-coded for Rust.
+[palette_variants]
+families = ["sage", "teal", "blue", "cyan", "periwinkle", "lichen",
+            "lavender", "success", "amber", "rose", "dusty_rose", "copper"]
+excluded = ["charcoal", "raised", "selected", "border", "text", "snow",
+            "muted", "comment", "subtle", "statusline", "statusline_directory",
+            "statusline_model", "tool_output", "inlay"]
+lightness_delta = -0.0589
+chroma_delta = 0.0463
+hue_delta_degrees = 5.0
+minimum_text_contrast = 4.5
+backgrounds = ["charcoal", "raised", "selected"]
+
 [roles]
 surface = "$charcoal"
 "surface.raised" = "$raised"
@@ -72,6 +87,7 @@ match = "$dusty_rose"
 "syntax.function" = "$cyan"
 "syntax.string" = "$lichen"
 "syntax.type" = "$periwinkle"
+"syntax.variant" = "$periwinkle.variant"
 "syntax.number" = "$lavender"
 "syntax.boolean.true" = "$blue"
 "syntax.boolean.false" = "$lavender"

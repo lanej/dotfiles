@@ -90,6 +90,7 @@ return {
 				},
 			},
 			gopls = {
+				settings = { gopls = { semanticTokens = true } },
 				hints = {
 					rangeVariableTypes = true,
 					parameterNames = true,

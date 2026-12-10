@@ -5,6 +5,8 @@ on:
     paths: &theme-paths
       - 'design-system/**'
       - 'scripts/theme.py'
+      - 'scripts/theme_palette_variants.py'
+      - 'scripts/publish-theme-pr-preview.py'
       - 'scripts/theme-ci-tools.py'
       - 'scripts/theme-nvim-tools.py'
       - 'scripts/theme-markview-review.lua'
@@ -149,6 +151,51 @@ jobs:
           lumis_version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["lumis"]["version"])')
           install_lumis_from_release "$lumis_version" "$RUNNER_TEMP/theme-tools/bin"
           PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/lumis-queries.py --data-dir "$RUNNER_TEMP/lumis" --download
+      - name: Audit live Rust and Go semantic token coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$RUNNER_TEMP/theme-tools/bin:$PATH"
+          export THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site"
+          export SEMANTIC_THEME_FILE="$PWD/design-system/generated/neovim.lua"
+          python3 scripts/test-theme-semantic-coverage.py
+          rustup component add rust-analyzer
+          mkdir -p "$RUNNER_TEMP/semantic-bin" "$RUNNER_TEMP/semantic-review"
+          GOBIN="$RUNNER_TEMP/semantic-bin" go install golang.org/x/tools/gopls@v0.23.0
+          export SEMANTIC_OUTPUT="$RUNNER_TEMP/semantic-review/rust.json"
+          export SEMANTIC_PROVIDER=rust-analyzer
+          export SEMANTIC_PROJECT_DIR="$PWD/design-system/fixtures/semantic/rust"
+          export SEMANTIC_PROJECT_FILE="$SEMANTIC_PROJECT_DIR/src/lib.rs"
+          export SEMANTIC_LSP_BIN="$(rustup which rust-analyzer)"
+          nvim --headless -u NONE -l scripts/theme-semantic-capture.lua
+          export SEMANTIC_OUTPUT="$RUNNER_TEMP/semantic-review/go.json"
+          export SEMANTIC_PROVIDER=gopls
+          export SEMANTIC_PROJECT_DIR="$PWD/design-system/fixtures/semantic/go"
+          export SEMANTIC_PROJECT_FILE="$SEMANTIC_PROJECT_DIR/retry.go"
+          export SEMANTIC_LSP_BIN="$RUNNER_TEMP/semantic-bin/gopls"
+          nvim --headless -u NONE -l scripts/theme-semantic-capture.lua
+          python3 scripts/theme-semantic-coverage.py \
+            --capture "$RUNNER_TEMP/semantic-review/rust.json" \
+            --capture "$RUNNER_TEMP/semantic-review/go.json" \
+            --require-fixtures \
+            --json-output "$RUNNER_TEMP/semantic-review/coverage.json" \
+            --output "$RUNNER_TEMP/semantic-review/coverage.md"
+          cat "$RUNNER_TEMP/semantic-review/coverage.md" >> "$GITHUB_STEP_SUMMARY"
+          # Capture the real TUI only after rust-analyzer has applied its LSP
+          # highlights. Fail if observed terminal cells do not show the variant
+          # color distinct from type/member colors.
+          export SEMANTIC_PROVIDER=rust-analyzer
+          export SEMANTIC_LSP_BIN="$(rustup which rust-analyzer)"
+          uv run --script scripts/theme-semantic-native-review.py \
+            --output-dir "$RUNNER_TEMP/semantic-review"
+      - name: Upload semantic provider coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: semantic-provider-coverage
+          path: ${{ runner.temp }}/semantic-review
+          if-no-files-found: warn
+          retention-days: 14
       - name: Audit shared syntax semantics and enforce corrected consumers
         if: ${{ !cancelled() && steps.fixture_tools.outcome == 'success' && steps.markdown_tools.outcome == 'success' }}
         shell: bash
@@ -242,3 +289,50 @@ jobs:
           path: ${{ runner.temp }}/theme-review
           if-no-files-found: error
           retention-days: 14
+
+  publish-pr-preview:
+    name: Publish native PR preview
+    needs: native
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.native.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: native-theme-preview-publisher
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-theme-review
+          path: ${{ runner.temp }}/native-theme-review
+      - uses: actions/download-artifact@v4
+        with:
+          name: semantic-provider-coverage
+          path: ${{ runner.temp }}/semantic-review
+      - name: Install SVG renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y librsvg2-bin
+      - name: Publish verified Rust and Go visual previews to PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/publish-theme-pr-preview.py \
+            --review-dir "$RUNNER_TEMP/native-theme-review" \
+            --semantic-dir "$RUNNER_TEMP/semantic-review" \
+            --output-dir "$RUNNER_TEMP/native-theme-previews" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pr "${{ github.event.pull_request.number }}" \
+            --head-sha "${{ github.event.pull_request.head.sha }}" \
+            --run-id "$GITHUB_RUN_ID"

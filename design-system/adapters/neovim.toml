@@ -1162,15 +1162,22 @@ link = "@variable.parameter"
 ["@lsp.type.variable"]
 link = "@variable"
 
+# Enum variants are alternatives of a type: use the same periwinkle spectrum
+# but a distinct tint, independent of strings, literals and diagnostics.
+[DotfilesSyntaxVariant]
+fg = "@syntax.variant"
+
 ["@lsp.type.property"]
 link = "@variable.member"
 
-["@lsp.type.enumMember"]
-link = "@constant"
+["@lsp.type.property.go"]
+fg = "@syntax.member"
 
-# Rust enum variants are named constructors of an enum, not ordinary constants.
+["@lsp.type.enumMember"]
+link = "DotfilesSyntaxVariant"
+
 ["@lsp.type.enumMember.rust"]
-link = "@type"
+link = "DotfilesSyntaxVariant"
 
 ["@lsp.type.function"]
 link = "@function"
@@ -1204,6 +1211,111 @@ link = "@operator"
 
 ["@lsp.type.decorator"]
 link = "@attribute"
+
+# Rust Analyzer extends the LSP token legend with these native classifications.
+# The semantic roles remain shared across languages; only provider names differ.
+["@lsp.type.attribute.rust"]
+link = "@attribute"
+
+["@lsp.type.derive.rust"]
+link = "@attribute"
+
+["@lsp.type.builtinAttribute.rust"]
+link = "@attribute"
+
+["@lsp.type.deriveHelper.rust"]
+link = "@attribute"
+
+["@lsp.type.trait.rust"]
+link = "@type"
+
+["@lsp.type.typeAlias.rust"]
+link = "@type"
+
+["@lsp.type.union.rust"]
+link = "@type"
+
+["@lsp.type.builtinType.rust"]
+link = "@type"
+
+["@lsp.type.selfTypeKeyword.rust"]
+link = "@type"
+
+["@lsp.type.character.rust"]
+link = "@string"
+
+["@lsp.type.escapeSequence.rust"]
+link = "@string.escape"
+
+["@lsp.type.formatSpecifier.rust"]
+link = "@string"
+
+["@lsp.type.arithmetic.rust"]
+link = "@operator"
+
+["@lsp.type.bitwise.rust"]
+link = "@operator"
+
+["@lsp.type.comparison.rust"]
+link = "@operator"
+
+["@lsp.type.logical.rust"]
+link = "@operator"
+
+["@lsp.type.punctuation.rust"]
+link = "@operator"
+
+["@lsp.type.attributeBracket.rust"]
+link = "@operator"
+
+["@lsp.type.angle.rust"]
+link = "@operator"
+
+["@lsp.type.brace.rust"]
+link = "@operator"
+
+["@lsp.type.bracket.rust"]
+link = "@operator"
+
+["@lsp.type.parenthesis.rust"]
+link = "@operator"
+
+["@lsp.type.colon.rust"]
+link = "@operator"
+
+["@lsp.type.comma.rust"]
+link = "@operator"
+
+["@lsp.type.dot.rust"]
+link = "@operator"
+
+["@lsp.type.semi.rust"]
+link = "@operator"
+
+["@lsp.type.macroBang.rust"]
+link = "@operator"
+
+["@lsp.type.constParameter.rust"]
+link = "@variable"
+
+["@lsp.type.generic.rust"]
+link = "@variable"
+
+["@lsp.type.unresolvedReference.rust"]
+link = "@variable"
+
+["@lsp.type.toolModule.rust"]
+link = "@type"
+
+["@lsp.type.label.rust"]
+link = "@label"
+
+["@lsp.type.lifetime.rust"]
+link = "@type.lifetime"
+
+["@lsp.type.selfKeyword.rust"]
+fg = "@syntax.receiver"
+
 
 [FzfLuaNormal]
 fg = "@text"

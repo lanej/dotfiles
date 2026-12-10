@@ -20,6 +20,7 @@ The operational rule is: **name the distinction, define its scope, and state an 
 | See encoded characters and embedded-expression boundaries | `syntax.escape`, `syntax.interpolation` | Amber `#E8C88B`, confined to the escape or delimiter |
 | Find callable names and annotations | `syntax.function`, `syntax.annotation` | Cyan `#8CC5CC` |
 | Read types and lifetime relationships | `syntax.type`, `syntax.lifetime` | Periwinkle `#B7BDE3` |
+| Identify named alternatives belonging to a type | `symbol.variant` → `syntax.variant` | Violet-periwinkle `#A4A5EB`; distinct from types, strings and diagnostics |
 | Separate literal text and symbols from executable syntax | `syntax.string`, `syntax.symbol` | Lichen `#B7CB91` |
 | Read numeric values and distinguish boolean/null values | `syntax.number`, `syntax.boolean.*`, `syntax.null` | Lavender numbers/false, blue true, dusty-rose null |
 | Follow members and variable references | `syntax.member`, `syntax.variable.reference` | Teal `#8FB9A8`; receiver names use sage |
@@ -29,6 +30,30 @@ The operational rule is: **name the distinction, define its scope, and state an 
 Copper means a native `return`, `throw`, or `raise` construct. It does not mean every control-flow transfer: `break`, `continue`, and `yield` remain structural. Locally handled `throw`/`raise` need not leave the current function; Ruby's [`throw`](https://docs.ruby-lang.org/en/master/Kernel.html#method-i-throw) targets an active `catch` rather than raising an exception. The words inside a string, comment, property key, or method name do not acquire the statement's role.
 
 Amber is reserved within code for escapes and precise embedded-expression delimiters. It does not spread across the interpolated expression, a whole string, or a statement. Named shell expansions such as `$name` and `${name}` use the reference role. Decorators, Rust lifetimes, and Ruby symbols have their own roles instead of inheriting an amber catch-all. Unclassified `syntax.special` content is neutral. Markdown list markers, table headers, diagnostics, and status indicators have separate namespaces and meanings.
+
+## Semantic identity and presentation
+
+Keep the language-independent identity of a symbol separate from the palette
+role used to render it. A type names a shape; a variant names one alternative
+of a sum type. They are not equivalent even when a renderer collapses them.
+
+Sage assigns nominal types periwinkle (`syntax.type`, `#B7BDE3`) and enum
+alternatives a deeper tint from the same spectrum (`symbol.variant → syntax.variant`,
+`#A4A5EB`). Both are recognizably type-related without being identical. Enum
+variants retain their own semantic identity; `Err` is an enum alternative,
+not necessarily an error at the point of reference. Field access stays teal;
+callable names stay cyan. The Rust/Go live semantic audit checks distinctions
+those providers actually report.
+
+**Classification** (type, variant, field, callable, binding, literal) is the
+primary axis. **Usage** (definition/reference, mutable/readonly, static,
+async, deprecated) is a second axis, exposed as metadata rather than new
+colors by default. Only add a modifier treatment when it answers a specific
+reading task without drowning the source. For example, read/write emphasis
+may matter during mutation tracing, but bolding every declaration does not.
+
+No role is promised a unique hue. A missing native distinction is reported as
+a fallback or unverified classification, never guessed from naming conventions.
 
 ## Falsifiable rules
 

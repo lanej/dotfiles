@@ -158,7 +158,7 @@ class IncompleteCapture(AssertionError):
 
 
 def terminal(command, env, ready, *, columns=76, lines=24, capture_lines=10, raw_path=None,
-             input_when=None, input_bytes=b""):
+             input_when=None, input_bytes=b"", timeout=15):
     pid, fd = pty.fork()
     if pid == 0:
         fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", lines, columns, 0, 0))
@@ -170,7 +170,7 @@ def terminal(command, env, ready, *, columns=76, lines=24, capture_lines=10, raw
     decoder = codecs.getincrementaldecoder("utf-8")("replace")
     raw = bytearray()
     queries = TerminalColorQueries(json.loads((GENERATED / "colors.json").read_text())) if raw_path or command[0] == "nvim" else None
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + timeout
     ready_since = None
     pending_input = input_when is not None
     try:

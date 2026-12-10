@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Negative controls for semantic token coverage (pure Python, no server required)."""
+import importlib.util
+import json
+import re
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("semantic_coverage", ROOT / "scripts/theme-semantic-coverage.py")
+coverage = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(coverage)
+
+
+class SemanticCoverageTests(unittest.TestCase):
+    def setUp(self):
+        self.catalog = coverage.read(ROOT / "design-system/semantic-coverage.toml")
+        self.adapter = coverage.read(ROOT / "design-system/adapters/neovim.toml")
+
+    def test_declared_mapping_has_independent_expected_role(self):
+        self.assertEqual(self.catalog["types"]["enumMember"], "symbol.variant")
+        self.assertEqual(self.catalog["presentation"]["symbol.variant"], "syntax.variant")
+        actual = coverage.classify(self.adapter, self.catalog["types"], "enumMember", "rust",
+                                   presentation=self.catalog["presentation"])
+        self.assertEqual(actual["status"], "mapped")
+        self.assertEqual(actual["presentation"], "syntax.variant")
+        self.assertNotEqual(actual["presentation"], self.catalog["types"]["type"])
+
+    def test_provider_inventory_tracks_lsp_configuration(self):
+        source = (ROOT / "nvim/lua/lspconfig-spec.lua").read_text()
+        block = source.split("servers = {", 1)[1].split("\n\t\t},\n\t\topts", 1)[0]
+        configured = set(re.findall(r"^\t\t\t([a-z][a-z0-9_]+)\s*=", block, re.M))
+        declared = set(self.catalog["providers"])
+        self.assertEqual(configured | {"rust-analyzer"}, declared)
+
+    def test_go_member_is_distinct_from_python_member(self):
+        go = coverage.classify(self.adapter, self.catalog["types"], "property", "go")
+        python = coverage.classify(self.adapter, self.catalog["types"], "property", "python")
+        self.assertEqual(go["status"], "mapped")
+        self.assertEqual(go["actual"], "syntax.member")
+        self.assertEqual(python["actual"], "syntax.variable")
+
+    def test_variant_styling_stays_out_of_error_family(self):
+        roles = json.loads((ROOT / "design-system/generated/colors.json").read_text())["roles"]
+        variant_color = roles[self.catalog["presentation"]["symbol.variant"]]
+        for distinct in ("status.error", "syntax.null", "syntax.type", "syntax.string", "syntax.number"):
+            with self.subTest(role=distinct):
+                self.assertNotEqual(variant_color, roles[distinct])
+
+    def test_variant_contrast_on_dark_surfaces(self):
+        roles = json.loads((ROOT / "design-system/generated/colors.json").read_text())["roles"]
+
+        def luminance(color):
+            rgb = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            channels = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
+            return sum(v * weight for v, weight in zip(channels, (0.2126, 0.7152, 0.0722)))
+
+        ink = luminance(roles[self.catalog["presentation"]["symbol.variant"]])
+        for surface in ("surface", "surface.raised", "surface.selected"):
+            with self.subTest(surface=surface):
+                bg = luminance(roles[surface])
+                ratio = (max(ink, bg) + 0.05) / (min(ink, bg) + 0.05)
+                self.assertGreaterEqual(ratio, 4.5)
+
+    def test_missing_enum_member_mapping_fails(self):
+        adapter = {k: dict(v) for k, v in self.adapter.items()}
+        adapter.pop("@lsp.type.enumMember", None)
+        adapter.pop("@lsp.type.enumMember.rust", None)
+        actual = coverage.classify(adapter, self.catalog["types"], "enumMember", "rust")
+        self.assertEqual(actual["status"], "unmapped")
+
+    def test_language_override_does_not_leak_into_python(self):
+        rust = coverage.classify(self.adapter, self.catalog["types"], "property", "rust")
+        python = coverage.classify(self.adapter, self.catalog["types"], "property", "python")
+        self.assertEqual(rust["status"], "mapped")
+        self.assertNotEqual(rust["source"], python["source"])
+        self.assertEqual(python["actual"], "syntax.variable")
+        broad = {k: dict(v) for k, v in self.adapter.items()}
+        broad["@variable.member"] = {"fg": "@syntax.member"}
+        self.assertNotEqual(coverage.classify(broad, self.catalog["types"], "property", "python")["actual"],
+                            "syntax.variable")
+
+    def test_advertised_unexercised_is_not_exact_coverage(self):
+        capture = {"provider": "fake", "language": "rust",
+                   "legend": {"tokenTypes": ["type", "enumMember"], "tokenModifiers": ["readonly"]},
+                   "tokens": [{"type": "type", "text": "Counter", "modifiers": []}]}
+        rows, failures = coverage.audit(self.catalog, self.adapter, [capture])
+        enum_row = next(x for x in rows if x["kind"] == "enumMember")
+        self.assertNotEqual(enum_row["status"], "mapped")
+        self.assertTrue(any("NoSolution" in f for f in failures))
+        self.assertTrue(any(r["kind"] == "modifier:readonly" for r in rows))
+
+    def test_wrong_semantic_classification_fails_with_name(self):
+        capture = {"provider": "fake", "language": "rust",
+                   "legend": {"tokenTypes": ["variable"], "tokenModifiers": []},
+                   "tokens": [{"type": "variable", "text": "NoSolution"}]}
+        _, failures = coverage.audit(self.catalog, self.adapter, [capture])
+        self.assertTrue(any("NoSolution" in f and "variable" in f for f in failures))
+
+
+if __name__ == "__main__":
+    unittest.main()
