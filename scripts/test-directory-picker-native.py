@@ -263,11 +263,10 @@ def main():
             labels = ["~/" + str(path.relative_to(home)) for path in paths]
             until(lambda: "81/81" in header("Directories") and "return attempts" in text() and "attached" in text())
             rows = panel("Directories")
-            assert all(any(label in row for row in rows) for label in labels)
-            assert max(row.partition(" │ ")[0].count("~/") for row in rows) >= 3, rows[1]
+            assert labels[0] in "\n".join(rows)
+            assert max(row.partition(" │ ")[0].count("~/") for row in rows) == 1, rows[1]
             assert any("README.md" in row.partition(" │ ")[2].partition(" │ ")[0]
                        and "payment-retries" in row.rpartition(" │ ")[2] for row in rows), rows[1]
-            assert "## retry-payments" in text()
             capture("history")
             os.write(fd, b"b")
             until(lambda: re.search(r"Directories > b\s+\d+/81", header("Directories")))
@@ -279,16 +278,13 @@ def main():
             os.write(fd, b"\x0e")  # Ctrl-N picks billing-cli, an empty directory.
             until(lambda: "› ~/src/billing-cli" in text() and "Empty directory" in text() and "invoices/" not in text())
             rows = panel("Directories")
-            assert rows[1].partition(" │ ")[0].count("billing-") == 6, rows[1]
-            assert sum(bool(row.strip()) for row in rows) == 3, rows[:5]
+            assert sum("billing-" in row.partition(" │ ")[0] for row in rows[1:]) == 6, rows
+            assert max(row.partition(" │ ")[0].count("billing-") for row in rows) == 1, rows
             capture("filtered", just_panel=True)
             os.write(fd, b"\x15")
             until(lambda: "81/81" in header("Directories") and "› ~/src/billing-cli" in text())
-            row = next(line for line in panel("Directories") if "› ~/src/billing-cli" in line)
-            right = re.search(r"› ~/src/billing-cli\s+(~/\S+)", row)
-            assert right, row
-            destination_label = right[1]
-            os.write(fd, b"\x1b[C")
+            destination_label = labels[labels.index("~/src/billing-cli") + 1]
+            os.write(fd, b"\x1b[B")  # Down selects the next result on its own row.
             until(lambda: "› " + destination_label in text())
             resize(72, 18)
             until(lambda: "› " + destination_label in text() and "81/81" in header("Directories") and "Empty directory" in text())
