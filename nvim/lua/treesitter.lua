@@ -75,7 +75,10 @@ vim.api.nvim_create_autocmd("FileType", {
 		if not (lang and ensure_parser(lang)) then
 			return
 		end
-		pcall(vim.treesitter.start, args.buf, lang)
+		local started = pcall(vim.treesitter.start, args.buf, lang)
+		if started and lang == "rust" then
+			require("rust-format-interpolation").attach(args.buf)
+		end
 		-- BigQuery and BNF ship highlights only; retain their filetype indentation.
 		if lang ~= "sql_bigquery" and lang ~= "bnf" and pcall(require, "nvim-treesitter.indent") then
 			vim.bo.indentexpr = "v:lua.require('nvim-treesitter').indentexpr()"
