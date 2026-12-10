@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+from installer_errors import describe_error
 import sys
 import tempfile
 from bun_runtime import ensure_runtime, require_runtime
@@ -67,4 +68,4 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        sys.exit(f"studio: {error}")
+        sys.exit(f"studio: {describe_error(error)}")
