@@ -20,13 +20,6 @@ hydrate_checkout = false
 command = ["{python}", "{dotfiles}/scripts/install-source-code.py"]
 lifecycle = "stateless"
 
-[projects.octo-manager]
-parallel_build = true
-repository = "https://github.com/lanej/publisher.git"
-branch = "main"
-path = "~/src/oss/octo-manager"
-command = ["{python}", "{dotfiles}/scripts/project-lifecycle.py", "octo-manager"]
-
 # Dotfiles owns the curated runtime pin and compatible plugin revisions.
 # Pull dotfiles' master branch, rather than Zellij's upstream main mirror.
 [projects.zellij]
@@ -55,31 +48,13 @@ lifecycle = "consumer"
 depends_on = ["intent"]
 depends_on_if_present = ["bedrock-router"]
 
-# Dotfiles pins the manager and patches; pull also selects upstream stable Git.
-[projects.worktree-manager]
-repository = "https://github.com/lanej/dotfiles.git"
-branch = "master"
-path = "{dotfiles}"
-command = ["bash", "{dotfiles}/scripts/worktree-manager-update.sh"]
-pull_sources = true
-lifecycle = "stateless"
-
 [projects.studio]
 parallel_build = true
 repository = "https://github.com/lanej/studio.git"
 branch = "main"
 path = "~/src/studio"
-command = ["{python}", "{dotfiles}/scripts/install-studio.py"]
-lifecycle = "consumer"
-depends_on = ["octo-manager", "intent"]
-
-[projects.copydesk]
-parallel_build = true
-repository = "https://github.com/lanej/copydesk.git"
-branch = "main"
-path = "~/src/copydesk"
-remote = "origin"
+command = ["{python}", "{dotfiles}/scripts/studio-collection-update.py"]
+pull_sources = true
 verify_remote = true
-hydrate_checkout = false
-command = ["{python}", "{dotfiles}/scripts/project_update_copydesk.py", "--branch", "{branch}"]
-lifecycle = "stateless"
+lifecycle = "consumer"
+depends_on = ["intent"]

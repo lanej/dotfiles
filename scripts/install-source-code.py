@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+from installer_errors import describe_error
 import sys
 
 from dotfiles_project_config import project_installation
@@ -74,4 +75,4 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as error:
-        sys.exit(f"source-code: {error}")
+        sys.exit(f"source-code: {describe_error(error)}")

@@ -19,14 +19,14 @@ id = "kitty.select-url"
 app = "kitty"
 chord = "ctrl+shift+e"
 action = "kitten launch_hints.py url"
-description = "Select a visible URL with home-row hints."
+description = "Select printed URLs and OSC 8 hyperlinks with home-row hints."
 
 [[binding]]
 id = "kitty.select-hyperlink"
 app = "kitty"
 chord = "cmd+shift+u"
 action = "kitten launch_hints.py hyperlink"
-description = "Select a hyperlink or open a file from the current Zellij pane."
+description = "Select URLs, hyperlinks, and files in the current Zellij pane."
 
 [[binding]]
 id = "skhd.focus-kitty"

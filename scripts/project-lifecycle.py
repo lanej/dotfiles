@@ -22,9 +22,9 @@ def run(args, capture=False, **kwargs):
     return result.stdout.strip() if capture else ""
 
 
-def activate_service(project, arguments):
+def activate_service(project, arguments, cwd=None):
     """Preserve native refusal codes and evidence after an attempted replacement."""
-    result = subprocess.run(arguments, text=True, capture_output=True)
+    result = subprocess.run(arguments, text=True, capture_output=True, cwd=cwd)
     if result.returncode == 0:
         return json.loads(result.stdout) if project == "octo-manager" and result.stdout.strip() else {}
     service = importlib.import_module("service-project-activation")
@@ -198,14 +198,18 @@ def main():
                               "activation": "New sessions load installed runtime and plugins; existing sessions require restart"}))
         return 0
     if project == "octo-manager":
+        source = Path.cwd()
+        publisher = source / "publisher"
+        if (publisher / "scripts/install-local.ts").is_file():
+            source = publisher
         if action == "build":
-            bun = str(ensure_runtime(Path.cwd()))
+            bun = str(ensure_runtime(source))
             environment = {**os.environ, "PATH": str(Path(bun).parent) + os.pathsep + os.environ.get("PATH", "")}
-            run([bun, "install", "--frozen-lockfile", "--ignore-scripts"], env=environment)
-            staged = json.loads(run([bun, "scripts/install-local.ts", "--stage-only"], capture=True, env=environment))
+            run([bun, "install", "--frozen-lockfile", "--ignore-scripts"], env=environment, cwd=source)
+            staged = json.loads(run([bun, "scripts/install-local.ts", "--stage-only"], capture=True, env=environment, cwd=source))
             service = importlib.import_module("service-project-activation")
             service.record_selection(staged)
-            register_requirements("octo-manager", project_requirements(Path.cwd()), source=str(Path.cwd() / "package.json"))
+            register_requirements("octo-manager", project_requirements(source), source=str(source / "package.json"))
         elif action == "restart":
             revision = run(["git", "rev-parse", "HEAD"], capture=True)
             service = importlib.import_module("service-project-activation")
@@ -218,8 +222,11 @@ def main():
                 value, _ = service.inspect("octo-manager")
                 value["targets"][0]["reason"] = str(error)
                 return service.emit(value, 3)
-            bun = str(require_runtime(Path.cwd()))
-            result = activate_service("octo-manager", [bun, "scripts/install-local.ts"])
+            bun = str(require_runtime(source))
+            arguments = [bun, "scripts/install-local.ts"]
+            if os.environ.get("DOTFILES_PUBLISHER_CONFIGURE_CODEX") == "1":
+                arguments.append("--codex")
+            result = activate_service("octo-manager", arguments, cwd=source)
             if isinstance(result, int):
                 return result
             if result.get("started") is not True:

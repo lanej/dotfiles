@@ -56,9 +56,13 @@ func positionNumbers(match []string, target *fileTarget) bool {
 	return true
 }
 
+func isFileURL(value string) bool {
+	return len(value) >= len("file:") && strings.EqualFold(value[:len("file:")], "file:")
+}
+
 func parseFileTarget(value string) (fileTarget, bool) {
 	var target fileTarget
-	if strings.HasPrefix(value, "file:") {
+	if isFileURL(value) {
 		u, err := url.Parse(value)
 		if err != nil || !strings.HasPrefix(u.Path, "/") || hasControl(u.Path) {
 			return target, false
@@ -235,6 +239,9 @@ func fileMarks(plain string, links []Mark, pane FilePane) []Mark {
 	marks := append([]Mark(nil), links...)
 	for i := range marks {
 		m := &marks[i]
+		if !isFileURL(m.Text) {
+			continue
+		}
 		if target, ok := allowedFile(m.Text, pane); ok && containedLink(rows, *m, pane) {
 			m.Groupdict = map[string]any{"file": target}
 		}

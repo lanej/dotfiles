@@ -4,7 +4,12 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 runtime_root=$root
 # shellcheck source=scripts/lib/git-worktree-runtime.sh
 source "$root/scripts/lib/git-worktree-runtime.sh"
+stagehand=${STUDIO_COLLECTION_DIR:-"$HOME/src/studio"}/stagehand
 manager_version() {
+	if [[ -f $stagehand/scripts/build-release.sh && -f $stagehand/VERSION ]]; then
+		cat "$stagehand/VERSION"
+		return
+	fi
 	python3 - "$root/bootstrap/tools.toml" <<'PYTHON'
 import sys
 import tomllib
@@ -28,7 +33,14 @@ case ${1:-} in
 		}
 		bash "$root/scripts/install-git-worktree-hooks.sh" --source "$(cat "$selection")"
 		version=$(manager_version)
-		sh "$root/scripts/install-worktree-manager" "$version"
+		if [[ -f $stagehand/scripts/build-release.sh && -f $stagehand/VERSION ]]; then
+			package=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-stagehand.XXXXXX")
+			trap 'rm -rf "$package"' EXIT
+			binary=$(sh "$stagehand/scripts/build-release.sh" "$package")
+			WORKTREE_INSTALL_BINARY="$binary" sh "$root/scripts/install-worktree-manager" "$version"
+		else
+			sh "$root/scripts/install-worktree-manager" "$version"
+		fi
 		make -C "$root" git
 		;;
 	status | restart)

@@ -3,6 +3,7 @@
 
 import argparse
 import subprocess
+from installer_errors import describe_error
 import sys
 
 from dotfiles_project_config import clone_project, project_installation
@@ -26,4 +27,4 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        sys.exit(f"approval-cli: {error}")
+        sys.exit(f"approval-cli: {describe_error(error)}")

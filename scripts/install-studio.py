@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Install Studio and delegate its lifecycle using the shared environment Bun."""
+"""Bootstrap the Studio checkout and run the Indie lifecycle with shared Bun."""
 import argparse
 import os
 from pathlib import Path
 import subprocess
+from installer_errors import describe_error
 import sys
 import tempfile
 from bun_runtime import ensure_runtime, require_runtime
 from runtime_requirements import project_requirements, register_requirements
 
-from dotfiles_project_config import clone_project, project_installation
-
-REPOSITORY = "https://github.com/lanej/studio.git"
+from dotfiles_project_config import STUDIO_REPOSITORY_URLS, clone_project, project_installation
 
 
 def run(argv, **kwargs):
@@ -34,8 +33,7 @@ def checkout(project=None):
 
 def validate_source(source):
     remotes = run(["git", "-C", str(source), "config", "--get-regexp", r"^remote\..*\.url$"]).splitlines()
-    accepted = {REPOSITORY, "https://github.com/lanej/studio", "git@github.com:lanej/studio.git", "ssh://git@github.com/lanej/studio.git"}
-    if not any(line.split(None, 1)[-1] in accepted for line in remotes):
+    if not any(line.split(None, 1)[-1] in STUDIO_REPOSITORY_URLS for line in remotes):
         raise ValueError(f"Preserve unrecognized Studio checkout: {source}")
 
 
@@ -45,17 +43,21 @@ def main():
     args = parser.parse_args()
     if args.action == "install":
         project, build = project_installation("studio", "workstation")
-        checkout(project)
-        # The shared controller serializes updates; Studio owns installation and configuration.
+        source = checkout(project)
+        if str(Path(__file__).with_name("studio-collection-update.py")) in project["command"]:
+            subprocess.run([*project["command"], "pull"], cwd=source, check=True)
         return subprocess.call(build)
     source = Path.cwd()
     validate_source(source)
+    indie = source / "indie"
+    if (indie / "scripts/lifecycle.mjs").is_file():
+        source = indie
     home = Path.home()
     bun = ensure_runtime(source, home) if args.action == "build" else require_runtime(source, home)
     env = {**os.environ, "PATH": str(bun.parent) + os.pathsep + os.environ.get("PATH", "")}
     result = subprocess.call([str(bun), "scripts/lifecycle.mjs", args.action], cwd=source, env=env)
     if result == 0 and args.action == "build":
-        register_requirements("studio", project_requirements(source), home, source=str(source / "package.json"))
+        register_requirements("indie", project_requirements(source), home, source=str(source / "package.json"))
     return result
 
 
@@ -63,4 +65,4 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        sys.exit(f"studio: {error}")
+        sys.exit(f"studio: {describe_error(error)}")

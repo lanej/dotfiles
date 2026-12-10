@@ -191,7 +191,7 @@ def main():
         for host in ("macos", "linux"):
             direct = json.loads(run(*command, "--platform", host, "--format", "json").stdout)
             studio = next(tool for tool in direct["tools"] if tool["name"] == "studio")
-            assert studio["installer"] == "studio" and studio["requires"] == ["git", "bun"]
+            assert studio["installer"] == "studio" and studio["requires"] == ["git", "bun", "go", "gh"]
             assert not {"pi", "publisher", "beads"} & {tool["name"] for tool in direct["tools"]}
             assert not any("studio" in target for target in direct["setup"]), "Configuration must not download or install Studio"
 

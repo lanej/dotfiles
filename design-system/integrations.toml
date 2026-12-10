@@ -1,4 +1,12 @@
 [[items]]
+id = "chrome"
+owner = "Sage Midnight browser frame, tabs, toolbar, address bar and New Tab page"
+mechanism = "generated native Chrome theme manifest"
+reload = "Load the generated folder as an unpacked theme in the Chrome profile"
+coverage = "Maps browser UI colors from shared Sage Midnight roles. Websites retain their own appearance."
+sources = ["design-system/adapters/chrome.toml", "scripts/theme.py"]
+
+[[items]]
 id = "kitty"
 owner = "Kitty palette and UI settings"
 mechanism = "generated native include"

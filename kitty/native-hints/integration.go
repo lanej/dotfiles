@@ -21,12 +21,14 @@ import (
 
 const (
 	receiverRequest = "\x1b[24;7~"
+	receiverMessageLimit = 16 * 1024
+	receiverBatchLimit = 128
 	receiverBuilding = "dotfiles-hints-building"
 	receiverFailed = "dotfiles-hints-error"
 )
 
 var (
-	receiverPattern = regexp.MustCompile("^dotfiles-hints(-v2)?://([0-9a-f]{32})/([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)$")
+	receiverPattern = regexp.MustCompile("^dotfiles-hints(-v[23])?://([0-9a-f]{32})/([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)(?:/([0-9]+)/([01]+))?$")
 	cursorReport = regexp.MustCompile("\x1b\\[([0-9]+);([0-9]+)H")
 )
 
@@ -130,6 +132,7 @@ func configuredPolicy(req *StyledRequest) (string,error) {
 
 type receiverState struct {
 	marker,ticket string
+	version,sequence,validation string
 	x,y int
 	pane FilePane
 }
@@ -164,6 +167,7 @@ func markerAtCursor(ansi string, cols int)(receiverState,error){
 		nums[i]=num
 	}
 	result.ticket=matches[2]
+	result.version,result.sequence,result.validation=matches[1],matches[9],matches[10]
 	result.pane=FilePane{Left:max(0,nums[0]+result.x-nums[4]),Top:max(0,nums[1]+result.y-nums[5]),Width:nums[2],Height:nums[3],Files:matches[1]!=""}
 	if result.pane.Width<1||result.pane.Height<1{return receiverState{},fmt.Errorf("empty receiver pane")}
 	return result,nil
@@ -201,20 +205,104 @@ func (c kittyClient) acquireReceiver(req *StyledRequest)(*receiverState,error){
 	return nil,nil
 }
 
-func (c kittyClient) releaseReceiver(req *StyledRequest, original windowState, receiver *receiverState, target *fileTarget)error{
-	current,err:=c.window();if err!=nil{return err}
-	if current.PID!=original.PID||current.Lines!=req.Rows||current.Columns!=req.Cols{
-		return fmt.Errorf("source window changed; file selection was not sent")
+func (c kittyClient) checkReceiver(req *StyledRequest, original windowState, receiver *receiverState) error {
+	current, err := c.window()
+	if err != nil {
+		return err
 	}
-	now,err:=c.marker(req.Cols);if err!=nil{return err}
-	if now.marker!=receiver.marker{
-		return fmt.Errorf("receiver changed; file selection was not sent")
+	if current.PID != original.PID || current.Lines != req.Rows || current.Columns != req.Cols {
+		return fmt.Errorf("source window changed")
+	}
+	now, err := c.marker(req.Cols)
+	if err != nil {
+		return err
+	}
+	if now.marker != receiver.marker {
+		return fmt.Errorf("file receiver changed")
+	}
+	return nil
+}
+
+func (c kittyClient) validateFiles(req *StyledRequest, original windowState, receiver *receiverState, targets []fileTarget) ([]bool, error) {
+	valid := make([]bool, len(targets))
+	if receiver == nil || receiver.version != "-v3" {
+		return valid, nil
+	}
+	sequence := 0
+	for start := 0; start < len(targets); {
+		// Account for the ticket, operation, JSON array and terminator before sending.
+		batch := []byte{'['}
+		end := start
+		for end < len(targets) && end-start < receiverBatchLimit {
+			target, err := json.Marshal(targets[end])
+			if err != nil {
+				return nil, err
+			}
+			if len(receiver.ticket)+2+base64.RawURLEncoding.EncodedLen(len(batch)+len(target)+2) > receiverMessageLimit {
+				break
+			}
+			if end > start {
+				batch = append(batch, ',')
+			}
+			batch = append(batch, target...)
+			end++
+		}
+		if end == start {
+			// A target larger than the receiver limit cannot be opened either.
+			start++
+			continue
+		}
+		batch = append(batch, ']')
+		if err := c.checkReceiver(req, original, receiver); err != nil {
+			return nil, err
+		}
+		payload := base64.RawURLEncoding.EncodeToString(batch)
+		if err := c.send(receiver.ticket + "?" + payload + "."); err != nil {
+			return nil, err
+		}
+		sequence++
+		if err := c.waitForValidation(req.Cols, receiver, strconv.Itoa(sequence), valid[start:end]); err != nil {
+			return nil, err
+		}
+		start = end
+	}
+	return valid, nil
+}
+
+func (c kittyClient) waitForValidation(cols int, receiver *receiverState, sequence string, valid []bool) error {
+	deadline := time.Now().Add(8 * time.Second)
+	for time.Now().Before(deadline) {
+		now, err := c.marker(cols)
+		if err != nil {
+			return err
+		}
+		if now.marker != receiver.marker {
+			if now.ticket != receiver.ticket || now.version != receiver.version || now.sequence != sequence {
+				return fmt.Errorf("file receiver changed during validation")
+			}
+			receiver.marker = now.marker
+			if len(now.validation) != len(valid) {
+				return fmt.Errorf("wrong number of file validation results")
+			}
+			for i := range valid {
+				valid[i] = now.validation[i] == '1'
+			}
+			return nil
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return fmt.Errorf("file receiver did not respond to validation")
+}
+
+func (c kittyClient) releaseReceiver(req *StyledRequest, original windowState, receiver *receiverState, target *fileTarget) error {
+	if err := c.checkReceiver(req, original, receiver); err != nil {
+		return err
 	}
 	payload:=""
 	if target!=nil{
 		data,err:=json.Marshal(target);if err!=nil{return err}
 		payload=base64.RawURLEncoding.EncodeToString(data)
-		if len(receiver.ticket)+len(payload)+1>16*1024{return fmt.Errorf("file selection exceeds receiver protocol limit")}
+		if len(receiver.ticket)+len(payload)+1>receiverMessageLimit{return fmt.Errorf("file selection exceeds receiver protocol limit")}
 	}
 	// The receiver independently validates its ticket, originating pane, cwd
 	// and Zellij server. A successful socket write is not a confirmed file open.
@@ -248,7 +336,6 @@ func RunDirectHints(mode string,id uint) (err error){
 	colors,err:=c.text("get-colors",map[string]any{"match":c.match});if err!=nil{return err}
 	req,err:=paletteRequest(string(ansi),mode,os.Getenv("KITTY_PIPE_DATA"),colors);if err!=nil{return err}
 	permission,err:=configuredPolicy(&req);if err!=nil{return err}
-	f,err:=newStyledFrame(&req);if err!=nil{return err}
 	var receiver *receiverState
 	var original windowState
 	if mode=="hyperlink"{
@@ -266,10 +353,16 @@ func RunDirectHints(mode string,id uint) (err error){
 					// only the original receiver, never the newly active pane.
 					defer func(){if receiver!=nil{err=errors.Join(err,c.releaseReceiver(&req,original,receiver,nil))}}()
 					req.Pane=&receiver.pane
-					f,err=newStyledFrame(&req);if err!=nil{return err}
 				}
 			}
+			req.ValidateFiles = func(targets []fileTarget) ([]bool, error) {
+				return c.validateFiles(&req, original, receiver, targets)
+			}
 		}
+	}
+	f, err := newStyledFrame(&req)
+	if err != nil {
+		return err
 	}
 	chosen,err:=f.pick();if err!=nil{return err}
 	if chosen==nil{return nil}
@@ -280,6 +373,8 @@ func RunDirectHints(mode string,id uint) (err error){
 		if ok{return c.releaseReceiver(&req,original,r,&target)}
 		if err=c.releaseReceiver(&req,original,r,nil);err!=nil{return err}
 	}
-	return c.openLink(chosen.Text,mode=="hyperlink",permission)
+	// Kitty marks preserve their source: only actual OSC 8 links require
+	// hyperlink permission. A URL printed in hyperlink mode is a plain URL.
+	return c.openLink(chosen.Text,chosen.Is_hyperlink,permission)
 }
 
