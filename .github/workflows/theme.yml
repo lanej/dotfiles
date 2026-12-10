@@ -343,7 +343,7 @@ jobs:
       actions: read
       contents: write
       issues: write
-      pull-requests: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -363,7 +363,7 @@ jobs:
           sudo apt-get install -y librsvg2-bin
       - name: Verify screenshot publishing script syntax
         run: python3 -m py_compile scripts/publish-theme-pr-preview.py
-      - name: Publish verified Rust and Go visual previews to PR
+      - name: Post verified Rust and Go visual previews as a PR comment
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
