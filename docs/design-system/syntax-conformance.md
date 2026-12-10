@@ -376,17 +376,8 @@ not recolor ordinary function calls. The scoped `panic!` macro receives
 `syntax.abort` rose, not a diagnostic classification; an ordinary macro keeps
 callable cyan. `if`/`else`/`match` use `syntax.branch` blue at an explicitly
 higher query priority than coarse rust-analyzer controlFlow tokens. `return`
-stays copper. Rust formatting macro interpolation is also an independent
-semantic token: in `format!("value={total}")`, the braces use
-`syntax.interpolation`, the captured `total` uses
-`syntax.variable.reference`, and `value=` remains `syntax.string`.
-Escaped `{{total}}` and ordinary strings containing `{total}` must not acquire
-interpolation ink. Rust Tree-sitter provides a `string_content` node rather
-than individual placeholder nodes, so a format-macro-scoped refinement supplies
-byte-exact tokens using editor extmarks. Both classification and final screen
-colors are asserted independently. All semantic checks join the Tree-sitter
-tree, LSP tokens and final terminal-cell colors using source-to-screen
-coordinates.
+stays copper. All semantic checks join the Tree-sitter tree, LSP tokens and
+final terminal-cell colors using source-to-screen coordinates.
 
 ## Live semantic token coverage
 
