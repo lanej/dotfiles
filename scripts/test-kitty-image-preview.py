@@ -17,12 +17,12 @@ IMAGE = Path("docs/screenshots/plan-viewer/fixture-running-overview.png")
 URL = "https://example.invalid/release?q=exact"
 
 
-def png(path, color):
+def png(path, color, width=120, height=96):
     def chunk(kind, contents):
         return struct.pack(">I", len(contents)) + kind + contents + struct.pack(">I", zlib.crc32(kind + contents))
     path.parent.mkdir(parents=True, exist_ok=True)
-    pixels = (b"\0" + bytes(color) * 120) * 96
-    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 120, 96, 8, 2, 0, 0, 0))
+    pixels = (b"\0" + bytes(color) * width) * height
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
                      + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
 
 
@@ -200,6 +200,7 @@ signal.pause()
                 return any(color == (245, 35, 40) and count >= 200 for count, color in colors)
             until("the source worktree's red image pixels", red_pixels)
             until("the image viewer controls", lambda: "q / Esc / Enter  close" in remote("get-text"))
+            until("the source image dimensions", lambda: "120×96 px" in remote("get-text"))
             # Inspect actual Kitty pixels, not merely an icat exit status. The
             # solid-color source is 120x96 and must never be auto-upscaled.
             def image_bounds():
@@ -234,6 +235,41 @@ signal.pause()
                           lambda: (new if (new := image_bounds()) and new != after else None)))
             key("Return")
             until("the preview pane to close", lambda: not any("image-view" in (p.get("terminal_command") or "") for p in panes()))
+            # Verify the pixel bound at the actual Kitty/X11 rendering boundary.
+            tiny = source / "tiny-4px.png"
+            png(tiny, (21, 231, 37), width=4, height=4)
+            command("zellij", "--session", session, "action", "new-pane",
+                    "--direction", "right", "--close-on-exit",
+                    "--cwd", str(source), "--", "zellij-helper", "image-view", str(tiny))
+            until("the tiny image viewer", lambda:
+                  "tiny-4px.png" in remote("get-text")
+                  and "4×4 px" in remote("get-text"))
+
+            def tiny_pixels():
+                image = ImageGrab.grab().convert("RGB")
+                colors = image.getcolors(image.width * image.height)
+                return next((count for count, color in colors if color == (21, 231, 37)), 0)
+
+            until("the unscaled four-pixel image", lambda: 0 < tiny_pixels() <= 16)
+            original_geometry = dict(line.split("=", 1) for line in
+                                     command("xdotool", "getwindowgeometry", "--shell", xid).splitlines())
+            original_size = (original_geometry["WIDTH"], original_geometry["HEIGHT"])
+            original_columns = next(window["columns"] for os_window in json.loads(remote("ls"))
+                                    for tab in os_window["tabs"] for window in tab["windows"])
+            command("xdotool", "windowsize", xid, "800", "480")
+            until("the resized Kitty terminal", lambda: any(
+                window["columns"] != original_columns for os_window in json.loads(remote("ls"))
+                for tab in os_window["tabs"] for window in tab["windows"]))
+            until("the four-pixel image after resize", lambda: 0 < tiny_pixels() <= 16)
+            command("xdotool", "windowsize", xid, *original_size)
+            until("the original terminal width", lambda: any(
+                window["columns"] == original_columns for os_window in json.loads(remote("ls"))
+                for tab in os_window["tabs"] for window in tab["windows"]))
+            until("the unscaled image after restoring size", lambda: 0 < tiny_pixels() <= 16)
+            key("Return")
+            until("the tiny image pane to close", lambda: not any(
+                str(tiny) in (p.get("terminal_command") or "") for p in panes()))
+
             hint("lease notes", "Escape")
             until("hint cancellation restores the source window", lambda:
                   all(window["title"] != "Choose text" for os_window in json.loads(remote("ls"))
