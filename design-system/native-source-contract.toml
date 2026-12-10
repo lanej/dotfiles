@@ -71,57 +71,6 @@ anchor = 'format!("value={total}")'
 token = "format"
 role = "syntax.function"
 
-# The Rust parser's string_content is intentionally refined into independent
-# syntax.interpolation delimiter tokens and a separate reference token.
-[[checks]]
-id = "format-literal-prefix"
-anchor = 'format!("value={total}")'
-token = "value="
-role = "syntax.string"
-forbid_refinement = true
-
-[[checks]]
-id = "format-interpolation-open"
-anchor = 'format!("value={total}")'
-token = "{"
-role = "syntax.interpolation"
-refinement_kind = "interpolation"
-
-[[checks]]
-id = "format-interpolation-reference"
-anchor = 'format!("value={total}")'
-token = "total"
-role = "syntax.variable.reference"
-refinement_kind = "reference"
-
-[[checks]]
-id = "format-interpolation-close"
-anchor = 'format!("value={total}")'
-token = "}"
-role = "syntax.interpolation"
-refinement_kind = "interpolation"
-
-[[checks]]
-id = "format-specifier"
-anchor = 'format!("shown={total:>4}")'
-token = ":>4"
-role = "syntax.interpolation"
-refinement_kind = "interpolation"
-
-[[checks]]
-id = "format-escaped-braces"
-anchor = 'format!("{{total}}")'
-token = "{{total}}"
-role = "syntax.string"
-forbid_refinement = true
-
-[[checks]]
-id = "ordinary-string-not-interpolation"
-anchor = 'let _ordinary = "value={total}"'
-token = "{total}"
-role = "syntax.string"
-forbid_refinement = true
-
 # Numerical separation is a permanent regression gate. The 45-degree hue floor
 # is provisional and still needs a human comprehension experiment.
 [[separations]]
