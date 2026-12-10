@@ -111,6 +111,7 @@ def exercise(work, snacks, direct, capture):
         "vim.fn.matchadd('ImageAnchor', 'Text below the image', 100)\n"
         "require('zellij-snacks-image').setup()\n"
         "require('snacks').setup({ image = require('mermaid').image_options() })\n"
+        "require('mermaid-sizing').setup()\n"
     )
     session = work.name
     editor = ["nvim", "-u", str(init), "-i", "NONE", str(document)]
