@@ -45,6 +45,8 @@ on:
       - 'nvim/lua/zellij-session.lua'
       - 'nvim/lua/zellij-snacks-image.lua'
       - 'nvim/lua/mermaid.lua'
+      - 'nvim/lua/mermaid-sizing.lua'
+      - 'scripts/test-neovim-mermaid-sizing.lua'
       - 'scripts/sync-zellij-contract.py'
       - 'nvim/init.lua'
       - 'nvim/lazy-lock.json'
@@ -148,6 +150,8 @@ jobs:
           echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
           commit=$(jq -er '.["snacks.nvim"].commit' nvim/lazy-lock.json)
           curl --fail --location --retry 3 "https://github.com/folke/snacks.nvim/archive/$commit.tar.gz" | tar -xz -C "$RUNNER_TEMP/snacks-nvim" --strip-components=1
+      - name: Exercise responsive Mermaid sizing against the pinned Snacks plugin
+        run: nvim --headless -u NONE -l scripts/test-neovim-mermaid-sizing.lua "$RUNNER_TEMP/snacks-nvim"
       - name: Open and clear an inline Markdown image in the managed Zellij
         run: |
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1024x768x24" \
