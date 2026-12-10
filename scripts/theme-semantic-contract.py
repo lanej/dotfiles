@@ -54,6 +54,30 @@ def build_contract(capture, grid, roles, policy):
         failures.append(f"provider mismatch: {capture.get('provider')} != {policy.get('provider')}")
     if capture.get("language") != policy.get("language"):
         failures.append(f"language mismatch: {capture.get('language')} != {policy.get('language')}")
+    # Refinements are independently classified tokens, not color guesses.
+    # Tree-sitter only reports string_content for Rust format placeholders;
+    # native extmarks provide the exact sub-node source ranges and roles.
+    refinements = capture.get("refined_tokens", [])
+    by_refinement = {}
+    for token in refinements:
+        start_row, start_col = token["row"], token["column"]
+        end_row, end_col = token["end_row"], token["end_column"]
+        if token.get("role") not in roles or token.get("source") != "rust-format-macro":
+            failures.append(f"invalid format-string refinement role/source: {token}")
+            continue
+        parts = []
+        for row in range(start_row, end_row + 1):
+            if row >= len(lines):
+                failures.append(f"refinement outside source buffer: {token}")
+                break
+            left = start_col if row == start_row else 0
+            right = end_col if row == end_row else len(lines[row])
+            parts.append(lines[row][left:right])
+            for col in range(left, right):
+                by_refinement.setdefault((row, col), []).append(token)
+        if "\\n".join(parts) != token.get("text"):
+            failures.append(f"refinement source mismatch: {token}")
+
     locations = {}
     for cell in cells:
         row, column = cell["row"], cell["column"]
@@ -115,6 +139,10 @@ def build_contract(capture, grid, roles, policy):
             record["leaf_kinds"] = sorted({x["node_path"][-1] for x in found if x and x["node_path"]})
             record["lsp_types"] = sorted({item["type"] for x in found if x
                                           for item in x["semantic_tokens"]})
+            record["refinements"] = sorted({
+                ref["kind"] for offset in range(len(token))
+                for ref in by_refinement.get((row, start + offset), [])
+            })
             if any(x is None or x["geometry"] != "visible" for x in found):
                 message = f"{label}: token is missing or not reliably visible in native capture"
             elif role not in roles:
@@ -122,12 +150,25 @@ def build_contract(capture, grid, roles, policy):
             else:
                 desired = color(roles[role])
                 record["expected"] = desired
-                if record["observed"] == [desired]:
-                    record["status"] = "pass"
-                    message = None
-                else:
+                if record["observed"] != [desired]:
                     message = (f"{label}: expected {role} {desired}, "
                                f"observed {record['observed']} at {row + 1}:{start + 1}")
+                elif check.get("refinement_kind") and any(
+                    not any(item["kind"] == check["refinement_kind"]
+                            and item["role"] == role
+                            for item in by_refinement.get((row, start + offset), []))
+                    for offset in range(len(token))
+                ):
+                    message = (f"{label}: color matched but independent "
+                               f"{check['refinement_kind']} refinement missing")
+                elif check.get("forbid_refinement") and any(
+                    by_refinement.get((row, start + offset))
+                    for offset in range(len(token))
+                ):
+                    message = f"{label}: literal source incorrectly classified as interpolation"
+                else:
+                    record["status"] = "pass"
+                    message = None
         if message:
             record["failure"] = message
             failures.append(message)
@@ -196,7 +237,7 @@ def build_contract(capture, grid, roles, policy):
     return {
         "schema_version": 1, "provider": capture.get("provider"), "language": capture.get("language"),
         "provider_version": capture.get("version"), "source_sha256": capture.get("source_sha256"),
-        "tree": capture.get("syntax_tree", []), "coverage": coverage,
+        "tree": capture.get("syntax_tree", []), "refined_tokens": refinements, "coverage": coverage,
         "checks": checks, "spans": spans, "failures": failures,
     }
 
