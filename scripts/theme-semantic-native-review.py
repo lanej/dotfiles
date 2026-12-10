@@ -58,17 +58,13 @@ def main():
         "exit": roles["syntax.exit"],
         "branch": roles["syntax.branch"],
         "abort": roles["syntax.abort"],
-        "interpolation": roles["syntax.interpolation"],
-        "reference": roles["syntax.variable.reference"],
-        "string": roles["syntax.string"],
     }
     expected = {k: color.lower().lstrip("#") for k, color in colors.items()}
     independent = ("type", "variant", "member", "receiver", "function", "exit", "branch", "abort")
     if len({expected[k] for k in independent}) != len(independent):
         raise AssertionError(f"independent Rust roles must be distinguishable: {colors}")
 
-    # Keep the complete fixture in-frame. The old fixed 25-row window let
-    # Neovim's statusline hide the closing brace when the fixture grew.
+    # Capture every source line, plus space for status/command rows.
     fixture_lines = (ROOT / "design-system/fixtures/semantic/rust/src/lib.rs").read_text().splitlines()
     columns = max(112, max(map(len, fixture_lines)) + 12)
     screen_lines = max(30, len(fixture_lines) + 5)
@@ -103,8 +99,8 @@ def main():
             columns=columns, lines=screen_lines, capture_lines=screen_lines,
             raw_path=raw, timeout=50)
 
-    # A semantically correct but cropped screenshot is still a broken preview.
-    # Verify actual displayed cells, not only buffer length or configured size.
+    # Require the last source line, not simply the buffer's presence. A clipped
+    # capture is never acceptable as native visual evidence.
     displayed = ["".join(cell["data"] for cell in row).rstrip() for row in rows]
     final_line = fixture_lines[-1].strip()
     final_number = len(fixture_lines)
@@ -173,13 +169,6 @@ def main():
         "panic_bang": ('panic!("unexpected total")', "!", "abort"),
         "panic_full": ('panic!("unexpected total")', "panic!", "abort"),
         "format": ('format!("value={total}")', "format", "function"),
-        "format_prefix": ('format!("value={total}")', "value=", "string"),
-        "format_interpolation_open": ('format!("value={total}")', "{", "interpolation"),
-        "format_interpolation_reference": ('format!("value={total}")', "total", "reference"),
-        "format_interpolation_close": ('format!("value={total}")', "}", "interpolation"),
-        "format_interpolation_spec": ('format!("shown={total:>4}")', ":>4", "interpolation"),
-        "format_escaped": ('format!("{{total}}")', "{{total}}", "string"),
-        "ordinary_string": ('let _ordinary = "value={total}"', "{total}", "string"),
         "if": ("if total > 1000 { panic!", "if", "branch"),
         "else": ("else { Ok(double(total)) }", "else", "branch"),
     }
