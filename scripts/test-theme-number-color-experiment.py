@@ -28,7 +28,7 @@ class NumericPaletteExperimentTests(unittest.TestCase):
         self.assertFalse(lavender["no_alias_gate"])
 
     def test_selected_numeric_is_distinct_from_types_variants_and_false(self):
-        selected = self.candidate("amber.variant")
+        selected = self.candidate("teal.variant")
         self.assertEqual(self.roles["syntax.number"], selected["foreground"])
         self.assertTrue(selected["visual_gate"])
         self.assertTrue(selected["no_alias_gate"])
