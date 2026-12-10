@@ -75,7 +75,7 @@ def build_contract(capture, grid, roles, policy):
             parts.append(lines[row][left:right])
             for col in range(left, right):
                 by_refinement.setdefault((row, col), []).append(token)
-        if "\\n".join(parts) != token.get("text"):
+        if "\n".join(parts) != token.get("text"):
             failures.append(f"refinement source mismatch: {token}")
 
     locations = {}
