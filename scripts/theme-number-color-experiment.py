@@ -47,7 +47,7 @@ def markdown(rows, preview_base=None):
     out = ["# Numeric syntax palette experiment", "",
            "Sage candidates are all real authored palette swatches, not invented colors.",
            "45° minimum hue separation and 4.5:1 contrast are *candidate* design constraints.",
-           "The selected numeric role uses the existing amber.variant ink; comparisons remain independent.",
+           "The selected numeric role uses the existing teal.variant ink; comparisons remain independent.",
            "Swatches show compiled colors, not a fabricated editor capture.",
            "Neither is a measured comprehension improvement.", "",
            "| Slot | Color and hex | Min hue vs type/variant/false | Min contrast | Collisions | Gate |",
