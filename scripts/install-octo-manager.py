@@ -7,6 +7,7 @@ from pathlib import Path
 import platform
 import re
 import subprocess
+from installer_errors import describe_error
 import sys
 import tempfile
 import tomllib
@@ -105,6 +106,12 @@ def manage_service(action, home):
     print(f"Octo service {action} requested: {label}")
 
 
+def checkpointed_install(source, home, receipt, env):
+    from publisher_activation import activate
+
+    return activate(source, home, receipt, env)
+
+
 def install(root=ROOT, home=None, revision=None):
     home = home or Path.home()
     source = prepare_source(root, home, revision)
@@ -118,7 +125,21 @@ def install(root=ROOT, home=None, revision=None):
         bun = ensure_runtime(source, home)
         env = {**os.environ, "PATH": str(bun.parent) + os.pathsep + os.environ.get("PATH", "")}
         run([str(bun), "install", "--frozen-lockfile", "--ignore-scripts"], cwd=source, env=env)
-        result = run([str(bun), "scripts/install-local.ts", "--home", str(home), "--codex"], cwd=source, env=env)
+        arguments = [str(bun), "scripts/install-local.ts", "--home", str(home), "--codex"]
+        try:
+            result = run(arguments, cwd=source, env=env)
+        except subprocess.CalledProcessError as error:
+            try:
+                receipt = json.loads(error.stdout)
+            except (TypeError, ValueError):
+                raise error
+            # Only a confirmed refusal before promotion can enter checkpointed activation.
+            if (error.returncode != 3 or not isinstance(receipt, dict)
+                    or receipt.get("reason") != "native-service-checkpoint-binding-required"
+                    or receipt.get("staged") is not True or receipt.get("promoted") is not False
+                    or receipt.get("promotion_state") != "not-attempted"):
+                raise
+            result = checkpointed_install(source, home, receipt, env)
         register_requirements("octo-manager", project_requirements(source), home, source=str(source / "package.json"))
         print(result)
         print("Octo hooks configured. Review them in Codex /hooks if the host requests trust approval.")
@@ -145,5 +166,8 @@ def main(argv=None):
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, subprocess.CalledProcessError) as error:
-        sys.exit(f"install-publisher: {error}")
+    except subprocess.CalledProcessError as error:
+        print(f"install-publisher: {describe_error(error)}", file=sys.stderr)
+        sys.exit(error.returncode if error.returncode > 0 else 1)
+    except (ValueError, OSError) as error:
+        sys.exit(f"install-publisher: {describe_error(error)}")
