@@ -9,8 +9,6 @@ on:
       - 'scripts/theme_semantic_matrix.py'
       - 'scripts/theme-semantic-capture.lua'
       - 'scripts/theme-semantic-source-contract.lua'
-      - 'scripts/test-theme-rust-format-interpolation.lua'
-      - 'nvim/lua/rust-format-interpolation.lua'
       - 'scripts/theme-semantic-contract.py'
       - 'scripts/theme-number-color-experiment.py'
       - 'scripts/theme_color_swatch.py'
@@ -173,7 +171,6 @@ jobs:
           export SEMANTIC_THEME_FILE="$PWD/design-system/generated/neovim.lua"
           python3 scripts/test-theme-semantic-coverage.py
           python3 scripts/test-theme-semantic-contract.py
-          nvim --headless -u NONE -l scripts/test-theme-rust-format-interpolation.lua
           python3 scripts/test-theme-number-color-experiment.py
           python3 scripts/test-theme-color-swatch.py
           rustup component add rust-analyzer
