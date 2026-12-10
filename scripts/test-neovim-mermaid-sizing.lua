@@ -76,8 +76,7 @@ check(tall.height, 40, "tall Mermaid is bounded by the height cap")
 check(tall.width, 8, "height cap preserves physical aspect ratio")
 
 chart.img.info.size = { width = 600, height = 100 }
-vim.api.nvim_win_set_height(original, 10)
--- A lone window cannot always be shrunk; use an actual horizontal split.
+-- Use a real horizontal split to constrain the available height.
 vim.cmd("split")
 local short = vim.api.nvim_get_current_win()
 vim.api.nvim_win_set_height(short, 8)
