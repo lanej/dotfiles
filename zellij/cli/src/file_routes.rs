@@ -324,7 +324,7 @@ pub fn focus_pane(session: &str, id: &str) -> Result<()> {
     result.map(|_| ())
 }
 
-fn source_pane(session: &str, origin: u64, expected: &Value) -> Result<Value> {
+pub(crate) fn source_pane(session: &str, origin: u64, expected: &Value) -> Result<Value> {
     let panes = snapshot(session, "panes")?;
     let current = panes
         .iter()

@@ -86,7 +86,10 @@ def exercise(work, binary):
     def focused(identifier):
         return any(p["id"] == identifier and p["is_focused"] for p in terminal.terminals())
 
-    def start_hint(selection):
+    def encode(value):
+        return base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b"=")
+
+    def start_hint(selection, validation=()):
         if not focused(agent_id):
             terminal.action("focus-pane-id", str(agent_id))
         output_start = len(terminal.output)
@@ -95,9 +98,18 @@ def exercise(work, binary):
             (p for p in terminal.terminals() if p["is_floating"] and "Kitty hints" in p["title"]), None))
         receiver_id = receiver["id"]
         marker = terminal.until("file-hint ticket", lambda: re.search(
-            rb"dotfiles-hints-v2://([0-9a-f]{32})/", terminal.output[output_start:]))
-        payload = base64.urlsafe_b64encode(json.dumps(selection).encode()).rstrip(b"=") if selection else b""
-        terminal.send(b"!" + marker[1] + payload + b".")
+            rb"dotfiles-hints-v3://([0-9a-f]{32})/", terminal.output[output_start:]))
+        ticket = marker[1]
+        terminal.send(b"!")
+        for sequence, (targets, expected) in enumerate(validation, 1):
+            terminal.send(ticket + b"?" + encode(targets) + b".")
+            result = terminal.until("validation results", lambda: re.search(
+                rb"dotfiles-hints-v3://" + ticket + rb"(?:/[0-9]+){6}/" +
+                str(sequence).encode() + rb"/([01]+)", terminal.output[output_start:]))
+            if result[1].decode() != expected:
+                raise AssertionError(f"Wrong file validation results: {result[1].decode()} for {targets}")
+        payload = encode(selection) if selection else b""
+        terminal.send(ticket + payload + b".")
         return receiver_id
 
     def closed(identifier):
@@ -110,7 +122,17 @@ def exercise(work, binary):
         registry = runtime / f"lane-zellij-editors-{os.getuid()}"
         terminal.until("editor registration", lambda: registry.exists() and list(registry.glob("*.json")))
         lua("vim.api.nvim_buf_set_lines(0, 0, -1, false, {'unsaved work'}) or true")
-        receiver = start_hint({"path": "src/source file.rs", "line": 42, "column": 7})
+        (source / "valid-link.rs").symlink_to(target)
+        (source / "broken-link.rs").symlink_to(source / "missing.rs")
+        (home / "home.rs").touch()
+        selection = {"path": "src/source file.rs", "line": 42, "column": 7}
+        receiver = start_hint(selection, [
+            ([{"path": "src"}, {"path": "missing.rs"}, {"path": "broken-link.rs"},
+              selection, {"path": str(target)}, {"path": "~/home.rs"},
+              {"path": "valid-link.rs"}, {"path": "/dev/null"}], "00011110"),
+            ([{"path": str(target), "host": "localhost"},
+              {"path": str(target), "host": "different.invalid"}], "10"),
+        ])
         closed(receiver)
         terminal.until("editor focus", lambda: focused(editor_id))
         if lua("{vim.api.nvim_buf_get_name(0), vim.api.nvim_win_get_cursor(0)}") != [str(target), [42, 6]]:

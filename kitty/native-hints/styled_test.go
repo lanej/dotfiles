@@ -111,6 +111,35 @@ func TestDotfilesFileAndPlainURLInSamePicker(t *testing.T) {
 	}
 }
 
+func TestDotfilesInvalidFilesDoNotConsumeLabels(t *testing.T) {
+	oscLink := func(destination, label string) string {
+		return "\x1b]8;;" + destination + "\x1b\\" + label + "\x1b]8;;\x1b\\"
+	}
+	req := testRequest("missing/bad.rs " + oscLink("file:///missing.rs", "missing") +
+		" 'src/source file.rs':42:7 " + oscLink("custom:app/path", "custom") +
+		" https://example.org/")
+	req.Type = "hyperlink"
+	req.Pane = &FilePane{Width: 120, Height: 1, Files: true}
+	req.Cols = 120
+	req.ValidateFiles = func(targets []fileTarget) ([]bool, error) {
+		want := fileTarget{Path: "src/source file.rs", Line: 42, Column: 7}
+		if len(targets) != 3 || targets[0].Path != "missing/bad.rs" ||
+			targets[1].Path != "/missing.rs" || targets[2] != want {
+			t.Fatalf("wrong validation candidates: %#v", targets)
+		}
+		return []bool{false, false, true}, nil
+	}
+	frame, err := newStyledFrame(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(frame.marks) != 3 || frame.marks[0].label != "a" ||
+		frame.marks[0].Text != "src/source file.rs" || frame.marks[1].Text != "custom:app/path" ||
+		frame.marks[2].Text != "https://example.org/" {
+		t.Fatalf("expected the first label on the valid file, followed by both links: %#v", frame.marks)
+	}
+}
+
 func TestDotfilesFilePolicy(t *testing.T) {
 	for _, tc := range []struct {
 		text, path string
@@ -158,10 +187,10 @@ func TestDotfilesFilePane(t *testing.T) {
 // Exercise marker identity and translated remote pane coordinates against the
 // screen cursor, not merely the presence of a marker somewhere in the text.
 func TestDotfilesReceiverCursor(t *testing.T) {
-	marker:="dotfiles-hints-v2://"+strings.Repeat("a",32)+"/2/3/50/10/4/5"
+	marker:="dotfiles-hints-v3://"+strings.Repeat("a",32)+"/2/3/50/10/4/5/1/101"
 	snapshot:="ordinary\n  \x1b]8;;"+marker+"\x1b\\Choose a link\x1b]8;;\x1b\\\x1b[?25h\x1b[2;3H"
 	state,err:=markerAtCursor(snapshot,80)
-	if err!=nil||state.marker!=marker||state.ticket!=strings.Repeat("a",32)||!state.pane.Files||state.pane.Width!=50{
+	if err!=nil||state.marker!=marker||state.ticket!=strings.Repeat("a",32)||!state.pane.Files||state.pane.Width!=50||state.sequence!="1"||state.validation!="101"{
 		t.Fatalf("wrong receiver: %#v, %v",state,err)
 	}
 	state,err=markerAtCursor(strings.ReplaceAll(snapshot,"[2;3H","[1;1H"),80)
