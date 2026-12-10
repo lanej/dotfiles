@@ -110,6 +110,13 @@ def verify_lsp_screen(semantic_dir, colors):
         "return": "syntax.exit", "Err": "syntax.variant", "Ok": "syntax.variant",
         "panic": "syntax.abort", "panic_bang": "syntax.abort", "panic_full": "syntax.abort",
         "format": "syntax.function", "if": "syntax.branch", "else": "syntax.branch",
+        "format_prefix": "syntax.string",
+        "format_interpolation_open": "syntax.interpolation",
+        "format_interpolation_reference": "syntax.variable.reference",
+        "format_interpolation_close": "syntax.interpolation",
+        "format_interpolation_spec": "syntax.interpolation",
+        "format_escaped": "syntax.string",
+        "ordinary_string": "syntax.string",
     }
     expected = {name: roles[role] for name, role in mapping.items()}
     visible = {key: value.upper() for key, value in expected.items()}
@@ -227,6 +234,7 @@ def update_pr_body(repo, pr, head_sha, run_id, semantic_dir):
         ("Enum variant", "syntax.variant"), ("Branch", "syntax.branch"),
         ("Return", "syntax.exit"), ("Panic / abort", "syntax.abort"),
         ("Ordinary macro", "syntax.function"), ("Field", "syntax.member"),
+        ("Interpolation boundary", "syntax.interpolation"), ("Captured variable", "syntax.variable.reference"),
         ("Boolean true", "syntax.boolean.true"), ("Boolean false", "syntax.boolean.false"),
         ("Null", "syntax.null"),
     ]
@@ -249,7 +257,8 @@ def update_pr_body(repo, pr, head_sha, run_id, semantic_dir):
         "variants NoSolution / Ok / Err **#A4A5EB** · receiver self **#ACC8B7** · "
         "derive(Debug), inline fn definition/call **#8CC5CC** · "
         "branches **#95B5D3** · panic! **#F18C96** · "
-        "return **#DDA783** · field rejection_counts **#8FB9A8**. "
+        "return **#DDA783** · field rejection_counts **#8FB9A8** · "
+        "format interpolation boundaries **#E8C88B**, captured total **#8FB9A8**. "
         f"[Original capture and CI](https://github.com/{repo}/actions/runs/{run_id}).",
         "",
         "### Semantic colors — exact swatches and hex codes", "",
