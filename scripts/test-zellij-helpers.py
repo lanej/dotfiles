@@ -36,49 +36,23 @@ def pane(identifier, x=0, width=60, **changes):
 
 
 class Launcher(unittest.TestCase):
+    """The Kitty keybinding must never compile the native helper."""
+
     def setUp(self):
         self.work = tempfile.TemporaryDirectory(prefix="zellij-launcher-")
         self.addCleanup(self.work.cleanup)
         self.work_path = Path(self.work.name).resolve()
         self.repo = self.work_path / "checkout with spaces"
+        (self.repo / "bin").mkdir(parents=True)
+        (self.repo / "zellij/target/release").mkdir(parents=True)
+        shutil.copy2(ROOT / "bin/zellij-image-hints", self.repo / "bin/zellij-image-hints")
+        self.binary = self.repo / "zellij/target/release/lane-zellij"
         self.bin = self.work_path / "bin"
         self.bin.mkdir()
-        for folder in ("bin", "scripts", "zellij/cli/src",
-                       "zellij/protocol/src", "zellij/target/release"):
-            (self.repo / folder).mkdir(parents=True)
-        shutil.copy2(ROOT / "bin/zellij-image-hints", self.repo / "bin/zellij-image-hints")
-        shutil.copy2(ROOT / "scripts/build-zellij-helpers.sh", self.repo / "scripts/build-zellij-helpers.sh")
-        for filename in ("zellij/Cargo.toml", "zellij/Cargo.lock", "zellij/file-routes.toml",
-                         "zellij/cli/Cargo.toml", "zellij/protocol/Cargo.toml",
-                         "zellij/cli/src/main.rs", "zellij/protocol/src/lib.rs"):
-            (self.repo / filename).write_text("fixture input\n")
-        self.binary = self.repo / "zellij/target/release/lane-zellij"
-        self.candidate = self.work_path / "candidate"
-        self.candidate.write_text(f"#!{sys.executable}\n" + '''
-import json, os, sys
-from pathlib import Path
-Path(os.environ["FIXTURE"]).joinpath("native-ran").touch()
-print(json.dumps({"args": sys.argv[1:], "stdin": sys.stdin.read(),
-                  "setting": os.environ["USER_SETTING"]}))
-''')
-        self.candidate.chmod(0o755)
         self.cargo = self.bin / "cargo"
-        self.cargo.write_text(f"#!{sys.executable}\n" + '''
-import json, os, shutil, sys, time
-from pathlib import Path
-work = Path(os.environ["FIXTURE"])
-with (work / "builds").open("a") as log:
-    log.write(json.dumps(sys.argv[1:]) + "\\n")
-print("fixture build output")
-time.sleep(float(os.environ.get("BUILD_DELAY", "0")))
-if os.environ.get("FAIL_BUILD"):
-    sys.exit(19)
-if os.environ.get("NO_ARTIFACT"):
-    sys.exit(0)
-target = Path(sys.argv[sys.argv.index("--target-dir") + 1]) / "release/lane-zellij"
-if not os.environ.get("KEEP_BINARY"):
-    shutil.copyfile(work / "candidate", target)
-target.chmod(0o755)
+        self.cargo.write_text('''#!/bin/sh
+echo invoked >> "$FIXTURE/builds"
+exit 99
 ''')
         self.cargo.chmod(0o755)
         self.env = {**os.environ, "PATH": str(self.bin) + os.pathsep + os.defpath,
@@ -91,142 +65,35 @@ target.chmod(0o755)
         return subprocess.run([str(self.alias), *args], env=self.env, input=data,
                               capture_output=True, text=True, check=check, timeout=10)
 
-    def build_calls(self):
-        return [json.loads(line) for line in (self.work_path / "builds").read_text().splitlines()]
-
-    def test_stale_helper_rebuilds_once_and_preserves_arguments_environment_and_input(self):
-        shutil.copyfile(self.candidate, self.binary)
+    def test_installed_helper_preserves_arguments_environment_and_input_without_building(self):
+        self.binary.write_text(f"#!{sys.executable}\n" + '''
+import json, os, sys
+print(json.dumps({"args": sys.argv[1:], "stdin": sys.stdin.read(),
+                  "setting": os.environ["USER_SETTING"]}))
+''')
         self.binary.chmod(0o755)
+        # Staleness is handled by installation, never by the keybinding.
         os.utime(self.binary, (1, 1))
         args = ["--literal", "$(touch never)", "a 'quoted' argument"]
         result = self.run_launcher(*args, data="terminal input\n")
         self.assertEqual(json.loads(result.stdout),
-                         {"args": ["image-hints", *args], "stdin": "terminal input\n", "setting": "preserved"})
-        self.assertIn("fixture build output", result.stderr)
-        self.assertEqual(self.build_calls(), [[
-            "build", "--locked", "--release", "--manifest-path", str(self.repo / "zellij/Cargo.toml"),
-            "--target-dir", str(self.repo / "zellij/target"), "-p", "lane-zellij"]])
-        self.run_launcher("--help")
-        self.assertEqual(len(self.build_calls()), 1)
+                         {"args": ["image-hints", *args], "stdin": "terminal input\n",
+                          "setting": "preserved"})
+        self.assertFalse((self.work_path / "builds").exists())
         self.assertFalse((self.work_path / "never").exists())
 
-    def test_missing_helper_and_changed_protocol_rebuild(self):
-        self.run_launcher("--help")
-        (self.repo / "zellij/protocol/src/lib.rs").write_text("changed protocol\n")
-        self.run_launcher("--help")
-        self.assertEqual(len(self.build_calls()), 2)
-
-    def test_source_deletion_with_unchanged_cargo_artifact_is_checked_once(self):
-        unused = self.repo / "zellij/cli/src/unused.txt"
-        unused.touch()
-        self.run_launcher()
-        original = self.binary.stat().st_mtime_ns
-        self.env["KEEP_BINARY"] = "1"
-        unused.unlink()
-        self.run_launcher()
-        self.run_launcher()
-        self.assertEqual(self.binary.stat().st_mtime_ns, original)
-        self.assertEqual(len(self.build_calls()), 2)
-
-    def test_failed_build_or_missing_cargo_never_runs_the_previous_helper(self):
-        shutil.copyfile(self.candidate, self.binary)
-        self.binary.chmod(0o755)
-        os.utime(self.binary, (1, 1))
-        self.env["FAIL_BUILD"] = "1"
+    def test_missing_helper_fails_with_install_instructions_and_no_build(self):
         result = self.run_launcher(check=False)
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "")
-        self.assertIn("fixture build output", result.stderr)
-        self.assertIn("previous binary was not run", result.stderr)
-        self.assertFalse((self.work_path / "native-ran").exists())
-        self.binary.unlink()
-        self.env.pop("FAIL_BUILD")
-        self.env["NO_ARTIFACT"] = "1"
-        result = self.run_launcher(check=False)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("did not produce an executable helper", result.stderr)
-        self.assertFalse((self.work_path / "native-ran").exists())
-        self.cargo.unlink()
-        result = self.run_launcher(check=False)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Cargo is required", result.stderr)
-        self.assertFalse((self.work_path / "native-ran").exists())
+        self.assertIn("make install", result.stderr)
+        self.assertIn("make zellij-helpers", result.stderr)
+        self.assertFalse((self.work_path / "builds").exists())
 
-    @contextmanager
-    def terminal_launcher(self):
-        master, slave = pty.openpty()
-        process = subprocess.Popen([str(self.alias)], env=self.env,
-                                   stdin=slave, stdout=slave, stderr=slave)
-        os.close(slave)
-        output = bytearray()
-
-        def receive(pattern, timeout=5):
-            deadline = time.monotonic() + timeout
-            while time.monotonic() < deadline:
-                found = re.search(pattern, output)
-                if found:
-                    return found
-                if select.select([master], [], [], min(.1, deadline - time.monotonic()))[0]:
-                    output.extend(os.read(master, 65536))
-            self.fail(f"Terminal output did not match {pattern!r}: {bytes(output)!r}")
-
-        try:
-            yield process, master, output, receive
-        finally:
-            if process.poll() is None:
-                process.terminate()
-            process.wait(timeout=5)
-            os.close(master)
-
-    def test_terminal_progress_hands_off_to_native_receiver_and_failure_waits_for_enter(self):
-        shutil.copyfile(ROOT / "zellij/target/release/lane-zellij", self.candidate)
-        self.env.update(BUILD_DELAY=".3", ZELLIJ_SESSION_NAME="fixture",
-                        ZELLIJ_ORIGIN_PANE_ID="terminal_1", ZELLIJ_PANE_ID="2")
-        context = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="hint-context-", dir="/tmp"))).resolve()
-        runtime = context / "run"
-        namespace = runtime / "contract_version_1"
-        namespace.mkdir(parents=True)
-        self.env.update(HOME=str(context), XDG_CACHE_HOME=str(context / "cache"), ZELLIJ_SOCKET_DIR=str(runtime))
-        cache = (context / "Library/Caches/org.Zellij-Contributors.Zellij" if sys.platform == "darwin"
-                 else context / "cache/zellij") / "contract_version_1"
-        cache.mkdir(parents=True)
-        index = cache / f"session_index-{hashlib.sha256(str(namespace).encode()).hexdigest()[:12]}.sqlite"
-        with sqlite3.connect(index) as connection:
-            connection.execute("CREATE TABLE sessions (name TEXT, id TEXT)")
-            connection.execute("INSERT INTO sessions VALUES ('fixture', 'native')")
-        listener = self.enterContext(socket.socket(socket.AF_UNIX))
-        listener.bind(str(namespace / "native"))
-        fixture_panes = [pane(1, pane_cwd=str(self.work_path), pane_content_x=0,
-                              pane_content_y=1, pane_content_rows=20),
-                         pane(2, pane_content_x=12, pane_content_y=4)]
-        zellij = self.bin / "zellij"
-        zellij.write_text(f"#!{sys.executable}\nimport json, sys\n"
-                          'assert sys.argv[1:] == ["--session=fixture", "action", "list-panes", "--json"]\n'
-                          f"print({json.dumps(fixture_panes)!r})\n")
-        zellij.chmod(0o755)
-        with self.terminal_launcher() as (process, master, output, receive):
-            receive(rb"\x1b\[H\x1b\]8;;dotfiles-hints-building\x1b\\")
-            self.assertNotIn(b"fixture build output", output)
-            ready = receive(rb"dotfiles-hints-v2://([0-9a-f]{32})/0/1/58/20/12/4")
-            self.assertNotIn(b"fixture build output", output)
-            os.write(master, b"!" + ready[1] + b".")
-            self.assertEqual(process.wait(timeout=5), 0)
-        (self.repo / "zellij/cli/src/main.rs").touch()
-        self.env["FAIL_BUILD"] = "1"
-        with self.terminal_launcher() as (process, master, output, receive):
-            receive(rb"dotfiles-hints-error\x1b\\.*Press Enter to close")
-            self.assertIn(b"fixture build output", output)
-            self.assertIsNone(process.poll())
-            os.write(master, b"\n")
-            self.assertNotEqual(process.wait(timeout=5), 0)
-        self.env.pop("FAIL_BUILD")
-        self.env["TMPDIR"] = str(self.work_path / "missing")
-        with self.terminal_launcher() as (process, master, output, receive):
-            receive(rb"dotfiles-hints-error\x1b\\.*Press Enter to close")
-            self.assertIn(b"Cannot create a temporary build log", output)
-            self.assertIsNone(process.poll())
-            os.write(master, b"\n")
-            self.assertNotEqual(process.wait(timeout=5), 0)
+    def test_make_install_builds_helper_when_zellij_is_selected(self):
+        bootstrap = (ROOT / "bootstrap.sh").read_text()
+        self.assertIn('zellij) install_zellij_runtime || return 1 ;;', bootstrap)
+        self.assertIn('make -C "$dotfiles_root" zellij-helpers || return 1', bootstrap)
+        self.assertIn('bootstrap_step "Install tools" install_dependencies || return 1', bootstrap)
 
 
 class Helpers(unittest.TestCase):
