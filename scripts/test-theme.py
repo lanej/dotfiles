@@ -24,6 +24,11 @@ spec.loader.exec_module(theme)
 
 
 
+def generated_files(directory):
+    return {path.relative_to(directory).as_posix(): path
+            for path in directory.rglob("*") if path.is_file()}
+
+
 def write_definition(path, data):
     """Write fixture TOML without introducing a production writer dependency."""
     def encode(value):
@@ -226,7 +231,7 @@ class ThemeTests(unittest.TestCase):
         for symbols in ("unicode", "ascii"):
             with self.subTest(symbols=symbols):
                 outputs = theme.compile_theme(theme.SOURCE, "sage", symbols)
-                self.assertEqual(set(outputs), {p.name for p in (theme.SOURCE / "generated").iterdir()})
+                self.assertEqual(set(outputs), set(generated_files(theme.SOURCE / "generated")))
                 self.assertEqual(outputs, theme.compile_theme(theme.SOURCE, "sage", symbols))
                 resolved = json.loads(outputs["colors.json"])
                 self.assertEqual(resolved["theme"], "sage")
@@ -398,9 +403,14 @@ class ThemeTests(unittest.TestCase):
 
         sage = theme.compile_theme(theme.SOURCE, "sage")
         nord = theme.compile_theme(theme.SOURCE, "nord")
-        for name in ("sage-midnight.json", "sage-midnight.tmTheme", "sage-midnight.mermaid.json"):
+        chrome_manifest = "chrome-sage-midnight/manifest.json"
+        for name in ("sage-midnight.json", "sage-midnight.tmTheme", "sage-midnight.mermaid.json", chrome_manifest):
             self.assertEqual(sage[name], nord[name])
         colors = json.loads(sage["colors.json"])["roles"]
+        chrome = json.loads(nord[chrome_manifest])["theme"]["colors"]
+        self.assertEqual(chrome["frame"], list(bytes.fromhex(colors["surface"][1:])))
+        self.assertEqual(chrome["toolbar"], list(bytes.fromhex(colors["surface.raised"][1:])))
+        self.assertEqual(chrome["toolbar_button_icon"], list(bytes.fromhex(colors["accent"][1:])))
         claude = json.loads(nord["sage-midnight.json"])["overrides"]
         codex = plistlib.loads(nord["sage-midnight.tmTheme"].encode())
         scopes = {item.get("scope"): item["settings"] for item in codex["settings"]}
@@ -924,19 +934,19 @@ vim.cmd.qa()
             shutil.copytree(theme.SOURCE, source, ignore=shutil.ignore_patterns("generated", "baselines"))
             command = ["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output), "--theme", "nord"]
             subprocess.run(command, check=True)
-            before = {p.name: p.read_bytes() for p in output.iterdir()}
+            before = {name: path.read_bytes() for name, path in generated_files(output).items()}
             subprocess.run([*command, "--check"], check=True)
             (output / "kitty.conf").write_text("broken\n")
             result = subprocess.run([*command, "--check"], capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual((output / "kitty.conf").read_text(), "broken\n")
             subprocess.run(command, check=True)
-            self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
+            self.assertEqual(before, {name: path.read_bytes() for name, path in generated_files(output).items()})
             data = theme.read(source / "themes/nord.toml")
             data["roles"]["accent"] = "@missing"
             write_definition(source / "themes/nord.toml", data)
             self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
-            self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
+            self.assertEqual(before, {name: path.read_bytes() for name, path in generated_files(output).items()})
 
     def test_ansi_cycles_preserve_outputs(self):
         with tempfile.TemporaryDirectory(prefix="theme-ansi-") as directory:
@@ -944,7 +954,7 @@ vim.cmd.qa()
             shutil.copytree(theme.SOURCE, source, ignore=shutil.ignore_patterns("generated", "baselines"))
             command = ["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output), "--theme", "nord"]
             subprocess.run(command, check=True)
-            before = {p.name: p.read_bytes() for p in output.iterdir()}
+            before = {name: path.read_bytes() for name, path in generated_files(output).items()}
             original = theme.read(source / "themes/nord.toml")
             for slots in ({3: {"ansi": 3}}, {3: {"ansi": 4}, 4: {"ansi": 3}}, {3: "@git.file.modified"}):
                 data = copy.deepcopy(original)
@@ -955,7 +965,7 @@ vim.cmd.qa()
                 self.assertNotEqual(result.returncode, 0)
                 self.assertRegex(result.stderr, "cyclic (ANSI slot|role)")
                 self.assertNotIn("RecursionError", result.stderr)
-                self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
+                self.assertEqual(before, {name: path.read_bytes() for name, path in generated_files(output).items()})
 
     def test_selected_preset_has_no_downstream_naming_dependency(self):
         with tempfile.TemporaryDirectory(prefix="theme-preset-") as directory:
@@ -974,7 +984,7 @@ vim.cmd.qa()
             command = ["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output)]
             subprocess.run(command, check=True)
             subprocess.run([*command, "--check"], check=True)
-            self.assertEqual({p.name for p in output.iterdir()}, {p.name for p in (theme.SOURCE / "generated").iterdir()})
+            self.assertEqual(set(generated_files(output)), set(generated_files(theme.SOURCE / "generated")))
             resolved = json.loads((output / "colors.json").read_text())
             self.assertEqual(resolved["theme"], "forest")
             self.assertEqual(resolved["roles"]["accent"], "#74B87A")
@@ -982,7 +992,7 @@ vim.cmd.qa()
             colored = subprocess.check_output([str(ROOT / "bin/dotfiles-theme"), "--color=always"], text=True, env={**os.environ, "DOTFILES_THEME_DIR": str(output)})
             self.assertIn("\x1b[38;2;116;184;122m", colored)
             self.assertIn("\x1b[38;2;195;165;104m", colored)
-            for artifact in output.iterdir():
+            for artifact in generated_files(output).values():
                 # Native Markdown syntax has an unrelated group name containing "nOrd".
                 text = artifact.read_text().replace("markdownOrderedListMarker", "")
                 self.assertNotIn("nord", text.lower())
@@ -999,7 +1009,7 @@ vim.cmd.qa()
             self.assertEqual(catalog["git_states"]["git.file.modified"]["symbol"], "~")
             self.assertEqual(catalog["git_states"]["git.file.staged"]["symbol"], "")
             self.assertTrue(all(token["resolved"].isascii() and len(token["resolved"]) <= 1 for name, token in catalog["presentation"].items() if name.startswith("symbol.")))
-            before = {p.name: p.read_bytes() for p in output.iterdir()}
+            before = {name: path.read_bytes() for name, path in generated_files(output).items()}
             shared = theme.read(source / "tokens.toml")
             for invalid in (None, "wide", "é", "\n"):
                 shared["presentation"]["symbol.git.file.modified"]["ascii"] = invalid
@@ -1007,7 +1017,7 @@ vim.cmd.qa()
                 result = subprocess.run(command, capture_output=True, text=True)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("ASCII fallback", result.stderr)
-                self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
+                self.assertEqual(before, {name: path.read_bytes() for name, path in generated_files(output).items()})
 
     def test_composition_rejects_missing_and_cyclic_references(self):
         with tempfile.TemporaryDirectory(prefix="theme-catalog-") as directory:
@@ -1046,13 +1056,13 @@ vim.cmd.qa()
             shutil.copytree(theme.SOURCE, source, ignore=shutil.ignore_patterns("generated", "baselines"))
             command = ["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output), "--theme", "nord"]
             subprocess.run(command, check=True)
-            before = {p.name: p.read_bytes() for p in output.iterdir()}
+            before = {name: path.read_bytes() for name, path in generated_files(output).items()}
             preset = theme.read(source / "themes/nord.toml")
             for override in ({"symbol.separator.section.left": "%Y"}, {"missing": True}, {"emphasis.heading": 1}, {"space.inline": True}, {"space.inline": -1}, {"symbol.git.file.modified": "bad\nline"}, {"emphasis.heading": {"token": "space.inline"}}, {"emphasis.heading": {"token": "emphasis.heading"}}, {"emphasis.heading": {"token": "missing"}}):
                 with self.subTest(override=override):
                     write_definition(source / "themes/nord.toml", {**preset, "presentation": override})
                     self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
-                    self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
+                    self.assertEqual(before, {name: path.read_bytes() for name, path in generated_files(output).items()})
             write_definition(source / "themes/nord.toml", preset)
             shared = theme.read(source / "tokens.toml")
             shared["presentation"]["space.inline"]["unit"] = "row"
@@ -1060,7 +1070,7 @@ vim.cmd.qa()
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("expected unit cell", result.stderr)
-            self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
+            self.assertEqual(before, {name: path.read_bytes() for name, path in generated_files(output).items()})
 
     def test_presentation_alias_types_units_and_empty_symbols(self):
         tokens = theme.Presentation({"a": {"type": "dimension", "unit": "cell", "value": 1}, "b": {"type": "dimension", "unit": "cell", "value": {"token": "a"}}, "empty": {"type": "string", "value": ""}}, {"a": 2})
