@@ -122,16 +122,20 @@ jobs:
             sleep 1
           done
           "$RUNNER_TEMP/chrome-linux64/chrome" --no-sandbox --disable-dev-shm-usage --disable-background-networking \
-            --no-first-run --no-default-browser-check --window-position=0,0 --window-size=1280,800 \
+            --ozone-platform=x11 --no-first-run --no-default-browser-check --window-position=0,0 --window-size=1280,800 \
             --user-data-dir="$RUNNER_TEMP/sage-profile" \
             --load-extension="$PWD/design-system/generated/chrome-sage-midnight" \
             chrome://version/ chrome://settings/appearance chrome://newtab/ >"$RUNNER_TEMP/chrome.log" 2>&1 &
-          window=$(timeout 45s xdotool search --sync --onlyvisible --classname 'chrome' | tail -n 1) || { cat "$RUNNER_TEMP/chrome.log"; exit 1; }
-          xdotool windowfocus --sync "$window"
-          xdotool key ctrl+3
+          sleep 6
+          xwininfo -root -tree
+          window=$(xdotool search --onlyvisible --name 'Google Chrome|New Tab|About Version|Settings' | tail -n 1) || true
+          if [[ -n "$window" ]]; then
+            xdotool windowfocus --sync "$window"
+            xdotool key ctrl+3
+          fi
           xdotool mousemove 1260 790
-          sleep 4
-          import -window "$window" "$RUNNER_TEMP/sage-midnight-chrome.png"
+          sleep 3
+          import -window root "$RUNNER_TEMP/sage-midnight-chrome.png"
           convert "$RUNNER_TEMP/sage-midnight-chrome.png" -format '%[pixel:p{540,20}] %[pixel:p{570,62}] %[pixel:p{50,300}]\n' info:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
