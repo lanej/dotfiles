@@ -1,5 +1,6 @@
 //! The Kitty picker uses the original client's terminal connection, including across SSH.
 use crate::context::Session;
+use crate::file_routes::{self, Target};
 use crate::util::{
     atomic_write, flag, hash, native, nonce, number, origin_id, pane_id, private_dir, session,
     snapshot, state, text, Lock,
@@ -84,7 +85,7 @@ pub fn run() -> Result<()> {
     );
     let ticket = nonce()?;
     let marker = format!(
-        "dotfiles-hints-v2://{ticket}/{}/{}/{}/{}/{}/{}",
+        "dotfiles-hints-v3://{ticket}/{}/{}/{}/{}/{}/{}",
         number(pane, "pane_content_x")?,
         number(pane, "pane_content_y")?,
         number(pane, "pane_content_columns")?,
@@ -93,52 +94,61 @@ pub fn run() -> Result<()> {
         number(receiver, "pane_content_y")?
     );
     let raw = RawInput::enter()?;
-    // The cursor stays over this link. Kitty checks it before writing to the receiver.
-    print!("\x1b[H\x1b]8;;{marker}\x1b\\Choose a link or file\x1b]8;;\x1b\\\r");
-    io::stdout().flush()?;
+    show_marker(&marker)?;
     // Consume exactly one byte before poll, even if the reply is already in the tty.
     let mut tty = std::fs::File::from(io::stdin().as_fd().try_clone_to_owned()?);
     let mut ack = [0; 1];
     if tty.read(&mut ack)? != 1 || ack != *b"!" {
         return Ok(());
     }
-    // A detached client may leave the receiver open. Give the human picker five minutes,
-    // then let this disposable pane close even when the original SSH connection survives.
-    let mut descriptor = libc::pollfd {
-        fd: tty.as_raw_fd(),
-        events: libc::POLLIN,
-        revents: 0,
-    };
-    if unsafe { libc::poll(&mut descriptor, 1, 300_000) } <= 0 {
-        return Ok(());
-    }
-    let mut reply = Vec::new();
     let mut input = BufReader::new(tty);
-    let mut limited = input.by_ref().take(16 * 1024);
-    // The terminating period is outside the URL-safe base64 alphabet. No newline is sent.
-    loop {
-        let bytes = limited.fill_buf()?;
-        if bytes.is_empty() || bytes.iter().any(|byte| matches!(byte, 3 | 27)) {
+    let mut sequence = 0;
+    let reply = loop {
+        let mut descriptor = libc::pollfd {
+            fd: input.get_ref().as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        // Release a disconnected picker's pane, including over a surviving SSH connection.
+        if input.buffer().is_empty() && unsafe { libc::poll(&mut descriptor, 1, 300_000) } <= 0 {
             return Ok(());
         }
-        if let Some(end) = bytes.iter().position(|byte| *byte == b'.') {
-            reply.extend_from_slice(&bytes[..end]);
-            break;
+        let Some(frame) = read_frame(&mut input)? else {
+            return Ok(());
+        };
+        let request = frame
+            .strip_prefix(&ticket)
+            .context("This hint belongs to a different picker")?;
+        if let Some(batch) = request.strip_prefix('?') {
+            let targets: Vec<Target> = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(batch)?)?;
+            ensure!(
+                (1..=128).contains(&targets.len()),
+                "Invalid file validation batch size"
+            );
+            server.validate(&session)?;
+            file_routes::source_pane(&session, origin, pane)?;
+            let results: String = targets
+                .iter()
+                .map(|target| {
+                    if file_routes::resolve(target, cwd).is_ok() {
+                        '1'
+                    } else {
+                        '0'
+                    }
+                })
+                .collect();
+            sequence += 1;
+            show_marker(&format!("{marker}/{sequence}/{results}"))?;
+        } else if request.is_empty() {
+            return Ok(());
+        } else {
+            break request.to_owned();
         }
-        reply.extend_from_slice(bytes);
-        let count = bytes.len();
-        limited.consume(count);
-    }
+    };
     drop(raw);
-    let reply = std::str::from_utf8(&reply)?
-        .strip_prefix(&ticket)
-        .context("This hint belongs to a different picker")?;
-    if reply.is_empty() {
-        return Ok(());
-    }
     if let Err(error) = server
         .validate(&session)
-        .and_then(|()| open(&session, origin, pane, cwd, reply))
+        .and_then(|()| open(&session, origin, pane, cwd, &reply))
     {
         // A failed tiled split may have hidden this receiver. Bring its message back.
         let _ = native(
@@ -151,16 +161,41 @@ pub fn run() -> Result<()> {
     Ok(())
 }
 
+fn show_marker(marker: &str) -> Result<()> {
+    // Keep the cursor over the OSC 8 link, which Kitty checks before sending input.
+    print!("\x1b[H\x1b]8;;{marker}\x1b\\Choose a link or file\x1b]8;;\x1b\\\r");
+    io::stdout().flush()?;
+    Ok(())
+}
+
+fn read_frame(input: &mut impl BufRead) -> Result<Option<String>> {
+    let mut reply = Vec::new();
+    let mut limited = input.take(16 * 1024);
+    // The period ends the frame and cannot occur in URL-safe base64.
+    loop {
+        let bytes = limited.fill_buf()?;
+        let end = bytes.iter().position(|byte| matches!(byte, b'.' | 3 | 27));
+        if let Some(end) = end {
+            if bytes[end] != b'.' {
+                return Ok(None);
+            }
+            reply.extend_from_slice(&bytes[..end]);
+            limited.consume(end + 1);
+            return Ok(Some(String::from_utf8(reply)?));
+        }
+        if bytes.is_empty() {
+            return Ok(None);
+        }
+        reply.extend_from_slice(bytes);
+        let count = bytes.len();
+        limited.consume(count);
+    }
+}
+
 fn open(session: &str, origin: u64, pane: &Value, cwd: &Path, reply: &str) -> Result<()> {
-    let target: crate::file_routes::Target =
-        serde_json::from_slice(&URL_SAFE_NO_PAD.decode(reply)?)?;
-    let panes = snapshot(session, "panes")?;
-    let current = terminal(&panes, origin)?;
-    ensure!(
-        current["tab_id"] == pane["tab_id"] && current["pane_cwd"] == pane["pane_cwd"],
-        "The source pane moved or changed directories"
-    );
-    crate::file_routes::open(session, origin, pane, cwd, target)
+    let target: Target = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(reply)?)?;
+    file_routes::source_pane(session, origin, pane)?;
+    file_routes::open(session, origin, pane, cwd, target)
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
