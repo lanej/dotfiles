@@ -42,7 +42,7 @@
     "syntaxFunction": "#8CC5CC",
     "syntaxVariable": "#D7DFD9",
     "syntaxString": "#B7CB91",
-    "syntaxNumber": "#C4B2D9",
+    "syntaxNumber": "#52B096",
     "syntaxType": "#B7BDE3",
     "syntaxOperator": "#D7DFD9",
     "syntaxPunctuation": "#D7DFD9",
@@ -60,7 +60,7 @@
     "infoBg": "#17231E"
   },
   "vars": {
-    "syntaxNull": "#D89DAE",
+    "syntaxNull": "#B2BDB5",
     "framePassiveBorder": "#3C4D44",
     "frameIdleBorder": "#3C4D44",
     "frameBorderText": "#909F95",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit Sage semantic mappings against actual language-server legends and tokens."""
+"""Audit live LSP classifications without conflating semantic modifiers or neutral fallbacks."""
 import argparse
 from collections import Counter
 import json
@@ -8,7 +8,8 @@ import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-STATUSES = ("mapped", "fallback", "ambiguous", "unmapped", "unsupported", "unverified", "unexercised")
+STATUSES = ("mapped", "contextual", "structural", "neutral", "fallback", "ambiguous",
+            "unmapped", "unsupported", "unverified", "unexercised")
 
 
 def read(path):
@@ -39,16 +40,35 @@ def classify(adapter, roles, kind, language=None, fallbacks=None, presentation=N
     visual = (presentation or {}).get(expected, expected)
     source, found = resolve(adapter, "@lsp.type." + kind, language)
     actual = found[1:] if isinstance(found, str) and found.startswith("@") else None
-    if expected is None or source is None:
+    fallback = (fallbacks or {}).get(kind + "." + (language or "*")) or (fallbacks or {}).get(kind)
+    if fallback and (source is None or actual != visual):
+        status = "fallback"
+    elif expected is None or source is None:
         status = "unmapped"
     elif actual == visual:
         status = "mapped"
-    elif (fallbacks or {}).get(kind + "." + (language or "*")) or (fallbacks or {}).get(kind):
-        status = "fallback"
     else:
         status = "ambiguous"
     return dict(kind=kind, expected=expected, presentation=visual, source=source, actual=actual,
-                status=status, detail=found if status != "mapped" else "")
+                status=status, detail=fallback if status == "fallback" else
+                found if status != "mapped" else "")
+
+
+def contextual_role(catalog, token, language):
+    for modifier in token.get("modifiers", []):
+        for key in (token["type"] + "." + modifier + "." + language,
+                    token["type"] + "." + modifier):
+            if key in catalog.get("modifier_roles", {}):
+                return catalog["modifier_roles"][key]
+    return None
+
+
+def native_foreground(token):
+    """Use each token's own highest-priority foreground, not a global per-kind max."""
+    groups = [x for x in token.get("highlight_groups", []) if x.get("foreground")]
+    if not groups:
+        return None
+    return max(enumerate(groups), key=lambda entry: (entry[1].get("priority", 0), entry[0]))[1]["foreground"].upper()
 
 
 def audit(catalog, adapter, captures):
@@ -56,49 +76,82 @@ def audit(catalog, adapter, captures):
     languages = catalog.get("examples", {})
     colors = json.loads((ROOT / "design-system/generated/colors.json").read_text())["roles"]
     if not captures:
-        rows = [dict(classify(adapter, catalog["types"], kind, fallbacks=catalog.get("fallbacks"), presentation=catalog.get("presentation")), provider="standard",
-                     language="*", occurrences=0) for kind in catalog["types"]]
-    else:
-        rows = []
+        rows = [dict(classify(adapter, catalog["types"], kind,
+                              fallbacks=catalog.get("fallbacks"),
+                              presentation=catalog.get("presentation")),
+                     provider="standard", language="*", occurrences=0)
+                for kind in catalog["types"]]
     for capture in captures:
         provider, language = capture["provider"], capture["language"]
         tokens = capture.get("tokens", [])
         seen = Counter(token["type"] for token in tokens)
         legend = capture["legend"]
         for kind in legend["tokenTypes"]:
-            row = classify(adapter, catalog["types"], kind, language, catalog.get("fallbacks"), catalog.get("presentation"))
+            row = classify(adapter, catalog["types"], kind, language,
+                           catalog.get("fallbacks"), catalog.get("presentation"))
+            selected = [token for token in tokens if token["type"] == kind]
             row.update(provider=provider, language=language, occurrences=seen[kind])
-            if row["status"] == "mapped" and not seen[kind]:
+            if not selected:
                 row["status"] = "unexercised"
-            # Inspect the extmark actually applied by Neovim, including its
-            # priority. A declaration in the adapter alone does not prove paint.
-            native_colors = [
-                (group.get("priority", 0), group["foreground"])
-                for token in tokens if token["type"] == kind
-                for group in token.get("highlight_groups", [])
-                if group.get("foreground")
-            ]
-            if row["status"] == "mapped" and seen[kind] and not native_colors:
-                row["status"] = "unverified"
-                row["detail"] = "No resolved foreground on Neovim semantic extmarks"
-            if native_colors:
-                row["foreground"] = max(native_colors)[1]
-                wanted = colors.get(row["presentation"])
-                if row["status"] == "mapped" and wanted and row["foreground"].upper() != wanted.upper():
+                row["detail"] = "Advertised, absent from captured fixture; not verified"
+            elif row["status"] == "mapped":
+                base = row["presentation"]
+                mismatches, contextual = [], 0
+                for token in selected:
+                    override = contextual_role(catalog, token, language)
+                    target = override or base
+                    wanted = colors.get(target)
+                    native = native_foreground(token)
+                    if override:
+                        contextual += 1
+                    if native is None:
+                        mismatches.append(token["text"] + ": no applied native foreground")
+                    elif wanted and native != wanted.upper():
+                        mismatches.append(token["text"] + ": " + native + " vs " + wanted + " (" + target + ")")
+                if mismatches:
                     row["status"] = "ambiguous"
-                    row["detail"] = f"native extmark {row['foreground']} differs from {wanted}"
+                    row["detail"] = "; ".join(sorted(set(mismatches)))
+                elif contextual:
+                    row["status"] = "contextual"
+                    row["detail"] = str(contextual) + " modifier-specific native overrides verified"
+                else:
+                    row["foreground"] = colors.get(base)
             rows.append(row)
         for modifier in legend.get("tokenModifiers", []):
             source = "@lsp.mod." + modifier
             mapped = source in adapter or any(
-                k.startswith("@lsp.typemod.") and k.endswith("." + modifier) for k in adapter
+                k.startswith("@lsp.typemod.") and k.endswith("." + modifier + "." + language)
+                for k in adapter
             )
-            intentional = modifier in catalog.get("neutral_modifiers", [])
-            rows.append(dict(kind="modifier:" + modifier, expected=None, source=source if mapped else None,
-                             actual=None, detail="approved neutral modifier" if intentional and not mapped else "",
-                             status="mapped" if mapped else ("fallback" if intentional else "unmapped"), provider=provider,
-                             language=language, occurrences=sum(modifier in t.get("modifiers", [])
-                                                               for t in tokens)))
+            instances = [t for t in tokens if modifier in t.get("modifiers", [])]
+            neutral = modifier in catalog.get("neutral_modifiers", []) or \
+                modifier + "." + language in catalog.get("neutral_modifiers", [])
+            contextual = any(contextual_role(catalog, t, language) for t in instances)
+            structural = (modifier + "." + language in catalog.get("structural_modifiers", [])
+                          and bool(instances)
+                          and all(any(capture.startswith("keyword.")
+                                      for capture in t.get("treesitter_captures", []))
+                                  for t in instances))
+            if not instances:
+                status = "unexercised"
+            elif contextual:
+                status = "contextual"
+            elif structural:
+                status = "structural"
+            elif neutral:
+                status = "neutral"
+            elif mapped:
+                status = "mapped"
+            else:
+                status = "unmapped"
+            rows.append(dict(kind="modifier:" + modifier, expected=None,
+                             source=source if mapped else None,
+                             actual=None, detail=("no exercised tokens" if not instances else
+                                                  "deliberately color-neutral" if neutral else
+                                                  "modifier-specific presentation" if contextual else
+                                                  "handled by Tree-sitter structural capture" if structural else ""),
+                             status=status, provider=provider, language=language,
+                             occurrences=len(instances)))
         for example in languages.get(language, []):
             matching = [token for token in tokens if token.get("text") == example["text"]]
             found = [token["type"] for token in matching]
@@ -123,8 +176,9 @@ def audit(catalog, adapter, captures):
 def markdown(rows, failures):
     counts = Counter(row["status"] for row in rows)
     out = ["# Semantic token coverage", "",
-           "Static mappings and observed server classifications are separate evidence.",
-           "Exact mappings do not prove final on-screen color or priority.", "",
+           "Unexercised classifications are not gaps proven on screen. Neutral means deliberately",
+           "uncolored; contextual means a modifier-specific override was observed on actual LSP extmarks.",
+           "Only exercised, unresolved classifications count as missing mappings.", "",
            "| Status | Count |", "| --- | ---: |"]
     out.extend(f"| {s} | {counts[s]} |" for s in STATUSES)
     out += ["", "| Provider | Language | Classification | Role | Coverage | Resolution |",
@@ -165,7 +219,7 @@ def main(argv=None):
         a.output.write_text(result)
     else:
         print(result, end="")
-    unmapped = any(row["status"] == "unmapped" for row in rows)
+    unmapped = any(row["status"] == "unmapped" and row.get("occurrences", 0) > 0 for row in rows)
     return int(bool((a.strict and unmapped) or ((a.strict or a.require_fixtures) and failures)))
 
 

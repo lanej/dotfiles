@@ -34,7 +34,7 @@ for p in source.glob("themes/*.toml"):
     (target / p.relative_to(source).with_suffix(".json")).write_text(json.dumps(data, ensure_ascii=False))
 selection = read(source / "config.toml")
 (target / "selection.json").write_text(json.dumps(selection))
-for name in ("catalog", "integrations", "semantic-states"):
+for name in ("catalog", "integrations", "semantic-states", "semantic-matrix"):
     (target / (name + ".json")).write_text(json.dumps(read(source / (name + ".toml")), ensure_ascii=False))
 `, resolve(repo, 'design-system'), themeInputs]);
 const github = 'https://github.com/lanej/dotfiles';

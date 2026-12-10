@@ -865,7 +865,7 @@ languages = ["json"]
 version = "0.26.1"
 reason = "The bundled JSON grammar gives true, false, and null one shared scope."
 native_scope = "constant.language.json"
-fallback_role = "syntax.number"
+fallback_role = "syntax.boolean.false"
 
 [[limitations]]
 consumer = "bat"
@@ -874,7 +874,7 @@ languages = ["toml"]
 version = "0.26.1"
 reason = "The bundled TOML grammar gives true and false one shared scope."
 native_scope = "constant.language.toml"
-fallback_role = "syntax.number"
+fallback_role = "syntax.boolean.false"
 
 [[limitations]]
 consumer = "bat"
@@ -883,7 +883,7 @@ languages = ["yaml"]
 version = "0.26.1"
 reason = "The bundled YAML grammar gives true and false one shared boolean scope."
 native_scope = "constant.language.boolean.yaml"
-fallback_role = "syntax.number"
+fallback_role = "syntax.boolean.false"
 
 [[limitations]]
 consumer = "bat"
@@ -892,7 +892,7 @@ languages = ["json"]
 version = "0.26.1"
 reason = "The bundled JSON grammar cannot separate null from boolean literals."
 native_scope = "constant.language.json"
-fallback_role = "syntax.number"
+fallback_role = "syntax.boolean.false"
 
 [[limitations]]
 consumer = "bat"

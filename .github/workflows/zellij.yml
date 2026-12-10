@@ -109,7 +109,9 @@ jobs:
 
   runtime:
     name: Prepare Zellij runtime
-    runs-on: ubuntu-latest
+    # Build on the same stable image as integration; glibc binaries from
+    # newer runner images may not run on older Ubuntu releases.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -160,7 +162,7 @@ jobs:
           retention-days: 7
 
   integration:
-    name: ${{ matrix.suite }} (ubuntu-latest)
+    name: ${{ matrix.suite }} (ubuntu-24.04)
     needs: runtime
     strategy:
       fail-fast: false
@@ -170,7 +172,9 @@ jobs:
           - command-palette
           - status-theme
           - sessions
-    runs-on: ubuntu-latest
+    # Runner 26.04 image may contain only vendor apt sources; fzf/zsh then disappear.
+    # Pin Ubuntu archive packages needed by the full PTY integration suite.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       ZELLIJ_TEST_ARTIFACTS: ${{ github.workspace }}/.zellij-diagnostics
@@ -200,7 +204,9 @@ jobs:
           sudo apt-get update && sudo apt-get install -y fzf jq zsh tmux
       - uses: Swatinem/rust-cache@v2
         with:
-          key: zellij-${{ matrix.suite }}
+          # OpenSSL and object files are runner-ABI dependent. Never reuse 26.04
+          # build outputs on 24.04: SSL_get0_group_name does not link there.
+          key: zellij-ubuntu2404-${{ matrix.suite }}
           workspaces: |
             zellij
             zellij/status

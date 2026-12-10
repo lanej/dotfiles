@@ -1,8 +1,10 @@
 ---
+import matrix from '../generated-theme-inputs/semantic-matrix.json';
 interface Preset {
   name: string;
   palette: Record<string, string>;
   resolved_palette?: Record<string, string>;
+  resolved_roles?: Record<string, string>;
   palette_variants?: { families: string[]; excluded: string[] };
 }
 const { preset } = Astro.props;
@@ -16,6 +18,11 @@ const families = (definition.palette_variants?.families ?? []).map(name => ({
 }));
 if (families.some(family => !family.base || !family.companion))
   throw new Error('Unresolved companion tone in documented preset: ' + preset);
+const neutrals = preset === 'sage' ? matrix.sage.neutral_scale.roles.map(role => ({
+  role, color: definition.resolved_roles?.[role],
+})) : [];
+if (neutrals.some(entry => !entry.color))
+  throw new Error('Neutral scale has unresolved palette roles');
 const foundations = Object.entries(definition.palette).filter(([name]) =>
   !definition.palette_variants?.families.includes(name));
 ---
@@ -46,6 +53,16 @@ const foundations = Object.entries(definition.palette).filter(([name]) =>
           </div>
         ))}
       </div>
+      <h3>Neutral / grayscale scale</h3>
+      <p>Ordered from strong text to subdued context. The gray-green null tone indicates absence, never error or Boolean false.</p>
+      <div class="neutral-scale">
+        {neutrals.map(({role, color}) => (
+          <div class="neutral-tone">
+            <span class="swatch" style={{backgroundColor: color}} aria-hidden="true"></span>
+            <code>{role}</code><code>{color}</code>
+          </div>
+        ))}
+      </div>
       <h3>Surfaces and neutral foundations</h3>
       <p>These are excluded from the chromatic recipe and retain independent contrast, fill, and accessibility rules.</p>
     </>
@@ -67,6 +84,10 @@ const foundations = Object.entries(definition.palette).filter(([name]) =>
   .tone .swatch { grid-row: span 2; }
   .tone-name { color: #A3B1A7; font-size: .75rem; }
   .tone code { color: #D7DFD9; font-size: .75rem; background: transparent; padding: 0; overflow-wrap: anywhere; }
+  .neutral-scale { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .6rem; margin: 1rem 0 1.5rem; }
+  .neutral-tone { display: grid; grid-template-columns: 1.25rem 1fr; gap: .2rem .5rem; align-items: center; padding: .55rem; border: 1px solid #3C4D44; background: #0D1513; color: #D7DFD9; border-radius: .4rem; }
+  .neutral-tone .swatch { grid-row: span 2; }
+  .neutral-tone code { padding: 0; color: #D7DFD9; background: transparent; font-size: .72rem; overflow-wrap: anywhere; }
   .palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .5rem 1.5rem; }
   .foundation { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
   .foundation code { font-size: .8rem; overflow-wrap: anywhere; }

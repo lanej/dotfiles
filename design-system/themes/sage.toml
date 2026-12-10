@@ -10,6 +10,8 @@ border = "#6B8575"
 text = "#D7DFD9"
 snow = "#EEF1EE"
 muted = "#A3B1A7"
+# Sage-tinted neutral absence ink: between normal text and secondary text.
+null_gray = "#B2BDB5"
 comment = "#9CAB9F"
 sage = "#ACC8B7"
 teal = "#8FB9A8"
@@ -37,7 +39,7 @@ inlay = "#B1B1B1"
 families = ["sage", "teal", "blue", "cyan", "periwinkle", "lichen",
             "lavender", "success", "amber", "rose", "dusty_rose", "copper"]
 excluded = ["charcoal", "raised", "selected", "border", "text", "snow",
-            "muted", "comment", "subtle", "statusline", "statusline_directory",
+            "muted", "null_gray", "comment", "subtle", "statusline", "statusline_directory",
             "statusline_model", "tool_output", "inlay"]
 lightness_delta = -0.0589
 chroma_delta = 0.0463
@@ -84,14 +86,16 @@ match = "$dusty_rose"
 "syntax.comment" = "$comment"
 "syntax.keyword" = "$sage"
 "syntax.exit" = "$copper"
+"syntax.branch" = "$blue" # Experimental branch-family ink
+"syntax.abort" = "$rose" # Termination effect shares severity ink, not diagnostic state
 "syntax.function" = "$cyan"
 "syntax.string" = "$lichen"
 "syntax.type" = "$periwinkle"
 "syntax.variant" = "$periwinkle.variant"
-"syntax.number" = "$lavender"
+"syntax.number" = "$teal.variant" # Cool quantity ink; separate from warning amber and nominal lavender
 "syntax.boolean.true" = "$blue"
 "syntax.boolean.false" = "$lavender"
-"syntax.null" = "$dusty_rose"
+"syntax.null" = "$null_gray"
 "syntax.constant" = "$text"
 "syntax.operator" = "$text"
 "syntax.special" = "@text"

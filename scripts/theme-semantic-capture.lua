@@ -24,6 +24,13 @@ local function capture()
 			vim.api.nvim_set_hl(0, group, style)
 		end
 	end
+	-- Use the checked-in production queries, including Rust constructor and exit
+	-- specificity, rather than testing only Neovim bundled Tree-sitter queries.
+	local query_root = vim.env.SEMANTIC_QUERY_ROOT
+	if query_root and query_root ~= "" then
+		vim.opt.runtimepath:prepend(query_root)
+		vim.opt.runtimepath:append(query_root .. "/after")
+	end
 	local parser_site = vim.env.THEME_TREESITTER_SITE
 	if parser_site and parser_site ~= "" then
 		vim.opt.runtimepath:append(parser_site)
@@ -135,8 +142,6 @@ local function capture()
 		legend = legend,
 		tokens = tokens,
 	}
-	vim.fn.writefile({ vim.json.encode(data) }, output)
-
 	-- Optional real TUI capture: leave the editor on screen after the server has
 	-- applied semantic extmarks. The PTY harness records actual terminal cells.
 	local preview_ready = vim.env.SEMANTIC_REVIEW_READY
@@ -153,7 +158,16 @@ local function capture()
 		vim.opt.statusline = " Rust semantic fixture | Sage Midnight | rust-analyzer %=%l:%c "
 		vim.api.nvim_win_set_cursor(0, { 3, 0 })
 		vim.cmd("redraw!")
+		local script = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h")
+		local snapshot = dofile(script .. "/theme-semantic-source-contract.lua")(bufnr, lines, tokens)
+		for key, value in pairs(snapshot) do
+			data[key] = value
+		end
+		-- Save the structured capture before the PTY observer sees ready.
+		vim.fn.writefile({ vim.json.encode(data) }, output)
 		vim.fn.writefile({}, preview_ready)
+	else
+		vim.fn.writefile({ vim.json.encode(data) }, output)
 	end
 end
 

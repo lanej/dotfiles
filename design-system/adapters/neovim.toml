@@ -89,7 +89,7 @@ fg = "@syntax.string"
 fg = "@syntax.number"
 
 [Boolean]
-fg = "@syntax.number"
+fg = "@syntax.boolean.false" # Legacy lexical Boolean fallback; precise true captures override
 
 [Float]
 fg = "@syntax.number"
@@ -105,6 +105,16 @@ fg = "@syntax.keyword"
 
 [Conditional]
 fg = "@syntax.keyword"
+
+[DotfilesSyntaxBranch]
+fg = "@syntax.branch"
+bold = false
+italic = false
+
+[DotfilesSyntaxAbort]
+fg = "@syntax.abort"
+bold = false
+italic = false
 
 [Repeat]
 fg = "@syntax.keyword"
@@ -738,6 +748,12 @@ fg = "@syntax.receiver"
 ["@variable.builtin.python"]
 fg = "@syntax.receiver"
 
+# Rust Analyzer calls expression receivers `const`, a coarse category also
+# used by ordinary bindings. The exact Tree-sitter builtin capture identifies
+# `self` without recoloring every immutable binding.
+["@variable.builtin.rust"]
+fg = "@syntax.receiver"
+
 [pythonClassVar]
 fg = "@syntax.receiver"
 
@@ -821,8 +837,22 @@ link = "Function"
 ["@function.macro"]
 link = "Macro"
 
+["@function.macro.abort.rust"]
+link = "DotfilesSyntaxAbort"
+
+# Capture the bang from the *same* panic macro invocation as its name.
+# Scope to Rust so ordinary macro punctuation remains unchanged.
+["@punctuation.macro.abort.rust"]
+link = "DotfilesSyntaxAbort"
+
 ["@constructor"]
 link = "Type"
+
+# Rust call-site constructors that correspond to named enum alternatives.
+# High-priority structural Tree-sitter capture must beat coarse rust-analyzer
+# `function` classification for Ok/Err/Some without recoloring all functions.
+["@constructor.rust"]
+link = "DotfilesSyntaxVariant"
 
 ["@constructor.lua"]
 link = "Delimiter"
@@ -850,6 +880,9 @@ link = "Include"
 
 ["@keyword.conditional"]
 link = "Conditional"
+
+["@keyword.branch.rust"]
+link = "DotfilesSyntaxBranch"
 
 ["@keyword.repeat"]
 link = "Repeat"
@@ -1300,6 +1333,16 @@ link = "@variable"
 
 ["@lsp.type.generic.rust"]
 link = "@variable"
+
+# rust-analyzer reports derive trait arguments such as `Debug` as
+# generic+attribute; do not brighten unrelated generic identifiers.
+["@lsp.typemod.generic.attribute.rust"]
+fg = "@syntax.annotation"
+
+# Rust outer attribute names (`derive`, `inline`) are namespace+attribute.
+# Keep ordinary namespaces typed; only attribute-modified names are callable.
+["@lsp.typemod.namespace.attribute.rust"]
+fg = "@syntax.annotation"
 
 ["@lsp.type.unresolvedReference.rust"]
 link = "@variable"

@@ -353,6 +353,32 @@ Do not derive the expected role from an adapter or replace it with today's
 observed color. Add a limitation only after examining the native grammar's
 scopes and a counterexample that demonstrates the missing distinction.
 
+## Semantic palette matrix
+
+The [semantic matrix](../../design-system/semantic-matrix.toml) partitions syntax, status, prose and interaction roles into seven explicit dimensions, records refinements versus oppositions and aliases, and defines independent foreground, background and marker precedence. `scripts/theme_semantic_matrix.py` validates all Sage palette slots and the named relationship counterexamples during theme compilation. This is a **semantic-policy test**; native captured cells are still needed to prove a renderer's actual highlight priorities and applied colors.
+
+### Rust semantic fixture: actual editor evidence
+
+The native Rust screenshot must demonstrate `#[derive(Debug)]`, a
+`#[inline]` helper **at both definition and call**, `return`, `panic!`,
+`Ok`, `Err`, `self` and enum/field declarations in one real Neovim +
+rust-analyzer buffer. The test compares the final *displayed terminal cells*,
+not just the theme's intended color roles.
+
+Two provider-specific semantic gaps require precise handling: rust-analyzer
+emits `Debug` as `generic` with the `attribute` modifier (therefore the
+`@lsp.typemod.generic.attribute.rust` group uses annotation cyan), and
+`Ok`/`Err` are reported as functions although they are built-in enum
+alternatives. The Rust Tree-sitter query restricts constructor highlighting
+to **call-expression callee positions** with priority above the LSP fallback.
+This is intentionally not a global `@lsp.type.function` override and must
+not recolor ordinary function calls. The scoped `panic!` macro receives
+`syntax.abort` rose, not a diagnostic classification; an ordinary macro keeps
+callable cyan. `if`/`else`/`match` use `syntax.branch` blue at an explicitly
+higher query priority than coarse rust-analyzer controlFlow tokens. `return`
+stays copper. All semantic checks join the Tree-sitter tree, LSP tokens and
+final terminal-cell colors using source-to-screen coordinates.
+
 ## Live semantic token coverage
 
 The native syntax fixtures primarily exercise Tree-sitter and legacy syntax.
@@ -366,11 +392,15 @@ raw provider legends, decoded token positions, and an audit report.
 
 Coverage states have deliberately different meanings:
 
-- **mapped**: adapter resolves a classification to the intended semantic role
-- **fallback**: a classification is explicitly styled, but with a different
-  role or inherited neutral treatment
-- **unmapped**: provider classification has no corresponding adapter role
-- **unexercised**: mapping exists, but the fixture did not emit that classification
+- **mapped**: exercised base role is supported by the adapter and matching native LSP extmarks
+- **contextual**: modifier-specific overrides (e.g. `namespace+attribute`) were verified per token
+- **structural**: broad LSP modifier delegates to a narrower Tree-sitter capture (e.g. branch vs return)
+- **neutral**: an exercised modifier is deliberately color-neutral
+- **fallback**: provider-specific token type intentionally inherits a precise Tree-sitter or neutral treatment
+- **unmapped**: an exercised provider classification has no intentional mapping or neutral policy
+- **unexercised**: type/modifier advertised by the server but absent from the fixture, irrespective of mapping
+- **ambiguous**: an exercised role's effective native LSP foreground contradicts its expected base or modifier role
+- **unverified / unsupported**: server was not captured or semantic tokens were explicitly disabled
 
 Modifiers are inventoried separately; the absence of special styling is not
 automatically a defect. Inlays are outside this scope and are preserved.

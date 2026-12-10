@@ -5,7 +5,7 @@ background = "surface"
 emphasis_0 = "status.warning"
 emphasis_1 = "accent"
 emphasis_2 = "status.success"
-emphasis_3 = "syntax.number"
+emphasis_3 = "focus" # UI emphasis is an interaction, not a code literal
 
 [text_selected]
 base = "selection.content.fg"
@@ -21,7 +21,7 @@ background = "surface"
 emphasis_0 = "status.attention"
 emphasis_1 = "accent"
 emphasis_2 = "status.success"
-emphasis_3 = "syntax.number"
+emphasis_3 = "focus" # UI emphasis is an interaction, not a code literal
 
 [ribbon_selected]
 base = "tab.active.fg"
@@ -37,7 +37,7 @@ background = "surface"
 emphasis_0 = "status.attention"
 emphasis_1 = "accent"
 emphasis_2 = "status.success"
-emphasis_3 = "syntax.number"
+emphasis_3 = "focus" # UI emphasis is an interaction, not a code literal
 
 [table_cell_unselected]
 base = "text"
@@ -45,7 +45,7 @@ background = "surface"
 emphasis_0 = "status.attention"
 emphasis_1 = "accent"
 emphasis_2 = "status.success"
-emphasis_3 = "syntax.number"
+emphasis_3 = "focus" # UI emphasis is an interaction, not a code literal
 
 [table_cell_selected]
 base = "selection.content.fg"
@@ -61,7 +61,7 @@ background = "surface"
 emphasis_0 = "status.attention"
 emphasis_1 = "accent"
 emphasis_2 = "status.success"
-emphasis_3 = "syntax.number"
+emphasis_3 = "focus" # UI emphasis is an interaction, not a code literal
 
 [list_selected]
 base = "selection.content.fg"
@@ -79,7 +79,7 @@ background = "border.passive"
 emphasis_0 = "status.attention"
 emphasis_1 = "accent"
 emphasis_2 = "status.success"
-emphasis_3 = "syntax.number"
+emphasis_3 = "focus" # UI emphasis is an interaction, not a code literal
 
 [frame_selected]
 base = "focus"
@@ -87,7 +87,7 @@ background = "surface.selected"
 emphasis_0 = "status.attention"
 emphasis_1 = "accent"
 emphasis_2 = "status.success"
-emphasis_3 = "syntax.number"
+emphasis_3 = "focus" # UI emphasis is an interaction, not a code literal
 
 [frame_highlight]
 base = "focus"
@@ -95,7 +95,7 @@ background = "surface"
 emphasis_0 = "status.attention"
 emphasis_1 = "accent"
 emphasis_2 = "status.success"
-emphasis_3 = "syntax.number"
+emphasis_3 = "focus" # UI emphasis is an interaction, not a code literal
 
 [exit_code_success]
 base = "status.success"
@@ -103,7 +103,7 @@ background = "surface"
 emphasis_0 = "status.attention"
 emphasis_1 = "accent"
 emphasis_2 = "status.success"
-emphasis_3 = "syntax.number"
+emphasis_3 = "focus" # UI emphasis is an interaction, not a code literal
 
 [exit_code_error]
 base = "status.error"
@@ -111,4 +111,4 @@ background = "surface"
 emphasis_0 = "status.attention"
 emphasis_1 = "accent"
 emphasis_2 = "status.success"
-emphasis_3 = "syntax.number"
+emphasis_3 = "focus" # UI emphasis is an interaction, not a code literal

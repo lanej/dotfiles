@@ -6,6 +6,14 @@ on:
       - 'design-system/**'
       - 'scripts/theme.py'
       - 'scripts/theme_palette_variants.py'
+      - 'scripts/theme_semantic_matrix.py'
+      - 'scripts/theme-semantic-capture.lua'
+      - 'scripts/theme-semantic-source-contract.lua'
+      - 'scripts/theme-semantic-contract.py'
+      - 'scripts/theme-number-color-experiment.py'
+      - 'scripts/theme_color_swatch.py'
+      - 'scripts/theme-semantic-native-review.py'
+      - 'scripts/semantic_matrix_preview.py'
       - 'scripts/publish-theme-pr-preview.py'
       - 'scripts/theme-ci-tools.py'
       - 'scripts/theme-nvim-tools.py'
@@ -72,6 +80,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Compile screenshot publisher and semantic contract
+        run: |
+          python3 -m py_compile scripts/publish-theme-pr-preview.py scripts/theme-semantic-contract.py scripts/theme-number-color-experiment.py scripts/theme_color_swatch.py scripts/test-theme-semantic-contract.py scripts/test-theme-color-swatch.py
       - uses: astral-sh/setup-uv@v6
       - name: Check out the pinned Studio component capture
         uses: actions/checkout@v5
@@ -90,7 +101,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: lanej/charmed
-          ref: 91509cc0dc292ea58d4e8f453b1d1c93d8a40e26
+          ref: 670e1ce87131e5a88243da16308340aba0273c07
           path: .theme-syntax-tools/charmed
           persist-credentials: false
       - uses: actions/setup-go@v6
@@ -159,6 +170,9 @@ jobs:
           export THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site"
           export SEMANTIC_THEME_FILE="$PWD/design-system/generated/neovim.lua"
           python3 scripts/test-theme-semantic-coverage.py
+          python3 scripts/test-theme-semantic-contract.py
+          python3 scripts/test-theme-number-color-experiment.py
+          python3 scripts/test-theme-color-swatch.py
           rustup component add rust-analyzer
           mkdir -p "$RUNNER_TEMP/semantic-bin" "$RUNNER_TEMP/semantic-review"
           GOBIN="$RUNNER_TEMP/semantic-bin" go install golang.org/x/tools/gopls@v0.23.0
@@ -188,6 +202,25 @@ jobs:
           export SEMANTIC_LSP_BIN="$(rustup which rust-analyzer)"
           uv run --script scripts/theme-semantic-native-review.py \
             --output-dir "$RUNNER_TEMP/semantic-review"
+          # GitHub Actions logs are text-only. The PR run summary can render
+          # exact RGB PNG swatches after the preview publisher has uploaded them.
+          preview_args=()
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            preview_args=(--preview-base "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/theme-pr-previews/pr/${{ github.event.pull_request.number }}/${{ github.event.pull_request.head.sha }}")
+          fi
+          # Source-to-screen evidence is generated from the same real TUI grid.
+          # Intentionally retain genuinely failing design hypotheses in the PR;
+          # always upload the complete contract before failing CI.
+          contract_status=0
+          python3 scripts/theme-semantic-contract.py \
+            --capture "$RUNNER_TEMP/semantic-review/rust-lsp-native.json" \
+            --grid "$RUNNER_TEMP/semantic-review/rust-lsp-native.grid.json" \
+            --output-dir "$RUNNER_TEMP/semantic-review" "${preview_args[@]}" --check || contract_status=$?
+          cat "$RUNNER_TEMP/semantic-review/rust-semantic-contract.md" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/theme-number-color-experiment.py \
+            --output-dir "$RUNNER_TEMP/semantic-review" "${preview_args[@]}"
+          cat "$RUNNER_TEMP/semantic-review/numeric-candidates.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$contract_status"
       - name: Upload semantic provider coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -293,10 +326,14 @@ jobs:
   publish-pr-preview:
     name: Publish native PR preview
     needs: native
+    # Expected red semantic assertions must not suppress native screenshots.
+    # The publisher still verifies replayed terminal cells before posting.
     if: >-
+      always() &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      needs.native.result == 'success'
+      needs.native.result != 'skipped' &&
+      needs.native.result != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -324,6 +361,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y librsvg2-bin
+      - name: Verify screenshot publishing script syntax
+        run: python3 -m py_compile scripts/publish-theme-pr-preview.py
       - name: Publish verified Rust and Go visual previews to PR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

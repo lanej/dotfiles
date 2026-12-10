@@ -41,6 +41,8 @@ match = "@status.success"
 "syntax.boolean.false" = "@syntax.number"
 "syntax.null" = "@syntax.number"
 "syntax.exit" = "@syntax.keyword"
+"syntax.branch" = "@syntax.keyword" # Presets without a dedicated branching ink stay structural
+"syntax.abort" = "@syntax.function" # Abort is an effect, not automatically an editor diagnostic
 "syntax.escape" = "@syntax.special"
 "syntax.interpolation" = "@syntax.special"
 "syntax.annotation" = "@syntax.special"
@@ -86,7 +88,7 @@ prompt = "@accent"
 "git.pull_request" = "@link"
 "file.directory" = "@text.muted"
 "file.executable" = "@status.success"
-"file.special" = "@syntax.number"
+"file.special" = "@focus" # UI file state must not inherit the code-literal palette
 "file.archive" = "@status.attention"
 "file.project" = "@status.warning"
 

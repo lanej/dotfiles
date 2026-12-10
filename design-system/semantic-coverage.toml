@@ -2,7 +2,17 @@ version = 1
 
 # Modifiers with no distinct hue by policy; audit their presence and keep neutral.
 neutral_modifiers = ["declaration", "definition", "readonly", "static", "deprecated", "abstract",
-                     "async", "modification", "documentation", "defaultLibrary"]
+                     "async", "modification", "documentation", "defaultLibrary",
+                     "number.go", "struct.go", "signature.go"]
+
+# A broad modifier must not recolor both a branch and a return. Tree-sitter
+# specializes the context, including its native highlight priority.
+structural_modifiers = ["controlFlow.rust"]
+
+# The same LSP base category can have a more precise modifier-scoped role.
+[modifier_roles]
+"namespace.attribute.rust" = "syntax.annotation"
+"generic.attribute.rust" = "syntax.annotation"
 
 # Shared semantic roles. Classifications, not colors, are the contract.
 # The native adapter decides whether a provider can express a distinction.
@@ -14,6 +24,7 @@ enum = "syntax.type"
 interface = "syntax.type"
 struct = "syntax.type"
 typeParameter = "syntax.type"
+const = "syntax.variable" # rust-analyzer immutable binding; self needs structural styling
 parameter = "syntax.variable"
 variable = "syntax.variable"
 property = "syntax.member"
@@ -76,9 +87,16 @@ selfKeyword = "syntax.receiver"
 
 [examples]
 rust = [
-  { text = "NoSolution", types = ["enumMember"] },
+  { text = "NoSolution", types = ["enumMember", "struct"] },
   { text = "rejection_counts", types = ["property"] },
   { text = "calculate", types = ["method", "function"] },
+  { text = "Debug", types = ["generic"] }, # derive argument: provider modifier=attribute
+  { text = "derive", types = ["namespace"] }, # outer attribute macro
+  { text = "inline", types = ["namespace"] }, # inline attribute name
+  { text = "double", types = ["function"] }, # inline function declaration and invocation
+  { text = "Ok", types = ["function", "enumMember"] }, # LSP often reports standard variants as functions
+  { text = "Err", types = ["function", "enumMember"] },
+  { text = "panic", types = ["macro"] },
 ]
 go = [
   { text = "Compute", types = ["method", "function"] },
@@ -86,6 +104,7 @@ go = [
 ]
 
 [fallbacks]
+"const.rust" = "Rust immutable bindings intentionally use precise Tree-sitter captures so self is not painted as every other const."
 "property.python" = "Preserve established Python ordinary-member behavior; receiver is separate."
 
 # This is the configured-provider inventory, not a claim of runtime support.

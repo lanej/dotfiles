@@ -89,13 +89,13 @@ return {
 ["fg"] = "#B7CB91",
 },
 ["Number"] = {
-["fg"] = "#C4B2D9",
+["fg"] = "#52B096",
 },
 ["Boolean"] = {
 ["fg"] = "#C4B2D9",
 },
 ["Float"] = {
-["fg"] = "#C4B2D9",
+["fg"] = "#52B096",
 },
 ["Identifier"] = {
 ["fg"] = "#D7DFD9",
@@ -108,6 +108,16 @@ return {
 },
 ["Conditional"] = {
 ["fg"] = "#ACC8B7",
+},
+["DotfilesSyntaxBranch"] = {
+["fg"] = "#95B5D3",
+["bold"] = false,
+["italic"] = false,
+},
+["DotfilesSyntaxAbort"] = {
+["fg"] = "#F18C96",
+["bold"] = false,
+["italic"] = false,
 },
 ["Repeat"] = {
 ["fg"] = "#ACC8B7",
@@ -204,7 +214,7 @@ return {
 ["fg"] = "#C4B2D9",
 },
 ["DotfilesPythonNull"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B2BDB5",
 },
 ["DotfilesPythonBuiltinType"] = {
 ["link"] = "Type",
@@ -270,7 +280,7 @@ return {
 ["fg"] = "#8FB9A8",
 },
 ["typescriptNull"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B2BDB5",
 },
 ["DotfilesTypescriptTrue"] = {
 ["fg"] = "#95B5D3",
@@ -617,10 +627,10 @@ return {
 ["link"] = "Constant",
 },
 ["@constant.null"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B2BDB5",
 },
 ["DotfilesLuaNil"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B2BDB5",
 },
 ["@boolean.true"] = {
 ["fg"] = "#95B5D3",
@@ -653,7 +663,7 @@ return {
 ["link"] = "String",
 },
 ["jsonNull"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B2BDB5",
 },
 ["jsonEscape"] = {
 ["link"] = "SpecialChar",
@@ -713,7 +723,7 @@ return {
 ["link"] = "yamlNull",
 },
 ["yamlNull"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B2BDB5",
 },
 ["yamlAnchor"] = {
 ["fg"] = "#8FB9A8",
@@ -737,6 +747,9 @@ return {
 ["fg"] = "#ACC8B7",
 },
 ["@variable.builtin.python"] = {
+["fg"] = "#ACC8B7",
+},
+["@variable.builtin.rust"] = {
 ["fg"] = "#ACC8B7",
 },
 ["pythonClassVar"] = {
@@ -820,8 +833,17 @@ return {
 ["@function.macro"] = {
 ["link"] = "Macro",
 },
+["@function.macro.abort.rust"] = {
+["link"] = "DotfilesSyntaxAbort",
+},
+["@punctuation.macro.abort.rust"] = {
+["link"] = "DotfilesSyntaxAbort",
+},
 ["@constructor"] = {
 ["link"] = "Type",
+},
+["@constructor.rust"] = {
+["link"] = "DotfilesSyntaxVariant",
 },
 ["@constructor.lua"] = {
 ["link"] = "Delimiter",
@@ -849,6 +871,9 @@ return {
 },
 ["@keyword.conditional"] = {
 ["link"] = "Conditional",
+},
+["@keyword.branch.rust"] = {
+["link"] = "DotfilesSyntaxBranch",
 },
 ["@keyword.repeat"] = {
 ["link"] = "Repeat",
@@ -1291,6 +1316,12 @@ return {
 ["@lsp.type.generic.rust"] = {
 ["link"] = "@variable",
 },
+["@lsp.typemod.generic.attribute.rust"] = {
+["fg"] = "#8CC5CC",
+},
+["@lsp.typemod.namespace.attribute.rust"] = {
+["fg"] = "#8CC5CC",
+},
 ["@lsp.type.unresolvedReference.rust"] = {
 ["link"] = "@variable",
 },
@@ -1692,14 +1723,16 @@ return {
 ["syntax.comment"] = "#9CAB9F",
 ["syntax.keyword"] = "#ACC8B7",
 ["syntax.exit"] = "#DDA783",
+["syntax.branch"] = "#95B5D3",
+["syntax.abort"] = "#F18C96",
 ["syntax.function"] = "#8CC5CC",
 ["syntax.string"] = "#B7CB91",
 ["syntax.type"] = "#B7BDE3",
 ["syntax.variant"] = "#A4A5EB",
-["syntax.number"] = "#C4B2D9",
+["syntax.number"] = "#52B096",
 ["syntax.boolean.true"] = "#95B5D3",
 ["syntax.boolean.false"] = "#C4B2D9",
-["syntax.null"] = "#D89DAE",
+["syntax.null"] = "#B2BDB5",
 ["syntax.constant"] = "#D7DFD9",
 ["syntax.operator"] = "#D7DFD9",
 ["syntax.special"] = "#D7DFD9",
