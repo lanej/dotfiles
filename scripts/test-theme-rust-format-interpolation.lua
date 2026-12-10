@@ -43,4 +43,18 @@ verify("{} {:?} {2}", {
 	{ "interpolation", "{" }, { "position", "2" }, { "interpolation", "}" },
 })
 
+-- Parser failures must surface in the buffer contract; uncolored placeholders
+-- are not considered intentional when the provider itself failed.
+local saved_parser = vim.treesitter.get_parser
+vim.treesitter.get_parser = function()
+	error("synthetic Rust parser failure")
+end
+local bad_buffer = vim.api.nvim_create_buf(false, true)
+vim.bo[bad_buffer].filetype = "rust"
+refine.attach(bad_buffer)
+local failure = vim.b[bad_buffer].dotfiles_rust_format_interpolation_error
+assert(type(failure) == "string" and failure:find("synthetic Rust parser failure", 1, true), "parser failure was hidden")
+vim.treesitter.get_parser = saved_parser
+vim.api.nvim_buf_delete(bad_buffer, { force = true })
+
 vim.cmd("qa!")
