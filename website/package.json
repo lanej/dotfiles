@@ -10,10 +10,11 @@
     "dev": "npm run content && astro dev --host 127.0.0.1",
     "build": "npm run content && astro build",
     "preview": "astro preview --host 127.0.0.1",
-    "check": "npm run radar:check && npm run test:radar && npm run content && astro check",
+    "check": "npm run radar:check && npm run test:radar && npm run test:gallery && npm run content && astro check",
     "test": "playwright test",
     "radar": "node scripts/generate-radar.mjs",
     "radar:check": "node scripts/generate-radar.mjs --check",
+    "test:gallery": "node --test scripts/prepare-theme-gallery.test.mjs",
     "test:radar": "node --test scripts/generate-radar.test.mjs"
   },
   "dependencies": {

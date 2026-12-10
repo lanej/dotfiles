@@ -15,6 +15,7 @@ on:
       - 'scripts/theme-semantic-native-review.py'
       - 'scripts/semantic_matrix_preview.py'
       - 'scripts/publish-theme-pr-preview.py'
+      - 'scripts/export-native-theme-gallery.py'
       - 'scripts/theme-ci-tools.py'
       - 'scripts/theme-nvim-tools.py'
       - 'scripts/theme-markview-review.lua'
@@ -356,29 +357,32 @@ jobs:
           if grep -Eq '^(design-system/|scripts/theme\.py$)' "$RUNNER_TEMP/theme-pr-paths"; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
+          if grep -Eq '^(design-system/|scripts/theme\.py$|scripts/export-native-theme-gallery\.py$|website/theme-gallery-source\.json$)' "$RUNNER_TEMP/theme-pr-paths"; then
+            echo "gallery=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v5
-        if: steps.preview_scope.outputs.publish == 'true'
+        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
       - uses: actions/setup-python@v6
-        if: steps.preview_scope.outputs.publish == 'true'
+        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
         with:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
-        if: steps.preview_scope.outputs.publish == 'true'
+        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
         with:
           name: native-theme-review
           path: ${{ runner.temp }}/native-theme-review
       - uses: actions/download-artifact@v4
-        if: steps.preview_scope.outputs.publish == 'true'
+        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
         with:
           name: semantic-provider-coverage
           path: ${{ runner.temp }}/semantic-review
       - name: Install SVG renderer
-        if: steps.preview_scope.outputs.publish == 'true'
+        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y librsvg2-bin
       - name: Verify screenshot publishing script syntax
-        if: steps.preview_scope.outputs.publish == 'true'
+        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
         run: python3 -m py_compile scripts/publish-theme-pr-preview.py
       - name: Post verified Rust and Go visual previews as a PR comment
         if: steps.preview_scope.outputs.publish == 'true'
@@ -393,3 +397,21 @@ jobs:
             --pr "${{ github.event.pull_request.number }}" \
             --head-sha "${{ github.event.pull_request.head.sha }}" \
             --run-id "$GITHUB_RUN_ID"
+      - name: Export verified website gallery samples
+        if: steps.preview_scope.outputs.gallery == 'true'
+        run: |
+          python3 scripts/export-native-theme-gallery.py \
+            --review-dir "$RUNNER_TEMP/native-theme-review" \
+            --semantic-dir "$RUNNER_TEMP/semantic-review" \
+            --output-dir "$RUNNER_TEMP/native-theme-site-gallery" \
+            --manifest "$RUNNER_TEMP/native-theme-site-gallery/theme-gallery-source.json" \
+            --source-sha "${{ github.event.pull_request.head.sha }}" \
+            --run-id "$GITHUB_RUN_ID"
+      - name: Upload native website gallery artifact
+        if: steps.preview_scope.outputs.gallery == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-theme-website-gallery
+          path: ${{ runner.temp }}/native-theme-site-gallery
+          if-no-files-found: error
+          retention-days: 14

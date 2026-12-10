@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "source_commit": "5dae908003e51b870bc55c96c30174c0eeff3dca",
+  "ci_run": "https://github.com/lanej/dotfiles/actions/runs/48463401241",
+  "captures": [
+    {
+      "id": "rust-lsp",
+      "title": "Rust · semantic tokens",
+      "language": "Rust",
+      "preset": "sage",
+      "engine": "Neovim + rust-analyzer + Tree-sitter",
+      "image": "rust-lsp-native.png",
+      "fixture": "design-system/fixtures/semantic/rust/src/lib.rs",
+      "description": "Enum variants, return/branch flow, receiver identity, panic! and numeric literals, verified from actual rendered terminal cells.",
+      "roles": [
+        "syntax.type",
+        "syntax.variant",
+        "syntax.branch",
+        "syntax.abort",
+        "syntax.number"
+      ]
+    },
+    {
+      "id": "rust-sage",
+      "title": "RUST · Sage Midnight",
+      "language": "Rust",
+      "preset": "sage",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-rust-sage.png",
+      "fixture": "design-system/fixtures/languages/retry.rs",
+      "description": "Native RUST syntax in the Sage Midnight preset, captured from an actual terminal grid.",
+      "roles": []
+    },
+    {
+      "id": "rust-nord",
+      "title": "RUST · Nord",
+      "language": "Rust",
+      "preset": "nord",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-rust-nord.png",
+      "fixture": "design-system/fixtures/languages/retry.rs",
+      "description": "Native RUST syntax in the Nord preset, captured from an actual terminal grid.",
+      "roles": []
+    },
+    {
+      "id": "go-sage",
+      "title": "GO · Sage Midnight",
+      "language": "Go",
+      "preset": "sage",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-go-sage.png",
+      "fixture": "design-system/fixtures/languages/retry.go",
+      "description": "Native GO syntax in the Sage Midnight preset, captured from an actual terminal grid.",
+      "roles": []
+    },
+    {
+      "id": "go-nord",
+      "title": "GO · Nord",
+      "language": "Go",
+      "preset": "nord",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-go-nord.png",
+      "fixture": "design-system/fixtures/languages/retry.go",
+      "description": "Native GO syntax in the Nord preset, captured from an actual terminal grid.",
+      "roles": []
+    },
+    {
+      "id": "json-sage",
+      "title": "JSON · Sage Midnight",
+      "language": "JSON",
+      "preset": "sage",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-json-sage.png",
+      "fixture": "design-system/fixtures/languages/retry.json",
+      "description": "Native JSON syntax in the Sage Midnight preset, captured from an actual terminal grid.",
+      "roles": []
+    },
+    {
+      "id": "json-nord",
+      "title": "JSON · Nord",
+      "language": "JSON",
+      "preset": "nord",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-json-nord.png",
+      "fixture": "design-system/fixtures/languages/retry.json",
+      "description": "Native JSON syntax in the Nord preset, captured from an actual terminal grid.",
+      "roles": []
+    }
+  ]
+}
