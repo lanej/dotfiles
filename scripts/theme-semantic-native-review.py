@@ -67,6 +67,12 @@ def main():
     if len({expected[k] for k in independent}) != len(independent):
         raise AssertionError(f"independent Rust roles must be distinguishable: {colors}")
 
+    # Keep the complete fixture in-frame. The old fixed 25-row window let
+    # Neovim's statusline hide the closing brace when the fixture grew.
+    fixture_lines = (ROOT / "design-system/fixtures/semantic/rust/src/lib.rs").read_text().splitlines()
+    columns = max(112, max(map(len, fixture_lines)) + 12)
+    screen_lines = max(30, len(fixture_lines) + 5)
+
     with tempfile.TemporaryDirectory(prefix="rust-semantic-native-") as tmp:
         work = Path(tmp)
         home = work / "home"
@@ -94,7 +100,19 @@ def main():
             and "NoSolution" in "\n".join(screen.display)
             and "panic!" in "\n".join(screen.display)
             and "Ok(total)" in "\n".join(screen.display),
-            columns=104, lines=25, capture_lines=25, raw_path=raw, timeout=50)
+            columns=columns, lines=screen_lines, capture_lines=screen_lines,
+            raw_path=raw, timeout=50)
+
+    # A semantically correct but cropped screenshot is still a broken preview.
+    # Verify actual displayed cells, not only buffer length or configured size.
+    displayed = ["".join(cell["data"] for cell in row).rstrip() for row in rows]
+    final_line = fixture_lines[-1].strip()
+    final_number = len(fixture_lines)
+    if not any(line.lstrip().startswith(f"{final_number} ")
+               and line.rstrip().endswith(final_line) for line in displayed):
+        raise AssertionError(
+            f"Rust screenshot clipped source line {final_number} ({final_line!r}); "
+            f"terminal {columns}x{screen_lines}")
 
     if not json_output.exists():
         raise AssertionError("rust-analyzer did not provide recorded live semantic tokens")
