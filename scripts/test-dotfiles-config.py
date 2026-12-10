@@ -124,7 +124,7 @@ def main():
             assert rejected.returncode != 0 and "invalid apt-get native packages for go" in rejected.stderr, rejected.stderr
             assert not rejected.stdout, rejected.stdout
         platform_set = "macos" if sys.platform == "darwin" else "linux"
-        native_tools = {"git", "git-worktree-hooks", "worktree-policy", "build"} | ({"yabai", "skhd", "borders"} if platform_set == "macos" else {"x11", "polybar", "bspwm", "bsdtar"})
+        native_tools = {"chrome-theme", "git", "git-worktree-hooks", "worktree-policy", "build"} | ({"yabai", "skhd", "borders"} if platform_set == "macos" else {"x11", "polybar", "bspwm", "bsdtar"})
         disabled_native = "yabai" if platform_set == "macos" else "polybar"
         assert baseline["sets"] == ["base", platform_set, "shell", "terminal"]
         assert {tool["name"] for tool in baseline["baseline"]["tools"]} == native_tools

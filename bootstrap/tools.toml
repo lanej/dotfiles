@@ -44,6 +44,11 @@ version = "1.26.2"
 installer = "system"
 setup = ["git"]
 
+[tools.chrome-theme]
+description = "Stage the unpacked Sage Midnight Chrome theme for profile activation."
+installer = "config"
+setup = ["chrome-theme-install"]
+
 [tools.worktree-manager]
 description = "Repository-local agent worktrees with task protection, global tracking and safe pruning."
 installer = "worktree-manager"
