@@ -1,0 +1,81 @@
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { base } from '../site.config.mjs';
+
+const localSite = fileURLToPath(new URL('../', import.meta.url));
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+const commitPattern = /^[a-f0-9]{40}$/;
+const imagePattern = /^[a-z0-9][a-z0-9-]*\.png$/;
+const allowedPresets = new Set(['sage', 'nord']);
+
+export function pngDimensions(bytes, name) {
+  if (bytes.length < 64 || !bytes.subarray(0, 8).equals(PNG_SIGNATURE)
+      || bytes.toString('ascii', 12, 16) !== 'IHDR') {
+    throw new Error(`Gallery capture ${name} is not a PNG`);
+  }
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  if (width < 700 || height < 250 || width > 8192 || height > 8192) {
+    throw new Error(`Gallery capture ${name} has unexpected dimensions ${width}x${height}`);
+  }
+  return { width, height };
+}
+
+export async function prepareThemeGallery({ site = localSite, repo = resolve(site, '..') } = {}) {
+  const definition = JSON.parse(await readFile(resolve(site, 'theme-gallery-source.json'), 'utf8'));
+  if (definition.schema_version !== 1 || !commitPattern.test(definition.source_commit)
+      || !/^https:\/\/github\.com\/lanej\/dotfiles\/actions\/runs\/[0-9]+$/.test(definition.ci_run)) {
+    throw new Error('Gallery evidence must identify a verified Git commit and CI run');
+  }
+  if (!Array.isArray(definition.captures) || definition.captures.length !== 7) {
+    throw new Error('Gallery requires the native semantic Rust capture and both presets for Rust, Go and JSON');
+  }
+  const ids = new Set();
+  const images = new Set();
+  const samples = [];
+  for (const item of definition.captures) {
+    if (!/^[a-z0-9-]+$/.test(item.id) || ids.has(item.id)
+        || !imagePattern.test(item.image) || images.has(item.image)
+        || !allowedPresets.has(item.preset)
+        || typeof item.title !== 'string' || !item.title
+        || typeof item.description !== 'string' || !item.description
+        || typeof item.engine !== 'string' || !item.engine.startsWith('Neovim')
+        || !/^design-system\/fixtures\/[a-zA-Z0-9/_.-]+$/.test(item.fixture)
+        || !Array.isArray(item.roles)) {
+      throw new Error(`Invalid gallery entry ${item.id ?? '(missing id)'}`);
+    }
+    ids.add(item.id);
+    images.add(item.image);
+    const bytes = await readFile(resolve(site, 'public/theme-gallery', item.image));
+    const dimensions = pngDimensions(bytes, item.image);
+    await readFile(resolve(repo, item.fixture));
+    samples.push({
+      ...item,
+      ...dimensions,
+      src: `${base}/theme-gallery/${item.image}`,
+      source_url: `https://github.com/lanej/dotfiles/blob/${definition.source_commit}/${item.fixture}`,
+    });
+  }
+  const expectedImages = ['rust-lsp-native.png', ...['rust', 'go', 'json'].flatMap(lang =>
+    ['sage', 'nord'].map(preset => `neovim-code-${lang}-${preset}.png`))];
+  if (expectedImages.some(name => !images.has(name)) || images.size !== expectedImages.length) {
+    throw new Error('Gallery image set must match the verified native source captures exactly');
+  }
+  if (samples.find(item => item.id === 'rust-lsp')?.engine !== 'Neovim + rust-analyzer + Tree-sitter') {
+    throw new Error('Semantic token capture cannot be represented as syntax-only rendering');
+  }
+  const output = resolve(site, 'src/generated-theme-gallery/gallery.json');
+  await mkdir(dirname(output), { recursive: true });
+  await writeFile(output, JSON.stringify({
+    source_commit: definition.source_commit,
+    ci_run: definition.ci_run,
+    samples,
+  }, null, 2) + '\n');
+  return samples;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const samples = await prepareThemeGallery();
+  console.log(`Verified ${samples.length} native theme gallery screenshots.`);
+}
