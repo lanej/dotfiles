@@ -1,0 +1,50 @@
+name: Capture Sage Midnight in desktop Chrome
+
+on:
+  push:
+    branches: [review/chrome-sage-midnight-capture]
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d05f5abec936ae32e65e626ee56c055daba66809
+          persist-credentials: false
+      - name: Capture desktop Chrome
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool imagemagick
+          curl --fail --silent --show-error --location https://storage.googleapis.com/chrome-for-testing-public/145.0.7632.6/linux64/chrome-linux64.zip -o "$RUNNER_TEMP/chrome.zip"
+          unzip -q "$RUNNER_TEMP/chrome.zip" -d "$RUNNER_TEMP"
+          export DISPLAY=:99
+          Xvfb "$DISPLAY" -screen 0 1280x800x24 &
+          trap 'kill $(jobs -pr)' EXIT
+          for attempt in {1..30}; do
+            if xdpyinfo >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          "$RUNNER_TEMP/chrome-linux64/chrome" --no-sandbox --disable-dev-shm-usage --disable-background-networking \
+            --no-first-run --no-default-browser-check --window-position=0,0 --window-size=1280,800 \
+            --user-data-dir="$RUNNER_TEMP/sage-profile" \
+            --load-extension="$PWD/design-system/generated/chrome-sage-midnight" \
+            chrome://version/ chrome://settings/appearance chrome://newtab/ >"$RUNNER_TEMP/chrome.log" 2>&1 &
+          window=$(timeout 45s xdotool search --sync --onlyvisible --classname 'chrome' | tail -n 1) || { cat "$RUNNER_TEMP/chrome.log"; exit 1; }
+          xdotool windowfocus --sync "$window"
+          xdotool key ctrl+3
+          xdotool mousemove 1260 790
+          sleep 4
+          import -window "$window" "$RUNNER_TEMP/sage-midnight-chrome.png"
+          convert "$RUNNER_TEMP/sage-midnight-chrome.png" -format '%[pixel:p{540,20}] %[pixel:p{570,62}] %[pixel:p{50,300}]\n' info:
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sage-midnight-chrome
+          path: ${{ runner.temp }}/sage-midnight-chrome.png
+          retention-days: 3
