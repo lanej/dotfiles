@@ -223,7 +223,10 @@ def main():
                 value["targets"][0]["reason"] = str(error)
                 return service.emit(value, 3)
             bun = str(require_runtime(source))
-            result = activate_service("octo-manager", [bun, "scripts/install-local.ts"], cwd=source)
+            arguments = [bun, "scripts/install-local.ts"]
+            if os.environ.get("DOTFILES_PUBLISHER_CONFIGURE_CODEX") == "1":
+                arguments.append("--codex")
+            result = activate_service("octo-manager", arguments, cwd=source)
             if isinstance(result, int):
                 return result
             if result.get("started") is not True:

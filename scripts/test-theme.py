@@ -53,6 +53,153 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(colors["git.file.stashed"], "#E5E9F0")
         self.assertEqual(colors["syntax.exit"], colors["syntax.keyword"])
 
+    def test_uniform_sage_palette_companions(self):
+        data = theme.read(theme.SOURCE / "themes/sage.toml")
+        palette = theme.expand_palette_variants(data)
+        families = data["palette_variants"]["families"]
+        surfaces = data["palette_variants"]["backgrounds"]
+        shared = theme.read(theme.SOURCE / "tokens.toml")["roles"]
+        colors, _ = theme.resolve(data, shared)
+        self.assertEqual(colors["syntax.variant"], "#A4A5EB")
+        self.assertEqual(palette["periwinkle.variant"], "#A4A5EB")
+        self.assertEqual(colors["syntax.type"], palette["periwinkle"])
+        # Introducing palette companions must not silently recolor any existing
+        # semantic role, status, accent, surface, ANSI-derived role or diff.
+        before_variants = copy.deepcopy(data)
+        before_variants.pop("palette_variants")
+        before_variants["roles"]["syntax.variant"] = "$periwinkle"
+        # Numbers now explicitly opt in to the amber companion as well.
+        before_variants["roles"]["syntax.number"] = "$lavender"
+        old_roles, _ = theme.resolve(before_variants, shared)
+        self.assertEqual({name: value for name, value in colors.items()
+                          if name not in ("syntax.variant", "syntax.number")},
+                         {name: value for name, value in old_roles.items()
+                          if name not in ("syntax.variant", "syntax.number")})
+        self.assertEqual(set(palette), set(data["palette"]) | {f + ".variant" for f in families})
+        self.assertEqual(palette, json.loads(theme.compile_theme(theme.SOURCE, "sage")["colors.json"])["palette"])
+        self.assertEqual(theme.expand_palette_variants(theme.read(theme.SOURCE / "themes/nord.toml")),
+                         theme.read(theme.SOURCE / "themes/nord.toml")["palette"])
+        for family in families:
+            with self.subTest(family=family):
+                regular, variant = palette[family], palette[family + ".variant"]
+                self.assertNotEqual(regular, variant)
+                before = theme.expand_palette_variants.__module__
+                self.assertEqual(before, "theme_palette_variants")
+                from theme_palette_variants import contrast, oklch
+                lightness, chroma, hue = oklch(regular)
+                variant_lightness, variant_chroma, variant_hue = oklch(variant)
+                delta_hue = (math.degrees(variant_hue - hue) + 180) % 360 - 180
+                self.assertLess(variant_lightness, lightness)
+                self.assertGreater(variant_chroma, chroma)
+                self.assertAlmostEqual(delta_hue, data["palette_variants"]["hue_delta_degrees"], delta=1)
+                self.assertGreaterEqual(
+                    math.dist((lightness, chroma), (variant_lightness, variant_chroma)), 0.045
+                )
+                for bg in surfaces:
+                    with self.subTest(family=family, background=bg):
+                        self.assertGreaterEqual(contrast(variant, palette[bg]), 4.5)
+
+        for mutation in (
+            lambda copy_: copy_["palette_variants"]["families"].pop(),
+            lambda copy_: copy_["palette_variants"]["families"].append("rose"),
+            lambda copy_: copy_["palette_variants"].__setitem__("lightness_delta", 0),
+            lambda copy_: copy_["palette_variants"].__setitem__("backgrounds", ["undefined"]),
+            lambda copy_: copy_["palette"].__setitem__("periwinkle.variant", "#FFFFFF"),
+        ):
+            altered = copy.deepcopy(data)
+            mutation(altered)
+            with self.subTest(mutation=mutation), self.assertRaisesRegex(
+                    ValueError, "palette variants"):
+                theme.expand_palette_variants(altered)
+
+    def test_semantic_matrix_relationships_and_precedence(self):
+        matrix = theme.read(theme.SOURCE / "semantic-matrix.toml")
+        shared = theme.read(theme.SOURCE / "tokens.toml")["roles"]
+        sage = theme.read(theme.SOURCE / "themes/sage.toml")
+        colors, _ = theme.resolve(sage, shared)
+        palette = theme.expand_palette_variants(sage)
+        report = theme.validate_matrix(matrix, colors, palette, "sage")
+        self.assertEqual(len(report["axes"]), 7)
+        self.assertEqual({r["id"] for r in report["relations"]},
+                         {r["id"] for r in matrix["relations"]})
+        self.assertTrue(all(r["supported"] for r in report["relations"]))
+        refinements = {r["id"]: r for r in report["relations"]}
+        self.assertEqual(refinements["type-to-variant"]["kind"], "refinement")
+        self.assertEqual(refinements["type-to-variant"]["from_color"], "#B7BDE3")
+        self.assertEqual(refinements["type-to-variant"]["to_color"], "#A4A5EB")
+        self.assertEqual(refinements["true-vs-false"]["kind"], "opposition")
+        self.assertNotEqual(refinements["true-vs-false"]["from_color"],
+                            refinements["true-vs-false"]["to_color"])
+        self.assertEqual([x["channel"] for x in report["precedence"]],
+                         ["foreground", "background", "marker"])
+        self.assertEqual(len(report["role_slots"]), 47)
+        self.assertEqual(report["role_slots"]["syntax.variant"], "periwinkle.variant")
+        self.assertEqual(report["role_slots"]["syntax.boolean.true"], "blue")
+        self.assertEqual(report["role_slots"]["syntax.boolean.false"], "lavender")
+        self.assertEqual(report["neutral_scale"], ["text.strong", "text", "syntax.null",
+                                                     "text.muted", "syntax.comment", "text.subtle"])
+        self.assertEqual(colors["syntax.null"], "#B2BDB5")
+        self.assertEqual(colors["syntax.branch"], "#95B5D3")
+        self.assertEqual(colors["syntax.abort"], colors["status.error"])
+        self.assertEqual(colors["syntax.number"], "#52B096")
+        self.assertNotEqual(colors["syntax.number"], colors["diagnostic.warning"])
+        self.assertNotEqual(colors["syntax.number"], colors["syntax.boolean.false"])
+        self.assertNotEqual(colors["syntax.number"], colors["syntax.type"])
+        self.assertNotEqual(colors["syntax.number"], colors["syntax.variant"])
+        self.assertNotEqual(colors["syntax.branch"], colors["syntax.keyword"])
+        nord = theme.read(theme.SOURCE / "themes/nord.toml")
+        nord_colors, _ = theme.resolve(nord, shared)
+        nord_report = theme.validate_matrix(matrix, nord_colors,
+                                            theme.expand_palette_variants(nord), "nord")
+        self.assertFalse(next(x["supported"] for x in nord_report["relations"]
+                              if x["id"] == "type-to-variant"))
+
+    def test_semantic_matrix_negative_controls(self):
+        catalog = theme.read(theme.SOURCE / "semantic-matrix.toml")
+        sage = theme.read(theme.SOURCE / "themes/sage.toml")
+        shared = theme.read(theme.SOURCE / "tokens.toml")["roles"]
+        colors, _ = theme.resolve(sage, shared)
+        palette = theme.expand_palette_variants(sage)
+
+        def fails(matrix, roles=colors, pattern="semantic matrix"):
+            with self.assertRaisesRegex(ValueError, pattern):
+                theme.validate_matrix(matrix, roles, palette, "sage")
+
+        missing = copy.deepcopy(catalog)
+        missing["axes"][1]["roles"].remove("syntax.boolean.false")
+        fails(missing, pattern="missing=")
+        duplicate = copy.deepcopy(catalog)
+        duplicate["axes"][1]["roles"].append("syntax.type")
+        fails(duplicate, pattern="multiply assigned")
+        reversed_lineage = copy.deepcopy(catalog)
+        reversed_lineage["relations"][0]["from"] = "syntax.variant"
+        reversed_lineage["relations"][0]["to"] = "syntax.type"
+        fails(reversed_lineage, pattern="related periwinkle")
+        false_is_error = dict(colors, **{"syntax.boolean.false": colors["status.error"]})
+        fails(catalog, roles=false_is_error, pattern="conflates truth and outcome")
+        common_boolean = dict(colors, **{"syntax.boolean.false": colors["syntax.boolean.true"]})
+        fails(catalog, roles=common_boolean, pattern="Oklab")
+        broken_alias = dict(colors, **{"syntax.annotation": colors["status.error"]})
+        fails(catalog, roles=broken_alias, pattern="identical foreground")
+        wrong_slot = copy.deepcopy(catalog)
+        wrong_slot["sage"]["role_slots"]["syntax.boolean.false"] = "rose"
+        fails(wrong_slot, pattern="must use palette slot")
+        missing_slot = copy.deepcopy(catalog)
+        missing_slot["sage"]["role_slots"].pop("syntax.variant")
+        fails(missing_slot, pattern="cover every matrix role")
+        broken_neutral = copy.deepcopy(catalog)
+        broken_neutral["sage"]["neutral_scale"]["roles"].reverse()
+        fails(broken_neutral, pattern="neutral scale")
+        missing_neutral = copy.deepcopy(catalog)
+        missing_neutral["sage"]["neutral_scale"]["roles"].remove("syntax.null")
+        fails(missing_neutral, pattern="neutral scale")
+        bad_order = copy.deepcopy(catalog)
+        bad_order["precedence"][0]["highest_first"].reverse()
+        fails(bad_order, pattern="precedence")
+        bad_channel = copy.deepcopy(catalog)
+        bad_channel["precedence"][1]["channel"] = "foreground"
+        fails(bad_channel, pattern="precedence")
+
     def test_sage_preset_contrast_and_native_outputs(self):
         def linear_srgb(color):
             channels = [int(color[i:i+2], 16) / 255 for i in (1, 3, 5)]

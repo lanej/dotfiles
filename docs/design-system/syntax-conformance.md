@@ -2,8 +2,10 @@
 
 The syntax audit checks whether the same reading task receives the same semantic
 treatment across native renderers. Its shared catalog covers JSON, TOML, YAML,
-Python, TypeScript, Bash, and Zsh. The expected roles are independent of the mappings being
-checked, so existing inconsistencies remain visible as failures.
+Python, TypeScript, Bash, Zsh, Rust and Go. The Rust/Go cases are currently scoped
+to native Tree-sitter and bat consumers with relevant fixtures; they do not
+imply equivalent support from every other renderer. Expected roles are independent
+of the mappings being checked, so inconsistencies remain visible as failures.
 
 This implements the [coding stylesheet's](coding.mdx) semantic-consistency,
 minimal-scope, and restrained-typography rules. It does not measure reading speed
@@ -350,3 +352,73 @@ small source example, select a unique line and token, then inspect native output
 Do not derive the expected role from an adapter or replace it with today's
 observed color. Add a limitation only after examining the native grammar's
 scopes and a counterexample that demonstrates the missing distinction.
+
+## Semantic palette matrix
+
+The [semantic matrix](../../design-system/semantic-matrix.toml) partitions syntax, status, prose and interaction roles into seven explicit dimensions, records refinements versus oppositions and aliases, and defines independent foreground, background and marker precedence. `scripts/theme_semantic_matrix.py` validates all Sage palette slots and the named relationship counterexamples during theme compilation. This is a **semantic-policy test**; native captured cells are still needed to prove a renderer's actual highlight priorities and applied colors.
+
+### Rust semantic fixture: actual editor evidence
+
+The native Rust screenshot must demonstrate `#[derive(Debug)]`, a
+`#[inline]` helper **at both definition and call**, `return`, `panic!`,
+`Ok`, `Err`, `self` and enum/field declarations in one real Neovim +
+rust-analyzer buffer. The test compares the final *displayed terminal cells*,
+not just the theme's intended color roles.
+
+Two provider-specific semantic gaps require precise handling: rust-analyzer
+emits `Debug` as `generic` with the `attribute` modifier (therefore the
+`@lsp.typemod.generic.attribute.rust` group uses annotation cyan), and
+`Ok`/`Err` are reported as functions although they are built-in enum
+alternatives. The Rust Tree-sitter query restricts constructor highlighting
+to **call-expression callee positions** with priority above the LSP fallback.
+This is intentionally not a global `@lsp.type.function` override and must
+not recolor ordinary function calls. The scoped `panic!` macro receives
+`syntax.abort` rose, not a diagnostic classification; an ordinary macro keeps
+callable cyan. `if`/`else`/`match` use `syntax.branch` blue at an explicitly
+higher query priority than coarse rust-analyzer controlFlow tokens. `return`
+stays copper. All semantic checks join the Tree-sitter tree, LSP tokens and
+final terminal-cell colors using source-to-screen coordinates.
+
+## Live semantic token coverage
+
+The native syntax fixtures primarily exercise Tree-sitter and legacy syntax.
+They do not confirm which semantic tokens an LSP advertises or emits.
+
+Run `make theme-semantic-audit` for a static inventory of the Neovim adapter against the shared taxonomy in
+`design-system/semantic-coverage.toml`. The **Terminal design system**
+workflow additionally starts pinned versions of rust-analyzer and gopls against
+minimal Rust and Go projects, requests full semantic tokens, and attaches the
+raw provider legends, decoded token positions, and an audit report.
+
+Coverage states have deliberately different meanings:
+
+- **mapped**: exercised base role is supported by the adapter and matching native LSP extmarks
+- **contextual**: modifier-specific overrides (e.g. `namespace+attribute`) were verified per token
+- **structural**: broad LSP modifier delegates to a narrower Tree-sitter capture (e.g. branch vs return)
+- **neutral**: an exercised modifier is deliberately color-neutral
+- **fallback**: provider-specific token type intentionally inherits a precise Tree-sitter or neutral treatment
+- **unmapped**: an exercised provider classification has no intentional mapping or neutral policy
+- **unexercised**: type/modifier advertised by the server but absent from the fixture, irrespective of mapping
+- **ambiguous**: an exercised role's effective native LSP foreground contradicts its expected base or modifier role
+- **unverified / unsupported**: server was not captured or semantic tokens were explicitly disabled
+
+Modifiers are inventoried separately; the absence of special styling is not
+automatically a defect. Inlays are outside this scope and are preserved.
+
+The gate checks that selected live semantic fixtures decode into the expected
+classifications. New provider-specific types are reported, not silently
+claimed as covered. The raw JSON includes server legends and versions; it is
+not a substitute for on-screen pixel/color verification. The existing native
+Tree-sitter screenshot and Python receiver assertions remain separate gates,
+preventing an overbroad cross-language member override.
+
+Regenerate the report locally with two captured provider JSON files:
+
+~~~sh
+python3 scripts/theme-semantic-coverage.py \
+  --capture rust.json --capture go.json --require-fixtures
+~~~
+
+Do not edit the generated Neovim palette merely to silence a coverage gap.
+Correct the shared semantic expectation or the precise native adapter, then
+add a positive sample and a neighboring negative control.

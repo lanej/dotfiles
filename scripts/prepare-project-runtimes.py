@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import runpy
 import subprocess
+from installer_errors import describe_error
 import sys
 
 from runtime_requirements import project_requirements
@@ -50,4 +51,4 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        sys.exit(f"project-runtimes: {error}")
+        sys.exit(f"project-runtimes: {describe_error(error)}")

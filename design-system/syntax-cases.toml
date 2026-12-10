@@ -865,7 +865,7 @@ languages = ["json"]
 version = "0.26.1"
 reason = "The bundled JSON grammar gives true, false, and null one shared scope."
 native_scope = "constant.language.json"
-fallback_role = "syntax.number"
+fallback_role = "syntax.boolean.false"
 
 [[limitations]]
 consumer = "bat"
@@ -874,7 +874,7 @@ languages = ["toml"]
 version = "0.26.1"
 reason = "The bundled TOML grammar gives true and false one shared scope."
 native_scope = "constant.language.toml"
-fallback_role = "syntax.number"
+fallback_role = "syntax.boolean.false"
 
 [[limitations]]
 consumer = "bat"
@@ -883,7 +883,7 @@ languages = ["yaml"]
 version = "0.26.1"
 reason = "The bundled YAML grammar gives true and false one shared boolean scope."
 native_scope = "constant.language.boolean.yaml"
-fallback_role = "syntax.number"
+fallback_role = "syntax.boolean.false"
 
 [[limitations]]
 consumer = "bat"
@@ -892,7 +892,7 @@ languages = ["json"]
 version = "0.26.1"
 reason = "The bundled JSON grammar cannot separate null from boolean literals."
 native_scope = "constant.language.json"
-fallback_role = "syntax.number"
+fallback_role = "syntax.boolean.false"
 
 [[limitations]]
 consumer = "bat"
@@ -1162,3 +1162,53 @@ version = "10.7.3"
 reason = "The native grammars leave the member names remaining and delay unclassified at these call sites."
 native_scope = "unscoped text"
 fallback_role = "text"
+
+# Rust and Go share the same presentation taxonomy. Only renderers with
+# verified Rust/Go native fixtures are asserted in these first cases.
+[languages.rust]
+file = "design-system/fixtures/languages/retry.rs"
+filetype = "rust"
+bat_language = "Rust"
+anchors = ["// Resolve the retry policy without allocating.", "    return retry;"]
+
+[languages.go]
+file = "design-system/fixtures/languages/retry.go"
+filetype = "go"
+bat_language = "Go"
+anchors = ["package retry", "    return Decision{DelayMS: ms, Retry: true}, nil"]
+
+[[cases]]
+id = "named-trait-interface"
+description = "Rust traits and Go interfaces share the named type role."
+role = "syntax.type"
+consumers = ["neovim-treesitter", "bat"]
+[cases.examples.rust]
+anchor = "trait Policy {"
+token = "Policy"
+[cases.examples.go]
+anchor = "type Policy interface {"
+token = "Policy"
+
+[[cases]]
+id = "method-call"
+description = "Method invocation names use the callable role in Rust and Go."
+role = "syntax.function"
+consumers = ["neovim-treesitter", "bat"]
+[cases.examples.rust]
+anchor = "    match p.delay(n) {"
+token = "delay"
+[cases.examples.go]
+anchor = "    ms, err := p.Delay(n)"
+token = "Delay"
+
+[[cases]]
+id = "rust-go-string-literal"
+description = "Ordinary text in Rust and Go remains a string."
+role = "syntax.string"
+consumers = ["neovim-treesitter", "bat"]
+[cases.examples.rust]
+anchor = '        _ => Outcome::Stop("budget exhausted"),'
+token = "budget exhausted"
+[cases.examples.go]
+anchor = '        return Decision{Retry: false}, fmt.Errorf("retry: %w", err)'
+token = "retry: %w"

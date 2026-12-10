@@ -6,6 +6,7 @@ description: A near-black midnight green terminal palette with sage accents and 
 import PresetPalette from '@components/PresetPalette.astro';
 import PresetComparison from '@components/PresetComparison.astro';
 import SemanticStateCatalog from '@components/SemanticStateCatalog.astro';
+import SemanticPaletteMatrix from '@components/SemanticPaletteMatrix.astro';
 
 Sage is a selectable preset for my [terminal design system](../design-system.mdx), inspired by the deep green surfaces and pale sage accents of [my website](https://lanej.io/). It preserves the separation of palette, semantic roles, components and native adapters established by [Nord](nord.mdx).
 
@@ -17,11 +18,142 @@ The same composition uses each preset's input colors. This is an illustrative HT
 
 ## Design
 
-The selected Midnight treatment uses the website’s exact near-black canvas (`#0D1513`), a raised surface (`#17231E`), and a selected surface (`#26352D`). The three surface colors stay fixed after variant selection; the contrast review refines the border, error and subtle-text tones. Pale sage identifies headings, navigation, and the recurring structure of code. Lavender identifies focus. Code uses sage keywords, neutral operators, cyan functions, periwinkle types, and lichen strings. Copper gives `return`, `throw`, and `raise` a narrow exit role at normal weight; branches, loops, exception handlers, `break`, `continue`, and `yield` retain their ordinary syntax roles. Success uses yellow-green, warnings amber, errors a more saturated rose (`#F18C96`), and attention copper. ANSI slots retain their conventional semantic families.
+The selected Midnight treatment uses the website’s exact near-black canvas (`#0D1513`), a raised surface (`#17231E`), and a selected surface (`#26352D`). The three surface colors are fixed; the contrast review refines the border, error and subtle-text tones. Pale sage identifies headings, navigation, and the recurring structure of code. Lavender identifies focus. Code uses sage keywords, neutral operators, cyan functions, periwinkle types, a deeper violet-periwinkle tint for enum variants, and lichen strings. Copper gives `return`, `throw`, and `raise` a narrow exit role at normal weight. Rust `if`/`else`/`match` use a distinct blue branch role; `panic!` uses a rose abort role without asserting that an LSP diagnostic exists. Loops, exception handlers, `break`, `continue`, and `yield` retain ordinary structural syntax roles. Success uses yellow-green, warnings amber, errors a more saturated rose (`#F18C96`), and attention copper. ANSI slots retain their conventional semantic families.
 
 The [preset input](../../design-system/themes/sage.toml) defines the base palette and role assignments. Shared presentation defaults and ANSI-derived Git roles are inherited. Sage overrides emphasized add/delete diff tinting from 30% to 20%; ordinary diffs retain 16% tinting. Ordinary foreground roles, including comments and diagnostics, target at least 4.5:1 contrast on the solid base, raised and selected surfaces. Regression tests also require 3:1 for essential borders on the three solid surfaces and 4.5:1 for syntax/error foregrounds on diff backgrounds. Passive frames and separators follow the optional-guide target below. The native contrast contract also tests 4.5:1 for dim Git file counts and inactive labels, and 3:1 for staged/branch gutter symbols. Transparent compositing remains a separate native review.
 
 <PresetPalette preset="sage" />
+
+
+## Chromatic palette families
+
+Sage Midnight's palette is organized into **paired chromatic families**, rather
+than accumulating ad hoc colors for individual languages, UI controls or
+products. Every chromatic base swatch has a systematically derived companion.
+The pairs are color relationships, **not** semantic aliases. A role must
+explicitly opt into a companion; generating it does not change the default
+color of an error, warning, string, member or UI element.
+
+The [palette source](../../design-system/themes/sage.toml) declares the same
+OKLCH transform for all twelve chromatic families:
+
+- **Lightness:** −0.0589
+- **Chroma:** +0.0463
+- **Hue:** +5°
+- **Contrast:** at least **4.5:1** on charcoal, raised and selected surfaces;
+  if necessary, the compiler raises companion lightness in 0.0005 increments
+  until this floor is met (currently required for the rose family)
+
+The compiler converts the existing sRGB base swatches to OKLCH, applies the
+recipe, and returns a valid sRGB companion. It does not generate new colors
+for neutral text, backgrounds, frames, borders or fills; those are deliberately
+excluded and retain independent contrast and geometry rules. Adding a new
+palette swatch requires declaring it either a chromatic family or an explicit
+exclusion. A pair must remain in the same hue neighborhood, differ perceptually
+from its base, fit the sRGB gamut and meet the declared contrast floor. An
+impossible recipe fails compilation instead of silently recoloring a role.
+
+The **Neutral / grayscale scale** is a separate, ordered row of desaturated
+Sage neutrals. It runs from strong text through ordinary text, null/absence,
+secondary text and comments to subtle information. These tones aren't pure
+RGB grayscale; their restrained green undertone is part of the Sage palette.
+`syntax.null` uses `null_gray` (`#B2BDB5`): 9.56:1 on charcoal, 8.37:1 on
+raised and 6.65:1 on selected. It remains separated from true, false and
+actual errors. Its color does not turn a Rust `None` enum alternative into
+a null literal; lexical classification still decides which role applies.
+
+The full base/companion catalog appears above in the **Palette** section;
+its swatches come from the resolved palette produced by the theme compiler,
+not a second handwritten image.
+
+The first consumer is the Rust enum distinction:
+
+| Concept | Semantic role | Sage foreground |
+| --- | --- | --- |
+| Nominal type, e.g. `PackError `| `syntax.type `| Periwinkle **#B7BDE3** |
+| Named alternative, e.g. `NoSolution `| `symbol.variant `→ `syntax.variant `| Periwinkle companion **#A4A5EB** |
+| Field, e.g. `rejection_counts `| `syntax.member `| Teal **#8FB9A8** |
+| Error diagnostic | `status.error `| Original rose **#F18C96** |
+
+The type and variant remain related but distinguishable. **Color family is not
+behavior:** `Err`, `Ok`, `None`, or any other Rust enum alternative is not
+automatically a failure, null literal or runtime exception. The generated
+rose companion exists in the palette, but does not reassign the error role.
+Dusty rose remains a separate authored base used by search and strong
+Markdown emphasis. Absence now uses a separate neutral gray-green swatch,
+without implying error, falsehood or disabled status. Other presets retain the shared `syntax.variant `fallback to
+`syntax.type `until they explicitly opt into a distinct tone.
+
+The new variant shade retains **8.08:1** contrast on charcoal **#0D1513**,
+**7.07:1** on raised **#17231E**, and **5.62:1** on selected **#26352D**.
+All other companions are checked against the same 4.5:1 floor, along with
+the existing text, status, guide, diff and literal-separation requirements.
+No generated companion guarantees that a native editor actually applies it.
+The [Rust semantic fixture](../../design-system/fixtures/semantic/rust/src/lib.rs)
+and `theme-semantic-native-review.py `are intended to verify applied
+rust-analyzer highlights and capture their terminal cells; CI must complete
+before the screenshot can be treated as evidence.
+
+## Semantic relationship matrix
+
+A single companion recipe is insufficient to describe code. The palette must
+also express **what two concepts mean in relation to one another**. The
+[semantic matrix](../../design-system/semantic-matrix.toml) is a separate,
+language-independent contract over the **resolved** Sage roles, partitioned
+into seven reading dimensions: identity, values, flow/effect, explanatory
+context, observed states, prose and interaction.
+
+| Relationship | Example | Color rule | Important counterexample |
+| --- | --- | --- | --- |
+| **Refinement** | `Enum → Variant` | Same periwinkle family, with a distinct companion and at least 0.060 Oklab distance | Variant indistinguishable from its parent type |
+| **Opposition** | `True ↔ False` | Separate, contrasting endpoints (blue vs lavender) | `false` rendered as an error or `true` as success |
+| **Progression** | `Info → Warning → Error` | Distinct severity colors in the status namespace | Null or `Err` treated as an observed failure |
+| **Effect** | `keyword → exit` | Structural sage vs precise copper transfer | Entire conditional, operand or ordinary flow turns copper |
+| **Effect** | `keyword → branch` | Sage vs scoped blue conditional branches | Ordinary keywords and returns become blue |
+| **Effect** | `callable → abort` | Cyan callable vs rose terminating macro | All macros inherit abort severity |
+| **Alias** | `callable → annotation` | Identical hue by explicit policy | Alias colors drift despite equivalent reading tasks |
+
+These are *different operators*. A variant is a member of an enum; `false`
+is not a subtype of `true`. Nor does a red status swatch imply that a
+Rust `Err` constructor is itself an error diagnostic. We do not apply the
+same color-transform formula to inheritance, polarity and severity.
+
+The source-level numeric-role comparison selects cool teal `#52B096` from
+`teal.variant`, independently of warning amber, type/variant periwinkle, and lavender Boolean
+false. The [numeric candidate experiment](../../scripts/theme-number-color-experiment.py)
+checks hue separation and contrast; it does not claim a measured human
+comprehension improvement. The hue-based red tests remain as permanent
+regressions.
+
+The current resolved truth pair is `syntax.boolean.true` in muted blue
+`#95B5D3` and `syntax.boolean.false` in lavender `#C4B2D9`.
+The matrix's independence checks preserve their discriminability and protect
+them from reuse of `status.success` or `status.error`. These semantic
+assignments are allowed to remain different color families: a polarity
+relationship does not imply shared hue.
+
+### Precedence is channel-specific
+
+Multiple signals can apply at once. The matrix defines **foreground**,
+**background** and **marker** channels independently, with highest priority
+first. Selection uses inverse text for readability; actual diagnostic ink
+takes priority over ordinary syntax outside selection. Selection backgrounds
+take priority over diff tint, while a diagnostic marker remains separately
+identifiable. Neither a high-contrast foreground nor a palette-family
+relationship automatically implements native highlight priority.
+
+These are adapter **design constraints**, not evidence that every renderer
+supports every layer. The Neovim native fixture and independent contract remain
+responsible for observing actual rendered cells, priorities and contrast.
+
+<SemanticPaletteMatrix />
+
+The theme compiler validates the complete seven-row role partition, every
+relation, and the independent precedence channels. The regression suite
+deliberately mutates the type/variant relationship, truth value, aliases,
+role coverage and precedence to demonstrate specific failures. Nord can
+report a documented fallback for refinements it does not distinguish; it is
+not recolored to Sage merely to make the matrix pass.
 
 ## Semantic states
 
@@ -139,7 +271,7 @@ The [semantic attention principle and coding stylesheet](coding.mdx) define each
 
 Code uses `syntax.keyword` for recurring structure, `syntax.operator` for neutral operators, and `syntax.exit` for normal-weight copper exit words. Neovim uses exact Tree-sitter captures and legacy syntax groups. The bundled bat grammars provide precise return/throw scopes where upstream groups them with unrelated control flow; Python's chained `from` remains a structural keyword. Lumis applies small refinements to its native cached queries through `make lumis-queries`. None of these adapters matches words inside comments or strings. Other presets inherit their ordinary keyword foreground for `syntax.exit`.
 
-Sage gives booleans, null, and strings separate syntax roles. `true` uses the muted blue so it stands apart from lichen strings, `false` uses lavender, and `null` uses dusty rose. Native adapters map the grammar’s token scopes to those roles wherever the grammar distinguishes them. Diagnostics use their own status roles.
+Sage gives booleans, null, and strings separate syntax roles. Enum alternatives are independently classified as `syntax.variant` and remain on the periwinkle spectrum, not the literal or diagnostic palette. `true` uses the muted blue so it stands apart from lichen strings, `false` uses lavender, and `null` uses neutral gray-green (`#B2BDB5`). Native adapters map the grammar’s token scopes to those roles wherever the grammar distinguishes them. Diagnostics use their own status roles.
 
 Neovim’s Tree-sitter queries apply the same roles to equivalent literals, including Go, Lua, and Ruby `nil` and Python `None`. Rust’s `None` keeps its enum-variant styling, TypeScript’s `undefined` keeps its builtin styling, and Bash’s `true` and `false` retain command styling. The pinned bat grammar exposes separate scopes for TypeScript expression literals and for Lua `nil`. Other bat scopes that group several literals retain a common foreground.
 

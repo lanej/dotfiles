@@ -27,13 +27,14 @@ for p in source.glob("themes/*.toml"):
     data = read(p)
     compiled = compile_theme(source, p.stem)
     colors = json.loads(compiled["colors.json"])
+    data["resolved_palette"] = colors["palette"]
     data["resolved_roles"] = colors["roles"]
     data["resolved_ansi"] = colors["ansi"]
     data["resolved_tokens"] = json.loads(compiled["tokens.json"])
     (target / p.relative_to(source).with_suffix(".json")).write_text(json.dumps(data, ensure_ascii=False))
 selection = read(source / "config.toml")
 (target / "selection.json").write_text(json.dumps(selection))
-for name in ("catalog", "integrations", "semantic-states"):
+for name in ("catalog", "integrations", "semantic-states", "semantic-matrix"):
     (target / (name + ".json")).write_text(json.dumps(read(source / (name + ".toml")), ensure_ascii=False))
 `, resolve(repo, 'design-system'), themeInputs]);
 const github = 'https://github.com/lanej/dotfiles';

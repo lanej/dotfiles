@@ -319,8 +319,13 @@ class NativeReviewContractTests(unittest.TestCase):
     def test_syntax_roles_reject_readable_but_wrong_ink(self):
         surface = "bat-code-json"
         rule = POLICY["surfaces"][surface]
-        specimen = [row(anchor) for anchor in rule["anchors"]]
-        for label, fg in (("true", "#C4B2D9"), ("delays_ms", "#8FB9A8"), ("null", "#C4B2D9")):
+        # Exercise the independent diversity anchors as well as required
+        # file anchors. Numeric values must be present in the synthetic capture
+        # when the native contract requires a numeric-vs-identifier distinction.
+        anchors = dict.fromkeys([*rule["anchors"], *rule["primitives"][0]["anchors"]])
+        specimen = [row(anchor) for anchor in anchors]
+        for label, fg in (("true", "#C4B2D9"), ("delays_ms", "#8FB9A8"),
+                          ("100", "#DDB448"), ("null", "#C4B2D9")):
             cells = next(cells for cells in specimen if review.span(cells, label))
             paint(cells, label, fg, "#0D1513")
         pair = row('"state": "blocked"')

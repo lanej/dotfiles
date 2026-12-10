@@ -4,7 +4,7 @@ Run **`gwt [query]`** to switch Git worktrees in the current Bash or Zsh shell. 
 
 Inside a repository, `gwt` lists its registered worktrees and marks the enclosing checkout as `current`, including when you start in a subdirectory. From a directory containing several repositories, it lists their worktrees, including checkouts stored elsewhere. Rows identify the repository, branch or detached HEAD, and any worktree lock. Only existing directories appear.
 
-The Charmed picker opens inline in the shell. Matches run left to right in rank order. Column spacing comes from the paths on screen, and a long or annotated entry spans extra columns in its own row. A handful of short matches can fit on a single line. As you filter or resize, the picker releases unused rows and keeps the highlighted path selected while it still matches. Repository roots show the branch, working-tree status and attached terminal agents. Type `Codex dirty` to search those details as they arrive. The [shared match color](design-system/fuzzy-matching.md) and underlines mark the characters that matched in each path, branch, status, or agent name, including the selected result. The background marks the current selection.
+The Charmed picker opens inline in the shell. Matches appear one per row in rank order, in both directory history and worktree mode. As you filter or resize, the picker releases unused rows and keeps the highlighted path selected while it still matches. Repository roots show the branch, working-tree status and attached terminal agents. Type `Codex dirty` to search those details as they arrive. The [shared match color](design-system/fuzzy-matching.md) and underlines mark the characters that matched in each path, branch, status, or agent name, including the selected result. The background marks the current selection.
 
 A wide terminal puts the matches, the selected folder’s README, and Git activity in three columns. The Git column includes staged, unstaged, and untracked files, changes since the merge base, and up to five recent branch commits with file and line counts. Filtering to a single worktree keeps both preview columns visible. In narrower terminals the sections share a scrollable preview beside or below the results. A short preview puts changed files directly under the focused branch and shows agent details after Git activity. Ctrl-J and Ctrl-K scroll the preview. When two columns are visible, a short column stays in view as you scroll the longer one.
 
@@ -16,8 +16,8 @@ Agent presence is a snapshot of live tmux/Zellij panes taken when the picker ope
 
 | Key | Action |
 | --- | --- |
-| Up / Down | Move to the nearest column in the row above or below |
-| Left / Right | Move between matches on the current row |
+| Up / Down | Move to the previous or next match |
+| Left / Right | Move the search cursor |
 | Ctrl-P / Ctrl-N | Move to the previous or next match in rank order |
 | Page Up / Page Down | Move a page of rows |
 | Enter | Jump to the highlighted directory |
@@ -32,7 +32,7 @@ The shell set builds the native UI during `make install`. To build or update jus
 
 Run `make test-directory-picker` for shell-jump and Git-discovery checks. After building the UI, run `uv run --script scripts/test-directory-picker-native.py` to exercise the actual Ctrl-B and Alt-W bindings and capture the following terminal views.
 
-![81 ranked paths, the selected README, and Git activity in three columns](images/directory-picker/history.svg)
+![A page of ranked paths, the selected README, and Git activity](images/directory-picker/history.svg)
 
 ![Billing matches with the selected folder’s README and contents](images/directory-picker/files.svg)
 

@@ -89,13 +89,13 @@ return {
 ["fg"] = "#B7CB91",
 },
 ["Number"] = {
-["fg"] = "#C4B2D9",
+["fg"] = "#52B096",
 },
 ["Boolean"] = {
 ["fg"] = "#C4B2D9",
 },
 ["Float"] = {
-["fg"] = "#C4B2D9",
+["fg"] = "#52B096",
 },
 ["Identifier"] = {
 ["fg"] = "#D7DFD9",
@@ -108,6 +108,16 @@ return {
 },
 ["Conditional"] = {
 ["fg"] = "#ACC8B7",
+},
+["DotfilesSyntaxBranch"] = {
+["fg"] = "#95B5D3",
+["bold"] = false,
+["italic"] = false,
+},
+["DotfilesSyntaxAbort"] = {
+["fg"] = "#F18C96",
+["bold"] = false,
+["italic"] = false,
 },
 ["Repeat"] = {
 ["fg"] = "#ACC8B7",
@@ -204,7 +214,7 @@ return {
 ["fg"] = "#C4B2D9",
 },
 ["DotfilesPythonNull"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B2BDB5",
 },
 ["DotfilesPythonBuiltinType"] = {
 ["link"] = "Type",
@@ -270,7 +280,7 @@ return {
 ["fg"] = "#8FB9A8",
 },
 ["typescriptNull"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B2BDB5",
 },
 ["DotfilesTypescriptTrue"] = {
 ["fg"] = "#95B5D3",
@@ -617,10 +627,10 @@ return {
 ["link"] = "Constant",
 },
 ["@constant.null"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B2BDB5",
 },
 ["DotfilesLuaNil"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B2BDB5",
 },
 ["@boolean.true"] = {
 ["fg"] = "#95B5D3",
@@ -653,7 +663,7 @@ return {
 ["link"] = "String",
 },
 ["jsonNull"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B2BDB5",
 },
 ["jsonEscape"] = {
 ["link"] = "SpecialChar",
@@ -713,7 +723,7 @@ return {
 ["link"] = "yamlNull",
 },
 ["yamlNull"] = {
-["fg"] = "#D89DAE",
+["fg"] = "#B2BDB5",
 },
 ["yamlAnchor"] = {
 ["fg"] = "#8FB9A8",
@@ -737,6 +747,9 @@ return {
 ["fg"] = "#ACC8B7",
 },
 ["@variable.builtin.python"] = {
+["fg"] = "#ACC8B7",
+},
+["@variable.builtin.rust"] = {
 ["fg"] = "#ACC8B7",
 },
 ["pythonClassVar"] = {
@@ -820,8 +833,17 @@ return {
 ["@function.macro"] = {
 ["link"] = "Macro",
 },
+["@function.macro.abort.rust"] = {
+["link"] = "DotfilesSyntaxAbort",
+},
+["@punctuation.macro.abort.rust"] = {
+["link"] = "DotfilesSyntaxAbort",
+},
 ["@constructor"] = {
 ["link"] = "Type",
+},
+["@constructor.rust"] = {
+["link"] = "DotfilesSyntaxVariant",
 },
 ["@constructor.lua"] = {
 ["link"] = "Delimiter",
@@ -849,6 +871,9 @@ return {
 },
 ["@keyword.conditional"] = {
 ["link"] = "Conditional",
+},
+["@keyword.branch.rust"] = {
+["link"] = "DotfilesSyntaxBranch",
 },
 ["@keyword.repeat"] = {
 ["link"] = "Repeat",
@@ -1156,14 +1181,20 @@ return {
 ["@lsp.type.variable"] = {
 ["link"] = "@variable",
 },
+["DotfilesSyntaxVariant"] = {
+["fg"] = "#A4A5EB",
+},
 ["@lsp.type.property"] = {
 ["link"] = "@variable.member",
 },
+["@lsp.type.property.go"] = {
+["fg"] = "#8FB9A8",
+},
 ["@lsp.type.enumMember"] = {
-["link"] = "@constant",
+["link"] = "DotfilesSyntaxVariant",
 },
 ["@lsp.type.enumMember.rust"] = {
-["link"] = "@type",
+["link"] = "DotfilesSyntaxVariant",
 },
 ["@lsp.type.function"] = {
 ["link"] = "@function",
@@ -1197,6 +1228,114 @@ return {
 },
 ["@lsp.type.decorator"] = {
 ["link"] = "@attribute",
+},
+["@lsp.type.attribute.rust"] = {
+["link"] = "@attribute",
+},
+["@lsp.type.derive.rust"] = {
+["link"] = "@attribute",
+},
+["@lsp.type.builtinAttribute.rust"] = {
+["link"] = "@attribute",
+},
+["@lsp.type.deriveHelper.rust"] = {
+["link"] = "@attribute",
+},
+["@lsp.type.trait.rust"] = {
+["link"] = "@type",
+},
+["@lsp.type.typeAlias.rust"] = {
+["link"] = "@type",
+},
+["@lsp.type.union.rust"] = {
+["link"] = "@type",
+},
+["@lsp.type.builtinType.rust"] = {
+["link"] = "@type",
+},
+["@lsp.type.selfTypeKeyword.rust"] = {
+["link"] = "@type",
+},
+["@lsp.type.character.rust"] = {
+["link"] = "@string",
+},
+["@lsp.type.escapeSequence.rust"] = {
+["link"] = "@string.escape",
+},
+["@lsp.type.formatSpecifier.rust"] = {
+["link"] = "@string",
+},
+["@lsp.type.arithmetic.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.bitwise.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.comparison.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.logical.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.punctuation.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.attributeBracket.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.angle.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.brace.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.bracket.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.parenthesis.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.colon.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.comma.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.dot.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.semi.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.macroBang.rust"] = {
+["link"] = "@operator",
+},
+["@lsp.type.constParameter.rust"] = {
+["link"] = "@variable",
+},
+["@lsp.type.generic.rust"] = {
+["link"] = "@variable",
+},
+["@lsp.typemod.generic.attribute.rust"] = {
+["fg"] = "#8CC5CC",
+},
+["@lsp.typemod.namespace.attribute.rust"] = {
+["fg"] = "#8CC5CC",
+},
+["@lsp.type.unresolvedReference.rust"] = {
+["link"] = "@variable",
+},
+["@lsp.type.toolModule.rust"] = {
+["link"] = "@type",
+},
+["@lsp.type.label.rust"] = {
+["link"] = "@label",
+},
+["@lsp.type.lifetime.rust"] = {
+["link"] = "@type.lifetime",
+},
+["@lsp.type.selfKeyword.rust"] = {
+["fg"] = "#ACC8B7",
 },
 ["FzfLuaNormal"] = {
 ["fg"] = "#D7DFD9",
@@ -1584,13 +1723,16 @@ return {
 ["syntax.comment"] = "#9CAB9F",
 ["syntax.keyword"] = "#ACC8B7",
 ["syntax.exit"] = "#DDA783",
+["syntax.branch"] = "#95B5D3",
+["syntax.abort"] = "#F18C96",
 ["syntax.function"] = "#8CC5CC",
 ["syntax.string"] = "#B7CB91",
 ["syntax.type"] = "#B7BDE3",
-["syntax.number"] = "#C4B2D9",
+["syntax.variant"] = "#A4A5EB",
+["syntax.number"] = "#52B096",
 ["syntax.boolean.true"] = "#95B5D3",
 ["syntax.boolean.false"] = "#C4B2D9",
-["syntax.null"] = "#D89DAE",
+["syntax.null"] = "#B2BDB5",
 ["syntax.constant"] = "#D7DFD9",
 ["syntax.operator"] = "#D7DFD9",
 ["syntax.special"] = "#D7DFD9",
