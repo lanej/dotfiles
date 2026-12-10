@@ -105,7 +105,7 @@ axis = "value"
 kind = "distinction"
 from = "syntax.number"
 to = "status.warning"
-minimum_oklab = 0.070
+minimum_oklab = 0.13
 
 [[relations]]
 id = "number-vs-exit"
@@ -229,7 +229,7 @@ reason = "An error marker remains identifiable even when selected text uses inve
 "syntax.boolean.false" = "lavender"
 "syntax.null" = "null_gray"
 "syntax.string" = "lichen"
-"syntax.number" = "amber.variant"
+"syntax.number" = "teal.variant"
 "syntax.keyword" = "sage"
 "syntax.exit" = "copper"
 "syntax.branch" = "blue"
