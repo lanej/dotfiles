@@ -58,6 +58,9 @@ def main():
         "exit": roles["syntax.exit"],
         "branch": roles["syntax.branch"],
         "abort": roles["syntax.abort"],
+        "interpolation": roles["syntax.interpolation"],
+        "reference": roles["syntax.variable.reference"],
+        "string": roles["syntax.string"],
     }
     expected = {k: color.lower().lstrip("#") for k, color in colors.items()}
     independent = ("type", "variant", "member", "receiver", "function", "exit", "branch", "abort")
@@ -152,6 +155,13 @@ def main():
         "panic_bang": ('panic!("unexpected total")', "!", "abort"),
         "panic_full": ('panic!("unexpected total")', "panic!", "abort"),
         "format": ('format!("value={total}")', "format", "function"),
+        "format_prefix": ('format!("value={total}")', "value=", "string"),
+        "format_interpolation_open": ('format!("value={total}")', "{", "interpolation"),
+        "format_interpolation_reference": ('format!("value={total}")', "total", "reference"),
+        "format_interpolation_close": ('format!("value={total}")', "}", "interpolation"),
+        "format_interpolation_spec": ('format!("shown={total:>4}")', ":>4", "interpolation"),
+        "format_escaped": ('format!("{{total}}")', "{{total}}", "string"),
+        "ordinary_string": ('let _ordinary = "value={total}"', "{total}", "string"),
         "if": ("if total > 1000 { panic!", "if", "branch"),
         "else": ("else { Ok(double(total)) }", "else", "branch"),
     }
