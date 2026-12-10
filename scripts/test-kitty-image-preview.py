@@ -194,39 +194,71 @@ signal.pause()
                     and not p["is_floating"] and p["tab_id"] == original["tab_id"]
                     and p["pane_x"] >= original["pane_x"] + original["pane_columns"] for p in current)
             until("the focused icat split beside the originating worktree", preview_has_focus)
-            def red_pixels():
-                image = ImageGrab.grab().convert("RGB")
-                colors = image.getcolors(image.width * image.height)
-                return any(color == (245, 35, 40) and count >= 200 for count, color in colors)
-            until("the source worktree's red image pixels", red_pixels)
+            def pixel_count(image, color):
+                return sum(count for count, pixel in image.getcolors(image.width * image.height) if pixel == color)
+
+            def screenshot():
+                return ImageGrab.grab().convert("RGB")
+
+            red, green = (245, 35, 40), (21, 231, 37)
+            until("the source worktree's red image pixels", lambda: pixel_count(screenshot(), red) >= 200)
             until("the responsive image viewer", lambda: "Fit: 100% maximum" in remote("get-text"))
-            # The CLI must replace the hint image in place while the source keeps focus.
             initial = panes()
             original = next(p for p in initial if str(fixture) in (p.get("terminal_command") or ""))
             preview = next(p for p in initial if "image-view --slot" in (p.get("terminal_command") or ""))
             command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{original['id']}")
+
+            def update_preview(path):
+                result = command("zellij-helper", "pane", "image", "--session", session,
+                                 "--tab", str(original["tab_id"]), str(path)).strip()
+                if result != f"terminal_{preview['id']}":
+                    raise AssertionError(f"CLI returned {result} instead of reusing pane {preview['id']}")
+                current = panes()
+                if {p["id"] for p in current} != {p["id"] for p in initial}:
+                    raise AssertionError("Updating the preview changed the set of panes")
+                if not any(p["id"] == original["id"] and p["is_focused"] for p in current):
+                    raise AssertionError("Updating the preview stole source pane focus")
+
+            def frame_with(color):
+                frame = screenshot()
+                return frame if pixel_count(frame, color) >= 200 else None
+
+            before = until("the red preview with source focus", lambda: frame_with(red))
+            # Regenerate the same path and keep the existing pane ID and geometry.
+            revised = (38, 207, 223)
+            png(source / IMAGE, revised)
+            update_preview(source / IMAGE)
+
+            def revised_frame():
+                frame = frame_with(revised)
+                return frame if frame is not None and not pixel_count(frame, red) else None
+
+            after = until("new pixels in the same preview", revised_frame)
+            artifacts = os.environ.get("KITTY_HINT_ARTIFACTS")
+            if artifacts:
+                geometry = dict(line.split("=", 1) for line in
+                                command("xdotool", "getwindowgeometry", "--shell", xid).splitlines())
+                x, y, width, height = (int(geometry[key]) for key in ("X", "Y", "WIDTH", "HEIGHT"))
+                bounds = (x, y, x + width, y + height)
+                frames = [frame.crop(bounds) for frame in (before, after)]
+                frames[0].save(Path(artifacts) / "preview-reuse.gif", save_all=True,
+                               append_images=frames[1:], duration=1500, loop=0)
+
             tiny = source / "tiny-4px.png"
-            png(tiny, (21, 231, 37), width=4, height=4)
-            result = command("zellij-helper", "pane", "image", "--session", session,
-                             "--tab", str(original["tab_id"]), str(tiny)).strip()
-            if result != f"terminal_{preview['id']}":
-                raise AssertionError(f"CLI returned {result} instead of reusing pane {preview['id']}")
-            current = panes()
-            if {p["id"] for p in current} != {p["id"] for p in initial}:
-                raise AssertionError("Updating the preview changed the set of panes")
-            if not any(p["id"] == original["id"] and p["is_focused"] for p in current):
-                raise AssertionError("Updating the preview stole source pane focus")
+            png(tiny, green, width=4, height=4)
+            update_preview(tiny)
             until("the tiny image viewer", lambda:
                   "tiny-4px.png" in remote("get-text")
                   and "Fit: 100% maximum" in remote("get-text"))
 
             def tiny_pixels():
-                image = ImageGrab.grab().convert("RGB")
-                colors = image.getcolors(image.width * image.height)
-                return next((count for count, color in colors if color == (21, 231, 37)), 0)
+                return pixel_count(screenshot(), green)
 
-            until("the replacement image and removal of the previous image",
-                  lambda: 0 < tiny_pixels() <= 16 and not red_pixels())
+            def tiny_replacement():
+                frame = screenshot()
+                return 0 < pixel_count(frame, green) <= 16 and not pixel_count(frame, revised)
+
+            until("the replacement image and removal of the previous image", tiny_replacement)
             original_geometry = dict(line.split("=", 1) for line in
                                      command("xdotool", "getwindowgeometry", "--shell", xid).splitlines())
             original_size = (original_geometry["WIDTH"], original_geometry["HEIGHT"])
