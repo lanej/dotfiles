@@ -1,0 +1,134 @@
+---
+import gallery from '../generated-theme-gallery/gallery.json';
+import sage from '../generated-theme-inputs/themes/sage.json';
+import nord from '../generated-theme-inputs/themes/nord.json';
+
+const presets: Record<string, Record<string, string>> = {
+  sage: sage.resolved_roles,
+  nord: nord.resolved_roles,
+};
+const featured = gallery.samples.find(sample => sample.id === 'rust-lsp');
+if (!featured) throw new Error('Missing verified Rust semantic gallery capture');
+const languages = ['Rust', 'Go', 'JSON'];
+const groups = languages.map(language => ({
+  language,
+  items: gallery.samples.filter(sample => sample.language === language && sample.id !== 'rust-lsp')
+    .sort((a, b) => (a.preset === 'sage' ? -1 : 1) - (b.preset === 'sage' ? -1 : 1)),
+}));
+if (groups.some(group => group.items.length !== 2))
+  throw new Error('Gallery must have both native presets for Rust, Go and JSON');
+const roleLabels: Record<string, string> = {
+  'syntax.type': 'Type',
+  'syntax.variant': 'Variant',
+  'syntax.branch': 'Branch',
+  'syntax.abort': 'Abort',
+  'syntax.number': 'Number',
+};
+---
+
+<div class="native-gallery" data-native-theme-gallery data-source-commit={gallery.source_commit}>
+  <p class="provenance">
+    These are PNG exports of real Neovim terminal-cell captures, not recolored code examples.
+    The screenshots and their source fixtures come from
+    <a href={gallery.ci_run}>the verified CI run</a>.
+  </p>
+
+  <section aria-labelledby="gallery-semantic-rust">
+    <h2 id="gallery-semantic-rust">Rust semantic highlighting</h2>
+    <p>This separate rust-analyzer capture verifies symbol identity, macro handling, branches and numeric literals.
+      Only this sample claims LSP semantic-token coverage.</p>
+    <figure class="gallery-capture feature" data-gallery-sample={featured.id}>
+      <div class="capture-heading">
+        <strong>{featured.title}</strong>
+        <span>{featured.engine}</span>
+      </div>
+      <div class="capture-frame">
+        <a href={featured.src} target="_blank" rel="noopener noreferrer"
+           aria-label={`Open full resolution: ${featured.title}`}>
+          <img src={featured.src} width={featured.width} height={featured.height}
+               alt="Native Rust source with semantic type, variant, branch, abort and numeric highlighting"
+               loading="eager" decoding="async" />
+        </a>
+      </div>
+      <figcaption>
+        <p>{featured.description}</p>
+        <div class="semantic-legend" aria-label="Verified Sage semantic foregrounds">
+          {featured.roles.map(role => (
+            <div class="legend-role">
+              <span class="ink" style={{ backgroundColor: presets.sage[role] }} aria-hidden="true"></span>
+              <span>{roleLabels[role] ?? role}</span>
+              <code>{presets.sage[role]}</code>
+            </div>
+          ))}
+        </div>
+        <div class="capture-links">
+          <a href={featured.src} target="_blank" rel="noopener noreferrer">Full-resolution capture</a>
+          <a href={featured.source_url}>Source fixture</a>
+        </div>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="gallery-compare-presets">
+    <h2 id="gallery-compare-presets">Syntax across presets</h2>
+    <p>Each pair uses the same fixture, captured independently with Neovim and Tree-sitter.
+      Sage and Nord may differ in palette, but the source code is identical.</p>
+    {groups.map(group => (
+      <div class="language-group" data-gallery-language={group.language}>
+        <h3>{group.language}</h3>
+        {group.items.map(item => (
+          <details class="sample-details" open={item.preset === 'sage'}>
+            <summary>{item.preset === 'sage' ? 'Sage Midnight' : 'Nord baseline'} · Neovim / Tree-sitter</summary>
+            <figure class="gallery-capture" data-gallery-sample={item.id}>
+              <div class="capture-frame">
+                <a href={item.src} target="_blank" rel="noopener noreferrer"
+                   aria-label={`Open full resolution: ${item.title}`}>
+                  <img src={item.src} width={item.width} height={item.height}
+                       alt={`${group.language} source in ${item.preset} using native Neovim Tree-sitter highlights`}
+                       loading="lazy" decoding="async" />
+                </a>
+              </div>
+              <figcaption>
+                <p>{item.description}</p>
+                <div class="capture-links">
+                  <a href={item.src} target="_blank" rel="noopener noreferrer">Full-resolution capture</a>
+                  <a href={item.source_url}>Source fixture</a>
+                </div>
+              </figcaption>
+            </figure>
+          </details>
+        ))}
+      </div>
+    ))}
+  </section>
+</div>
+
+<style>
+  .native-gallery { --gallery-bg: #0d1513; --gallery-panel: #17231e; --gallery-border: #3c4d44; --gallery-fg: #d7dfd9; --gallery-muted: #a3b1a7; --gallery-accent: #acc8b7; }
+  .native-gallery section { margin-block: 1.5rem 2rem; }
+  .native-gallery p { line-height: 1.65; }
+  .provenance { border-inline-start: 3px solid var(--gallery-accent); padding-inline-start: 1rem; }
+  .gallery-capture { margin: .75rem 0 1.5rem; border: 1px solid var(--gallery-border); border-radius: .5rem; overflow: hidden; background: var(--gallery-bg); color: var(--gallery-fg); }
+  .capture-heading { padding: .65rem .8rem; display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .35rem 1rem; background: var(--gallery-panel); font-size: .84rem; }
+  .capture-heading strong { color: #eef1ee; font-size: .9rem; }
+  .capture-heading span { color: var(--gallery-muted); }
+  .capture-frame { width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+  .capture-frame a { display: block; width: max-content; min-width: 100%; }
+  .capture-frame img { display: block; width: auto; height: auto; max-width: none; }
+  .gallery-capture figcaption { padding: .75rem .9rem; border-top: 1px solid var(--gallery-border); }
+  .gallery-capture figcaption p { font-size: .86rem; margin: 0 0 .6rem; color: var(--gallery-muted); }
+  .capture-links { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; font-size: .84rem; }
+  .capture-links a { color: var(--gallery-accent); }
+  .semantic-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .45rem; margin: .7rem 0 .9rem; }
+  .legend-role { display: flex; align-items: center; gap: .4rem; font-size: .76rem; }
+  .legend-role .ink { width: 1rem; height: 1rem; border-radius: .2rem; border: 1px solid #6b8575; flex-shrink: 0; }
+  .legend-role code { color: #d7dfd9; font-size: .75rem; background: none; padding: 0; margin-inline-start: auto; }
+  .language-group { margin: 1.5rem 0; }
+  .sample-details { background: var(--gallery-panel); margin-block: .6rem; border: 1px solid var(--gallery-border); border-radius: .5rem; }
+  .sample-details summary { padding: .65rem .85rem; color: #eef1ee; cursor: pointer; font-size: .9rem; }
+  .sample-details .gallery-capture { border: 0; border-top: 1px solid var(--gallery-border); border-radius: 0; margin: 0; }
+  @media (max-width: 48rem) {
+    .capture-frame img { min-width: 740px; }
+    .semantic-legend { grid-template-columns: 1fr 1fr; }
+  }
+</style>
