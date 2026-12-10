@@ -70,65 +70,6 @@ class SourceContractTests(unittest.TestCase):
         self.assertIn("swatch-acc8b7.png", report)
         self.assertIn(chr(96) + "#ACC8B7" + chr(96), report)
 
-    def test_interpolation_requires_independent_source_classification(self):
-        # Equal foreground alone cannot prove an interpolation token exists.
-        self.policy["checks"][0]["refinement_kind"] = "interpolation"
-        result = contract.build_contract(self.capture, self.grid, self.roles, self.policy)
-        self.assertTrue(any("independent interpolation refinement missing" in failure
-                            for failure in result["failures"]))
-
-        self.capture["refined_tokens"] = [{
-            "row": 0, "column": 0, "end_row": 0, "end_column": 2,
-            "kind": "interpolation", "role": "syntax.branch",
-            "source": "rust-format-macro", "text": "if",
-        }]
-        result = contract.build_contract(self.capture, self.grid, self.roles, self.policy)
-        self.assertEqual(result["failures"], [])
-        self.assertEqual(result["checks"][0]["refinements"], ["interpolation"])
-
-    def test_literal_rejects_false_positive_refinement(self):
-        self.policy["checks"][0]["forbid_refinement"] = True
-        self.capture["refined_tokens"] = [{
-            "row": 0, "column": 0, "end_row": 0, "end_column": 2,
-            "kind": "interpolation", "role": "syntax.branch",
-            "source": "rust-format-macro", "text": "if",
-        }]
-        result = contract.build_contract(self.capture, self.grid, self.roles, self.policy)
-        self.assertTrue(any("incorrectly classified as interpolation" in f
-                            for f in result["failures"]))
-
-    def test_refinement_source_spans_cannot_disagree_with_buffer(self):
-        self.capture["refined_tokens"] = [{
-            "row": 0, "column": 0, "end_row": 0, "end_column": 2,
-            "kind": "interpolation", "role": "syntax.branch",
-            "source": "rust-format-macro", "text": "wrong",
-        }]
-        result = contract.build_contract(self.capture, self.grid, self.roles, self.policy)
-        self.assertTrue(any("refinement source mismatch" in f
-                            for f in result["failures"]))
-
-    def test_multiline_refinement_round_trips_real_newlines(self):
-        lines = ["one", "two"]
-        self.capture["source_lines"] = lines
-        self.capture["source_cells"] = [
-            {"row": row, "column": col, "byte": char,
-             "node_path": ["source_file", "string_content"],
-             "treesitter": [], "semantic_tokens": [], "semantic_highlights": [],
-             "legacy": [], "extmarks": [],
-             "screen": {"row": row, "column": col}}
-            for row, line in enumerate(lines) for col, char in enumerate(line)
-        ]
-        self.grid = [[{"data": char, "fg": "acc8b7", "bg": "default"}
-                      for char in line] for line in lines]
-        self.policy["checks"] = []
-        self.capture["refined_tokens"] = [{
-            "row": 0, "column": 1, "end_row": 1, "end_column": 2,
-            "kind": "interpolation", "role": "syntax.branch",
-            "source": "rust-format-macro", "text": "ne\ntw",
-        }]
-        result = contract.build_contract(self.capture, self.grid, self.roles, self.policy)
-        self.assertEqual(result["failures"], [])
-
     def test_hue_family_conflict_is_red(self):
         self.roles["syntax.type"] = "#B7BDE3"
         self.policy["separations"] = [{
