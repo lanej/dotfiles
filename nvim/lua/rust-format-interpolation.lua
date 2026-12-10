@@ -181,8 +181,18 @@ function M.refresh(buf)
 	local ok, tokens = pcall(M.collect, buf)
 	if not ok then
 		state.tokens = {}
+		-- Missing parsers or query changes must be observable, not silently
+		-- interpreted as an intentionally uncolored format string.
+		vim.b[buf].dotfiles_rust_format_interpolation_ready = nil
+		vim.b[buf].dotfiles_rust_format_interpolation_error = tostring(tokens)
+		vim.schedule(function()
+			if api.nvim_buf_is_valid(buf) then
+				vim.notify_once("Rust format interpolation: " .. tostring(tokens), vim.log.levels.WARN)
+			end
+		end)
 		return
 	end
+	vim.b[buf].dotfiles_rust_format_interpolation_error = nil
 	state.tokens = tokens
 	for _, token in ipairs(tokens) do
 		api.nvim_buf_set_extmark(buf, namespace, token.row, token.column, {
