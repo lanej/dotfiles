@@ -89,13 +89,13 @@ return {
 ["fg"] = "#B7CB91",
 },
 ["Number"] = {
-["fg"] = "#DDB448",
+["fg"] = "#52B096",
 },
 ["Boolean"] = {
 ["fg"] = "#C4B2D9",
 },
 ["Float"] = {
-["fg"] = "#DDB448",
+["fg"] = "#52B096",
 },
 ["Identifier"] = {
 ["fg"] = "#D7DFD9",
@@ -1729,7 +1729,7 @@ return {
 ["syntax.string"] = "#B7CB91",
 ["syntax.type"] = "#B7BDE3",
 ["syntax.variant"] = "#A4A5EB",
-["syntax.number"] = "#DDB448",
+["syntax.number"] = "#52B096",
 ["syntax.boolean.true"] = "#95B5D3",
 ["syntax.boolean.false"] = "#C4B2D9",
 ["syntax.null"] = "#B2BDB5",
