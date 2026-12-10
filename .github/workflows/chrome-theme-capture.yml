@@ -122,17 +122,26 @@ jobs:
             sleep 1
           done
           "$RUNNER_TEMP/chrome-linux64/chrome" --no-sandbox --disable-dev-shm-usage --disable-background-networking \
-            --ozone-platform=x11 --no-first-run --no-default-browser-check --window-position=0,0 --window-size=1280,800 \
+            --ozone-platform=x11 --disable-infobars --no-first-run --no-default-browser-check --window-position=0,0 --window-size=1280,800 \
             --user-data-dir="$RUNNER_TEMP/sage-profile" \
             --load-extension="$PWD/design-system/generated/chrome-sage-midnight" \
-            chrome://version/ chrome://settings/appearance chrome://newtab/ >"$RUNNER_TEMP/chrome.log" 2>&1 &
+            chrome://newtab/ >"$RUNNER_TEMP/chrome.log" 2>&1 &
           sleep 12
           tail -35 "$RUNNER_TEMP/chrome.log"
           xdotool search --onlyvisible --name '.*' getwindowname %@ || true
           window=$(xdotool search --onlyvisible --name 'Google Chrome|New Tab|About Version|Settings' | tail -n 1) || true
           if [[ -n "$window" ]]; then
             xdotool windowfocus --sync "$window"
-            xdotool key ctrl+3
+            xdotool key ctrl+l
+            xdotool type 'chrome://version/'
+            xdotool key Return
+            sleep 1
+            xdotool key ctrl+t
+            xdotool type 'chrome://settings/appearance'
+            xdotool key Return
+            sleep 1
+            xdotool key ctrl+t
+            xdotool key Escape
           fi
           xdotool mousemove 1260 790
           sleep 3
