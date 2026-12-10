@@ -43,12 +43,6 @@ local function capture()
 	if parser_site and parser_site ~= "" then
 		vim.treesitter.start(bufnr, language)
 	end
-	local rust_format
-	if language == "rust" and query_root and query_root ~= "" then
-		-- Exercise the installed refinement exactly as a real Rust buffer does.
-		rust_format = dofile(query_root .. "/lua/rust-format-interpolation.lua")
-		rust_format.attach(bufnr)
-	end
 	local client_id = vim.lsp.start({
 		name = provider,
 		cmd = { binary },
@@ -166,7 +160,6 @@ local function capture()
 		vim.cmd("redraw!")
 		local script = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h")
 		local snapshot = dofile(script .. "/theme-semantic-source-contract.lua")(bufnr, lines, tokens)
-		data.refined_tokens = rust_format and rust_format.tokens(bufnr) or {}
 		for key, value in pairs(snapshot) do
 			data[key] = value
 		end
