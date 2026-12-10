@@ -12,7 +12,7 @@ from theme_semantic_matrix import distance, hue_delta
 from theme_color_swatch import markdown_color
 
 ROOT = Path(__file__).resolve().parents[1]
-CANDIDATES = ("lavender", "amber.variant", "amber", "lichen", "blue", "copper", "teal",
+CANDIDATES = ("lavender", "amber.variant", "amber", "lichen", "blue", "copper", "teal", "teal.variant",
               "success", "dusty_rose", "sage")
 DISTINCTIONS = ("syntax.type", "syntax.variant", "syntax.boolean.false")
 NO_ALIAS_PREFIXES = ("syntax.", "status.", "markup.")
