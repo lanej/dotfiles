@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import struct
 import tomllib
 
 from theme_semantic_matrix import validate_matrix
@@ -137,10 +138,23 @@ def render(review_dir, semantic_dir, output):
                 raise ValueError(f"empty capture: {dest}")
     native = verify_lsp_screen(
         semantic_dir, json.loads((review_dir / "sage/colors.json").read_text()))
-    command("rsvg-convert", "--format", "png", "--output",
-            str(output / "rust-lsp-native.png"), str(native))
-    if (output / "rust-lsp-native.png").stat().st_size < 1000:
+    # Preserve the exact verified native SVG, but publish a 2x raster so the
+    # raw GitHub image remains legible at full resolution on retina displays.
+    native_png = output / "rust-lsp-native.png"
+    command("rsvg-convert", "--zoom", "2", "--format", "png", "--output",
+            str(native_png), str(native))
+    if native_png.stat().st_size < 1000:
         raise ValueError("empty native rust-analyzer screenshot")
+    match = re.search(r'<svg[^>]+width="(\\d+)" height="(\\d+)"', native.read_text())
+    if not match:
+        raise ValueError("native Rust capture has no SVG dimensions")
+    pixels = native_png.read_bytes()
+    if pixels[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+        raise ValueError("native Rust capture is not a PNG")
+    dimensions = struct.unpack(">II", pixels[16:24])
+    expected = tuple(2 * int(size) for size in match.groups())
+    if dimensions != expected or dimensions[0] < 1800 or dimensions[1] < 1000:
+        raise ValueError(f"native Rust preview too small: {dimensions}; expected {expected}")
     palette_svg = output / "semantic-palette.svg"
     draw_palette(palette_svg, json.loads((review_dir / "sage/colors.json").read_text()))
     command("rsvg-convert", "--format", "png", "--output", str(output / "semantic-palette.png"), str(palette_svg))
