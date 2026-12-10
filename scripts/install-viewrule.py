@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+from installer_errors import describe_error
 import tempfile
 import urllib.request
 
@@ -64,4 +65,4 @@ if __name__ == "__main__":
     try:
         install()
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
-        raise SystemExit(f"Viewrule installation failed: {error}")
+        raise SystemExit(f"Viewrule installation failed: {describe_error(error)}")

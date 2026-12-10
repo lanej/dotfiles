@@ -833,6 +833,7 @@ def main():
             checkout / "scripts/setup-bedrock-credentials.py",
         )
         shutil.copyfile(root / "scripts/install-bedrock-router.py", checkout / "scripts/install-bedrock-router.py")
+        shutil.copyfile(root / "scripts/installer_errors.py", checkout / "scripts/installer_errors.py")
         token = "test-only-'$(touch \"$HOME/token-executed\")`id`"
         source = home / "user (13).json"
         source.write_text(json.dumps({"bearer_token": token, "region": "us-east-1", "expiration": 4102444800}))

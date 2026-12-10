@@ -18,6 +18,7 @@ def main():
         (checkout / "claude/ui-review").mkdir(parents=True)
         installer = checkout / "scripts/install-viewrule.py"
         shutil.copyfile(root / "scripts/install-viewrule.py", installer)
+        shutil.copyfile(root / "scripts/installer_errors.py", checkout / "scripts/installer_errors.py")
         pin = json.loads((root / "claude/ui-review/tool.json").read_text())
         pin["url"] = "http://127.0.0.1:1/unavailable"
         (checkout / "claude/ui-review/tool.json").write_text(json.dumps(pin))
