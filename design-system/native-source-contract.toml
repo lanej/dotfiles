@@ -74,6 +74,12 @@ role = "syntax.function"
 # Numerical separation is a permanent regression gate. The 45-degree hue floor
 # is provisional and still needs a human comprehension experiment.
 [[separations]]
+id = "integer-vs-warning-severity"
+left = "syntax.number"
+right = "diagnostic.warning"
+minimum_hue_degrees = 45
+
+[[separations]]
 id = "integer-vs-type-family"
 left = "syntax.number"
 right = "syntax.type"
