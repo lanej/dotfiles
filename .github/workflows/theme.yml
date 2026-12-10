@@ -15,6 +15,7 @@ on:
       - 'scripts/theme-semantic-native-review.py'
       - 'scripts/semantic_matrix_preview.py'
       - 'scripts/publish-theme-pr-preview.py'
+      - 'scripts/export-native-theme-gallery.py'
       - 'scripts/theme-ci-tools.py'
       - 'scripts/theme-nvim-tools.py'
       - 'scripts/theme-markview-review.lua'
@@ -375,3 +376,19 @@ jobs:
             --pr "${{ github.event.pull_request.number }}" \
             --head-sha "${{ github.event.pull_request.head.sha }}" \
             --run-id "$GITHUB_RUN_ID"
+      - name: Export verified website gallery samples
+        run: |
+          python3 scripts/export-native-theme-gallery.py \
+            --review-dir "$RUNNER_TEMP/native-theme-review" \
+            --semantic-dir "$RUNNER_TEMP/semantic-review" \
+            --output-dir "$RUNNER_TEMP/native-theme-site-gallery" \
+            --manifest "$RUNNER_TEMP/native-theme-site-gallery/theme-gallery-source.json" \
+            --source-sha "${{ github.event.pull_request.head.sha }}" \
+            --run-id "$GITHUB_RUN_ID"
+      - name: Upload native website gallery artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-theme-website-gallery
+          path: ${{ runner.temp }}/native-theme-site-gallery
+          if-no-files-found: error
+          retention-days: 14
