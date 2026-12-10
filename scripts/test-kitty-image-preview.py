@@ -190,7 +190,7 @@ signal.pause()
                 current = panes()
                 original = next((p for p in current if str(fixture) in (p.get("terminal_command") or "")), None)
                 return original and any(
-                    str(source / IMAGE) in (p.get("terminal_command") or "") and p["is_focused"]
+                    "image-view --slot" in (p.get("terminal_command") or "") and p["is_focused"]
                     and not p["is_floating"] and p["tab_id"] == original["tab_id"]
                     and p["pane_x"] >= original["pane_x"] + original["pane_columns"] for p in current)
             until("the focused icat split beside the originating worktree", preview_has_focus)
@@ -200,14 +200,22 @@ signal.pause()
                 return any(color == (245, 35, 40) and count >= 200 for count, color in colors)
             until("the source worktree's red image pixels", red_pixels)
             until("the responsive image viewer", lambda: "Fit: 100% maximum" in remote("get-text"))
-            key("Return")
-            until("the preview pane to close", lambda: not any("image-view" in (p.get("terminal_command") or "") for p in panes()))
-            # Verify the pixel bound at the actual Kitty/X11 rendering boundary.
+            # The CLI must replace the hint image in place while the source keeps focus.
+            initial = panes()
+            original = next(p for p in initial if str(fixture) in (p.get("terminal_command") or ""))
+            preview = next(p for p in initial if "image-view --slot" in (p.get("terminal_command") or ""))
+            command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{original['id']}")
             tiny = source / "tiny-4px.png"
             png(tiny, (21, 231, 37), width=4, height=4)
-            command("zellij", "--session", session, "action", "new-pane",
-                    "--direction", "right", "--close-on-exit",
-                    "--cwd", str(source), "--", "zellij-helper", "image-view", str(tiny))
+            result = command("zellij-helper", "pane", "image", "--session", session,
+                             "--tab", str(original["tab_id"]), str(tiny)).strip()
+            if result != f"terminal_{preview['id']}":
+                raise AssertionError(f"CLI returned {result} instead of reusing pane {preview['id']}")
+            current = panes()
+            if {p["id"] for p in current} != {p["id"] for p in initial}:
+                raise AssertionError("Updating the preview changed the set of panes")
+            if not any(p["id"] == original["id"] and p["is_focused"] for p in current):
+                raise AssertionError("Updating the preview stole source pane focus")
             until("the tiny image viewer", lambda:
                   "tiny-4px.png" in remote("get-text")
                   and "Fit: 100% maximum" in remote("get-text"))
@@ -217,7 +225,8 @@ signal.pause()
                 colors = image.getcolors(image.width * image.height)
                 return next((count for count, color in colors if color == (21, 231, 37)), 0)
 
-            until("the unscaled four-pixel image", lambda: 0 < tiny_pixels() <= 16)
+            until("the replacement image and removal of the previous image",
+                  lambda: 0 < tiny_pixels() <= 16 and not red_pixels())
             original_geometry = dict(line.split("=", 1) for line in
                                      command("xdotool", "getwindowgeometry", "--shell", xid).splitlines())
             original_size = (original_geometry["WIDTH"], original_geometry["HEIGHT"])
@@ -233,9 +242,9 @@ signal.pause()
                 window["columns"] == original_columns for os_window in json.loads(remote("ls"))
                 for tab in os_window["tabs"] for window in tab["windows"]))
             until("the unscaled image after restoring size", lambda: 0 < tiny_pixels() <= 16)
+            command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{preview['id']}")
             key("Return")
-            until("the tiny image pane to close", lambda: not any(
-                str(tiny) in (p.get("terminal_command") or "") for p in panes()))
+            until("the preview pane to close", lambda: not any(p["id"] == preview["id"] for p in panes()))
 
             hint("lease notes", "Escape")
             until("hint cancellation restores the source window", lambda:

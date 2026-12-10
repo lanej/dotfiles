@@ -260,6 +260,18 @@ pub fn new_pane(
     args: &[String],
     name: &str,
 ) -> Result<()> {
+    let id = create_pane(session, origin, pane, cwd, args, name)?;
+    focus_pane(session, &id)
+}
+
+fn create_pane(
+    session: &str,
+    origin: u64,
+    pane: &Value,
+    cwd: &Path,
+    args: &[String],
+    name: &str,
+) -> Result<String> {
     let current = source_pane(session, origin, pane)?;
     let mut command = Command::new("zellij");
     command
@@ -293,8 +305,7 @@ pub fn new_pane(
         String::from_utf8_lossy(&result.stderr).trim()
     );
     let id = std::str::from_utf8(&result.stdout)?.trim();
-    focus_pane(session, id)?;
-    Ok(())
+    Ok(id.to_owned())
 }
 
 pub fn focus_pane(session: &str, id: &str) -> Result<()> {
@@ -366,18 +377,23 @@ pub fn open(session: &str, origin: u64, pane: &Value, cwd: &Path, target: Target
     match handler {
         Handler::Neovim => crate::editor::open(session, origin, pane, cwd, &target),
         Handler::Image => {
-            ensure!(
-                exists("kitten"),
-                "Install kitten on the host running this Zellij session"
-            );
-            new_pane(
-                session,
-                origin,
-                pane,
-                cwd,
-                &["zellij-helper".into(), "image-view".into(), target.path],
-                name,
-            )
+            let image = crate::image_hints::Image::new(&path)?;
+            let id = crate::image_hints::show(&server, number(pane, "tab_id")?, image, |slot| {
+                create_pane(
+                    session,
+                    origin,
+                    pane,
+                    cwd,
+                    &[
+                        "zellij-helper".into(),
+                        "image-view".into(),
+                        "--slot".into(),
+                        slot.into(),
+                    ],
+                    "Image preview",
+                )
+            })?;
+            focus_pane(session, &id)
         }
         Handler::System => {
             let program = if cfg!(target_os = "macos") {

@@ -1,11 +1,20 @@
 //! The Kitty picker uses the original client's terminal connection, including across SSH.
-use crate::util::{flag, native, nonce, number, origin_id, pane_id, session, snapshot, text};
+use crate::context::Session;
+use crate::util::{
+    atomic_write, flag, hash, native, nonce, number, origin_id, pane_id, private_dir, session,
+    snapshot, state, text, Lock,
+};
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::fd::{AsFd, AsRawFd};
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
+use std::process::Command;
+use std::time::{Duration, Instant};
 use unicode_width::UnicodeWidthChar;
 
 struct RawInput(libc::termios);
@@ -154,6 +163,76 @@ fn open(session: &str, origin: u64, pane: &Value, cwd: &Path, reply: &str) -> Re
     crate::file_routes::open(session, origin, pane, cwd, target)
 }
 
+#[derive(Deserialize, PartialEq, Serialize)]
+pub(crate) struct Image {
+    path: String,
+    viewer: String,
+    kitty: bool,
+    revision: String,
+}
+
+impl Image {
+    pub(crate) fn new(path: &Path) -> Result<Self> {
+        ensure!(path.is_file(), "Image path must be a file");
+        let search = std::env::var_os("PATH").unwrap_or_default();
+        // Pass the caller's viewer to the pane, since the server may have a different PATH.
+        for program in ["kitten", "kitty"] {
+            for directory in std::env::split_paths(&search) {
+                let viewer = directory.join(program);
+                if fs::metadata(&viewer)
+                    .is_ok_and(|info| info.is_file() && info.permissions().mode() & 0o111 != 0)
+                {
+                    return Ok(Self {
+                        path: path.to_str().context("Image path must be UTF-8")?.into(),
+                        viewer: viewer
+                            .canonicalize()?
+                            .into_os_string()
+                            .into_string()
+                            .map_err(|_| anyhow::anyhow!("Viewer path must be UTF-8"))?,
+                        kitty: program == "kitty",
+                        revision: nonce()?,
+                    });
+                }
+            }
+        }
+        anyhow::bail!("Image viewer unavailable: install kitten or kitty on this host")
+    }
+}
+
+pub fn show(
+    server: &Session,
+    tab: u64,
+    image: Image,
+    create: impl FnOnce(&str) -> Result<String>,
+) -> Result<String> {
+    let directory = state("dotfiles/zellij/image-previews")?;
+    private_dir(&directory)?;
+    let key = hash(&format!("{}:{tab}", server.identity));
+    let slot = directory.join(format!("{key}.json"));
+    let slot_name = slot.to_str().context("Preview state path must be UTF-8")?;
+    let _lock = Lock::acquire(
+        &directory.join(format!("{key}.lock")),
+        Instant::now() + Duration::from_secs(5),
+    )?;
+    let panes = crate::panes::query(server, "panes")?;
+    let command_suffix = format!("image-view --slot {slot_name}");
+    let preview = panes.iter().find(|pane| {
+        pane["tab_id"] == tab
+            && !flag(pane, "is_plugin")
+            && !flag(pane, "exited")
+            && pane["terminal_command"]
+                .as_str()
+                .is_some_and(|command| command.ends_with(&command_suffix))
+    });
+    server.validate(&server.session)?;
+    // A new revision also repaints a file regenerated at the same path.
+    atomic_write(&slot, &serde_json::to_vec(&image)?)?;
+    if let Some(pane) = preview {
+        return Ok(format!("terminal_{}", number(pane, "id")?));
+    }
+    create(slot_name)
+}
+
 /// A bounded preview rectangle. The outer two rows are reserved for the
 /// filename and keyboard help; icat owns scaling in *pixel* coordinates.
 fn image_rectangle(columns: u16, rows: u16) -> Option<String> {
@@ -219,7 +298,8 @@ fn chrome_label(value: &str, columns: usize) -> String {
     result
 }
 
-fn render_image(path: &str, columns: u16, rows: u16) -> Result<()> {
+fn render_image(image: &Image, columns: u16, rows: u16) -> Result<()> {
+    let path = image.path.as_str();
     print!("\x1b[2J\x1b[H");
     if let Some(place) = image_rectangle(columns, rows) {
         let filename = Path::new(path)
@@ -236,7 +316,11 @@ fn render_image(path: &str, columns: u16, rows: u16) -> Result<()> {
         // --place limits the image to the pane. --scale-up=no is essential:
         // a tiny image remains tiny even inside a fullscreen pane.
         // icat owns actual pixel dimensions (not terminal-cell approximations).
-        let status = std::process::Command::new("kitten")
+        let mut viewer = Command::new(&image.viewer);
+        if image.kitty {
+            viewer.arg("+kitten");
+        }
+        let status = viewer
             .args([
                 "icat",
                 "--place",
@@ -256,6 +340,15 @@ fn render_image(path: &str, columns: u16, rows: u16) -> Result<()> {
 }
 
 pub fn view(path: &str) -> Result<()> {
+    preview(Image::new(Path::new(path))?, None)
+}
+
+pub fn view_slot(slot: &str) -> Result<()> {
+    let slot = Path::new(slot);
+    preview(serde_json::from_slice(&fs::read(slot)?)?, Some(slot))
+}
+
+fn preview(mut image: Image, slot: Option<&Path>) -> Result<()> {
     ensure!(
         unsafe { libc::isatty(0) } == 1,
         "Image preview requires a terminal"
@@ -265,9 +358,26 @@ pub fn view(path: &str) -> Result<()> {
     let mut stdin = io::stdin();
     let mut buffer = [0u8; 32];
     loop {
+        if let Some(slot) = slot {
+            let next: Image = serde_json::from_slice(&fs::read(slot)?)?;
+            if image != next {
+                image = next;
+                last_dimensions = None;
+            }
+        }
         let dimensions = terminal_dimensions()?;
         if last_dimensions != Some(dimensions) {
-            render_image(path, dimensions.0, dimensions.1)?;
+            if let Err(error) = render_image(&image, dimensions.0, dimensions.1) {
+                if slot.is_none() {
+                    return Err(error);
+                }
+                let label = chrome_label(
+                    &format!("Cannot display image: {error:#}"),
+                    dimensions.0.into(),
+                );
+                print!("\x1b[2J\x1b[H{label}");
+                io::stdout().flush()?;
+            }
             last_dimensions = Some(dimensions);
         }
         match stdin.read(&mut buffer) {

@@ -237,13 +237,21 @@ print(reply if isinstance(reply, str) else json.dumps(reply), end="")''',
         kitten.write_text("#!/bin/sh\nexit 0\n")
         kitten.chmod(0o755)
         with self.collaboration_session():
-            self.plan([[pane(7)], [{"tab_id": 4}], "terminal_12", [pane(12)]])
-            self.run_helper("zellij-pane", "image", str(image))
-            creation = self.calls()[2]
-            argv = creation[creation.index("_run") + 2:]
-            self.assertEqual(argv[:2], [str(kitten.resolve()), "icat"])
-            self.assertIn("--transfer-mode=stream", argv)
-            self.assertEqual(argv[-1], str(image.resolve()))
+            self.plan([[pane(7)], [{"tab_id": 4}], [pane(7)], "terminal_12", [pane(12)]])
+            first = self.run_helper("zellij-pane", "image", str(image))
+            self.assertEqual(first.stdout, b"terminal_12\n")
+            creation = next(call for call in self.calls() if "new-pane" in call)
+            self.assertIn("--no-focus", creation)
+            slot = Path(creation[-1])
+            original = json.loads(slot.read_text())
+            self.assertEqual(original["path"], str(image.resolve()))
+
+            viewer = {**pane(12), "terminal_command": " ".join(creation[creation.index("--") + 1:])}
+            self.plan([[pane(7), viewer], [{"tab_id": 4}], [pane(7), viewer]])
+            update = self.run_helper("zellij-pane", "image", str(image))
+            self.assertEqual(update.stdout, first.stdout)
+            self.assertFalse(any("new-pane" in call for call in self.calls()))
+            self.assertNotEqual(json.loads(slot.read_text())["revision"], original["revision"])
 
     def test_popup_alias_and_dispatcher_preserve_prompt_environment(self):
         layouts = self.home / ".config/zellij/layouts"
