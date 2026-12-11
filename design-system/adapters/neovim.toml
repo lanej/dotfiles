@@ -763,8 +763,11 @@ fg = "@syntax.member"
 ["@variable.member"]
 link = "Identifier"
 
-# Rust fields are members, while other languages can retain neutral captures.
+# Keep the default neutral and opt languages into the member role explicitly.
 ["@variable.member.rust"]
+fg = "@syntax.member"
+
+["@variable.member.go"]
 fg = "@syntax.member"
 
 ["@lsp.type.property.rust"]
@@ -789,6 +792,12 @@ link = "Type"
 fg = "@syntax.variable.reference"
 
 [DotfilesShellReference]
+fg = "@syntax.variable.reference"
+
+[zshTypes]
+link = "Keyword"
+
+[zshVariableDef]
 fg = "@syntax.variable.reference"
 
 [zshFunction]

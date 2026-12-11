@@ -764,6 +764,9 @@ return {
 ["@variable.member.rust"] = {
 ["fg"] = "#8FB9A8",
 },
+["@variable.member.go"] = {
+["fg"] = "#8FB9A8",
+},
 ["@lsp.type.property.rust"] = {
 ["fg"] = "#8FB9A8",
 },
@@ -786,6 +789,12 @@ return {
 ["fg"] = "#8FB9A8",
 },
 ["DotfilesShellReference"] = {
+["fg"] = "#8FB9A8",
+},
+["zshTypes"] = {
+["link"] = "Keyword",
+},
+["zshVariableDef"] = {
 ["fg"] = "#8FB9A8",
 },
 ["zshFunction"] = {

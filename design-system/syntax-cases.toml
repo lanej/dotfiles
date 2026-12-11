@@ -816,6 +816,42 @@ anchor = '"${BASH_SOURCE[0]}"'
 token = "BASH_SOURCE"
 
 [[cases]]
+id = "zsh-local-declaration"
+description = "Local declarations use the same keyword role as Bash."
+role = "syntax.keyword"
+consumers = ["neovim-treesitter", "neovim-legacy"]
+[cases.examples.zsh]
+anchor = 'local attempt="${1:-0}"'
+token = "local"
+
+[[cases]]
+id = "zsh-local-binding"
+description = "A declared name is readable without an initializer, including after a flag."
+role = "syntax.variable.reference"
+consumers = ["neovim-treesitter", "neovim-legacy"]
+[cases.examples.zsh]
+anchor = "local -a delays"
+token = "delays"
+
+[[cases]]
+id = "zsh-positional-default-reference"
+description = "A positional parameter retains its reference role before a default."
+role = "syntax.variable.reference"
+consumers = ["neovim-treesitter", "neovim-legacy"]
+[cases.examples.zsh]
+anchor = 'local attempt="${1:-0}"'
+token = "1"
+
+[[cases]]
+id = "zsh-indexed-reference"
+description = "An indexed Zsh parameter uses the reference role on the array name."
+role = "syntax.variable.reference"
+consumers = ["neovim-treesitter", "neovim-legacy"]
+[cases.examples.zsh]
+anchor = '"${delays[attempt+1]}"'
+token = "delays"
+
+[[cases]]
 id = "zsh-flagged-reference"
 description = "A Zsh quoting flag preserves the reference role of the parameter it modifies."
 role = "syntax.variable.reference"

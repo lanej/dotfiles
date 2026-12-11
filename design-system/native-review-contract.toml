@@ -194,6 +194,9 @@ bat_language = "Go"
 anchors = ["retry.go","type Policy interface","type Decision struct","if err != nil","fmt.Errorf","Review retry policy"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "declared-fields", anchor = "type Decision struct { DelayMS int; Retry bool }", tokens = { DelayMS = "syntax.member", Retry = "syntax.member" }, treesitter_only = true },
+  { kind = "syntax-roles", name = "initialized-fields", anchor = "Decision{DelayMS: ms, Retry: true}", tokens = { DelayMS = "syntax.member", Retry = "syntax.member", ms = "syntax.variable" }, treesitter_only = true },
+  { kind = "syntax-roles", name = "method-call-is-not-a-field", anchor = "p.Delay(n)", tokens = { Delay = "syntax.function" }, treesitter_only = true },
   { kind = "syntax-roles", name = "return-exit", anchor = "return Decision{DelayMS: ms, Retry: true}, nil", tokens = { "return" = "syntax.exit" } },
 
   { kind = "syntax-roles", name = "false-literal", anchor = 'Decision{Retry: false}', tokens = { false = "syntax.boolean.false" }, treesitter_only = true },
@@ -396,6 +399,7 @@ bat_language = "sh"
 anchors = ["retry.sh","set -euo pipefail","delays=(100 200 400)","if (( attempt","budget exhausted","Review retry policy"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "local-declaration", anchor = 'local attempt="${1:-0}"', tokens = { local = "syntax.keyword", attempt = "syntax.variable.reference", "1" = "syntax.variable.reference" }, treesitter_only = true },
   { kind = "syntax-diversity", anchors = ["set -euo pipefail","delays=(100 200 400)","if (( attempt","budget exhausted"], minimum_colors = 3 },
   { kind = "syntax-roles", name = "quoted-variable", anchor = '"$delay" | tee', tokens = { delay = "syntax.variable.reference" } },
 ]

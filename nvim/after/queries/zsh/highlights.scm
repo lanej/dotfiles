@@ -24,3 +24,17 @@
 (command_substitution
   ["$(" ")"] @punctuation.interpolation
   (#set! priority 130))
+
+(variable_assignment
+  name: (variable_name) @variable.reference
+  (#set! priority 130))
+
+(declaration_command
+  argument: (word) @variable.reference
+  (#lua-match? @variable.reference "^[%a_][%w_]*$")
+  (#set! priority 130))
+
+(expansion_default
+  name: (special_variable_name) @variable.reference
+  (#lua-match? @variable.reference "^%d+$")
+  (#set! priority 130))
