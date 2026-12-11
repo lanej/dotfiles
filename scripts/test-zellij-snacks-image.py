@@ -106,7 +106,7 @@ $$"""
         colors = (SWATCHES[0], ANCHOR_COLOR)
         visible = equation_visible
     document.write_text("# Inline preview\n\nScroll the document to move the image.\n\n"
-                        "![Image](swatches.png)\n\nText below the image.\n\n"
+                        + content + "\n\nText below the image.\n\n"
                         + "\n".join(f"Body line {i}" for i in range(1, 81)) + "\n")
     init = work / "init.lua"
     server_file = work / "nvim-server"

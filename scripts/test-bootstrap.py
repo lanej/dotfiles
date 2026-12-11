@@ -884,6 +884,11 @@ elif name == "sudo":
     if args == ["dnf", "install", "-y", "ImageMagick"]:
         (home / ".local/bin/convert").symlink_to(fixture / "driver")
         record("imagemagick package")
+    elif args[:3] == ["dnf", "install", "-y"] and "ghostscript" in args[3:]:
+        assert {"texlive-latex", "texlive-standalone", "texlive-mathtools"}.issubset(args[3:]), args
+        for executable in ("gs", "pdflatex"):
+            (home / ".local/bin" / executable).symlink_to(fixture / "driver")
+        record("LaTeX preview packages")
     elif args == ["dnf", "install", "-y", "imagemagick"]:
         sys.exit("No match for argument: imagemagick")
     elif args[:3] == ["dnf", "install", "-y"] and {"zsh", "tmux"}.intersection(args[3:]):
@@ -1260,7 +1265,7 @@ else:
         # Keep this fresh-box workflow independent of tools preinstalled on CI.
         system_bin = home / "system-bin"
         system_bin.mkdir()
-        missing_tools = {"python3", "zsh", "tmux", "eza", "yq", "btop", "pi", "zellij", "rustup", "convert", "magick", "imagemagick", "treehouse", "fd", "gopls"}
+        missing_tools = {"python3", "zsh", "tmux", "eza", "yq", "btop", "pi", "zellij", "rustup", "convert", "magick", "imagemagick", "treehouse", "fd", "gopls", "gs", "pdflatex"}
         for system_dir in (Path("/usr/bin"), Path("/bin")):
             for tool in system_dir.iterdir():
                 destination = system_bin / tool.name
