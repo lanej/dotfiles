@@ -203,7 +203,40 @@ signal.pause()
 
             red, green = (245, 35, 40), (21, 231, 37)
             until("the source worktree's red image pixels", lambda: pixel_count(screenshot(), red) >= 200)
-            until("the responsive image viewer", lambda: "Fit: 100% maximum" in remote("get-text"))
+            until("the image viewer controls", lambda: "q / Esc / Enter  close" in remote("get-text"))
+            until("the source image dimensions", lambda: "120×96 px" in remote("get-text"))
+            # Inspect actual Kitty pixels, not merely an icat exit status. The
+            # solid-color source is 120x96 and must never be auto-upscaled.
+            def image_bounds():
+                image = ImageGrab.grab().convert("RGB")
+                pixels = image.load()
+                matches = [(x, y) for y in range(image.height) for x in range(image.width)
+                           if pixels[x, y] == (245, 35, 40)]
+                if len(matches) < 200:
+                    return None
+                xs, ys = zip(*matches)
+                return min(xs), min(ys), max(xs) + 1, max(ys) + 1
+
+            def bounded(bounds):
+                x0, y0, x1, y1 = bounds
+                if x1 - x0 > 120 or y1 - y0 > 96:
+                    raise AssertionError(f"Image exceeded its 120x96 native pixels: {bounds}")
+                return bounds
+
+            before = bounded(until("bounded image pixels", image_bounds))
+            geometry = dict(line.split("=", 1) for line in command(
+                "xdotool", "getwindowgeometry", "--shell", xid).splitlines())
+            original_width, original_height = (int(geometry[k]) for k in ("WIDTH", "HEIGHT"))
+            resized_width = original_width - 100 if original_width > 700 else original_width + 100
+            resized_height = original_height - 80 if original_height > 500 else original_height + 80
+            command("xdotool", "windowsize", xid, str(resized_width), str(resized_height))
+            after = bounded(until("image to recenter after terminal resize",
+                                  lambda: (new if (new := image_bounds()) and new != before else None)))
+            # Subsequent hint labels depend on line wrapping. Restore the Kitty
+            # window before testing hyperlink selection and editor integration.
+            command("xdotool", "windowsize", xid, str(original_width), str(original_height))
+            bounded(until("image to recenter after restoring terminal dimensions",
+                          lambda: (new if (new := image_bounds()) and new != after else None)))
             initial = panes()
             original = next(p for p in initial if str(fixture) in (p.get("terminal_command") or ""))
             preview = next(p for p in initial if "image-view --slot" in (p.get("terminal_command") or ""))
@@ -250,7 +283,7 @@ signal.pause()
             update_preview(tiny)
             until("the tiny image viewer", lambda:
                   "tiny-4px.png" in remote("get-text")
-                  and "Fit: 100% maximum" in remote("get-text"))
+                  and "4×4 px" in remote("get-text"))
 
             def tiny_pixels():
                 return pixel_count(screenshot(), green)

@@ -73,7 +73,7 @@ Focus the agent pane containing the filename and press **Cmd+Shift+U**. Pick a h
 
 References such as `src/main.rs:42:7` open at line 42, column 7. Absolute paths, `~/` paths, quoted paths with spaces, and `file://` hyperlinks work too. File-link fragments accept `#42`, `#L42`, `#L42C7`, and line ranges such as `#L42-L50`, which open at their first line. Common extensionless names such as `README` and `Makefile` are recognized.
 
-Images open in a preview split on the right. From a floating source pane, a new editor or preview opens in another floating pane. Press **Enter** to close an image preview. The same picker opens ordinary hyperlinks with Kitty.
+Images open in a preview split on the right. The preview is centered, never automatically enlarged beyond its source resolution, and refits when the Zellij pane or terminal resizes. Press **q**, **Escape**, or **Enter** to close it. From a floating source pane, a new editor or preview opens in another floating pane. The same picker opens ordinary hyperlinks with Kitty.
 
 Relative filenames resolve in the source pane's working directory. A wrapped `docs/screenshots/plan-viewer/fixture-running-overview.png` opens from that worktree. Over `zssh`, the remote host resolves files, routes them, and streams image previews to Kitty. Other files use the associated application on that host; a missing application produces an error without downloading the file.
 

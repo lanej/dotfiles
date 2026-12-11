@@ -14,9 +14,7 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::fd::{AsFd, AsRawFd};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::Command;
 use std::time::{Duration, Instant};
-use unicode_width::UnicodeWidthChar;
 
 struct RawInput(libc::termios);
 
@@ -200,9 +198,9 @@ fn open(session: &str, origin: u64, pane: &Value, cwd: &Path, reply: &str) -> Re
 
 #[derive(Deserialize, PartialEq, Serialize)]
 pub(crate) struct Image {
-    path: String,
-    viewer: String,
-    kitty: bool,
+    pub(crate) path: String,
+    pub(crate) viewer: String,
+    pub(crate) kitty: bool,
     revision: String,
 }
 
@@ -268,190 +266,11 @@ pub fn show(
     create(slot_name)
 }
 
-/// A bounded preview rectangle. The outer two rows are reserved for the
-/// filename and keyboard help; icat owns scaling in *pixel* coordinates.
-fn image_rectangle(columns: u16, rows: u16) -> Option<String> {
-    if columns == 0 || rows < 3 {
-        return None;
-    }
-    Some(format!("{columns}x{}@0x1", rows - 2))
-}
-
-fn terminal_dimensions() -> Result<(u16, u16)> {
-    let mut size: libc::winsize = unsafe { std::mem::zeroed() };
-    if unsafe { libc::ioctl(0, libc::TIOCGWINSZ, &mut size) } < 0 {
-        return Err(io::Error::last_os_error().into());
-    }
-    Ok((size.ws_col, size.ws_row))
-}
-
-struct PreviewTerminal(libc::termios);
-
-impl PreviewTerminal {
-    fn enter() -> Result<Self> {
-        let mut original = std::mem::MaybeUninit::uninit();
-        if unsafe { libc::tcgetattr(0, original.as_mut_ptr()) } != 0 {
-            return Err(io::Error::last_os_error().into());
-        }
-        let original = unsafe { original.assume_init() };
-        let mut raw = original;
-        unsafe { libc::cfmakeraw(&mut raw) };
-        // A short read timeout lets a resize be observed even when Zellij does
-        // not forward SIGWINCH to the child process.
-        raw.c_cc[libc::VMIN] = 0;
-        raw.c_cc[libc::VTIME] = 1;
-        if unsafe { libc::tcsetattr(0, libc::TCSANOW, &raw) } != 0 {
-            return Err(io::Error::last_os_error().into());
-        }
-        print!("\x1b[?1049h\x1b[?25l");
-        io::stdout().flush()?;
-        Ok(Self(original))
-    }
-}
-
-impl Drop for PreviewTerminal {
-    fn drop(&mut self) {
-        print!("\x1b[?25h\x1b[?1049l");
-        let _ = io::stdout().flush();
-        unsafe { libc::tcsetattr(0, libc::TCSANOW, &self.0) };
-    }
-}
-
-/// Trim to terminal *cells*, not Unicode codepoints. Image paths can contain
-/// terminal control characters and must never be printed unsanitized.
-fn chrome_label(value: &str, columns: usize) -> String {
-    let mut result = String::new();
-    let mut used = 0;
-    for character in value.chars().filter(|c| !c.is_control()) {
-        let width = character.width().unwrap_or(0);
-        if used + width > columns {
-            break;
-        }
-        used += width;
-        result.push(character);
-    }
-    result
-}
-
-fn render_image(image: &Image, columns: u16, rows: u16) -> Result<()> {
-    let path = image.path.as_str();
-    print!("\x1b[2J\x1b[H");
-    if let Some(place) = image_rectangle(columns, rows) {
-        let filename = Path::new(path)
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or(path);
-        // Truncate the chrome so wrapping never shifts the image rectangle.
-        let heading = chrome_label(filename, columns as usize);
-        print!("\x1b[1;1H{heading}");
-        let footer = "q/Esc/Enter close  |  Fit: 100% maximum";
-        let footer = chrome_label(footer, columns as usize);
-        print!("\x1b[{rows};1H{footer}");
-        io::stdout().flush()?;
-        // --place limits the image to the pane. --scale-up=no is essential:
-        // a tiny image remains tiny even inside a fullscreen pane.
-        // icat owns actual pixel dimensions (not terminal-cell approximations).
-        let mut viewer = Command::new(&image.viewer);
-        if image.kitty {
-            viewer.arg("+kitten");
-        }
-        let status = viewer
-            .args([
-                "icat",
-                "--place",
-                &place,
-                "--scale-up=no",
-                "--align=center",
-                "--transfer-mode=stream",
-                "--stdin=no",
-                "--",
-                path,
-            ])
-            .status()?;
-        ensure!(status.success(), "icat exited with {status}");
-    }
-    io::stdout().flush()?;
-    Ok(())
-}
-
 pub fn view(path: &str) -> Result<()> {
-    preview(Image::new(Path::new(path))?, None)
+    crate::image_view::view(Image::new(Path::new(path))?, None)
 }
 
 pub fn view_slot(slot: &str) -> Result<()> {
     let slot = Path::new(slot);
-    preview(serde_json::from_slice(&fs::read(slot)?)?, Some(slot))
-}
-
-fn preview(mut image: Image, slot: Option<&Path>) -> Result<()> {
-    ensure!(
-        unsafe { libc::isatty(0) } == 1,
-        "Image preview requires a terminal"
-    );
-    let _terminal = PreviewTerminal::enter()?;
-    let mut last_dimensions = None;
-    let mut stdin = io::stdin();
-    let mut buffer = [0u8; 32];
-    loop {
-        if let Some(slot) = slot {
-            let next: Image = serde_json::from_slice(&fs::read(slot)?)?;
-            if image != next {
-                image = next;
-                last_dimensions = None;
-            }
-        }
-        let dimensions = terminal_dimensions()?;
-        if last_dimensions != Some(dimensions) {
-            if let Err(error) = render_image(&image, dimensions.0, dimensions.1) {
-                if slot.is_none() {
-                    return Err(error);
-                }
-                let label = chrome_label(
-                    &format!("Cannot display image: {error:#}"),
-                    dimensions.0.into(),
-                );
-                print!("\x1b[2J\x1b[H{label}");
-                io::stdout().flush()?;
-            }
-            last_dimensions = Some(dimensions);
-        }
-        match stdin.read(&mut buffer) {
-            Ok(0) => {} // VTIME expiration, not EOF on a raw tty.
-            Ok(count)
-                if buffer[..count]
-                    .iter()
-                    .any(|key| matches!(*key, b'q' | 27 | b'\r' | b'\n' | 3)) =>
-            {
-                break
-            }
-            Ok(_) => {}
-            Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
-            Err(err) => return Err(err.into()),
-        }
-    }
-    Ok(())
-}
-
-#[cfg(test)]
-mod image_viewer_tests {
-    use super::{chrome_label, image_rectangle};
-
-    #[test]
-    fn viewport_reserves_chrome_and_uses_all_available_width() {
-        assert_eq!(image_rectangle(120, 40).as_deref(), Some("120x38@0x1"));
-        assert_eq!(image_rectangle(40, 12).as_deref(), Some("40x10@0x1"));
-    }
-
-    #[test]
-    fn filename_chrome_respects_cell_width_and_strips_control_codes() {
-        assert_eq!(chrome_label("A界B", 3), "A界");
-        assert_eq!(chrome_label("bad\x1b[2Jfile.png", 40), "bad[2Jfile.png");
-        assert_eq!(chrome_label("a\nb.png", 40), "ab.png");
-    }
-
-    #[test]
-    fn too_small_for_image_returns_none() {
-        assert_eq!(image_rectangle(0, 30), None);
-        assert_eq!(image_rectangle(80, 2), None);
-    }
+    crate::image_view::view(serde_json::from_slice(&fs::read(slot)?)?, Some(slot))
 }
