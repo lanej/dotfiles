@@ -48,25 +48,31 @@ local function finish(ok, err)
 end
 
 local function complete(blink, buf, line, prefix, expected)
-	blink.hide()
-	vim.api.nvim_win_set_cursor(0, { line, #prefix })
+	assert(vim.api.nvim_get_mode().mode == "i", "Completion test did not enter Insert mode")
+	assert(vim.deep_equal(vim.api.nvim_win_get_cursor(0), { line, #prefix }), "Wrong completion position")
 	blink.show()
-	assert(
-		vim.wait(10000, function()
-			for _, item in ipairs(blink.get_items()) do
-				if item.source_id == "lsp" and item.label:lower():find(expected, 1, true) then
-					return blink.is_menu_visible()
-				end
+	local found = vim.wait(10000, function()
+		for _, item in ipairs(blink.get_items()) do
+			if item.source_id == "lsp" and item.label:lower():find(expected, 1, true) then
+				return blink.is_menu_visible()
 			end
-			return false
-		end, 20),
-		"Blink did not display the Marksman candidate " .. expected
-	)
+		end
+		return false
+	end, 20)
+	local items = vim.tbl_map(function(item)
+		return tostring(item.source_id) .. ":" .. item.label
+	end, blink.get_items())
+	assert(found, "Blink did not display the Marksman candidate " .. expected .. "; items: " .. vim.inspect(items))
 	assert(
 		vim.deep_equal(source, vim.api.nvim_buf_get_lines(buf, 0, -1, false)),
 		"Opening completion or rendering changed the Markdown source"
 	)
+	-- Blink hides asynchronously. Do not start the next completion while the menu is open.
 	blink.hide()
+	local closed = vim.wait(2000, function()
+		return not blink.is_visible()
+	end, 10)
+	assert(closed, "Blink did not close the completion menu")
 end
 
 local function start()
@@ -110,24 +116,40 @@ local function start()
 		vim.deep_equal(source, vim.api.nvim_buf_get_lines(buf, 0, -1, false)),
 		"Rendering changed the original document"
 	)
+	local blink = require("blink.cmp")
+	local function phase(callback)
+		vim.defer_fn(function()
+			local ok, err = xpcall(callback, debug.traceback)
+			if not ok then
+				finish(false, err)
+			end
+		end, 50)
+	end
 	vim.cmd("Markview disable")
 	vim.api.nvim_win_set_cursor(0, { 5, #"[[base" })
 	vim.cmd.startinsert()
-	vim.defer_fn(function()
-		local ok, err = xpcall(function()
-			assert(vim.api.nvim_get_mode().mode == "i", "Completion test did not enter Insert mode")
-			local blink = require("blink.cmp")
-			complete(blink, buf, 5, "[[base", "baseline-note")
+	phase(function()
+		complete(blink, buf, 5, "[[base", "baseline-note")
+		vim.cmd.stopinsert()
+		-- Enter Insert mode anew after the first menu closes and the renderer is enabled.
+		phase(function()
+			assert(vim.api.nvim_get_mode().mode == "n", "First completion did not leave Insert mode")
 			vim.cmd("Markview enable")
 			assert(require("markview.state").get_buffer_state(buf, false).enable, "Markview did not re-enable")
-			complete(blink, buf, 6, "[[render", "rendered-note")
-			assert(
-				vim.lsp.get_clients({ name = "marksman", bufnr = buf })[1].id == clients[1].id,
-				"Changing the renderer replaced the language server"
-			)
-		end, debug.traceback)
-		finish(ok, err)
-	end, 50)
+			vim.cmd("Markview render")
+			assert(#vim.api.nvim_buf_get_extmarks(buf, namespace, 0, -1, {}) > 0, "Markview did not redraw")
+			vim.api.nvim_win_set_cursor(0, { 6, #"[[render" })
+			vim.cmd.startinsert()
+			phase(function()
+				complete(blink, buf, 6, "[[render", "rendered-note")
+				assert(
+					vim.lsp.get_clients({ name = "marksman", bufnr = buf })[1].id == clients[1].id,
+					"Changing the renderer replaced the language server"
+				)
+				finish(true)
+			end)
+		end)
+	end)
 end
 
 vim.api.nvim_create_autocmd("VimEnter", {
