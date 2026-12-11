@@ -1,4 +1,4 @@
-"""Verify that an inline Markdown image follows the document through a real Kitty window."""
+"""Verify that Markdown images and equations follow text through a real Kitty window."""
 
 import argparse
 import json
@@ -25,14 +25,14 @@ def color_bounds(channels, rgb):
     return (*bounds, mask.histogram()[255]) if bounds else None
 
 
-def wait_for_frame(app, capture, stage, matches):
+def wait_for_frame(app, capture, stage, matches, colors):
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         if app.poll() is not None:
             raise AssertionError(f"Kitty exited with status {app.returncode} during {stage}")
         screen = ImageGrab.grab().convert("RGB")
         channels = screen.split()
-        boxes = tuple(color_bounds(channels, rgb) for rgb in (*SWATCHES, ANCHOR_COLOR))
+        boxes = tuple(color_bounds(channels, rgb) for rgb in colors)
         if matches(boxes):
             if capture and stage in ("initial", "scrolled"):
                 path = capture if stage == "initial" else capture.with_stem(capture.stem + "-scrolled")
@@ -41,7 +41,7 @@ def wait_for_frame(app, capture, stage, matches):
         time.sleep(0.1)
     if capture:
         screen.save(capture.with_stem(f"{capture.stem}-{stage}-failure"))
-    raise AssertionError(f"Timed out during {stage}; bounding boxes (rose, aqua, text) = {boxes}")
+    raise AssertionError(f"Timed out during {stage}; bounding boxes = {boxes}")
 
 
 def initially_visible(boxes):
@@ -51,6 +51,11 @@ def initially_visible(boxes):
     return (min(left[4], right[4]) > 300
             and left[1] == right[1] and left[3] == right[3]
             and left[2] <= right[0] and left[3] <= anchor[1])
+
+
+def equation_visible(boxes):
+    equation, anchor = boxes
+    return bool(equation and anchor and equation[4] > 50 and equation[3] <= anchor[1])
 
 
 def follows_text(boxes, original):
@@ -74,7 +79,7 @@ def diagnostic(command, env):
         print(error, file=sys.stderr)
 
 
-def exercise(work, snacks, direct, capture):
+def exercise(work, snacks, direct, capture, latex_site):
     home = work / "home"
     home.mkdir()
     runtime = work / "run"
@@ -88,6 +93,18 @@ def exercise(work, snacks, direct, capture):
     ImageDraw.Draw(picture).rectangle((72, 0, 143, 71), fill=SWATCHES[1])
     picture.save(work / "swatches.png")
     document = work / "fixture.md"
+    content = "![Image](swatches.png)"
+    colors = (*SWATCHES, ANCHOR_COLOR)
+    visible = initially_visible
+    if latex_site:
+        content = r"""$$
+\begin{aligned}
+r &= \textcolor[HTML]{EF677E}{\frac{1}{2}} \\
+Q &= \textcolor[HTML]{EF677E}{\sum_{i=1}^{n} r_i}
+\end{aligned}
+$$"""
+        colors = (SWATCHES[0], ANCHOR_COLOR)
+        visible = equation_visible
     document.write_text("# Inline preview\n\nScroll the document to move the image.\n\n"
                         "![Image](swatches.png)\n\nText below the image.\n\n"
                         + "\n".join(f"Body line {i}" for i in range(1, 81)) + "\n")
@@ -105,7 +122,8 @@ def exercise(work, snacks, direct, capture):
         "end})\n"
         f"vim.opt.runtimepath:prepend({json.dumps(str(ROOT / 'nvim'))})\n"
         f"vim.opt.runtimepath:prepend({json.dumps(str(snacks))})\n"
-        "vim.o.termguicolors = true\n"
+        + (f"vim.opt.runtimepath:prepend({json.dumps(str(latex_site))})\n" if latex_site else "")
+        + "vim.o.termguicolors = true\n"
         # Trace actual document text independently of the image placements.
         f"vim.api.nvim_set_hl(0, 'ImageAnchor', {{fg = '#{bytes(ANCHOR_COLOR).hex()}'}})\n"
         "vim.fn.matchadd('ImageAnchor', 'Text below the image', 100)\n"
@@ -125,18 +143,18 @@ def exercise(work, snacks, direct, capture):
     app = subprocess.Popen(["kitty", "--config", "NONE", "-o", "linux_display_server=x11",
                             "-o", "background=#12171a", *child], cwd=work, env=env)
     try:
-        initial = wait_for_frame(app, capture, "initial", initially_visible)
+        initial = wait_for_frame(app, capture, "initial", visible, colors)
         xid = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--class", "^kitty$"],
                                       env=env, text=True).splitlines()[-1]
         subprocess.run(["xdotool", "windowfocus", "--sync", xid], env=env, check=True, timeout=5)
         ex_command(env, "normal! 3Gzt")
-        wait_for_frame(app, capture, "scrolled", lambda boxes: follows_text(boxes, initial))
+        wait_for_frame(app, capture, "scrolled", lambda boxes: follows_text(boxes, initial), colors)
         ex_command(env, "normal! G")
-        wait_for_frame(app, capture, "offscreen", lambda boxes: not any(boxes))
+        wait_for_frame(app, capture, "offscreen", lambda boxes: not any(boxes), colors)
         ex_command(env, "normal! ggzt")
-        wait_for_frame(app, capture, "restored", lambda boxes: boxes == initial)
+        wait_for_frame(app, capture, "restored", lambda boxes: boxes == initial, colors)
         ex_command(env, "bwipeout")
-        wait_for_frame(app, capture, "cleared", lambda boxes: not any(boxes))
+        wait_for_frame(app, capture, "cleared", lambda boxes: not any(boxes), colors)
     except Exception:
         if not direct:
             for action in (["list-panes", "--json"], ["dump-screen"]):
@@ -171,6 +189,8 @@ if __name__ == "__main__":
     parser.add_argument("snacks", type=Path, help="checkout of the locked Snacks plugin")
     parser.add_argument("--direct", action="store_true", help="use direct Kitty as a control")
     parser.add_argument("--capture", type=Path, help="save an X11 screen capture")
+    parser.add_argument("--latex-site", type=Path, help="test display math using this Tree-sitter runtime")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="snacks-image-") as directory:
-        exercise(Path(directory), args.snacks.resolve(), args.direct, args.capture)
+        exercise(Path(directory), args.snacks.resolve(), args.direct, args.capture,
+                 args.latex_site.resolve() if args.latex_site else None)

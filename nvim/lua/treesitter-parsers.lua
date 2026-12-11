@@ -15,6 +15,7 @@ return {
 	"regex",
 	"markdown",
 	"markdown_inline",
+	"latex",
 	"mermaid",
 	"go",
 	"javascript",
