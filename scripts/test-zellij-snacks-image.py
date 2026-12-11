@@ -121,6 +121,7 @@ $$"""
         "  end\n"
         "end})\n"
         f"vim.opt.runtimepath:prepend({json.dumps(str(ROOT / 'nvim'))})\n"
+        f"vim.opt.runtimepath:append({json.dumps(str(ROOT / 'nvim/after'))})\n"
         f"vim.opt.runtimepath:prepend({json.dumps(str(snacks))})\n"
         + (f"vim.opt.runtimepath:prepend({json.dumps(str(latex_site))})\n" if latex_site else "")
         + "vim.o.termguicolors = true\n"
