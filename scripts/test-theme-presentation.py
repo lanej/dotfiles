@@ -61,6 +61,9 @@ class PresentationTests(unittest.TestCase):
         write_definition(self.source / "themes/variant.toml", preset)
         subprocess.run(["python3", str(ROOT / "scripts/theme.py"), "--source", str(self.source), "--theme", "variant", "--symbols", symbols, "--output-dir", str(self.output)], check=True)
 
+    def foreground(self, role):
+        return json.loads((self.output / "colors.json").read_text())["roles"][role].lstrip("#").lower()
+
     def git(self, path, *args, check=True):
         return subprocess.run(["git", "-C", str(path), *args], env=self.env, check=check, capture_output=True, text=True)
 
@@ -98,7 +101,7 @@ class PresentationTests(unittest.TestCase):
         self.assertRegex(status, r"(?:^| )1(?: |$)")
         default_cells = native.ansi_cells(self.module(path, raw=True), columns=256)
         modified = next(cell for row in default_cells for cell in row if cell["data"] == "")
-        self.assertEqual(modified["fg"], "ebcb8b")
+        self.assertEqual(modified["fg"], self.foreground("git.file.modified"))
         self.assertFalse(modified["bold"])
         self.assertIn(" main", self.module(path, "git_branch"))
         components = tomllib.loads((self.source / "components.toml").read_text())
@@ -112,7 +115,7 @@ class PresentationTests(unittest.TestCase):
         self.assertNotIn("", variant)
         changed_cells = native.ansi_cells(self.module(path, raw=True), columns=256)
         modified = next(cell for row in changed_cells for cell in row if cell["data"] == "M")
-        self.assertEqual(modified["fg"], "bf616a")
+        self.assertEqual(modified["fg"], self.foreground("status.error"))
         self.assertTrue(modified["bold"])
         self.assertIn("M> main", self.module(path, "git_branch"))
 
@@ -122,7 +125,7 @@ class PresentationTests(unittest.TestCase):
         self.git(path, "stash", "push", "-qm", "fixture")
         self.assertIn("1", self.module(path))
         stashed = next(cell for row in native.ansi_cells(self.module(path, raw=True), columns=256) for cell in row if cell["data"] == "")
-        self.assertEqual(stashed["fg"], "a5aab2")
+        self.assertEqual(stashed["fg"], self.foreground("git.file.stashed.dim"))
         self.assertNotIn(";2m", self.module(path, raw=True))
         self.git(path, "checkout", "-qb", "other")
         (path / "conflict").write_text("other\n")
@@ -207,7 +210,7 @@ assert(vim.trim(vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {details = true})[1]
         self.generate({"emphasis.heading": False, "space.inline": 3, "symbol.separator.section.left": ">", "symbol.git.hunk.change": "~", "symbol.git.staged_hunk.change": ":", "symbol.git.branch_hunk.change": "+"}, roles={"diff.change": "@status.error", "diff.change.dim": "@status.success"})
         glow = subprocess.check_output(["glow", "--style", str(self.output / "glow.json"), "--width=70", str(ROOT / "design-system/fixtures/document.md")], env=self.env, stdin=subprocess.DEVNULL, text=True)
         rows = native.ansi_cells(glow, lines=14)
-        heading_color = json.loads((self.output / "colors.json").read_text())["roles"]["heading"].lstrip("#").lower()
+        heading_color = self.foreground("heading")
         heading = [cell for row in rows for cell in row if cell["fg"] == heading_color and cell["data"].strip()]
         self.assertTrue(all(cell["bg"] == "default" for cell in heading))
         self.assertTrue(heading)
