@@ -7,9 +7,9 @@ function M.image_options(cache)
 		enabled = true,
 		-- Snacks keys conversions by source, not renderer configuration. A new
 		-- palette or render scale needs a fresh namespace.
-		cache = (cache or vim.fn.stdpath("cache") .. "/snacks/image")
-			.. "/sage-"
-			.. vim.fn.sha256(contents .. "\nmermaid-scale=3"),
+		cache = (cache or vim.fn.stdpath("cache") .. "/snacks/image") .. "/sage-" .. vim.fn.sha256(
+			contents .. "\nmermaid-scale=3"
+		),
 		convert = {
 			mermaid = { "-i", "{src}", "-o", "{file}", "-b", "transparent", "-c", config, "-s", "3" },
 		},
