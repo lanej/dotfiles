@@ -1,0 +1,58 @@
+name: Neovim Markdown LSP
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &markdown-paths
+      - 'nvim/init.lua'
+      - 'nvim/lazy-lock.json'
+      - 'nvim/lua/lspconfig-spec.lua'
+      - 'nvim/lua/pkm-lsp.lua'
+      - 'nvim/lua/markview-*.lua'
+      - 'nvim/tests/markdown-lsp.lua'
+      - 'scripts/theme-nvim-tools.py'
+      - '.github/workflows/neovim-markdown.yml'
+  push:
+    branches:
+      - master
+    paths: *markdown-paths
+permissions:
+  contents: read
+jobs:
+  completion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Neovim and Marksman
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/markdown-tools"
+          mkdir -p "$tools/bin"
+          curl --fail --location --retry 3 https://github.com/neovim/neovim/releases/download/v0.12.5/nvim-linux-x86_64.tar.gz | tar -xz -C "$tools"
+          curl --fail --location --retry 3 https://github.com/artempyanykh/marksman/releases/download/2026-02-08/marksman-linux-x64 -o "$tools/bin/marksman"
+          chmod +x "$tools/bin/marksman"
+          echo "$tools/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+          echo "$tools/bin" >> "$GITHUB_PATH"
+          echo "NVIM_MARKDOWN_TEST_TOOLS=$tools" >> "$GITHUB_ENV"
+      - name: Install locked rendering dependencies
+        run: python3 scripts/theme-nvim-tools.py "$NVIM_MARKDOWN_TEST_TOOLS"
+      - name: Install locked Blink and LSP configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(python3 -c 'import json; print(json.load(open("nvim/lazy-lock.json"))["blink.cmp"]["commit"])')
+          plugin="$NVIM_MARKDOWN_TEST_TOOLS/plugins/blink.cmp"
+          git init -q "$plugin"
+          git -C "$plugin" fetch -q --depth=1 https://github.com/saghen/blink.cmp "$revision"
+          git -C "$plugin" checkout -q --detach FETCH_HEAD
+          revision=$(python3 -c 'import json; print(json.load(open("nvim/lazy-lock.json"))["nvim-lspconfig"]["commit"])')
+          plugin="$NVIM_MARKDOWN_TEST_TOOLS/plugins/nvim-lspconfig"
+          git init -q "$plugin"
+          git -C "$plugin" fetch -q --depth=1 https://github.com/neovim/nvim-lspconfig "$revision"
+          git -C "$plugin" checkout -q --detach FETCH_HEAD
+      - name: Verify completion with the renderer disabled and enabled
+        run: nvim --headless -u NONE -i NONE -n '+lua dofile("nvim/tests/markdown-lsp.lua")'
