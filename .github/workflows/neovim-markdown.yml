@@ -6,7 +6,6 @@ on:
       - 'nvim/init.lua'
       - 'nvim/lazy-lock.json'
       - 'nvim/lua/lspconfig-spec.lua'
-      - 'nvim/lua/pkm-lsp.lua'
       - 'nvim/lua/markview-*.lua'
       - 'nvim/tests/markdown-lsp.lua'
       - 'scripts/theme-nvim-tools.py'
