@@ -1297,11 +1297,9 @@ require("lazy").setup({
 				ensure_installed = {
 					"marksman",
 					"lua_ls",
-					-- "csharp_ls",
 					"ts_ls",
 					"gopls",
 					"bqls",
-					-- "ruby_lsp",
 					"jsonls",
 					"taplo",
 					"pylsp",
