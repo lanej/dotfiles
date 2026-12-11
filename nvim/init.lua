@@ -486,12 +486,6 @@ vim.api.nvim_create_autocmd("FileType", {
 vim.g.markdown_fenced_languages = require("markdown-fenced-languages")
 
 vim.api.nvim_create_augroup("filetype_markdown", { clear = true })
-vim.api.nvim_create_autocmd("FileType", {
-	group = "filetype_markdown",
-	pattern = "markdown",
-	command = "setlocal tabstop=2 shiftwidth=2 spell conceallevel=0",
-})
-
 vim.api.nvim_create_autocmd("BufWritePre", {
 	group = "filetype_markdown",
 	pattern = { "*.md", "*.qmd" },

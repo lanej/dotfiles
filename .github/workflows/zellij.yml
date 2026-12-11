@@ -44,6 +44,7 @@ on:
       - 'nvim/lua/pane-navigation.lua'
       - 'nvim/lua/zellij-session.lua'
       - 'nvim/lua/zellij-snacks-image.lua'
+      - 'nvim/lua/treesitter-parsers.lua'
       - 'nvim/lua/mermaid.lua'
       - 'scripts/sync-zellij-contract.py'
       - 'nvim/init.lua'
@@ -124,7 +125,7 @@ jobs:
     name: Inline images in Neovim
     runs-on: ubuntu-24.04
     needs: runtime
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -139,7 +140,9 @@ jobs:
           tar -C "$HOME" -xf "$RUNNER_TEMP/zellij-runtime.tar"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb xauth xdotool imagemagick libgl1-mesa-dri libxcb-xkb1 libxkbcommon-x11-0 libxcursor1
+          sudo apt-get install -y xvfb xauth xdotool imagemagick ghostscript texlive-latex-extra libgl1-mesa-dri libxcb-xkb1 libxkbcommon-x11-0 libxcursor1
+          # The isolated test runner only rasterizes the PDF generated from the checked-in fixture.
+          sudo sed -i '/pattern="PDF"/s/rights="none"/rights="read"/' /etc/ImageMagick-6/policy.xml
           python -m pip install Pillow
           mkdir -p "$RUNNER_TEMP/snacks-kitty" "$RUNNER_TEMP/snacks-nvim"
           curl --fail --location --retry 3 https://github.com/kovidgoyal/kitty/releases/download/v0.51.1/kitty-0.51.1-x86_64.txz | tar -xJ -C "$RUNNER_TEMP/snacks-kitty"
@@ -152,6 +155,37 @@ jobs:
         run: |
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1024x768x24" \
             python scripts/test-zellij-snacks-image.py "$RUNNER_TEMP/snacks-nvim" --capture "$RUNNER_TEMP/inline-image.png"
+      - name: Install locked Markdown and LaTeX parsers
+        run: |
+          mkdir -p "$RUNNER_TEMP/tree-sitter"
+          cli_version=$(python -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["tree-sitter-cli"]["version"])')
+          curl --fail --location --retry 3 "https://github.com/tree-sitter/tree-sitter/releases/download/v$cli_version/tree-sitter-linux-x64.gz" | gunzip > "$RUNNER_TEMP/tree-sitter/tree-sitter"
+          chmod +x "$RUNNER_TEMP/tree-sitter/tree-sitter"
+          export PATH="$RUNNER_TEMP/tree-sitter:$PATH"
+          commit=$(jq -er '."nvim-treesitter".commit' nvim/lazy-lock.json)
+          mkdir -p "$RUNNER_TEMP/snacks-parsers"
+          curl --fail --location --retry 3 "https://github.com/nvim-treesitter/nvim-treesitter/archive/$commit.tar.gz" | tar -xz -C "$RUNNER_TEMP/snacks-parsers" --strip-components=1
+          export SNACKS_PARSERS="$RUNNER_TEMP/snacks-parsers"
+          export SNACKS_SITE="$RUNNER_TEMP/snacks-site"
+          nvim --headless -u NONE -i NONE -l /dev/stdin <<'LUA'
+          vim.opt.runtimepath:prepend(vim.env.SNACKS_PARSERS)
+          local treesitter = require("nvim-treesitter")
+          treesitter.setup({ install_dir = vim.env.SNACKS_SITE })
+          local ok, installed = treesitter.install({ "markdown", "markdown_inline", "latex" }):pwait(180000)
+          assert(ok and installed, "Markdown and LaTeX parser installation failed")
+          LUA
+          nvim --headless -u NONE -i NONE -l /dev/stdin <<'LUA'
+          vim.opt.runtimepath:prepend(vim.env.SNACKS_SITE)
+          for _, language in ipairs({ "markdown", "markdown_inline", "latex" }) do
+            local loaded, err = vim.treesitter.language.add(language)
+            assert(loaded, ("Missing parser %s (%s)"):format(language, err))
+          end
+          LUA
+      - name: Typeset and scroll a Markdown equation in Kitty and Zellij
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1024x768x24" \
+            python scripts/test-zellij-snacks-image.py "$RUNNER_TEMP/snacks-nvim" \
+              --latex-site "$RUNNER_TEMP/snacks-site" --capture "$RUNNER_TEMP/inline-image-latex.png"
       - name: Save the rendered editor
         if: always()
         uses: actions/upload-artifact@v4
