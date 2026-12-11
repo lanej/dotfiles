@@ -1,10 +1,10 @@
 {
-  "source_commit": "5dae908003e51b870bc55c96c30174c0eeff3dca",
-  "ci_run": "https://github.com/lanej/dotfiles/actions/runs/48463401241",
+  "source_commit": "62606cdf31e963d2003ff15a2858cb718c80004f",
+  "ci_run": "https://github.com/lanej/dotfiles/actions/runs/48899150082",
   "samples": {
     "rust-lsp": {
       "background": "#0D1513",
-      "png_sha256": "a947a3f921c31e28758953a366b5192d9c64c16e9fda6a6f6abbb2a9a4b75da3",
+      "png_sha256": "e1f5da33d93c7f5e4444cdc2fcf08d9f9233404a6d172a7d397abb383b8f58b6",
       "lines": [
         [{"text": "#[", "color": "#D7DFD9"}, {"text": "derive", "color": "#8CC5CC"}, {"text": "(", "color": "#D7DFD9"}, {"text": "Debug", "color": "#8CC5CC"}, {"text": ")]", "color": "#D7DFD9"}],
         [{"text": "pub", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "enum", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "PackError", "color": "#B7BDE3"}, {"text": " {", "color": "#D7DFD9"}],
@@ -22,10 +22,16 @@
         [],
         [{"text": "pub", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "fn", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "attempt", "color": "#8CC5CC"}, {"text": "(counter: &", "color": "#D7DFD9"}, {"text": "Counter", "color": "#B7BDE3"}, {"text": ") -> ", "color": "#D7DFD9"}, {"text": "Result", "color": "#B7BDE3"}, {"text": "<", "color": "#D7DFD9"}, {"text": "usize", "color": "#B7BDE3"}, {"text": ", ", "color": "#D7DFD9"}, {"text": "PackError", "color": "#B7BDE3"}, {"text": "> {", "color": "#D7DFD9"}],
         [{"text": "    ", "color": "#D7DFD9"}, {"text": "let", "color": "#ACC8B7"}, {"text": " total = ", "color": "#D7DFD9"}, {"text": "double", "color": "#8CC5CC"}, {"text": "(counter.", "color": "#D7DFD9"}, {"text": "calculate", "color": "#8CC5CC"}, {"text": "(", "color": "#D7DFD9"}, {"text": "2", "color": "#52B096"}, {"text": "));", "color": "#D7DFD9"}],
-        [{"text": "    ", "color": "#D7DFD9"}, {"text": "if", "color": "#95B5D3"}, {"text": " total == ", "color": "#D7DFD9"}, {"text": "0", "color": "#52B096"}, {"text": " { ", "color": "#D7DFD9"}, {"text": "return", "color": "#DDA783"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Err", "color": "#A4A5EB"}, {"text": "(", "color": "#D7DFD9"}, {"text": "PackError", "color": "#B7BDE3"}, {"text": "::", "color": "#D7DFD9"}, {"text": "NoSolution", "color": "#B7BDE3"}, {"text": " { ", "color": "#D7DFD9"}, {"text": "rejection_counts", "color": "#8FB9A8"}, {"text": ": ", "color": "#D7DFD9"}, {"text": "1", "color": "#52B096"}, {"text": " }); }", "color": "#D7DFD9"}],
+        [{"text": "    ", "color": "#D7DFD9"}, {"text": "if", "color": "#95B5D3"}, {"text": " total == ", "color": "#D7DFD9"}, {"text": "0", "color": "#52B096"}, {"text": " { ", "color": "#D7DFD9"}, {"text": "return", "color": "#DDA783"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Err", "color": "#DDA783"}, {"text": "(", "color": "#D7DFD9"}, {"text": "PackError", "color": "#B7BDE3"}, {"text": "::", "color": "#D7DFD9"}, {"text": "NoSolution", "color": "#B7BDE3"}, {"text": " { ", "color": "#D7DFD9"}, {"text": "rejection_counts", "color": "#8FB9A8"}, {"text": ": ", "color": "#D7DFD9"}, {"text": "1", "color": "#52B096"}, {"text": " }); }", "color": "#D7DFD9"}],
         [{"text": "    ", "color": "#D7DFD9"}, {"text": "let", "color": "#ACC8B7"}, {"text": " _message = ", "color": "#D7DFD9"}, {"text": "format!", "color": "#8CC5CC"}, {"text": "(", "color": "#D7DFD9"}, {"text": "\"value={total}\"", "color": "#B7CB91"}, {"text": ");", "color": "#D7DFD9"}],
         [{"text": "    ", "color": "#D7DFD9"}, {"text": "if", "color": "#95B5D3"}, {"text": " total > ", "color": "#D7DFD9"}, {"text": "1000", "color": "#52B096"}, {"text": " { ", "color": "#D7DFD9"}, {"text": "panic!", "color": "#F18C96"}, {"text": "(", "color": "#D7DFD9"}, {"text": "\"unexpected total\"", "color": "#B7CB91"}, {"text": "); }", "color": "#D7DFD9"}],
-        [{"text": "    ", "color": "#D7DFD9"}, {"text": "if", "color": "#95B5D3"}, {"text": " total > ", "color": "#D7DFD9"}, {"text": "1", "color": "#52B096"}, {"text": " { ", "color": "#D7DFD9"}, {"text": "Ok", "color": "#A4A5EB"}, {"text": "(total) } ", "color": "#D7DFD9"}, {"text": "else", "color": "#95B5D3"}, {"text": " { ", "color": "#D7DFD9"}, {"text": "Ok", "color": "#A4A5EB"}, {"text": "(", "color": "#D7DFD9"}, {"text": "double", "color": "#8CC5CC"}, {"text": "(total)) }", "color": "#D7DFD9"}],
+        [{"text": "    ", "color": "#D7DFD9"}, {"text": "let", "color": "#ACC8B7"}, {"text": " result = ", "color": "#D7DFD9"}, {"text": "if", "color": "#95B5D3"}, {"text": " total > ", "color": "#D7DFD9"}, {"text": "1", "color": "#52B096"}, {"text": " { ", "color": "#D7DFD9"}, {"text": "Ok", "color": "#A4A5EB"}, {"text": "(total) } ", "color": "#D7DFD9"}, {"text": "else", "color": "#95B5D3"}, {"text": " { ", "color": "#D7DFD9"}, {"text": "Err", "color": "#A4A5EB"}, {"text": "(", "color": "#D7DFD9"}, {"text": "PackError", "color": "#B7BDE3"}, {"text": "::", "color": "#D7DFD9"}, {"text": "InvalidRequest", "color": "#8CC5CC"}, {"text": "(_message)) };", "color": "#D7DFD9"}],
+        [{"text": "    ", "color": "#D7DFD9"}, {"text": "if", "color": "#95B5D3"}, {"text": " total > ", "color": "#D7DFD9"}, {"text": "1", "color": "#52B096"}, {"text": " { ", "color": "#D7DFD9"}, {"text": "Ok", "color": "#DDA783"}, {"text": "(", "color": "#D7DFD9"}, {"text": "double", "color": "#8CC5CC"}, {"text": "(total)) } ", "color": "#D7DFD9"}, {"text": "else", "color": "#95B5D3"}, {"text": " {", "color": "#D7DFD9"}],
+        [{"text": "        ", "color": "#D7DFD9"}, {"text": "match", "color": "#95B5D3"}, {"text": " result {", "color": "#D7DFD9"}],
+        [{"text": "            ", "color": "#D7DFD9"}, {"text": "Ok", "color": "#A4A5EB"}, {"text": "(value) => ", "color": "#D7DFD9"}, {"text": "Ok", "color": "#DDA783"}, {"text": "(value),", "color": "#D7DFD9"}],
+        [{"text": "            ", "color": "#D7DFD9"}, {"text": "Err", "color": "#A4A5EB"}, {"text": "(error) => ", "color": "#D7DFD9"}, {"text": "Err", "color": "#DDA783"}, {"text": "(error),", "color": "#D7DFD9"}],
+        [{"text": "        }", "color": "#D7DFD9"}],
+        [{"text": "    }", "color": "#D7DFD9"}],
         [{"text": "}", "color": "#D7DFD9"}]
       ]
     },
@@ -57,7 +63,7 @@
     },
     "go-sage": {
       "background": "#0D1513",
-      "png_sha256": "a61d5b3a21e415c4e296567ea54903d03c116b5173646d4e3dff7e1a8202c258",
+      "png_sha256": "7252a00ef4b5c85c58125c7c9420a3adbe9f7a5ac33af36afbfefc2dbe807b90",
       "lines": [
         [{"text": "p", "color": "#ACC8B7", "underline": true}, {"text": "ackage", "color": "#ACC8B7"}, {"text": " retry", "color": "#D7DFD9"}],
         [],
@@ -66,14 +72,14 @@
         [{"text": "type", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Policy", "color": "#B7BDE3"}, {"text": " ", "color": "#D7DFD9"}, {"text": "interface", "color": "#ACC8B7"}, {"text": " {", "color": "#D7DFD9"}],
         [{"text": "    ", "color": "#D7DFD9"}, {"text": "Delay", "color": "#8CC5CC"}, {"text": "(attempt ", "color": "#D7DFD9"}, {"text": "int", "color": "#B7BDE3"}, {"text": ") (", "color": "#D7DFD9"}, {"text": "int", "color": "#B7BDE3"}, {"text": ", ", "color": "#D7DFD9"}, {"text": "error", "color": "#B7BDE3"}, {"text": ")", "color": "#D7DFD9"}],
         [{"text": "}", "color": "#D7DFD9"}],
-        [{"text": "type", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Decision", "color": "#B7BDE3"}, {"text": " ", "color": "#D7DFD9"}, {"text": "struct", "color": "#ACC8B7"}, {"text": " { DelayMS ", "color": "#D7DFD9"}, {"text": "int", "color": "#B7BDE3"}, {"text": "; Retry ", "color": "#D7DFD9"}, {"text": "bool", "color": "#B7BDE3"}, {"text": " }", "color": "#D7DFD9"}],
+        [{"text": "type", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Decision", "color": "#B7BDE3"}, {"text": " ", "color": "#D7DFD9"}, {"text": "struct", "color": "#ACC8B7"}, {"text": " { ", "color": "#D7DFD9"}, {"text": "DelayMS", "color": "#8FB9A8"}, {"text": " ", "color": "#D7DFD9"}, {"text": "int", "color": "#B7BDE3"}, {"text": "; ", "color": "#D7DFD9"}, {"text": "Retry", "color": "#8FB9A8"}, {"text": " ", "color": "#D7DFD9"}, {"text": "bool", "color": "#B7BDE3"}, {"text": " }", "color": "#D7DFD9"}],
         [],
         [{"text": "func", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Decide", "color": "#8CC5CC"}, {"text": "(p ", "color": "#D7DFD9"}, {"text": "Policy", "color": "#B7BDE3"}, {"text": ", n ", "color": "#D7DFD9"}, {"text": "int", "color": "#B7BDE3"}, {"text": ") (", "color": "#D7DFD9"}, {"text": "Decision", "color": "#B7BDE3"}, {"text": ", ", "color": "#D7DFD9"}, {"text": "error", "color": "#B7BDE3"}, {"text": ") {", "color": "#D7DFD9"}],
         [{"text": "    ms, err := p.", "color": "#D7DFD9"}, {"text": "Delay", "color": "#8CC5CC"}, {"text": "(n)", "color": "#D7DFD9"}],
         [{"text": "    ", "color": "#D7DFD9"}, {"text": "if", "color": "#ACC8B7"}, {"text": " err != ", "color": "#D7DFD9"}, {"text": "nil", "color": "#B2BDB5"}, {"text": " {", "color": "#D7DFD9"}],
-        [{"text": "        ", "color": "#D7DFD9"}, {"text": "return", "color": "#DDA783"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Decision", "color": "#B7BDE3"}, {"text": "{Retry: ", "color": "#D7DFD9"}, {"text": "false", "color": "#C4B2D9"}, {"text": "}, fmt.", "color": "#D7DFD9"}, {"text": "Errorf", "color": "#8CC5CC"}, {"text": "(", "color": "#D7DFD9"}, {"text": "\"retry: %w\"", "color": "#B7CB91"}, {"text": ", err)", "color": "#D7DFD9"}],
+        [{"text": "        ", "color": "#D7DFD9"}, {"text": "return", "color": "#DDA783"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Decision", "color": "#B7BDE3"}, {"text": "{", "color": "#D7DFD9"}, {"text": "Retry", "color": "#8FB9A8"}, {"text": ": ", "color": "#D7DFD9"}, {"text": "false", "color": "#C4B2D9"}, {"text": "}, fmt.", "color": "#D7DFD9"}, {"text": "Errorf", "color": "#8CC5CC"}, {"text": "(", "color": "#D7DFD9"}, {"text": "\"retry: %w\"", "color": "#B7CB91"}, {"text": ", err)", "color": "#D7DFD9"}],
         [{"text": "    }", "color": "#D7DFD9"}],
-        [{"text": "    ", "color": "#D7DFD9"}, {"text": "return", "color": "#DDA783"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Decision", "color": "#B7BDE3"}, {"text": "{DelayMS: ms, Retry: ", "color": "#D7DFD9"}, {"text": "true", "color": "#95B5D3"}, {"text": "}, ", "color": "#D7DFD9"}, {"text": "nil", "color": "#B2BDB5"}],
+        [{"text": "    ", "color": "#D7DFD9"}, {"text": "return", "color": "#DDA783"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Decision", "color": "#B7BDE3"}, {"text": "{", "color": "#D7DFD9"}, {"text": "DelayMS", "color": "#8FB9A8"}, {"text": ": ms, ", "color": "#D7DFD9"}, {"text": "Retry", "color": "#8FB9A8"}, {"text": ": ", "color": "#D7DFD9"}, {"text": "true", "color": "#95B5D3"}, {"text": "}, ", "color": "#D7DFD9"}, {"text": "nil", "color": "#B2BDB5"}],
         [{"text": "}", "color": "#D7DFD9"}]
       ]
     },
@@ -98,7 +104,7 @@
     },
     "typescript-sage": {
       "background": "#0D1513",
-      "png_sha256": "efe6c1ee6106d89b458999e8d0869fc52467ffa9322a80c12e7c99d626b72a60",
+      "png_sha256": "52df58218e7a20f783dadd03a727c6b1c4c41804e752c8bb08021f273641a17c",
       "lines": [
         [{"text": "/", "color": "#9CAB9F", "underline": true}, {"text": "/ The words return, throw, and raise are comments here.", "color": "#9CAB9F"}],
         [{"text": "type", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Result", "color": "#B7BDE3"}, {"text": "<", "color": "#D7DFD9"}, {"text": "T", "color": "#B7BDE3"}, {"text": "> = { ", "color": "#D7DFD9"}, {"text": "ok", "color": "#8FB9A8"}, {"text": ": ", "color": "#D7DFD9"}, {"text": "true", "color": "#95B5D3"}, {"text": "; ", "color": "#D7DFD9"}, {"text": "value", "color": "#8FB9A8"}, {"text": ": ", "color": "#D7DFD9"}, {"text": "T", "color": "#B7BDE3"}, {"text": " }", "color": "#D7DFD9"}],
@@ -124,7 +130,7 @@
     },
     "python-sage": {
       "background": "#0D1513",
-      "png_sha256": "0b0cfa5b67b1e18ae21ee7ca24bc63fddcfae091d9491e2c28f908285a92f6d6",
+      "png_sha256": "255fb12b42760ac3b1ef008f787d6e7bbdc0ee90113e25dd0de25cf588e843e3",
       "lines": [
         [{"text": "from", "color": "#ACC8B7"}, {"text": " dataclasses ", "color": "#D7DFD9"}, {"text": "import", "color": "#ACC8B7"}, {"text": " dataclass", "color": "#D7DFD9"}],
         [],
@@ -158,7 +164,7 @@
     },
     "ruby-sage": {
       "background": "#0D1513",
-      "png_sha256": "e2c53393963aa815b5474be52bc935f45e82c771e3836b61e05f45e69ad444e3",
+      "png_sha256": "a5eb9bf86e48abd7398c7cbf598309b8fd85676c77df7620844e3e3d3017daec",
       "lines": [
         [{"text": "#", "color": "#9CAB9F", "underline": true}, {"text": " Keep policy values immutable.", "color": "#9CAB9F"}],
         [{"text": "class", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "RetryPolicy", "color": "#B7BDE3"}],
@@ -186,7 +192,7 @@
     },
     "lua-sage": {
       "background": "#0D1513",
-      "png_sha256": "f50f3c2ca87b12b1a459350cf19ab54c0806d8c0562711f1b11c0b3cfc4a0d46",
+      "png_sha256": "39de7403e98ccb50f6882e99154b458337bbb3e1991db96fae75e2a4551a7d51",
       "lines": [
         [{"text": "-", "color": "#9CAB9F", "underline": true}, {"text": "- A policy with an explicit method table.", "color": "#9CAB9F"}],
         [{"text": "local", "color": "#ACC8B7"}, {"text": " Policy = {}", "color": "#D7DFD9"}],
@@ -214,7 +220,7 @@
     },
     "bash-sage": {
       "background": "#0D1513",
-      "png_sha256": "90186b11c9ec31f46bb452e87912c43c16b2aa9bb43a495c95ac7e78e6cf596c",
+      "png_sha256": "609351c95234f19371253c863c2c438479ce2f66912937570a9a2edbf4b7102c",
       "lines": [
         [{"text": "#!/usr/bin/env bash", "color": "#9CAB9F"}],
         [{"text": "set", "color": "#8CC5CC"}, {"text": " -euo pipefail", "color": "#D7DFD9"}],
@@ -252,46 +258,46 @@
     },
     "zsh-sage": {
       "background": "#0D1513",
-      "png_sha256": "dfe6cb858d511cae89b5cac1602a38e1bbe4fe9155b97598b834db70d649c09a",
+      "png_sha256": "4359b5c55defbcd3aab45c261c8aaefff7af7486a2f298e86304a325df609965",
       "lines": [
         [{"text": "#!/usr/bin/env zsh", "color": "#ACC8B7"}],
-        [{"text": "setopt", "color": "#ACC8B7"}, {"text": " err_exit nounset pipe_fail", "color": "#D7DFD9"}],
+        [{"text": "setopt", "color": "#8CC5CC"}, {"text": " err_exit nounset pipe_fail", "color": "#D7DFD9"}],
         [],
         [{"text": "# Print the delay or return when the retry budget is exhausted.", "color": "#9CAB9F"}],
         [{"text": "retry_delay", "color": "#8CC5CC"}, {"text": "() {", "color": "#D7DFD9"}],
-        [{"text": "  ", "color": "#D7DFD9"}, {"text": "local", "color": "#B7BDE3"}, {"text": " attempt=", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "${1:-0}", "color": "#ACC8B7"}, {"text": "\"", "color": "#B7CB91"}],
-        [{"text": "  ", "color": "#D7DFD9"}, {"text": "local", "color": "#B7BDE3"}, {"text": " -a delays", "color": "#D7DFD9"}],
-        [{"text": "  delays=(", "color": "#D7DFD9"}, {"text": "100", "color": "#52B096"}, {"text": " ", "color": "#D7DFD9"}, {"text": "200", "color": "#52B096"}, {"text": " ", "color": "#D7DFD9"}, {"text": "400", "color": "#52B096"}, {"text": ")", "color": "#D7DFD9"}],
+        [{"text": "  ", "color": "#D7DFD9"}, {"text": "local", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "attempt", "color": "#8FB9A8"}, {"text": "=", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "${1", "color": "#8FB9A8"}, {"text": ":-", "color": "#B7CB91"}, {"text": "0", "color": "#52B096"}, {"text": "}", "color": "#8FB9A8"}, {"text": "\"", "color": "#B7CB91"}],
+        [{"text": "  ", "color": "#D7DFD9"}, {"text": "local", "color": "#ACC8B7"}, {"text": " -a ", "color": "#D7DFD9"}, {"text": "delays", "color": "#8FB9A8"}],
+        [{"text": "  ", "color": "#D7DFD9"}, {"text": "delays", "color": "#8FB9A8"}, {"text": "=(", "color": "#D7DFD9"}, {"text": "100", "color": "#52B096"}, {"text": " ", "color": "#D7DFD9"}, {"text": "200", "color": "#52B096"}, {"text": " ", "color": "#D7DFD9"}, {"text": "400", "color": "#52B096"}, {"text": ")", "color": "#D7DFD9"}],
         [],
-        [{"text": "  ", "color": "#D7DFD9"}, {"text": "if", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "((", "color": "#ACC8B7"}, {"text": " attempt >= ", "color": "#D7DFD9"}, {"text": "0", "color": "#52B096"}, {"text": " && attempt < ", "color": "#D7DFD9"}, {"text": "${#delays[@]}", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "))", "color": "#ACC8B7"}, {"text": "; ", "color": "#D7DFD9"}, {"text": "then", "color": "#ACC8B7"}],
-        [{"text": "    ", "color": "#D7DFD9"}, {"text": "local", "color": "#B7BDE3"}, {"text": " delay=", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "${delays[attempt+1]}", "color": "#ACC8B7"}, {"text": "\"", "color": "#B7CB91"}],
-        [{"text": "    ", "color": "#D7DFD9"}, {"text": "printf", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "'retry in %s ms\\n'", "color": "#B7CB91"}, {"text": " ", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "$delay", "color": "#8FB9A8"}, {"text": "\"", "color": "#B7CB91"}, {"text": " | ", "color": "#D7DFD9"}, {"text": "tee", "color": "#8CC5CC"}, {"text": " /dev/stderr", "color": "#D7DFD9"}],
+        [{"text": "  ", "color": "#D7DFD9"}, {"text": "if", "color": "#ACC8B7"}, {"text": " (( attempt >= ", "color": "#D7DFD9"}, {"text": "0", "color": "#52B096"}, {"text": " && attempt < ", "color": "#D7DFD9"}, {"text": "${", "color": "#8FB9A8"}, {"text": "#", "color": "#D7DFD9"}, {"text": "delays", "color": "#8FB9A8"}, {"text": "[@]", "color": "#D7DFD9"}, {"text": "}", "color": "#8FB9A8"}, {"text": " )); ", "color": "#D7DFD9"}, {"text": "then", "color": "#ACC8B7"}],
+        [{"text": "    ", "color": "#D7DFD9"}, {"text": "local", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "delay", "color": "#8FB9A8"}, {"text": "=", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "${delays", "color": "#8FB9A8"}, {"text": "[", "color": "#D7DFD9"}, {"text": "attempt+1", "color": "#B7CB91"}, {"text": "]", "color": "#D7DFD9"}, {"text": "}", "color": "#8FB9A8"}, {"text": "\"", "color": "#B7CB91"}],
+        [{"text": "    ", "color": "#D7DFD9"}, {"text": "printf", "color": "#8CC5CC"}, {"text": " ", "color": "#D7DFD9"}, {"text": "'retry in %s ms\\n'", "color": "#B7CB91"}, {"text": " ", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "$delay", "color": "#8FB9A8"}, {"text": "\"", "color": "#B7CB91"}, {"text": " | ", "color": "#D7DFD9"}, {"text": "tee", "color": "#8CC5CC"}, {"text": " /dev/stderr", "color": "#D7DFD9"}],
         [{"text": "  ", "color": "#D7DFD9"}, {"text": "else", "color": "#ACC8B7"}],
-        [{"text": "    ", "color": "#D7DFD9"}, {"text": "local", "color": "#B7BDE3"}, {"text": " label", "color": "#D7DFD9"}],
-        [{"text": "    label=", "color": "#D7DFD9"}, {"text": "$(", "color": "#E8C88B"}, {"text": "basename", "color": "#8CC5CC"}, {"text": " -- ", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "${(%):-%x}", "color": "#ACC8B7"}, {"text": "\"", "color": "#B7CB91"}, {"text": ")", "color": "#E8C88B"}],
-        [{"text": "    label=", "color": "#D7DFD9"}, {"text": "${(q)", "color": "#ACC8B7"}, {"text": "label", "color": "#8FB9A8"}, {"text": "}", "color": "#ACC8B7"}],
-        [{"text": "    ", "color": "#D7DFD9"}, {"text": "printf", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "'%s: budget exhausted; return later\\n'", "color": "#B7CB91"}, {"text": " ", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "${label}", "color": "#8FB9A8"}, {"text": "\"", "color": "#B7CB91"}],
+        [{"text": "    ", "color": "#D7DFD9"}, {"text": "local", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "label", "color": "#8FB9A8"}],
+        [{"text": "    ", "color": "#D7DFD9"}, {"text": "label", "color": "#8FB9A8"}, {"text": "=", "color": "#D7DFD9"}, {"text": "$(", "color": "#E8C88B"}, {"text": "basename", "color": "#8CC5CC"}, {"text": " -- ", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "${", "color": "#8FB9A8"}, {"text": "(%)", "color": "#D7DFD9"}, {"text": ":-%x", "color": "#B7CB91"}, {"text": "}", "color": "#8FB9A8"}, {"text": "\"", "color": "#B7CB91"}, {"text": ")", "color": "#E8C88B"}],
+        [{"text": "    ", "color": "#D7DFD9"}, {"text": "label", "color": "#8FB9A8"}, {"text": "=", "color": "#D7DFD9"}, {"text": "${", "color": "#8FB9A8"}, {"text": "(q)", "color": "#D7DFD9"}, {"text": "label}", "color": "#8FB9A8"}],
+        [{"text": "    ", "color": "#D7DFD9"}, {"text": "printf", "color": "#8CC5CC"}, {"text": " ", "color": "#D7DFD9"}, {"text": "'%s: budget exhausted; return later\\n'", "color": "#B7CB91"}, {"text": " ", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "${label}", "color": "#8FB9A8"}, {"text": "\"", "color": "#B7CB91"}],
         [{"text": "    ", "color": "#D7DFD9"}, {"text": "return", "color": "#DDA783"}, {"text": " ", "color": "#D7DFD9"}, {"text": "1", "color": "#52B096"}],
         [{"text": "  ", "color": "#D7DFD9"}, {"text": "fi", "color": "#ACC8B7"}],
         [{"text": "}", "color": "#D7DFD9"}],
         [],
-        [{"text": "if", "color": "#ACC8B7"}, {"text": " [[ ", "color": "#D7DFD9"}, {"text": "${1-}", "color": "#ACC8B7"}, {"text": " == --help ]]; ", "color": "#D7DFD9"}, {"text": "then", "color": "#ACC8B7"}],
-        [{"text": "  delay=", "color": "#D7DFD9"}, {"text": "100", "color": "#52B096"}],
-        [{"text": "  ", "color": "#D7DFD9"}, {"text": "cat", "color": "#8CC5CC"}, {"text": " <<'TEMPLATE'", "color": "#D7DFD9"}],
+        [{"text": "if", "color": "#ACC8B7"}, {"text": " [[ ", "color": "#D7DFD9"}, {"text": "${1", "color": "#8FB9A8"}, {"text": "-", "color": "#D7DFD9"}, {"text": "}", "color": "#8FB9A8"}, {"text": " == --help ]]; ", "color": "#D7DFD9"}, {"text": "then", "color": "#ACC8B7"}],
+        [{"text": "  ", "color": "#D7DFD9"}, {"text": "delay", "color": "#8FB9A8"}, {"text": "=", "color": "#D7DFD9"}, {"text": "100", "color": "#52B096"}],
+        [{"text": "  ", "color": "#D7DFD9"}, {"text": "cat", "color": "#8CC5CC"}, {"text": " <<", "color": "#D7DFD9"}, {"text": "'TEMPLATE'", "color": "#ACC8B7"}],
         [{"text": "literal: retry in $delay milliseconds", "color": "#B7CB91"}],
-        [{"text": "TEMPLATE", "color": "#D7DFD9"}],
-        [{"text": "  ", "color": "#D7DFD9"}, {"text": "cat", "color": "#8CC5CC"}, {"text": " <<EXAMPLE", "color": "#D7DFD9"}],
+        [{"text": "TEMPLATE", "color": "#ACC8B7"}],
+        [{"text": "  ", "color": "#D7DFD9"}, {"text": "cat", "color": "#8CC5CC"}, {"text": " <<", "color": "#D7DFD9"}, {"text": "EXAMPLE", "color": "#ACC8B7"}],
         [{"text": "expanded: retry in ", "color": "#B7CB91"}, {"text": "$delay", "color": "#8FB9A8"}, {"text": " milliseconds", "color": "#B7CB91"}],
-        [{"text": "EXAMPLE", "color": "#D7DFD9"}],
-        [{"text": "  ", "color": "#D7DFD9"}, {"text": "exit", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "0", "color": "#52B096"}],
+        [{"text": "EXAMPLE", "color": "#ACC8B7"}],
+        [{"text": "  ", "color": "#D7DFD9"}, {"text": "exit", "color": "#8CC5CC"}, {"text": " ", "color": "#D7DFD9"}, {"text": "0", "color": "#52B096"}],
         [{"text": "fi", "color": "#ACC8B7"}],
         [],
-        [{"text": "retry_delay", "color": "#8CC5CC"}, {"text": " ", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "$@", "color": "#ACC8B7"}, {"text": "\"", "color": "#B7CB91"}]
+        [{"text": "retry_delay", "color": "#8CC5CC"}, {"text": " ", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "$@", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}]
       ]
     },
     "toml-sage": {
       "background": "#0D1513",
-      "png_sha256": "d891ac6929f80da252ba891b9bd8e170d4b10b63f1840ea8095c873843aa89ee",
+      "png_sha256": "ee1ba123c714e7870c7045f0c138b8163307ffd82c41ae9997ce466c27be20f3",
       "lines": [
         [{"text": "#", "color": "#9CAB9F", "underline": true}, {"text": " Retry policy for transient failures.", "color": "#9CAB9F"}],
         [{"text": "[", "color": "#D7DFD9"}, {"text": "policy", "color": "#ACC8B7"}, {"text": "]", "color": "#D7DFD9"}],
@@ -311,7 +317,7 @@
     },
     "yaml-sage": {
       "background": "#0D1513",
-      "png_sha256": "be05a36a927453f0d5614961d3c6aa31d0ca45ac7a764b3947f801c8b104c7be",
+      "png_sha256": "3a7df60f4bb8ea438a8e930357ff1bd46ec23e60b268e1ef4d27e37ea52d29a5",
       "lines": [
         [{"text": "audit_begin", "color": "#8FB9A8"}, {"text": ": ", "color": "#D7DFD9"}, {"text": "sage-data-start", "color": "#B7CB91"}],
         [{"text": "service", "color": "#8FB9A8"}, {"text": ": &", "color": "#D7DFD9"}, {"text": "defaults", "color": "#8FB9A8"}],
@@ -337,7 +343,7 @@
     },
     "markdown-sage": {
       "background": "#0D1513",
-      "png_sha256": "84e5167252ddb91fe2c46e3cd1afafd17f1b4abe0b66e448be4a0f926724c6a7",
+      "png_sha256": "126a0311ab7dd3a08207ee7fc2e2a8ad62d8af3c4ef24848a674757936236b62",
       "lines": [
         [{"text": "# Service architecture", "color": "#ACC8B7", "bold": true}],
         [],
