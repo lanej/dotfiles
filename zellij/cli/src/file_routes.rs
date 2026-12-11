@@ -145,7 +145,7 @@ impl Table {
     }
 }
 
-pub fn resolve(target: &Target, cwd: &Path) -> Result<PathBuf> {
+pub fn resolve(target: &Target, cwd: Option<&Path>) -> Result<PathBuf> {
     ensure!(
         !target.path.chars().any(char::is_control),
         "Invalid filename"
@@ -167,9 +167,13 @@ pub fn resolve(target: &Target, cwd: &Path) -> Result<PathBuf> {
             target.host
         );
     }
+    let path = Path::new(&target.path);
     let path = match target.path.strip_prefix("~/") {
         Some(rest) => home()?.join(rest),
-        None => cwd.join(&target.path),
+        None if path.is_absolute() => path.to_owned(),
+        None => cwd
+            .context("The Codex working directory could not be established")?
+            .join(path),
     };
     ensure!(
         path.is_file(),
@@ -334,31 +338,41 @@ fn codex_directory_argument(pane: &Value) -> Option<&str> {
         .or_else(|| args.strip_prefix("-C ").or_else(|| args.strip_prefix("-C")))
 }
 
-pub(crate) fn source_directory(pane: &Value) -> Result<PathBuf> {
+pub(crate) fn source_directory(pane: &Value) -> Result<Option<PathBuf>> {
     let cwd = Path::new(text(pane, "pane_cwd")?);
     ensure!(
         cwd.is_absolute(),
         "The source pane has no absolute working directory"
     );
     let Some(argument) = codex_directory_argument(pane) else {
-        return Ok(cwd.to_owned());
+        return Ok(Some(cwd.to_owned()));
     };
-    // Zellij joins process arguments with spaces. Accept only an unambiguous
-    // directory prefix so a path with spaces cannot resolve in the wrong checkout.
+    // The worktree launcher puts --cd first. Zellij flattens argv, so only a
+    // following option is evidence of a boundary inside the directory text.
     let mut directories = argument
         .match_indices(' ')
-        .map(|(index, _)| &argument[..index])
+        .filter_map(|(index, _)| {
+            let option = argument[index + 1..].split([' ', '=']).next()?;
+            let is_option = if let Some(long) = option.strip_prefix("--") {
+                long.starts_with(|ch: char| ch.is_ascii_alphabetic())
+                    && long
+                        .chars()
+                        .all(|ch| ch.is_ascii_alphanumeric() || ch == '-')
+            } else {
+                option.len() == 2
+                    && option.starts_with('-')
+                    && option.as_bytes()[1].is_ascii_alphabetic()
+            };
+            is_option.then_some(&argument[..index])
+        })
         .chain(std::iter::once(argument))
         .filter(|candidate| !candidate.is_empty())
         .map(|candidate| cwd.join(candidate))
         .filter(|path| path.is_dir());
-    let directory = directories
-        .next()
-        .context("The Codex working directory is unavailable")?;
-    ensure!(
-        directories.next().is_none(),
-        "The Codex working directory is ambiguous"
-    );
+    let directory = directories.next();
+    if directories.next().is_some() {
+        return Ok(None);
+    }
     Ok(directory)
 }
 
@@ -385,9 +399,16 @@ pub fn run_program(args: &[String]) -> Result<()> {
     Ok(())
 }
 
-pub fn open(session: &str, origin: u64, pane: &Value, cwd: &Path, target: Target) -> Result<()> {
+pub fn open(
+    session: &str,
+    origin: u64,
+    pane: &Value,
+    cwd: Option<&Path>,
+    target: Target,
+) -> Result<()> {
     let server = crate::context::Session::resolve(session)?;
     let path = resolve(&target, cwd)?;
+    let cwd = cwd.unwrap_or(Path::new(text(pane, "pane_cwd")?));
     let table = Table::load()?;
     let route = table.route(&path);
     let handler = match route {
@@ -508,7 +529,7 @@ launch = "pane"
             ..Default::default()
         };
         assert_eq!(
-            resolve(&target, work.path()).unwrap(),
+            resolve(&target, Some(work.path())).unwrap(),
             work.path().canonicalize().unwrap().join("hello world")
         );
         assert!(resolve(
@@ -516,8 +537,36 @@ launch = "pane"
                 path: "missing".into(),
                 ..target
             },
-            work.path()
+            Some(work.path())
         )
         .is_err());
+    }
+
+    #[test]
+    fn unavailable_codex_directory_does_not_fall_back_for_relative_paths() {
+        let work = tempfile::tempdir().unwrap();
+        let prefix = work.path().join("project");
+        fs::create_dir(&prefix).unwrap();
+        let existing = prefix.join("report.html");
+        fs::write(&existing, "text").unwrap();
+        let pane = serde_json::json!({
+            "pane_cwd": prefix,
+            "pane_command": format!("codex --cd {} archive/worktree --no-alt-screen", prefix.display()),
+        });
+        let cwd = source_directory(&pane).unwrap();
+        assert_eq!(cwd, None);
+        let relative = Target {
+            path: "report.html".into(),
+            ..Default::default()
+        };
+        assert!(resolve(&relative, cwd.as_deref()).is_err());
+        let absolute = Target {
+            path: existing.display().to_string(),
+            ..Default::default()
+        };
+        assert_eq!(
+            resolve(&absolute, cwd.as_deref()).unwrap(),
+            existing.canonicalize().unwrap()
+        );
     }
 }

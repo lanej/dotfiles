@@ -124,7 +124,7 @@ pub fn run() -> Result<()> {
             let results: String = targets
                 .iter()
                 .map(|target| {
-                    if file_routes::resolve(target, &cwd).is_ok() {
+                    if file_routes::resolve(target, cwd.as_deref()).is_ok() {
                         '1'
                     } else {
                         '0'
@@ -142,7 +142,7 @@ pub fn run() -> Result<()> {
     drop(raw);
     if let Err(error) = server
         .validate(&session)
-        .and_then(|()| open(&session, origin, pane, &cwd, &reply))
+        .and_then(|()| open(&session, origin, pane, cwd.as_deref(), &reply))
     {
         // A failed tiled split may have hidden this receiver. Bring its message back.
         let _ = native(
@@ -186,7 +186,7 @@ fn read_frame(input: &mut impl BufRead) -> Result<Option<String>> {
     }
 }
 
-fn open(session: &str, origin: u64, pane: &Value, cwd: &Path, reply: &str) -> Result<()> {
+fn open(session: &str, origin: u64, pane: &Value, cwd: Option<&Path>, reply: &str) -> Result<()> {
     let target: Target = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(reply)?)?;
     file_routes::source_pane(session, origin, pane)?;
     file_routes::open(session, origin, pane, cwd, target)

@@ -27,6 +27,7 @@ def exercise(work, binary):
     source = primary / "Codex worktree"
     for directory in (home, runtime, primary, source, work / "bin"):
         directory.mkdir()
+    (primary / "Codex").mkdir()
     for alias in ("zellij-helper", "zellij-image-hints"):
         (work / "bin" / alias).symlink_to(binary)
     env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"),

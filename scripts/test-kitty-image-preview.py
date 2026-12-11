@@ -129,13 +129,16 @@ signal.pause()
         command("xdotool", "key", "--clearmodifiers", name)
     def hint(fragment, label, url_mode=False, check_receiver_hidden=False):
         title = "Choose URL" if url_mode else "Choose text"
+        badge_rgb = bytes.fromhex(palette["selection_background"].lstrip("#"))
+        badge = re.compile(r"\x1b\[[\d:;]*48:2:" + ":".join(map(str, badge_rgb)) + r"[;m]")
         def find():
             for os_window in json.loads(remote("ls")):
                 for tab in os_window["tabs"]:
                     for window in tab["windows"]:
-                        if window["title"] == title:
-                            output = remote("get-text", "--match", f'id:{window["id"]}')
-                            if fragment in output:
+                        if window["title"] == title and window["is_active"]:
+                            output = remote("get-text", "--ansi", "--match", f'id:{window["id"]}')
+                            plain = re.sub(r"\x1b\[[\d:;]*m", "", output)
+                            if fragment in plain and badge.search(output):
                                 return window["id"]
             return None
         key("ctrl+shift+e" if url_mode else "super+shift+u")
