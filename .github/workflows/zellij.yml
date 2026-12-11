@@ -46,6 +46,9 @@ on:
       - 'nvim/lua/zellij-snacks-image.lua'
       - 'nvim/lua/treesitter-parsers.lua'
       - 'nvim/lua/mermaid.lua'
+      - 'nvim/lua/mermaid-sizing.lua'
+      - 'scripts/test-neovim-mermaid-sizing.lua'
+      - 'scripts/test-neovim-mermaid-sizing.py'
       - 'scripts/sync-zellij-contract.py'
       - 'nvim/init.lua'
       - 'nvim/lazy-lock.json'
@@ -143,7 +146,7 @@ jobs:
           sudo apt-get install -y xvfb xauth xdotool imagemagick ghostscript texlive-latex-extra libgl1-mesa-dri libxcb-xkb1 libxkbcommon-x11-0 libxcursor1
           # The isolated test runner only rasterizes the PDF generated from the checked-in fixture.
           sudo sed -i '/pattern="PDF"/s/rights="none"/rights="read"/' /etc/ImageMagick-6/policy.xml
-          python -m pip install Pillow
+          python -m pip install Pillow pynvim
           mkdir -p "$RUNNER_TEMP/snacks-kitty" "$RUNNER_TEMP/snacks-nvim"
           curl --fail --location --retry 3 https://github.com/kovidgoyal/kitty/releases/download/v0.51.1/kitty-0.51.1-x86_64.txz | tar -xJ -C "$RUNNER_TEMP/snacks-kitty"
           echo "$RUNNER_TEMP/snacks-kitty/bin" >> "$GITHUB_PATH"
@@ -151,6 +154,8 @@ jobs:
           echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
           commit=$(jq -er '.["snacks.nvim"].commit' nvim/lazy-lock.json)
           curl --fail --location --retry 3 "https://github.com/folke/snacks.nvim/archive/$commit.tar.gz" | tar -xz -C "$RUNNER_TEMP/snacks-nvim" --strip-components=1
+      - name: Exercise responsive Mermaid sizing against the pinned Snacks plugin
+        run: python scripts/test-neovim-mermaid-sizing.py "$RUNNER_TEMP/snacks-nvim"
       - name: Open and clear an inline Markdown image in the managed Zellij
         run: |
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1024x768x24" \

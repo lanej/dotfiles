@@ -10,7 +10,13 @@ The installed Tree-sitter grammar has incomplete Mermaid coverage: an edge label
 
 Snacks passes the generated [Sage Midnight Mermaid configuration](../design-system/generated/sage-midnight.mermaid.json) to `mmdc`. The design system owns diagram surfaces, labels, boundaries, arrows and notes; the renderer retains a transparent canvas. This named export stays Sage when the terminal preset changes. `DOTFILES_THEME_DIR` can select an alternate generated directory, as with the other Neovim theme consumers.
 
-Run `make theme-generate` and restart Neovim after changing the theme. Snacks caches conversions by source without including renderer options, so this integration namespaces its image cache by the theme contents. A changed theme creates fresh conversions for all Snacks images; existing source and image caches remain intact. Browser installation, security settings and rendering limits remain renderer concerns.
+Run `make theme-generate` and restart Neovim after changing the theme. Snacks caches conversions by source without including renderer options, so this integration namespaces its image cache by the theme contents and Mermaid render scale. A changed theme or scale creates fresh conversions for Snacks images; existing source and image caches remain intact. Browser installation, security settings and rendering limits remain renderer concerns.
+
+## Inline diagram sizing
+
+Mermaid fences fill the available editor text width, up to **180 columns and 40 rows**, preserving their physical aspect ratio. Narrow splits, gutters, indentation, and short windows reduce the available space. When the same buffer is open in multiple splits, its inline placements fit the smallest visible text area. Window resizing updates the placement without running Mermaid again.
+
+Mermaid renders at 3× scale to supply a higher-resolution bitmap for larger placements. Extremely small diagrams or unusually large terminal cells can still require raster enlargement. Ordinary Markdown images, math, and floating previews retain Snacks' existing sizing rules. The adapter is scoped to the pinned Snacks chart placement API.
 
 ## Preview the current diagram
 

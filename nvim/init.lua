@@ -1852,6 +1852,10 @@ require("lazy").setup({
 				require("mermaid").image_options(opts.image and opts.image.cache)
 			)
 		end,
+		config = function(_, opts)
+			require("snacks").setup(opts)
+			require("mermaid-sizing").setup()
+		end,
 	},
 	{
 		"brenoprata10/nvim-highlight-colors",
