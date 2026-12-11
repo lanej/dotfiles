@@ -41,7 +41,8 @@ local function is_returned(node)
 			if not is_field(parent, "value", node) then
 				return false
 			end
-		elseif kind ~= "else_clause"
+		elseif
+			kind ~= "else_clause"
 			and kind ~= "match_block"
 			and kind ~= "match_expression"
 			and kind ~= "parenthesized_expression"
