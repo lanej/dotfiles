@@ -10,9 +10,7 @@ import tempfile
 from bun_runtime import ensure_runtime, require_runtime
 from runtime_requirements import project_requirements, register_requirements
 
-from dotfiles_project_config import clone_project, project_installation
-
-REPOSITORY = "https://github.com/lanej/studio.git"
+from dotfiles_project_config import STUDIO_REPOSITORY_URLS, clone_project, project_installation
 
 
 def run(argv, **kwargs):
@@ -35,8 +33,7 @@ def checkout(project=None):
 
 def validate_source(source):
     remotes = run(["git", "-C", str(source), "config", "--get-regexp", r"^remote\..*\.url$"]).splitlines()
-    accepted = {REPOSITORY, "https://github.com/lanej/studio", "git@github.com:lanej/studio.git", "ssh://git@github.com/lanej/studio.git"}
-    if not any(line.split(None, 1)[-1] in accepted for line in remotes):
+    if not any(line.split(None, 1)[-1] in STUDIO_REPOSITORY_URLS for line in remotes):
         raise ValueError(f"Preserve unrecognized Studio checkout: {source}")
 
 

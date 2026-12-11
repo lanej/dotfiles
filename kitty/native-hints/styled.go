@@ -23,6 +23,7 @@ type StyledRequest struct {
 	Cols, Rows int
 	Type string
 	Pane *FilePane
+	ValidateFiles func([]fileTarget) ([]bool, error)
 	URLPrefixes, URLExcludedCharacters string
 	Foreground, Background, Target, KeyBG, KeyFG, Accent uint32
 	Colors [256]uint32
@@ -238,6 +239,36 @@ func newStyledFrame(req *StyledRequest) (*styledFrame,error) {
 			if u.Start<m.End && m.Start<u.End {overlap=true;break}
 		}
 		if !overlap {marks=append(marks,u)}
+	}
+	if req.ValidateFiles != nil {
+		var targets []fileTarget
+		for _, mark := range marks {
+			if target, ok := mark.Groupdict["file"].(fileTarget); ok {
+				targets = append(targets, target)
+			}
+		}
+		valid, err := req.ValidateFiles(targets)
+		if err != nil {
+			return nil, err
+		}
+		if len(valid) != len(targets) {
+			return nil, fmt.Errorf("wrong number of file validation results")
+		}
+		filtered := marks[:0]
+		index := 0
+		for _, mark := range marks {
+			if _, ok := mark.Groupdict["file"].(fileTarget); ok {
+				keep := valid[index]
+				index++
+				if !keep {
+					continue
+				}
+			} else if isFileURL(mark.Text) {
+				continue
+			}
+			filtered = append(filtered, mark)
+		}
+		marks = filtered
 	}
 	sort.SliceStable(marks,func(i,j int)bool{return marks[i].Start<marks[j].Start})
 	offset:=hints_to_skip(len(marks),len(styledAlphabet))

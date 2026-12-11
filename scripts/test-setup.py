@@ -122,7 +122,7 @@ def main():
         for name in ("awk", "basename", "bash", "cat", "cmp", "cp", "dirname", "find",
                      "grep", "head", "ln", "make", "mkdir", "mktemp", "mv",
                      "pwd", "readlink", "rm", "sed", "sort", "tail", "touch", "tr",
-                     "uname", "wc"):
+                     "uname", "wc", "install"):
             (executables / name).symlink_to(shutil.which(name))
         git = executables / "git"
         git.write_text('#!/bin/sh\nif [ "$1" = clone ]; then\n'
@@ -255,6 +255,9 @@ def main():
         assert (home / ".gitconfig").resolve() == repo / "git/gitconfig"
         assert (home / ".bashrc").is_symlink()
         assert not (home / ".config/nvim").exists()
+        chrome_manifest = home / ".config/dotfiles/chrome-sage-midnight/manifest.json"
+        source_manifest = repo / "design-system/generated/chrome-sage-midnight/manifest.json"
+        assert chrome_manifest.read_bytes() == source_manifest.read_bytes()
 
         # NOTE: Minimal setup preserves selected sets for the configuration stage.
         machine_config.write_text('# Local preferences\nsets = ["shell"]\n[tools]\nmermaid = false\n')

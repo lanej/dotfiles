@@ -57,7 +57,11 @@ fn run(args: &[String]) -> Result<()> {
             }
             "clipboard" => clipboard::main(rest)?,
             "image-hints" if rest.is_empty() => image_hints::run()?,
-            "image-view" if rest.len() == 1 => image_hints::view(&rest[0])?,
+            "image-view" => match rest {
+                [path] => image_hints::view(path)?,
+                [flag, slot] if flag == "--slot" => image_hints::view_slot(slot)?,
+                _ => bail!("Usage: zellij-helper image-view IMAGE"),
+            },
             "editor-register" | "editor-unregister" if rest.len() == 2 => {
                 editor::register(&rest[0], &rest[1], command == "editor-unregister")?;
             }

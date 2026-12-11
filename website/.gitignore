@@ -7,3 +7,4 @@ playwright-report/
 test-results/
 .ui-review/runs/
 /src/generated-theme-inputs/
+/src/generated-theme-gallery/

@@ -801,6 +801,9 @@ def main():
         shutil.copytree(root / "scripts/make", checkout / "scripts/make")
         shutil.copyfile(root / "scripts/install-zellij", checkout / "scripts/install-zellij")
         shutil.copyfile(root / "scripts/zellij-artifacts.py", checkout / "scripts/zellij-artifacts.py")
+        chrome_manifest = Path("design-system/generated/chrome-sage-midnight/manifest.json")
+        (checkout / chrome_manifest.parent).mkdir(parents=True)
+        shutil.copyfile(root / chrome_manifest, checkout / chrome_manifest)
         fullscreen_patch = checkout / "design-system/generated/zellij-fullscreen.patch"
         fullscreen_patch.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / fullscreen_patch.relative_to(checkout), fullscreen_patch)
@@ -1278,6 +1281,7 @@ else:
         env.pop("GOPATH", None)
         env.pop("GOBIN", None)
         env.pop("DOTFILES_CONFIG", None)
+        env.pop("XDG_CONFIG_HOME", None)
         env.pop("IS_EASYPOST", None)
         env.pop("BOOTSTRAP_MERMAID", None)
         # Stage one provides the native baseline and configuration runtime,
@@ -1289,6 +1293,8 @@ else:
         if result.returncode:
             raise AssertionError(result.stdout + result.stderr)
         assert (home / ".xinitrc").is_symlink()
+        staged_theme = home / ".config/dotfiles/chrome-sage-midnight/manifest.json"
+        assert staged_theme.read_bytes() == (root / chrome_manifest).read_bytes()
         assert (home / ".gitconfig").resolve() == (checkout / "git/gitconfig").resolve()
         assert (home / ".local/bin/uv").is_file()
         assert (home / ".local/bin/python3").is_file()

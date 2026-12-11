@@ -1,10 +1,10 @@
 //! Pane-aware image preview for Kitty hints. Kitty decodes and transfers the image;
 //! this module owns only terminal layout, input, and resize handling.
+use crate::image_hints::Image;
 use anyhow::{bail, Context, Result};
-use std::env;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{self, Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 use unicode_width::UnicodeWidthChar;
@@ -90,7 +90,7 @@ fn dimensions_from_bytes(bytes: &[u8]) -> Option<(u32, u32)> {
         } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
             (u32::from(le16(6)?), u32::from(le16(8)?))
         } else if bytes.starts_with(b"BM") {
-            (le32(18)?, le32(22)? & 0x7fff_ffff)
+            (le32(18)?, (le32(22)? as i32).unsigned_abs())
         } else if bytes.starts_with(b"\xff\xd8") {
             // Walk JPEG segments to a frame header, not a thumbnail or EXIF width.
             let mut offset = 2;
@@ -175,30 +175,10 @@ fn dimensions(path: &Path) -> Option<(u32, u32)> {
     (width > 0 && height > 0).then_some((width, height))
 }
 
-struct Kitten {
-    binary: PathBuf,
-    through_kitty: bool,
-}
-
-impl Kitten {
-    fn find() -> Result<Self> {
-        for (name, through_kitty) in [("kitten", false), ("kitty", true)] {
-            for directory in env::split_paths(&env::var_os("PATH").unwrap_or_default()) {
-                let candidate = directory.join(name);
-                if candidate.is_file() {
-                    return Ok(Self {
-                        binary: candidate,
-                        through_kitty,
-                    });
-                }
-            }
-        }
-        bail!("Image viewer unavailable: install kitten or kitty");
-    }
-
+impl Image {
     fn command(&self) -> Command {
-        let mut command = Command::new(&self.binary);
-        if self.through_kitty {
+        let mut command = Command::new(&self.viewer);
+        if self.kitty {
             command.arg("+kitten");
         }
         command.arg("icat");
@@ -333,16 +313,30 @@ fn close_key(bytes: &[u8]) -> bool {
         .any(|b| matches!(b, b'q' | b'Q' | 13 | 10 | 27 | 3))
 }
 
-pub fn view(path: &Path) -> Result<()> {
-    let kitten = Kitten::find()?;
-    let image_size = dimensions(path);
+pub fn view(mut image: Image, slot: Option<&Path>) -> Result<()> {
+    let mut image_size = dimensions(Path::new(&image.path));
     let _terminal = Terminal::enter()?;
     let mut last_screen = None;
     loop {
+        if let Some(slot) = slot {
+            let next: Image = serde_json::from_slice(&fs::read(slot)?)?;
+            if image != next {
+                image = next;
+                image_size = dimensions(Path::new(&image.path));
+                last_screen = None;
+            }
+        }
         let screen = terminal_size()?;
         if last_screen != Some(screen) {
-            if let Err(error) = kitten.render(path, screen, image_size) {
-                print!("\x1b[2J\x1b[HImage preview: {error:#}\x1b[2;1HPress q or Escape to close.");
+            if let Err(error) = image.render(Path::new(&image.path), screen, image_size) {
+                if slot.is_none() {
+                    return Err(error);
+                }
+                let label = clip(
+                    &format!("Image preview: {error:#}"),
+                    usize::from(screen.cols),
+                );
+                print!("\x1b[2J\x1b[H{label}");
                 io::stdout().flush()?;
             }
             last_screen = Some(screen);
@@ -470,6 +464,8 @@ mod tests {
         bmp[0..2].copy_from_slice(b"BM");
         bmp[18..22].copy_from_slice(&4u32.to_le_bytes());
         bmp[22..26].copy_from_slice(&10u32.to_le_bytes());
+        assert_eq!(dimensions_from_bytes(&bmp), Some((4, 10)));
+        bmp[22..26].copy_from_slice(&(-10i32).to_le_bytes());
         assert_eq!(dimensions_from_bytes(&bmp), Some((4, 10)));
         let jpeg = b"\xff\xd8\xff\xe0\0\x04\0\0\xff\xc0\0\x08\x08\0\x0a\0\x04\x03";
         assert_eq!(dimensions_from_bytes(jpeg), Some((4, 10)));
