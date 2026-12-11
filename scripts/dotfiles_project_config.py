@@ -11,6 +11,12 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 SETS_DIR = ROOT / "config/sets"
 BASE_CONFIG = SETS_DIR / "base.toml"
+STUDIO_REPOSITORY_URLS = frozenset({
+    "https://github.com/lanej/studio.git",
+    "https://github.com/lanej/studio",
+    "git@github.com:lanej/studio.git",
+    "ssh://git@github.com/lanej/studio.git",
+})
 SET_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./-]*")
 LIFECYCLES = ("service", "consumer", "terminal", "stateless")

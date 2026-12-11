@@ -30,6 +30,7 @@ local function capture()
 	if query_root and query_root ~= "" then
 		vim.opt.runtimepath:prepend(query_root)
 		vim.opt.runtimepath:append(query_root .. "/after")
+		require("rust-return-position")
 	end
 	local parser_site = vim.env.THEME_TREESITTER_SITE
 	if parser_site and parser_site ~= "" then

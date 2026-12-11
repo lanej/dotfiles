@@ -115,6 +115,10 @@ theme-generate:
 	@python3 "$(DOTFILES)/scripts/theme.py"
 theme-check:
 	@python3 "$(DOTFILES)/scripts/theme.py" --check
+CHROME_THEME_DIR := $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/dotfiles/chrome-sage-midnight
+chrome-theme-install:
+	@mkdir -p "$(CHROME_THEME_DIR)"
+	@install -m 644 "$(DOTFILES)/design-system/generated/chrome-sage-midnight/manifest.json" "$(CHROME_THEME_DIR)/manifest.json"
 theme-cache:
 	$(call require-command,bat)
 	@bat cache --build

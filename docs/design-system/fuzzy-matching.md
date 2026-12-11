@@ -2,7 +2,7 @@
 
 Fuzzy pickers preserve useful syntax and semantic styling while making matches visible on selected and unselected results. Match emphasis and row selection are separate. Plain results use the shared `match` foreground; results with syntax can use matched-character underlines while retaining syntax colors. The selection background and pointer identify the current result.
 
-The `match` foreground is dusty pink in Sage (`#D89DAE`) and Nord's existing `status.success` alias (`#A3BE8C`). Some syntax overlays paint a foreground after the matcher has rendered. Those results keep their syntax and use an independent match attribute instead of discarding syntax to force every match pink. Native tools with fewer style controls retain the explicit exceptions below. Status, pointers, and multi-selection markers keep separate roles; there is no promise that every matched character has the same color across every native surface.
+The `match` foreground is dusty pink (`#D89DAE`). Some syntax overlays paint a foreground after the matcher has rendered. Those results keep their syntax and use an independent match attribute instead of discarding syntax to force every match pink. Native tools with fewer style controls retain the explicit exceptions below. Status, pointers, and multi-selection markers keep separate roles; there is no promise that every matched character has the same color across every native surface.
 
 Matching and ranking remain native to each tool. A shared color does not make different engines choose the same results or matched character positions. An empty query adds no match emphasis.
 
@@ -116,7 +116,7 @@ The native command prompt is separate from the CLI's Skim pickers. Its [completi
 
 The `fuzzy` profile in [the native review contract](../../design-system/native-review-contract.toml) compares the same candidates, nonempty query, and terminal geometry across `fuzzy-fzf`, `fuzzy-sk`, `fuzzy-embedded`, `fuzzy-atuin`, and three actual Neovim providers: `fuzzy-neovim` (command history), `fuzzy-neovim-blines` (buffer lines), and `fuzzy-neovim-grep` (live grep). Each also has an `-empty` case using a query with no results. The [shared fixture](../../design-system/fixtures/fuzzy-picker.toml) includes ordinary commands, a match inside a quoted string, Unicode before a match, and a long candidate so a color check can also expose syntax-color overrides, shifted highlighting, or truncation mistakes.
 
-The plain fzf and both Skim surfaces check the shared foreground on selected and unselected matches. Neovim checks syntax foregrounds, match underlines, and selection backgrounds; buffer lines and live grep use an isolated Bash source file and the locked parser. Atuin checks its documented native styles and status colors using disposable history. Run the profile against generated Sage and Nord output. The runner requires the pinned binaries, including ripgrep, locked Neovim plugins and grammars, and the compiled Rust picker fixture.
+The plain fzf and both Skim surfaces check the shared foreground on selected and unselected matches. Neovim checks syntax foregrounds, match underlines, and selection backgrounds; buffer lines and live grep use an isolated Bash source file and the locked parser. Atuin checks its documented native styles and status colors using disposable history. Run the profile against generated Sage Midnight output. The runner requires the pinned binaries, including ripgrep, locked Neovim plugins and grammars, and the compiled Rust picker fixture.
 
 ```sh
 DOTFILES_THEME_DIR=/path/to/generated-theme \

@@ -118,54 +118,47 @@ class NativeReviewContractTests(unittest.TestCase):
                 audit = review.audit_capture(surface, fuzzy_grid(THEME, atuin=atuin), THEME, POLICY)
                 self.assertEqual(json.loads(json.dumps(audit)), audit)
 
-    def test_fuzzy_roles_reject_selected_and_unselected_regressions_for_both_presets(self):
-        for preset in ("sage", "nord"):
-            theme = copy.deepcopy(THEME)
-            theme["theme"] = preset
-            if preset == "nord":
-                theme["roles"].update(match="#88C0D0", **{"selection.bg": "#434C5E"})
-            rows = fuzzy_grid(theme)
-            def audit(grid):
-                return review.audit_capture("fuzzy-fzf", grid, theme, POLICY)
-            with self.subTest(preset=preset):
-                self.assertEqual(audit(rows)["status"], "pass")
-                for index in (1, 2, 3):  # Selected, ordinary, and after a wide glyph.
-                    damaged = copy.deepcopy(rows)
-                    start, end = review.span(damaged[index], "git")
-                    for cell in damaged[index][start:end]:
-                        cell["fg"] = theme["roles"]["status.error"].lstrip("#")
-                    self.assertTrue(any(name.startswith("fuzzy.match.") for name in failures(audit(damaged))))
-                unqueried = copy.deepcopy(rows)
-                unqueried[0] = row("Search > ", width=len(rows[0]))
-                self.assertIn("fuzzy.query", failures(audit(unqueried)))
+    def test_fuzzy_roles_reject_selected_and_unselected_regressions(self):
+        theme = THEME
+        rows = fuzzy_grid(theme)
+        def audit(grid):
+            return review.audit_capture("fuzzy-fzf", grid, theme, POLICY)
+        self.assertEqual(audit(rows)["status"], "pass")
+        for index in (1, 2, 3):  # Selected, ordinary, and after a wide glyph.
+            damaged = copy.deepcopy(rows)
+            start, end = review.span(damaged[index], "git")
+            for cell in damaged[index][start:end]:
+                cell["fg"] = theme["roles"]["status.error"].lstrip("#")
+            self.assertTrue(any(name.startswith("fuzzy.match.") for name in failures(audit(damaged))))
+        unqueried = copy.deepcopy(rows)
+        unqueried[0] = row("Search > ", width=len(rows[0]))
+        self.assertIn("fuzzy.query", failures(audit(unqueried)))
 
     def test_syntax_pickers_preserve_syntax_and_native_match_underlines(self):
-        for preset in ("sage", "nord"):
-            theme = copy.deepcopy(THEME)
-            theme["theme"] = preset
-            for surface in ("fuzzy-neovim", "fuzzy-neovim-blines", "fuzzy-neovim-grep"):
-                with self.subTest(preset=preset, surface=surface):
-                    rows = fuzzy_grid(theme, syntax=POLICY["surfaces"][surface]["syntax"])
-                    def audit(grid):
-                        return review.audit_capture(surface, grid, theme, POLICY)
-                    self.assertEqual(audit(rows)["status"], "pass")
-                    self.assertEqual(json.loads(json.dumps(audit(rows))), audit(rows))
-                    for index in (1, 3):  # Selected and ordinary syntax-covered strings.
-                        start, end = review.span(rows[index], "git")
-                        for mutation in ({"underscore": False}, {"fg": theme["roles"]["match"].lstrip("#")},
-                                         {"bg": "010203"}, {"reverse": True}):
-                            damaged = copy.deepcopy(rows)
-                            for cell in damaged[index][start:end]:
-                                cell.update(mutation)
-                            self.assertTrue(any(name.startswith("fuzzy.syntax-match.") for name in failures(audit(damaged))))
-                    for token, mutation in (("echo", {"fg": theme["roles"]["text"].lstrip("#")}),
-                                            ("status", {"underscore": True}),
-                                            ("status", {"bg": theme["roles"]["surface"].lstrip("#")})):
+        theme = THEME
+        for surface in ("fuzzy-neovim", "fuzzy-neovim-blines", "fuzzy-neovim-grep"):
+            with self.subTest(surface=surface):
+                rows = fuzzy_grid(theme, syntax=POLICY["surfaces"][surface]["syntax"])
+                def audit(grid):
+                    return review.audit_capture(surface, grid, theme, POLICY)
+                self.assertEqual(audit(rows)["status"], "pass")
+                self.assertEqual(json.loads(json.dumps(audit(rows))), audit(rows))
+                for index in (1, 3):  # Selected and ordinary syntax-covered strings.
+                    start, end = review.span(rows[index], "git")
+                    for mutation in ({"underscore": False}, {"fg": theme["roles"]["match"].lstrip("#")},
+                                     {"bg": "010203"}, {"reverse": True}):
                         damaged = copy.deepcopy(rows)
-                        start, end = review.span(damaged[1], token)
-                        for cell in damaged[1][start:end]:
+                        for cell in damaged[index][start:end]:
                             cell.update(mutation)
-                        self.assertTrue(any(name.startswith("fuzzy.syntax-context.") for name in failures(audit(damaged))))
+                        self.assertTrue(any(name.startswith("fuzzy.syntax-match.") for name in failures(audit(damaged))))
+                for token, mutation in (("echo", {"fg": theme["roles"]["text"].lstrip("#")}),
+                                        ("status", {"underscore": True}),
+                                        ("status", {"bg": theme["roles"]["surface"].lstrip("#")})):
+                    damaged = copy.deepcopy(rows)
+                    start, end = review.span(damaged[1], token)
+                    for cell in damaged[1][start:end]:
+                        cell.update(mutation)
+                    self.assertTrue(any(name.startswith("fuzzy.syntax-context.") for name in failures(audit(damaged))))
 
     def test_fuzzy_empty_result_rejects_stale_candidates(self):
         fixture = tomllib.loads((review.ROOT / "design-system/fixtures/fuzzy-picker.toml").read_text())

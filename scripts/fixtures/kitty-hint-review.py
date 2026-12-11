@@ -17,7 +17,7 @@ def fixture():
         c("32", "$") + " " + c("1;37", "gh pr view 429 --comments"),
         "",
         c("1;37", "fix(kitty): preserve semantic colors in URL and file hints"),
-        c("33", "DRAFT") + "  " + c("36", "lanej/dotfiles") + " #429  " + c("90", "fix/kitty-nord-hint-contrast"),
+        c("33", "DRAFT") + "  " + c("36", "lanej/dotfiles") + " #429  " + c("90", "fix/kitty-hint-contrast"),
         "",
         "  Pull request  " + url("github.com", "lanej/dotfiles/pull/", "429"),
         "",

@@ -801,6 +801,9 @@ def main():
         shutil.copytree(root / "scripts/make", checkout / "scripts/make")
         shutil.copyfile(root / "scripts/install-zellij", checkout / "scripts/install-zellij")
         shutil.copyfile(root / "scripts/zellij-artifacts.py", checkout / "scripts/zellij-artifacts.py")
+        chrome_manifest = Path("design-system/generated/chrome-sage-midnight/manifest.json")
+        (checkout / chrome_manifest.parent).mkdir(parents=True)
+        shutil.copyfile(root / chrome_manifest, checkout / chrome_manifest)
         fullscreen_patch = checkout / "design-system/generated/zellij-fullscreen.patch"
         fullscreen_patch.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / fullscreen_patch.relative_to(checkout), fullscreen_patch)
@@ -833,6 +836,7 @@ def main():
             checkout / "scripts/setup-bedrock-credentials.py",
         )
         shutil.copyfile(root / "scripts/install-bedrock-router.py", checkout / "scripts/install-bedrock-router.py")
+        shutil.copyfile(root / "scripts/installer_errors.py", checkout / "scripts/installer_errors.py")
         token = "test-only-'$(touch \"$HOME/token-executed\")`id`"
         source = home / "user (13).json"
         source.write_text(json.dumps({"bearer_token": token, "region": "us-east-1", "expiration": 4102444800}))
@@ -880,6 +884,11 @@ elif name == "sudo":
     if args == ["dnf", "install", "-y", "ImageMagick"]:
         (home / ".local/bin/convert").symlink_to(fixture / "driver")
         record("imagemagick package")
+    elif args[:3] == ["dnf", "install", "-y"] and "ghostscript" in args[3:]:
+        assert {"texlive-latex", "texlive-standalone", "texlive-mathtools"}.issubset(args[3:]), args
+        for executable in ("gs", "pdflatex"):
+            (home / ".local/bin" / executable).symlink_to(fixture / "driver")
+        record("LaTeX preview packages")
     elif args == ["dnf", "install", "-y", "imagemagick"]:
         sys.exit("No match for argument: imagemagick")
     elif args[:3] == ["dnf", "install", "-y"] and {"zsh", "tmux"}.intersection(args[3:]):
@@ -1256,7 +1265,7 @@ else:
         # Keep this fresh-box workflow independent of tools preinstalled on CI.
         system_bin = home / "system-bin"
         system_bin.mkdir()
-        missing_tools = {"python3", "zsh", "tmux", "eza", "yq", "btop", "pi", "zellij", "rustup", "convert", "magick", "imagemagick", "treehouse", "fd", "gopls"}
+        missing_tools = {"python3", "zsh", "tmux", "eza", "yq", "btop", "pi", "zellij", "rustup", "convert", "magick", "imagemagick", "treehouse", "fd", "gopls", "gs", "pdflatex"}
         for system_dir in (Path("/usr/bin"), Path("/bin")):
             for tool in system_dir.iterdir():
                 destination = system_bin / tool.name
@@ -1277,6 +1286,7 @@ else:
         env.pop("GOPATH", None)
         env.pop("GOBIN", None)
         env.pop("DOTFILES_CONFIG", None)
+        env.pop("XDG_CONFIG_HOME", None)
         env.pop("IS_EASYPOST", None)
         env.pop("BOOTSTRAP_MERMAID", None)
         # Stage one provides the native baseline and configuration runtime,
@@ -1288,6 +1298,8 @@ else:
         if result.returncode:
             raise AssertionError(result.stdout + result.stderr)
         assert (home / ".xinitrc").is_symlink()
+        staged_theme = home / ".config/dotfiles/chrome-sage-midnight/manifest.json"
+        assert staged_theme.read_bytes() == (root / chrome_manifest).read_bytes()
         assert (home / ".gitconfig").resolve() == (checkout / "git/gitconfig").resolve()
         assert (home / ".local/bin/uv").is_file()
         assert (home / ".local/bin/python3").is_file()

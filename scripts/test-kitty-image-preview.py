@@ -78,12 +78,8 @@ def exercise(work):
     (work / "bin/zellij-image-hints").symlink_to(ROOT / "bin/zellij-image-hints")
     (work / "bin/zellij-helper").symlink_to(ROOT / "bin/zellij-helper")
     subprocess.run(["make", "-s", "kitty-config", "zellij-config"], cwd=ROOT, env=env, check=True)
-    nord = work / "nord"
-    subprocess.run([sys.executable, str(ROOT / "scripts/theme.py"), "--theme", "nord",
-                    "--output-dir", str(nord)], cwd=ROOT, env=env, check=True)
-    theme_link = home / ".config/dotfiles/theme"
-    theme_link.unlink()
-    theme_link.symlink_to(nord)
+    palette = dict(line.split() for line in (ROOT / "design-system/generated/kitty.conf").read_text().splitlines()
+                   if line and not line.startswith("#"))
     config = work / "config.kdl"
     # Keep the real image-hint binding independent of unrelated runtime/plugin modes.
     config.write_text(configuration())
@@ -99,6 +95,7 @@ print("Kitty hint selection")
 print()
 print("Choose a link with asdfghjkl. Escape returns to the terminal.")
 print()
+print("Ignore missing/example.png and docs/screenshots here")
 print("Preview (docs/screenshots/plan-viewer/fixture-".rjust(width - 2))
 print("  running-overview.png).")
 print("\\033]8;;''' + URL + '''\\033\\\\release notes\\033]8;;\\033\\\\", flush=True)
@@ -143,15 +140,16 @@ signal.pause()
                 raise AssertionError(f"Expected native Go picker, found {active.get('cmdline')}")
         # The overlay dims individual cells rather than changing the window palette.
         colors = remote("get-colors", "--match", f"id:{overlay_id}")
-        if not re.search(r"background\s+#2e3440", colors, re.I):
+        if not re.search(r"^background\s+" + palette["background"] + r"$", colors, re.I | re.M):
             raise AssertionError("The overlay changed the source theme")
         artifacts = os.environ.get("KITTY_HINT_ARTIFACTS")
         if artifacts and (url_mode or fragment in ("screenshots/plan-viewer", "reference.rs")):
             image = ImageGrab.grab().convert("RGB")
             colors = dict((color, count) for count, color in image.getcolors(image.width * image.height))
-            expected = [(235, 203, 139), (67, 76, 94), (59, 66, 82)]
+            keys = ["selection_background", "color0"]
             if url_mode:
-                expected.extend([(136, 192, 208), (163, 190, 140), (173, 153, 114)])
+                keys += ["url_color", "color2"]
+            expected = [tuple(bytes.fromhex(palette[key].lstrip("#"))) for key in keys]
             for color in expected:
                 if colors.get(color, 0) < 5:
                     raise AssertionError(f"Missing rendered hint color {color}")
@@ -190,34 +188,108 @@ signal.pause()
                 current = panes()
                 original = next((p for p in current if str(fixture) in (p.get("terminal_command") or "")), None)
                 return original and any(
-                    str(source / IMAGE) in (p.get("terminal_command") or "") and p["is_focused"]
+                    "image-view --slot" in (p.get("terminal_command") or "") and p["is_focused"]
                     and not p["is_floating"] and p["tab_id"] == original["tab_id"]
                     and p["pane_x"] >= original["pane_x"] + original["pane_columns"] for p in current)
             until("the focused icat split beside the originating worktree", preview_has_focus)
-            def red_pixels():
+            def pixel_count(image, color):
+                return sum(count for count, pixel in image.getcolors(image.width * image.height) if pixel == color)
+
+            def screenshot():
+                return ImageGrab.grab().convert("RGB")
+
+            red, green = (245, 35, 40), (21, 231, 37)
+            until("the source worktree's red image pixels", lambda: pixel_count(screenshot(), red) >= 200)
+            until("the image viewer controls", lambda: "q / Esc / Enter  close" in remote("get-text"))
+            until("the source image dimensions", lambda: "120×96 px" in remote("get-text"))
+            # Inspect actual Kitty pixels, not merely an icat exit status. The
+            # solid-color source is 120x96 and must never be auto-upscaled.
+            def image_bounds():
                 image = ImageGrab.grab().convert("RGB")
-                colors = image.getcolors(image.width * image.height)
-                return any(color == (245, 35, 40) and count >= 200 for count, color in colors)
-            until("the source worktree's red image pixels", red_pixels)
-            until("the responsive image viewer", lambda: "Fit: 100% maximum" in remote("get-text"))
-            key("Return")
-            until("the preview pane to close", lambda: not any("image-view" in (p.get("terminal_command") or "") for p in panes()))
-            # Verify the pixel bound at the actual Kitty/X11 rendering boundary.
+                pixels = image.load()
+                matches = [(x, y) for y in range(image.height) for x in range(image.width)
+                           if pixels[x, y] == (245, 35, 40)]
+                if len(matches) < 200:
+                    return None
+                xs, ys = zip(*matches)
+                return min(xs), min(ys), max(xs) + 1, max(ys) + 1
+
+            def bounded(bounds):
+                x0, y0, x1, y1 = bounds
+                if x1 - x0 > 120 or y1 - y0 > 96:
+                    raise AssertionError(f"Image exceeded its 120x96 native pixels: {bounds}")
+                return bounds
+
+            before = bounded(until("bounded image pixels", image_bounds))
+            geometry = dict(line.split("=", 1) for line in command(
+                "xdotool", "getwindowgeometry", "--shell", xid).splitlines())
+            original_width, original_height = (int(geometry[k]) for k in ("WIDTH", "HEIGHT"))
+            resized_width = original_width - 100 if original_width > 700 else original_width + 100
+            resized_height = original_height - 80 if original_height > 500 else original_height + 80
+            command("xdotool", "windowsize", xid, str(resized_width), str(resized_height))
+            after = bounded(until("image to recenter after terminal resize",
+                                  lambda: (new if (new := image_bounds()) and new != before else None)))
+            # Subsequent hint labels depend on line wrapping. Restore the Kitty
+            # window before testing hyperlink selection and editor integration.
+            command("xdotool", "windowsize", xid, str(original_width), str(original_height))
+            bounded(until("image to recenter after restoring terminal dimensions",
+                          lambda: (new if (new := image_bounds()) and new != after else None)))
+            initial = panes()
+            original = next(p for p in initial if str(fixture) in (p.get("terminal_command") or ""))
+            preview = next(p for p in initial if "image-view --slot" in (p.get("terminal_command") or ""))
+            command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{original['id']}")
+
+            def update_preview(path):
+                result = command("zellij-helper", "pane", "image", "--session", session,
+                                 "--tab", str(original["tab_id"]), str(path)).strip()
+                if result != f"terminal_{preview['id']}":
+                    raise AssertionError(f"CLI returned {result} instead of reusing pane {preview['id']}")
+                current = panes()
+                if {p["id"] for p in current} != {p["id"] for p in initial}:
+                    raise AssertionError("Updating the preview changed the set of panes")
+                if not any(p["id"] == original["id"] and p["is_focused"] for p in current):
+                    raise AssertionError("Updating the preview stole source pane focus")
+
+            def frame_with(color):
+                frame = screenshot()
+                return frame if pixel_count(frame, color) >= 200 else None
+
+            before = until("the red preview with source focus", lambda: frame_with(red))
+            # Regenerate the same path and keep the existing pane ID and geometry.
+            revised = (38, 207, 223)
+            png(source / IMAGE, revised)
+            update_preview(source / IMAGE)
+
+            def revised_frame():
+                frame = frame_with(revised)
+                return frame if frame is not None and not pixel_count(frame, red) else None
+
+            after = until("new pixels in the same preview", revised_frame)
+            artifacts = os.environ.get("KITTY_HINT_ARTIFACTS")
+            if artifacts:
+                geometry = dict(line.split("=", 1) for line in
+                                command("xdotool", "getwindowgeometry", "--shell", xid).splitlines())
+                x, y, width, height = (int(geometry[key]) for key in ("X", "Y", "WIDTH", "HEIGHT"))
+                bounds = (x, y, x + width, y + height)
+                frames = [frame.crop(bounds) for frame in (before, after)]
+                frames[0].save(Path(artifacts) / "preview-reuse.gif", save_all=True,
+                               append_images=frames[1:], duration=1500, loop=0)
+
             tiny = source / "tiny-4px.png"
-            png(tiny, (21, 231, 37), width=4, height=4)
-            command("zellij", "--session", session, "action", "new-pane",
-                    "--direction", "right", "--close-on-exit",
-                    "--cwd", str(source), "--", "zellij-helper", "image-view", str(tiny))
+            png(tiny, green, width=4, height=4)
+            update_preview(tiny)
             until("the tiny image viewer", lambda:
                   "tiny-4px.png" in remote("get-text")
-                  and "Fit: 100% maximum" in remote("get-text"))
+                  and "4×4 px" in remote("get-text"))
 
             def tiny_pixels():
-                image = ImageGrab.grab().convert("RGB")
-                colors = image.getcolors(image.width * image.height)
-                return next((count for count, color in colors if color == (21, 231, 37)), 0)
+                return pixel_count(screenshot(), green)
 
-            until("the unscaled four-pixel image", lambda: 0 < tiny_pixels() <= 16)
+            def tiny_replacement():
+                frame = screenshot()
+                return 0 < pixel_count(frame, green) <= 16 and not pixel_count(frame, revised)
+
+            until("the replacement image and removal of the previous image", tiny_replacement)
             original_geometry = dict(line.split("=", 1) for line in
                                      command("xdotool", "getwindowgeometry", "--shell", xid).splitlines())
             original_size = (original_geometry["WIDTH"], original_geometry["HEIGHT"])
@@ -233,9 +305,9 @@ signal.pause()
                 window["columns"] == original_columns for os_window in json.loads(remote("ls"))
                 for tab in os_window["tabs"] for window in tab["windows"]))
             until("the unscaled image after restoring size", lambda: 0 < tiny_pixels() <= 16)
+            command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{preview['id']}")
             key("Return")
-            until("the tiny image pane to close", lambda: not any(
-                str(tiny) in (p.get("terminal_command") or "") for p in panes()))
+            until("the preview pane to close", lambda: not any(p["id"] == preview["id"] for p in panes()))
 
             hint("lease notes", "Escape")
             until("hint cancellation restores the source window", lambda:

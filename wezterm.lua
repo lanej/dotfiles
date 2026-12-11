@@ -17,10 +17,10 @@ local theme_dir = os.getenv("DOTFILES_THEME_DIR")
 local loaded, theme = pcall(dofile, theme_dir .. "/terminal-ui.lua")
 local roles = loaded and theme.roles or {}
 local symbols = loaded and theme.symbols or {}
-local surface = roles.surface or "#2E3440"
-local muted_surface = roles["surface.raised"] or "#4C566A"
-local text = roles.text or "#D8DEE9"
-local accent = roles.accent or "#88C0D0"
+local surface = roles.surface or "#0D1513"
+local muted_surface = roles["surface.raised"] or "#17231E"
+local text = roles.text or "#D7DFD9"
+local accent = roles.accent or "#ACC8B7"
 local tab_active_bg = roles["tab.active.bg"] or accent
 local tab_active_fg = roles["tab.active.fg"] or surface
 
@@ -46,7 +46,7 @@ if loaded then
 		},
 	}
 else
-	config.color_scheme = "Nord (Gogh)"
+	config.colors = { foreground = text, background = surface, cursor_bg = accent, cursor_fg = surface }
 end
 
 -- =============================================================================
@@ -84,7 +84,7 @@ config.visual_bell = {
 	fade_out_duration_ms = 0,
 }
 
--- Inactive pane dimming (tmux lines 153-154: #2E3440 → #2a3038)
+-- Inactive pane dimming
 config.inactive_pane_hsb = {
 	saturation = 0.90,
 	brightness = 0.80,
@@ -211,17 +211,17 @@ wezterm.on("update-right-status", function(window, _pane)
 	for _, b in ipairs(wezterm.battery_info()) do
 		local charge = b.state_of_charge * 100
 		local icon = symbols["battery.discharging"] or "-"
-		local color = roles["status.warning"] or "#EBCB8B"
+		local color = roles["status.warning"] or "#E8C88B"
 
 		if b.state == "Charging" then
 			icon = symbols["battery.charging"] or "+"
-			color = roles["status.success"] or "#A3BE8C"
+			color = roles["status.success"] or "#A6CD82"
 		elseif charge < 10 then
 			icon = symbols["battery.empty"] or "!"
-			color = roles["status.error"] or "#BF616A"
+			color = roles["status.error"] or "#F18C96"
 		elseif charge < 20 then
 			icon = symbols["battery.low"] or "!"
-			color = roles["status.warning"] or "#EBCB8B"
+			color = roles["status.warning"] or "#E8C88B"
 		end
 
 		table.insert(segment_data, {

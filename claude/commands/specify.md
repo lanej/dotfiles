@@ -1,5 +1,5 @@
 ---
-description: "Develop an evidence-backed specification through consequential dialogue; stop before planning"
+description: "Compatibility: stop at a validated specification; use /socrates for continuous discovery"
 argument-hint: '"Task Title" (init) or empty (continue)'
 allowed-tools:
   - Read

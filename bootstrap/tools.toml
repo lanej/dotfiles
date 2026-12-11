@@ -44,6 +44,11 @@ version = "1.26.2"
 installer = "system"
 setup = ["git"]
 
+[tools.chrome-theme]
+description = "Stage the unpacked Sage Midnight Chrome theme for profile activation."
+installer = "config"
+setup = ["chrome-theme-install"]
+
 [tools.worktree-manager]
 description = "Repository-local agent worktrees with task protection, global tracking and safe pruning."
 installer = "worktree-manager"
@@ -263,6 +268,25 @@ version = "0.8.3"
 [tools.imagemagick]
 installer = "system"
 native_packages = { dnf = ["ImageMagick"] }
+
+[tools.latex-preview]
+description = "Install the LaTeX and PDF conversion tools for inline Neovim math."
+installer = "config"
+requires = ["imagemagick", "ghostscript"]
+requires_macos = ["tectonic"]
+requires_linux = ["pdflatex"]
+
+[tools.ghostscript]
+installer = "system"
+package = "gs"
+native_packages = { brew = ["ghostscript"], apt-get = ["ghostscript"], dnf = ["ghostscript"], pacman = ["ghostscript"] }
+
+[tools.tectonic]
+installer = "system"
+
+[tools.pdflatex]
+installer = "system"
+native_packages = { apt-get = ["texlive-latex-extra"], dnf = ["texlive-latex", "texlive-standalone", "texlive-mathtools", "texlive-preview", "texlive-varwidth", "texlive-amsfonts"], pacman = ["texlive-latexextra", "texlive-math"] }
 
 [tools.mermaid]
 package = "mmdc"

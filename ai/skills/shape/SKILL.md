@@ -5,6 +5,8 @@ description: Coordinate specification, critique, reconciliation, planning, appro
 
 # Shape
 
+Compatibility specialist endpoint and internal execution coordinator. `/socrates` is the normal user entry point; do not require a `/shape` handoff to keep an active interview moving. Preserve independent execution and merge authority.
+
 This skill owns orchestration and the linked capabilities own their contracts. Read [the dialogue contract](../socrates/references/dialogue.txt) and [the linked-document contract](../socrates/references/documents.md), then apply their session, lifecycle, and artifact rules. Keep all artifacts together under the selected `.socrates/` session directory.
 
 When the user explicitly instructs execution of a saved approved plan, resolve that session and start at **Execute and verify** with the current artifacts. Approval alone ends at `Planned`. For a `Verified` session, match the requested spec version and plan revision to the current artifacts and verification evidence before returning that evidence. Report a mismatch without replaying tasks.

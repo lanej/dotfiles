@@ -15,6 +15,7 @@ on:
       - 'scripts/theme-semantic-native-review.py'
       - 'scripts/semantic_matrix_preview.py'
       - 'scripts/publish-theme-pr-preview.py'
+      - 'scripts/export-native-theme-gallery.py'
       - 'scripts/theme-ci-tools.py'
       - 'scripts/theme-nvim-tools.py'
       - 'scripts/theme-markview-review.lua'
@@ -31,6 +32,7 @@ on:
       - 'nvim/colors/dotfiles.lua'
       - 'nvim/after/syntax/**'
       - 'nvim/lua/dotfiles-theme.lua'
+      - 'nvim/lua/rust-return-position.lua'
       - 'nvim/lua/mermaid.lua'
       - 'nvim/lua/fzfconfig.lua'
       - 'nvim/lua/markdown-fenced-languages.lua'
@@ -274,27 +276,22 @@ jobs:
         run: |
           export PATH="$RUNNER_TEMP/theme-tools/bin:$PATH"
           export LUMIS_DATA_DIR="$RUNNER_TEMP/lumis"
-          nord="$RUNNER_TEMP/theme-nord-baselines"
-          python3 scripts/theme.py --theme nord --output-dir "$nord"
-          for theme in "$PWD/design-system/generated" "$nord"; do
-            DOTFILES_THEME_DIR="$theme" uv run --script scripts/test-theme-lumis.py
-            DOTFILES_THEME_DIR="$theme" uv run --script scripts/test-theme-native.py --plugins-dir "$RUNNER_TEMP/theme-tools/plugins" --surface neovim --surface neovim-frame --surface tmux --surface cli --surface fzf --surface bat --surface delta --surface glow --surface bottom
-          done
+          uv run --script scripts/test-theme-lumis.py
+          uv run --script scripts/test-theme-native.py --plugins-dir "$RUNNER_TEMP/theme-tools/plugins" --surface neovim --surface neovim-frame --surface tmux --surface cli --surface fzf --surface bat --surface delta --surface glow --surface bottom
           uv run --script scripts/test-theme-presentation.py --plugins-dir "$RUNNER_TEMP/theme-tools/plugins"
-      - name: Compare native fuzzy matching in both presets
+      - name: Verify native fuzzy matching
         shell: bash
         run: |
           export PATH="$RUNNER_TEMP/theme-tools/bin:$PATH"
           failed=0
-          for preset in sage nord; do
-            output="$RUNNER_TEMP/theme-fuzzy-$preset"
-            review="$RUNNER_TEMP/theme-review/$preset-fuzzy"
-            python3 scripts/theme.py --theme "$preset" --output-dir "$output"
-            DOTFILES_THEME_DIR="$output" uv run --script scripts/test-theme-native.py --review-dir "$review" --plugins-dir "$RUNNER_TEMP/theme-tools/plugins" --treesitter-site "$RUNNER_TEMP/theme-nvim-tools/site" --profile fuzzy || failed=1
-            python3 scripts/theme_review_contract.py --verify-dir "$review" --profile fuzzy --commit "$(git rev-parse HEAD)" --preset "$preset" --colors "$output/colors.json" --summary "$GITHUB_STEP_SUMMARY" || failed=1
-          done
+          preset=sage
+          output="$RUNNER_TEMP/theme-fuzzy-$preset"
+          review="$RUNNER_TEMP/theme-review/$preset-fuzzy"
+          python3 scripts/theme.py --theme "$preset" --output-dir "$output"
+          DOTFILES_THEME_DIR="$output" uv run --script scripts/test-theme-native.py --review-dir "$review" --plugins-dir "$RUNNER_TEMP/theme-tools/plugins" --treesitter-site "$RUNNER_TEMP/theme-nvim-tools/site" --profile fuzzy || failed=1
+          python3 scripts/theme_review_contract.py --verify-dir "$review" --profile fuzzy --commit "$(git rev-parse HEAD)" --preset "$preset" --colors "$output/colors.json" --summary "$GITHUB_STEP_SUMMARY" || failed=1
           exit "$failed"
-      - name: Capture both presets for native visual review
+      - name: Capture Sage Midnight for native visual review
         if: ${{ !cancelled() && github.event_name == 'pull_request' && runner.os == 'Linux' && steps.fixture_tools.outcome == 'success' && steps.markdown_tools.outcome == 'success' }}
         shell: bash
         run: |
@@ -342,28 +339,85 @@ jobs:
     permissions:
       actions: read
       contents: write
-      issues: write
       pull-requests: write
     steps:
+      - name: Check for design system changes
+        id: preview_scope
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
+            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/theme-pr-paths"
+          # Adding a language server to the inventory is not a visual design change.
+          # Compare the actual non-provider contract so semantic edits still publish.
+          python3 - "$RUNNER_TEMP/theme-pr-paths" <<'PY'
+          import base64
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          import tomllib
+
+          paths = Path(sys.argv[1])
+          inventory = "design-system/semantic-coverage.toml"
+          changed = paths.read_text().splitlines()
+
+          def contract(ref):
+              endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/{inventory}?ref={ref}"
+              response = json.loads(subprocess.check_output(["gh", "api", endpoint]))
+              data = tomllib.loads(base64.b64decode(response["content"]).decode())
+              data.pop("providers", None)
+              return data
+
+          if inventory in changed:
+              try:
+                  unchanged = contract(os.environ["BASE_SHA"]) == contract(os.environ["HEAD_SHA"])
+              except (subprocess.CalledProcessError, ValueError, KeyError):
+                  unchanged = False
+              if unchanged:
+                  paths.write_text("".join(path + "\n" for path in changed if path != inventory))
+          PY
+          if grep -Eq '^(design-system/|scripts/theme\.py$)' "$RUNNER_TEMP/theme-pr-paths"; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -Eq '^(design-system/|scripts/theme\.py$|scripts/export-native-theme-gallery\.py$|website/theme-gallery-source\.json$)' "$RUNNER_TEMP/theme-pr-paths"; then
+            echo "gallery=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v5
+        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
       - uses: actions/setup-python@v6
+        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
         with:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
+        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
         with:
           name: native-theme-review
           path: ${{ runner.temp }}/native-theme-review
       - uses: actions/download-artifact@v4
+        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
         with:
           name: semantic-provider-coverage
           path: ${{ runner.temp }}/semantic-review
+      - uses: actions/download-artifact@v4
+        if: steps.preview_scope.outputs.gallery == 'true'
+        with:
+          name: theme-syntax-conformance
+          path: ${{ runner.temp }}/theme-syntax-review
       - name: Install SVG renderer
+        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y librsvg2-bin
       - name: Verify screenshot publishing script syntax
+        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
         run: python3 -m py_compile scripts/publish-theme-pr-preview.py
-      - name: Publish verified Rust and Go visual previews to PR
+      - name: Post verified Rust and Go visual previews as a PR comment
+        if: steps.preview_scope.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -375,3 +429,22 @@ jobs:
             --pr "${{ github.event.pull_request.number }}" \
             --head-sha "${{ github.event.pull_request.head.sha }}" \
             --run-id "$GITHUB_RUN_ID"
+      - name: Export verified website gallery samples
+        if: steps.preview_scope.outputs.gallery == 'true'
+        run: |
+          python3 scripts/export-native-theme-gallery.py \
+            --review-dir "$RUNNER_TEMP/native-theme-review" \
+            --semantic-dir "$RUNNER_TEMP/semantic-review" \
+            --syntax-dir "$RUNNER_TEMP/theme-syntax-review" \
+            --output-dir "$RUNNER_TEMP/native-theme-site-gallery" \
+            --manifest "$RUNNER_TEMP/native-theme-site-gallery/theme-gallery-source.json" \
+            --source-sha "${{ github.event.pull_request.head.sha }}" \
+            --run-id "$GITHUB_RUN_ID"
+      - name: Upload native website gallery artifact
+        if: steps.preview_scope.outputs.gallery == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-theme-website-gallery
+          path: ${{ runner.temp }}/native-theme-site-gallery
+          if-no-files-found: error
+          retention-days: 14

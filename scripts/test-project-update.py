@@ -1320,7 +1320,7 @@ command = {json.dumps([sys.executable, str(adapter)])}
         self.assertEqual(machine.read_text(), configuration)
         self.assertFalse(data.exists(), "Disabled Neovim still created editor data")
 
-    def test_copydesk_selects_its_fetched_main_revision(self):
+    def test_copydesk_uses_studio_runtime_with_https_and_ssh_origins(self):
         machine = self.base / "machine.toml"
         machine.write_text('sets = ["workstation"]\n\n[tools]\nneovim = true\n\n'
                            '[projects.copydesk]\npath = "~/src/studio"\n'
@@ -1330,23 +1330,28 @@ command = {json.dumps([sys.executable, str(adapter)])}
         source = self.base / "src/studio"
         source.parent.mkdir()
         self.checkout.rename(source)
-        self.git(source, "remote", "set-url", "origin", "https://github.com/lanej/studio.git")
         runtime = source / "copydesk"
         (runtime / "lua").mkdir(parents=True)
         (runtime / "lua/copydesk.lua").write_text("return {}\n")
         (runtime / "copydesk_schema.json").write_text("{}\n")
         self.git(source, "add", "copydesk")
         self.git(source, "commit", "-m", "add collection Copydesk runtime")
-        self.git(source, "update-ref", "refs/remotes/origin/main", "HEAD")
-        selected = self.git(source, "rev-parse", "refs/remotes/origin/main")
-        result = subprocess.run([sys.executable, str(COMMAND), "status", "copydesk"],
-                                env=env, text=True, capture_output=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        status = json.loads(result.stdout)[0]["runtime"]
-        self.assertEqual(status["selected_revision"], selected)
-        self.assertEqual(status["installed_revision"], selected)
-        self.assertEqual(Path(status["runtime"]).resolve(), runtime.resolve())
-        self.assertFalse(data.exists(), "Status created editor data")
+        selected = self.git(source, "rev-parse", "HEAD")
+        for origin in ("https://github.com/lanej/studio.git", "git@github.com:lanej/studio.git"):
+            with self.subTest(origin=origin):
+                self.git(source, "remote", "set-url", "origin", origin)
+                build = subprocess.run([sys.executable, str(COMMAND), "build", "copydesk"],
+                                       env=env, text=True, capture_output=True)
+                self.assertEqual(build.returncode, 0, build.stderr + build.stdout)
+                self.assertEqual(json.loads(build.stdout)[0]["outcome"], "ok")
+                result = subprocess.run([sys.executable, str(COMMAND), "status", "copydesk"],
+                                        env=env, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                status = json.loads(result.stdout)[0]["runtime"]
+                self.assertEqual(status["selected_revision"], selected)
+                self.assertEqual(status["installed_revision"], selected)
+                self.assertEqual(Path(status["runtime"]).resolve(), runtime.resolve())
+                self.assertFalse(data.exists(), "Using the Studio runtime created editor data")
 
     def test_studio_refuses_to_pull_an_unrelated_checkout(self):
         machine = self.base / "machine.toml"

@@ -31,7 +31,7 @@ end
 
 local function open_pane(file)
 	vim.system(
-		{ "zellij-pane", "image", "--name", "Mermaid preview", file },
+		{ "zellij-pane", "image", file },
 		{ text = true, timeout = 10000 },
 		vim.schedule_wrap(function(result)
 			if result.code ~= 0 then

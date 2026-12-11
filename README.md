@@ -14,7 +14,7 @@
   <a href="docs/radar.md">Tech radar</a>
 </p>
 
-My daily environment for editing code, navigating repositories, and working with terminal agents. Machine-local TOML selects the tools; Make and symlinks apply their configuration. The shared Sage theme ties the workspace together, with Nord available as an alternate preset.
+My daily environment for editing code, navigating repositories, and working with terminal agents. Machine-local TOML selects the tools; Make and symlinks apply their configuration. The shared Sage Midnight theme ties the workspace together.
 
 [![Customized Zellij tabs with interlocking chevrons, numbered sessions, SSH and battery indicators](docs/images/zellij-status.png)](docs/zellij/status-bar.mdx)
 

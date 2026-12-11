@@ -24,6 +24,8 @@ on:
       - 'zellij/file-routes.toml'
       - 'zellij/config*.kdl'
       - 'zellij/cli/src/image_hints.rs'
+      - 'zellij/cli/src/image_view.rs'
+      - 'zellij/cli/src/panes.rs'
       - 'zellij/cli/src/file_routes.rs'
       - 'zellij/cli/src/editor.rs'
       - 'zellij/cli/src/context.rs'
@@ -43,7 +45,7 @@ permissions:
   contents: read
 jobs:
   preview:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -63,7 +65,7 @@ jobs:
           echo "$RUNNER_TEMP/zellij" >> "$GITHUB_PATH"
           curl --fail --location --retry 3 https://github.com/neovim/neovim/releases/download/v0.12.5/nvim-linux-x86_64.tar.gz | tar -xz -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
-          sudo apt-get update -qq
+          sudo apt-get update --error-on=any -o Acquire::Retries=3
           sudo apt-get install -y xvfb xauth xdotool libgl1-mesa-dri libxcb-xkb1 libxkbcommon-x11-0 libxcursor1 fzf file
           python -m pip install Pillow
       - name: Build Go hint picker

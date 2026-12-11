@@ -38,6 +38,10 @@ Run `make` from your normal account. The installer reuses suitable tools and pre
 
 Atuin sync tries to enable systemd linger as the target user before falling back to `sudo` on the Linux host. This also applies when a Mac configures the Linux host over SSH.
 
+Publisher installation activates the selected source revision and configures its hooks. Replacing a running service uses Project Update's detached checkpoint and recovery workflow for that same revision. A legacy service that cannot confirm a native checkpoint remains running and reports incomplete activation with a recovery run ID; a staged release alone does not count as a successful installation.
+
+Installer command failures report the failing command, exit status, and captured stdout and stderr. Publisher can return activation details on stdout even when stderr is empty.
+
 ## Choose a setup command
 
 | Command | Use it to |

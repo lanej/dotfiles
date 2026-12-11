@@ -196,6 +196,10 @@
           "type": "boolean",
           "description": "Enable the git bootstrap recipe."
         },
+        "chrome-theme": {
+          "type": "boolean",
+          "description": "Stage the unpacked Sage Midnight Chrome theme for profile activation."
+        },
         "worktree-manager": {
           "type": "boolean",
           "description": "Repository-local agent worktrees with task protection, global tracking and safe pruning."
@@ -379,6 +383,22 @@
         "imagemagick": {
           "type": "boolean",
           "description": "Enable the imagemagick bootstrap recipe."
+        },
+        "latex-preview": {
+          "type": "boolean",
+          "description": "Install the LaTeX and PDF conversion tools for inline Neovim math."
+        },
+        "ghostscript": {
+          "type": "boolean",
+          "description": "Enable the ghostscript bootstrap recipe."
+        },
+        "tectonic": {
+          "type": "boolean",
+          "description": "Enable the tectonic bootstrap recipe."
+        },
+        "pdflatex": {
+          "type": "boolean",
+          "description": "Enable the pdflatex bootstrap recipe."
         },
         "mermaid": {
           "type": "boolean",

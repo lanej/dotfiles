@@ -1,5 +1,5 @@
 ---
-description: "Verify execution results against a Socrates validation contract"
+description: "Compatibility: verify existing evidence; /socrates can verify approved work internally"
 argument-hint: "artifact path, task output, or empty"
 allowed-tools:
   - Read

@@ -8,6 +8,7 @@
 
 local use_ghlite = require("dotfiles-config").enabled("features.nvim_ghlite")
 require("file-opener").setup()
+require("rust-return-position")
 
 vim.opt.autoread = true
 vim.opt.autoindent = true
@@ -485,12 +486,6 @@ vim.api.nvim_create_autocmd("FileType", {
 vim.g.markdown_fenced_languages = require("markdown-fenced-languages")
 
 vim.api.nvim_create_augroup("filetype_markdown", { clear = true })
-vim.api.nvim_create_autocmd("FileType", {
-	group = "filetype_markdown",
-	pattern = "markdown",
-	command = "setlocal tabstop=2 shiftwidth=2 spell conceallevel=0",
-})
-
 vim.api.nvim_create_autocmd("BufWritePre", {
 	group = "filetype_markdown",
 	pattern = { "*.md", "*.qmd" },
@@ -1282,7 +1277,7 @@ require("lazy").setup({
 	{
 		"williamboman/mason.nvim",
 		config = function()
-			require("mason").setup()
+			require("mason").setup({ PATH = "append" })
 		end,
 	},
 	{
@@ -1295,12 +1290,11 @@ require("lazy").setup({
 				-- vim.lsp.config()/vim.lsp.enable() API instead, so it never fires there.
 				-- List servers explicitly to keep them installed by Mason.
 				ensure_installed = {
+					"marksman",
 					"lua_ls",
-					-- "csharp_ls",
 					"ts_ls",
 					"gopls",
 					"bqls",
-					-- "ruby_lsp",
 					"jsonls",
 					"taplo",
 					"pylsp",
@@ -1682,22 +1676,7 @@ require("lazy").setup({
 			require("pr-reviews").setup()
 		end,
 	},
-	{
-		"OXY2DEV/markview.nvim",
-		lazy = true, -- Recommended
-		enabled = true,
-		ft = "markdown", -- If you decide to lazy-load anyway
-		dependencies = {
-			-- You will not need this if you installed the
-			-- parsers manually
-			-- Or if the parsers are in your $RUNTIMEPATH
-			"nvim-treesitter/nvim-treesitter",
-			"nvim-tree/nvim-web-devicons",
-		},
-		opts = function()
-			return require("markview-config")
-		end,
-	},
+	require("markview-spec"),
 	{
 		"stevearc/conform.nvim",
 		config = function()

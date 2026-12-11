@@ -36,7 +36,7 @@ def main():
         env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"),
                "XDG_CACHE_HOME": str(home / ".cache"), "XDG_DATA_HOME": str(home / ".local/share")}
         subprocess.run(["make", "-s", "kitty-config"], cwd=ROOT, env=env, check=True)
-        theme = os.environ.get("KITTY_HINT_THEME", "nord")
+        theme = os.environ.get("KITTY_HINT_THEME", "sage")
         generated = work / "theme"
         subprocess.run([sys.executable, str(ROOT / "scripts/theme.py"), "--theme", theme,
                         "--output-dir", str(generated)], cwd=ROOT, env=env, check=True)

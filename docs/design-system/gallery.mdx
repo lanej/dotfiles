@@ -1,0 +1,18 @@
+---
+title: Native theme gallery
+description: Native Neovim highlighting for Sage Midnight, with selectable code and verified terminal screenshots.
+---
+
+import NativeThemeGallery from '@components/NativeThemeGallery.astro';
+
+Sage Midnight in Neovim. Swipe the tabs for more languages.
+
+<NativeThemeGallery />
+
+The code is selectable. Long lines scroll without wrapping. With a keyboard, focus the code and use the arrow keys.
+
+## Updating the gallery
+
+Run the native theme and syntax-conformance reviews and export the verified captures using `scripts/export-native-theme-gallery.py`. It exports the observed source-color runs alongside the same rendered images that CI validates into `website/public/theme-gallery/` and records their source commit and CI run in `website/theme-gallery-source.json`. The website build rejects mismatched source, screenshots, or provenance.
+
+The gallery's source of truth is the rendered native terminal, not a second syntax-coloring implementation. Changes to fixture content, palette roles or capture geometry require regeneration and review.
