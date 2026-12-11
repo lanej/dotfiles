@@ -275,6 +275,7 @@ installer = "config"
 requires = ["imagemagick", "ghostscript"]
 requires_macos = ["tectonic"]
 requires_linux = ["pdflatex"]
+requires_rocky8 = ["tectonic"]
 
 [tools.ghostscript]
 installer = "system"
@@ -282,7 +283,8 @@ package = "gs"
 native_packages = { brew = ["ghostscript"], apt-get = ["ghostscript"], dnf = ["ghostscript"], pacman = ["ghostscript"] }
 
 [tools.tectonic]
-installer = "system"
+installer = "tectonic"
+version = "0.17.0"
 
 [tools.pdflatex]
 installer = "system"

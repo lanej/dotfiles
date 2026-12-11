@@ -90,6 +90,31 @@ def main():
             return subprocess.run(args, cwd=ROOT, env=env, check=check,
                                   capture_output=True, text=True, timeout=30)
 
+        latex_config = home / "latex.toml"
+        latex_config.write_text("[tools]\nlatex-preview = true\n")
+        # The CLI normally reads this information from the running Linux host.
+        release_fixture = """\
+from pathlib import Path
+import platform
+import runpy
+import sys
+sys.platform = "linux"
+release = {"ID": sys.argv.pop(1), "VERSION_ID": sys.argv.pop(1)}
+platform.freedesktop_os_release = lambda: release
+script = sys.argv.pop(1)
+sys.path.insert(0, str(Path(script).parent))
+runpy.run_path(script, run_name="__main__")
+"""
+        for distro, version, compiler in (
+            ("rocky", "8.6", "tectonic"),
+            ("rocky", "9.6", "pdflatex"),
+            ("fedora", "43", "pdflatex"),
+        ):
+            plan = json.loads(run(sys.executable, "-c", release_fixture, distro, version, command[1],
+                                  "--config", str(latex_config), "--platform", "linux", "--format", "plan").stdout)
+            compilers = {tool["name"] for tool in plan["tools"]} & {"tectonic", "pdflatex"}
+            assert compilers == {compiler}, (distro, version, compilers)
+
         baseline = json.loads(run(*command, "--format", "json").stdout)
         schema = json.loads(run(*command, "--format", "schema").stdout)
         assert json.loads((ROOT / "config/schema.json").read_text()) == schema, "Regenerate config/schema.json from the runtime definitions."

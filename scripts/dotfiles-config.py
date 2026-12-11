@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import shlex
 import sys
@@ -47,7 +48,7 @@ SETTINGS = {
 TOOL_FILE = ROOT / "bootstrap/tools.toml"
 TOOLS = tomllib.loads(TOOL_FILE.read_text())["tools"]
 TOOL_SOURCES = {name: TOOL_FILE for name in TOOLS}
-INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "treehouse", "firstmate", "macos-window-tool", "npm", "publisher"}
+INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "tectonic", "treehouse", "firstmate", "macos-window-tool", "npm", "publisher"}
 HOOKS = {"directory-picker", "github-auth", "bedrock-credentials", "bedrock-router", "agent-status-broker", "kitty-terminfo", "kitty-native-hints", "neovim", "lumis-queries", "atuin-sync", "sql-formatters", "zellij-status", "zellij-copy-hop"}
 NPM_PACKAGE = r"(?:@[a-z0-9_.-]+/)?[a-z0-9_.-]+"
 NATIVE_MANAGERS = {"apt-get", "brew", "dnf", "pacman", "yay"}
@@ -108,7 +109,7 @@ def native_package_rows():
     return "\n".join(rows)
 
 
-def tool_plan(values, origins, specified, host, requirements=None):
+def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=False):
     """Resolve a concrete ordered tool plan; explicit disables constrain dependencies."""
     ordered, visiting = [], []
 
@@ -144,7 +145,10 @@ def tool_plan(values, origins, specified, host, requirements=None):
             if any(hook not in HOOKS for hook in recipe.get(phase, [])):
                 raise ValueError(f"{TOOL_SOURCES[name]}: unknown {phase} hook for {name}")
         visiting.append(name)
-        dependencies = [*recipe.get("requires", []), *recipe.get(f"requires_{host}", [])]
+        platform_requires = f"requires_{host}"
+        if rocky8 and "requires_rocky8" in recipe:
+            platform_requires = "requires_rocky8"
+        dependencies = [*recipe.get("requires", []), *recipe.get(platform_requires, [])]
         if name == "zellij" and values["zellij.source"] == "release":
             dependencies = []
         for dependency in dependencies:
@@ -206,7 +210,7 @@ def validate(document, path):
     return values
 
 
-def resolve(path, environment, explicit=False, host="linux"):
+def resolve(path, environment, explicit=False, host="linux", *, rocky8=False):
     for legacy in ("IS_EASYPOST", "BOOTSTRAP_MERMAID"):
         if legacy in environment:
             raise ValueError(f"{legacy} is retired; select sets or settings in {path}")
@@ -240,10 +244,10 @@ def resolve(path, environment, explicit=False, host="linux"):
                        for key, value in values.items()}
     baseline_specified = {key for key in specified if key in baseline_keys or values[key] is False}
     baseline_plan, baseline_setup, baseline_prepare, baseline_post = tool_plan(
-        baseline_values, origins.copy(), baseline_specified, host)
+        baseline_values, origins.copy(), baseline_specified, host, rocky8=rocky8)
     # Generated native targets never depend on a particular machine's installed projects.
     runtime_requirements = combined_requirements(environment=environment) if path is not None else {}
-    plan, setup, prepare, post = tool_plan(values, origins, specified, host, runtime_requirements)
+    plan, setup, prepare, post = tool_plan(values, origins, specified, host, runtime_requirements, rocky8=rocky8)
     for tool in plan:
         if tool["name"] in RUNTIMES:
             add_requirements(runtime_requirements, {tool["name"]: TOOLS[tool["name"]]["version"]},
@@ -349,11 +353,18 @@ def main():
         print(f".PHONY: {' '.join(native['all_setup'])}")
         return
     path = machine_config_path(os.environ, options.config)
-    platform = (options.platform or sys.platform).lower()
-    host = "macos" if platform == "darwin" else platform
+    selected_platform = (options.platform or sys.platform).lower()
+    host = "macos" if selected_platform == "darwin" else selected_platform
     if host not in {"macos", "linux"}:
         raise ValueError(f"unsupported OS {host!r}; expected macos or linux")
-    result = resolve(path, os.environ, explicit=options.config is not None, host=host)
+    rocky8 = False
+    if host == sys.platform == "linux":
+        try:
+            release = platform.freedesktop_os_release()
+        except OSError:
+            release = {}
+        rocky8 = release.get("ID") == "rocky" and release.get("VERSION_ID", "").split(".")[0] == "8"
+    result = resolve(path, os.environ, explicit=options.config is not None, host=host, rocky8=rocky8)
     if options.format == "json":
         print(json.dumps(result, indent=2))
     elif options.format == "plan":
