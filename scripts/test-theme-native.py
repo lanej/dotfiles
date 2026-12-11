@@ -440,6 +440,7 @@ if vim.env.THEME_TREESITTER_SITE then
     vim.opt.runtimepath:prepend(vim.env.THEME_TREESITTER_SITE)
     vim.treesitter.language.register("bash", "sh")
     local language = vim.treesitter.language.get_lang(vim.bo.filetype)
+    if language == "rust" then require("rust-return-position") end
     assert(language and vim.treesitter.query.get(language, "highlights"), "missing highlight query")
     vim.treesitter.start(0, language)
   end)

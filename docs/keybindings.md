@@ -97,4 +97,4 @@ Missing files, invalid routes, unavailable programs, and immediate application f
 
 ## Kitty hint selection
 
-Cmd+Shift+U selects hyperlinks and file references; Ctrl+Shift+E selects visible URLs. Both use `asdfghjkl` labels ordered from top to bottom. Unmatched text dims to Nord gray, link text turns Nord white, and labels use Nord purple with dark lettering. Escape cancels and restores the original pane colors.
+Cmd+Shift+U selects hyperlinks and file references; Ctrl+Shift+E selects visible URLs. Both use `asdfghjkl` labels ordered from top to bottom. Unmatched text dims and labels use the active Kitty palette. Escape cancels and restores the original pane colors.

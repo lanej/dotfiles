@@ -188,7 +188,7 @@ owner = "Semantic color roles and shared Git-state components; native prompt lay
 mechanism = "generated native TOML with resolved foregrounds and literal symbol escaping"
 reload = "The next prompt reads the generated configuration; no shell initialization change is required."
 coverage = "Native Git fixtures exercise file states, stash, conflicts, counts, branch and tracking status. Git components generate semantic foregrounds and bold/dim flags; shared defaults use ANSI slots to preserve the original colors. Independent overrides of glyph, color and emphasis are exercised. Battery and SSH marks are generated. The insert-mode prompt character changes color when the previous command fails. Vi normal mode uses its mode marker. Language and product logos are module-specific."
-sources = ["design-system/adapters/starship.toml.in", "design-system/themes/sage.toml", "design-system/themes/nord.toml", "design-system/tokens.toml", "design-system/components.toml"]
+sources = ["design-system/adapters/starship.toml.in", "design-system/themes/sage.toml", "design-system/tokens.toml", "design-system/components.toml"]
 
 [[items]]
 id = "pi"
@@ -219,8 +219,8 @@ id = "external-color-owners"
 owner = "Filetype icons, literal-color previews, other plugins and optional tools"
 mechanism = "explicit gaps"
 reload = "Application specific"
-coverage = "Devicons may assign filetype colors; nvim-highlight-colors intentionally displays data colors; Snacks, Noice, Octo and other enabled plugin surfaces need interactive audits. Optional presenterm themes, NeoMutt and other graphical apps remain outside this migration."
-sources = ["nvim/init.lua", "presenterm/themes/nord.yaml", "mail/neomuttrc"]
+coverage = "Devicons may assign filetype colors; nvim-highlight-colors intentionally displays data colors; Snacks, Noice, Octo and other enabled plugin surfaces need interactive audits. Presenterm and other graphical apps own their styling. NeoMutt uses terminal ANSI colors."
+sources = ["nvim/init.lua", "mail/neomuttrc"]
 
 
 [[items]]

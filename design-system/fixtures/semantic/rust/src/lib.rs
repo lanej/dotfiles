@@ -17,5 +17,11 @@ pub fn attempt(counter: &Counter) -> Result<usize, PackError> {
     if total == 0 { return Err(PackError::NoSolution { rejection_counts: 1 }); }
     let _message = format!("value={total}");
     if total > 1000 { panic!("unexpected total"); }
-    if total > 1 { Ok(total) } else { Ok(double(total)) }
+    let result = if total > 1 { Ok(total) } else { Err(PackError::InvalidRequest(_message)) };
+    if total > 1 { Ok(double(total)) } else {
+        match result {
+            Ok(value) => Ok(value),
+            Err(error) => Err(error),
+        }
+    }
 }

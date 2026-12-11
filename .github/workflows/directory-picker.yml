@@ -10,7 +10,6 @@ on:
       - 'scripts/test-theme-native.py'
       - 'scripts/theme.py'
       - 'design-system/generated/colors.json'
-      - 'design-system/themes/nord.toml'
       - 'design-system/tokens.toml'
       - 'bootstrap/tools.toml'
       - 'sh/alias'
@@ -51,9 +50,6 @@ jobs:
           python -m pip install pyte==0.8.2
       - run: go -C tools/directory-picker test -race ./...
       - run: make directory-picker test-directory-picker
-      - name: Exercise native matching in Sage and Nord
+      - name: Exercise native matching in Sage Midnight
         run: |
-          nord_theme="$RUNNER_TEMP/directory-picker-nord"
-          python scripts/theme.py --theme nord --output-dir "$nord_theme"
           DOTFILES_THEME_DIR="$PWD/design-system/generated" python scripts/test-directory-picker-native.py "$RUNNER_TEMP/picker-captures/sage"
-          DOTFILES_THEME_DIR="$nord_theme" python scripts/test-directory-picker-native.py "$RUNNER_TEMP/picker-captures/nord"

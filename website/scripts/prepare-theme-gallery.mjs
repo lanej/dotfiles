@@ -8,6 +8,7 @@ const localSite = fileURLToPath(new URL('../', import.meta.url));
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const commitPattern = /^[a-f0-9]{40}$/;
 const imagePattern = /^[a-z0-9][a-z0-9-]*\.png$/;
+const archivedRustCapture = '5dae908003e51b870bc55c96c30174c0eeff3dca';
 const languages = ['rust', 'go', 'typescript', 'python', 'ruby', 'lua', 'bash', 'zsh', 'json', 'toml', 'yaml', 'markdown'];
 
 export function pngDimensions(bytes, name) {
@@ -54,7 +55,10 @@ export async function prepareThemeGallery({ site = localSite, repo = resolve(sit
     images.add(item.image);
     const bytes = await readFile(resolve(site, 'public/theme-gallery', item.image));
     const dimensions = pngDimensions(bytes, item.image);
-    const fixture = await readFile(resolve(repo, item.fixture), 'utf8');
+    // The semantic capture predates the live Rust preview fixture.
+    const fixturePath = item.id === 'rust-lsp' && definition.source_commit === archivedRustCapture
+      ? 'website/theme-gallery-fixtures/rust-lsp.rs' : item.fixture;
+    const fixture = await readFile(resolve(repo, fixturePath), 'utf8');
     fixtureById.set(item.id, { fixture, pngDigest: createHash('sha256').update(bytes).digest('hex') });
     samples.push({
       ...item,

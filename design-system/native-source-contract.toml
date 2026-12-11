@@ -46,7 +46,7 @@ role = "syntax.branch"
 
 [[checks]]
 id = "conditional-else"
-anchor = "else { Ok(double(total)) }"
+anchor = "Ok(double(total)) } else {"
 token = "else"
 role = "syntax.branch"
 

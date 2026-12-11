@@ -163,14 +163,19 @@ def main():
         "inline_definition": ("fn double(value: usize)", "double", "function"),
         "inline_usage": ("let total = double(", "double", "function"),
         "return": ("if total == 0 { return Err(", "return", "exit"),
-        "Err": ("return Err(PackError", "Err", "variant"),
-        "Ok": ("Ok(total)", "Ok", "variant"),
+        "Err": ("return Err(PackError", "Err", "exit"),
+        "Ok": ("if total > 1 { Ok(double(total))", "Ok", "exit"),
+        "local_ok": ("let result = if total > 1 { Ok(total)", "Ok", "variant"),
+        "ok_pattern": ("Ok(value) =>", "Ok", "variant"),
+        "err_pattern": ("Err(error) =>", "Err", "variant"),
+        "ok_arm": ("=> Ok(value)", "Ok", "exit"),
+        "err_arm": ("=> Err(error)", "Err", "exit"),
         "panic": ('panic!("unexpected total")', "panic", "abort"),
         "panic_bang": ('panic!("unexpected total")', "!", "abort"),
         "panic_full": ('panic!("unexpected total")', "panic!", "abort"),
         "format": ('format!("value={total}")', "format", "function"),
         "if": ("if total > 1000 { panic!", "if", "branch"),
-        "else": ("else { Ok(double(total)) }", "else", "branch"),
+        "else": ("Ok(double(total)) } else {", "else", "branch"),
     }
     actual = {name: observed_color(rows, anchor, word)
               for name, (anchor, word, _) in observed.items()}

@@ -324,13 +324,10 @@ jobs:
           path: ${{ runner.temp }}/zellij-theme-review
           if-no-files-found: error
           retention-days: 14
-      - name: Compare Sage and Nord native theme frames
+      - name: Verify Sage Midnight native theme frames
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' }}
         run: |
           uv run --script scripts/test-theme-native.py --surface zellij
-          nord="$RUNNER_TEMP/zellij-theme-nord-baselines"
-          python3 scripts/theme.py --theme nord --output-dir "$nord"
-          DOTFILES_THEME_DIR="$nord" uv run --script scripts/test-theme-native.py --surface zellij
 
       - run: make test-zellij-sessions
         if: matrix.suite == 'sessions'

@@ -415,9 +415,8 @@ case "$target" in
         echo "✓ Quarto configuration linked"
         ;;
     presenterm)
-        mkdir -p "${setup_home}/.config/presenterm/themes"
+        mkdir -p "${setup_home}/.config/presenterm"
         ln -fs "${dotfiles}/presenterm/config.toml" "${setup_home}/.config/presenterm/config.toml"
-        ln -fs "${dotfiles}/presenterm/themes/nord.yaml" "${setup_home}/.config/presenterm/themes/nord.yaml"
         ;;
     mail)
         echo "Setting up email configuration..."

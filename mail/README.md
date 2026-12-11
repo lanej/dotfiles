@@ -205,7 +205,7 @@ To add more email accounts, duplicate the configuration blocks in each config fi
 
 ### Custom Color Scheme
 
-Edit `mail/neomuttrc` and modify the color definitions. The current theme is Nord-inspired.
+Edit `mail/neomuttrc` and modify the color definitions. The color names use the terminal ANSI palette.
 
 ## Resources
 

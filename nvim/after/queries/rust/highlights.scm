@@ -28,6 +28,19 @@
   (#any-of? @constructor "Some" "Ok" "Err")
   (#set! priority 150))
 
+; Returned Result constructors carry the same exit color as `return`.
+((call_expression function: (identifier) @keyword.exit) @_result_call
+  (#any-of? @keyword.exit "Ok" "Err")
+  (#rust-return-position? @_result_call)
+  (#set! priority 151))
+
+((call_expression
+   function: (scoped_identifier path: (_) @_result_path name: (identifier) @keyword.exit)) @_result_call
+  (#any-of? @keyword.exit "Ok" "Err")
+  (#any-of? @_result_path "Result" "std::result::Result" "core::result::Result")
+  (#rust-return-position? @_result_call)
+  (#set! priority 151))
+
 ; An enum variant in a match pattern is not a call expression. Preserve its
 ; variant identity without matching unrelated variables named Ok or Err.
 ((tuple_struct_pattern type: (identifier) @constructor)
