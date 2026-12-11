@@ -1,6 +1,11 @@
 # Source of truth for the tech radar. Run: npm --prefix website run radar
 version: 1
 entries:
+  - id: pulldown-cmark
+    name: pulldown-cmark
+    ring: adopt
+    rationale: |-
+      The Zellij file-hint receiver uses pulldown-cmark to recover local file destinations from the active Codex conversation's assistant Markdown, excluding code examples and rejecting ambiguous destinations. Parsing stays on the source host; the Kitty picker exchanges only visible candidates and resolved targets.
   - id: beads
     name: Beads and Dolt
     ring: trial

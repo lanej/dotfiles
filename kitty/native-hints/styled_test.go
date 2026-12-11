@@ -205,3 +205,94 @@ func TestDotfilesLaunchSnapshot(t *testing.T) {
 		t.Fatalf("wrong launch data: %#v, %v",req,err)
 	}
 }
+
+func TestDotfilesRecoveryCandidates(t *testing.T) {
+	req := testRequest("é Open \x1b[4mgift comparison\x1b[24m now.\nother \x1b[4mforeign label\x1b[24m")
+	req.Type = "hyperlink"
+	req.Pane = &FilePane{Width: 40, Height: 1, Files: true}
+	calls := 0
+	req.RecoverFiles = func(candidates []recoveryCandidate) []Mark {
+		calls++
+		if len(candidates) != 1 || candidates[0].Label != "gift comparison" || candidates[0].Context != "é Open gift comparison now." {
+			t.Fatalf("candidates: %#v", candidates)
+		}
+		c := candidates[0]
+		return []Mark{{Start: c.start, End: c.end, Text: "/tmp/gift.png", Groupdict: map[string]any{"file": fileTarget{Path: "/tmp/gift.png"}}}}
+	}
+	f, err := newStyledFrame(req)
+	if err != nil || len(f.marks) != 1 || calls != 1 {
+		t.Fatalf("frame=%#v calls=%d err=%v", f, calls, err)
+	}
+	mark := f.marks[0]
+	if f.text.plain[mark.Start:mark.End] != "gift comparison" || mark.Start != len("é Open ") {
+		t.Fatalf("Unicode offsets: %#v", mark)
+	}
+}
+
+func TestDotfilesWrappedRecoveryAndNativePrecedence(t *testing.T) {
+	req := testRequest("\x1b[4mgift comparison for\x1b[24m\n\x1b[4mfriends\x1b[24m")
+	text, err := parseStyledText(req.ANSI, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidates := recoveryCandidates(text, nil, FilePane{Width: 20, Height: 2})
+	// Wrapped labels keep a single hint on their first fragment.
+	if len(candidates) != 1 || candidates[0].Label != "gift comparison for friends" {
+		t.Fatalf("wrapped candidates: %#v", candidates)
+	}
+	req = testRequest("\x1b]8;;https://example.org\x1b\\\x1b[4mgift comparison\x1b[24m\x1b]8;;\x1b\\")
+	req.Type = "hyperlink"
+	req.Pane = &FilePane{Width: 80, Height: 1, Files: true}
+	req.RecoverFiles = func(candidates []recoveryCandidate) []Mark {
+		if len(candidates) != 0 {
+			t.Fatalf("native link became candidate: %#v", candidates)
+		}
+		return nil
+	}
+	f, err := newStyledFrame(req)
+	if err != nil || len(f.marks) != 1 || f.marks[0].Text != "https://example.org" {
+		t.Fatalf("native precedence: %#v %v", f, err)
+	}
+}
+
+func TestDotfilesLateRecoveryAndReceiverCompatibility(t *testing.T) {
+	for _, version := range []string{"", "-v2", "-v3", "-v4"} {
+		marker := "dotfiles-hints" + version + "://" + strings.Repeat("a", 32) + "/0/0/80/24/0/0"
+		state, err := markerAtCursor("\x1b]8;;"+marker+"\x1b\\receiver\x1b]8;;\x1b\\\x1b[1;1H", 80)
+		if err != nil || state.ticket == "" || state.version != version {
+			t.Fatalf("version %q: %#v %v", version, state, err)
+		}
+		if version != "-v4" && len((kittyClient{}).recoverFiles(nil, windowState{}, &state, []recoveryCandidate{{Label: "gift comparison"}})) != 0 {
+			t.Fatalf("old receiver unexpectedly recovered")
+		}
+	}
+	state := receiverState{ticket: "original", version: "-v4", marker: "original", sequence: "2", pendingRecovery: "3", pane: FilePane{Width: 80, Height: 24}}
+	late := state
+	late.marker = "late"
+	late.sequence = "3"
+	late.validation = "rW251bGxd"
+	late.pendingRecovery = ""
+	wrong := late
+	wrong.ticket = "other"
+	if state.acceptRecovery(wrong) {
+		t.Fatal("accepted a different ticket")
+	}
+	if !state.acceptRecovery(late) || state.marker != "late" || state.pendingRecovery != "" || state.sequence != "3" {
+		t.Fatalf("did not consume late recovery: %#v", state)
+	}
+	if state.acceptRecovery(late) {
+		t.Fatal("accepted recovery twice")
+	}
+}
+
+func TestDotfilesRecoveryDoesNotClipNeighboringPane(t *testing.T) {
+	req := testRequest("\x1b[4mneighbor gift\x1b[24m")
+	text, err := parseStyledText(req.ANSI, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidates := recoveryCandidates(text, nil, FilePane{Left: 9, Width: 10, Height: 1})
+	if len(candidates) != 0 {
+		t.Fatalf("clipped neighbor label accepted: %#v", candidates)
+	}
+}

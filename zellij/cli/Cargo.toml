@@ -15,6 +15,7 @@ sha2 = "0.10"
 anyhow = "1"
 base64 = "0.22"
 regex = "1"
+pulldown-cmark = { version = "0.13", default-features = false }
 tempfile = "3"
 unicode-width = "0.2"
 unicode-general-category = "1"

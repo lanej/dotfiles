@@ -79,7 +79,7 @@ pub fn run() -> Result<()> {
     let cwd = file_routes::source_directory(pane)?;
     let ticket = nonce()?;
     let marker = format!(
-        "dotfiles-hints-v3://{ticket}/{}/{}/{}/{}/{}/{}",
+        "dotfiles-hints-v4://{ticket}/{}/{}/{}/{}/{}/{}",
         number(pane, "pane_content_x")?,
         number(pane, "pane_content_y")?,
         number(pane, "pane_content_columns")?,
@@ -113,7 +113,28 @@ pub fn run() -> Result<()> {
         let request = frame
             .strip_prefix(&ticket)
             .context("This hint belongs to a different picker")?;
-        if let Some(batch) = request.strip_prefix('?') {
+        if let Some(batch) = request.strip_prefix('~') {
+            let candidates: Vec<crate::hint_recovery::Candidate> =
+                serde_json::from_slice(&URL_SAFE_NO_PAD.decode(batch)?)?;
+            ensure!(
+                (1..=16).contains(&candidates.len()),
+                "Invalid recovery batch"
+            );
+            server.validate(&session)?;
+            let current = file_routes::source_pane(&session, origin, pane)?;
+            let results =
+                crate::hint_recovery::recover(&session, &current, cwd.as_deref(), &candidates)
+                    .unwrap_or_else(|_| (0..candidates.len()).map(|_| None).collect());
+            server.validate(&session)?;
+            file_routes::source_pane(&session, origin, pane)?;
+            let mut encoded = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&results)?);
+            if encoded.len() > 12 * 1024 {
+                encoded = URL_SAFE_NO_PAD
+                    .encode(serde_json::to_vec(&vec![Value::Null; candidates.len()])?);
+            }
+            sequence += 1;
+            show_marker(&format!("{marker}/{sequence}/r{encoded}"))?;
+        } else if let Some(batch) = request.strip_prefix('?') {
             let targets: Vec<Target> = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(batch)?)?;
             ensure!(
                 (1..=128).contains(&targets.len()),

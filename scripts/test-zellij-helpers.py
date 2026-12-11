@@ -90,10 +90,44 @@ print(json.dumps({"args": sys.argv[1:], "stdin": sys.stdin.read(),
         self.assertFalse((self.work_path / "builds").exists())
 
     def test_make_install_builds_helper_when_zellij_is_selected(self):
-        bootstrap = (ROOT / "bootstrap.sh").read_text()
-        self.assertIn('zellij) install_zellij_runtime || return 1 ;;', bootstrap)
-        self.assertIn('make -C "$dotfiles_root" zellij-helpers || return 1', bootstrap)
-        self.assertIn('bootstrap_step "Install tools" install_dependencies || return 1', bootstrap)
+        make = self.bin / "make"
+        make.write_text(f"#!{sys.executable}\n" + '''
+import json, os, sys
+from pathlib import Path
+with (Path(os.environ["FIXTURE"]) / "install-calls").open("a") as log:
+    log.write(json.dumps(sys.argv[1:]) + "\\n")
+if sys.argv[-1:] == ["zellij-helpers"]:
+    sys.exit(int(os.environ["HELPER_BUILD_STATUS"]))
+''')
+        make.chmod(0o755)
+        script = r'''
+source "$1/bootstrap.sh"
+prepare_bootstrap_environment() { :; }
+install_config_runtime() { :; }
+load_dotfiles_config() {
+    DOTFILES_TOOLS=$SELECTED_TOOLS
+    DOTFILES_ZELLIJ_SOURCE=release
+    DOTFILES_INSTALL_PLAN=''
+    if [ "$DOTFILES_TOOLS" = zellij ]; then
+        DOTFILES_INSTALL_PLAN=$'zellij\tzellij\tzellij\t0.46.0\t-\t-'
+    fi
+}
+install_zellij_from_release() { :; }
+python3() { :; }
+bootstrap_dotfiles install
+'''
+        calls = self.work_path / "install-calls"
+        for selected, status in (("zellij", 0), ("", 0), ("zellij", 99)):
+            with self.subTest(selected=selected, build_status=status):
+                calls.unlink(missing_ok=True)
+                env = {**self.env, "SELECTED_TOOLS": selected,
+                       "HELPER_BUILD_STATUS": str(status), "HOME": str(self.work_path)}
+                result = subprocess.run(["bash", "-c", script, "fixture", str(ROOT)],
+                                        env=env, capture_output=True, text=True, timeout=10)
+                commands = [json.loads(line) for line in calls.read_text().splitlines()]
+                build = ["-C", str(ROOT), "zellij-helpers"]
+                self.assertEqual(build in commands, selected == "zellij", commands)
+                self.assertEqual(result.returncode == 0, status == 0, result.stderr)
 
 
 class Helpers(unittest.TestCase):

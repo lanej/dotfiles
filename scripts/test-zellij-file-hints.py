@@ -109,7 +109,7 @@ int main(void) {
     def encode(value):
         return base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b"=")
 
-    def start_hint(selection, validation=()):
+    def start_hint(selection, validation=(), recovery=()):
         if not focused(agent_id):
             terminal.action("focus-pane-id", str(agent_id))
         output_start = len(terminal.output)
@@ -118,13 +118,21 @@ int main(void) {
             (p for p in terminal.terminals() if p["is_floating"] and "Kitty hints" in p["title"]), None))
         receiver_id = receiver["id"]
         marker = terminal.until("file-hint ticket", lambda: re.search(
-            rb"dotfiles-hints-v3://([0-9a-f]{32})/", terminal.output[output_start:]))
+            rb"dotfiles-hints-v4://([0-9a-f]{32})/", terminal.output[output_start:]))
         ticket = marker[1]
         terminal.send(b"!")
-        for sequence, (targets, expected) in enumerate(validation, 1):
+        for sequence, (candidates, expected) in enumerate(recovery, 1):
+            terminal.send(ticket + b"~" + encode(candidates) + b".")
+            result = terminal.until("recovery results", lambda: re.search(
+                rb"dotfiles-hints-v4://" + ticket + rb"(?:/[0-9]+){6}/" +
+                str(sequence).encode() + rb"/r([A-Za-z0-9_-]+)", terminal.output[output_start:]))
+            actual = json.loads(base64.urlsafe_b64decode(result[1] + b"=" * (-len(result[1]) % 4)))
+            if actual != expected:
+                raise AssertionError(f"Wrong recovered files: expected {expected}, got {actual}")
+        for sequence, (targets, expected) in enumerate(validation, len(recovery) + 1):
             terminal.send(ticket + b"?" + encode(targets) + b".")
             result = terminal.until("validation results", lambda: re.search(
-                rb"dotfiles-hints-v3://" + ticket + rb"(?:/[0-9]+){6}/" +
+                rb"dotfiles-hints-v4://" + ticket + rb"(?:/[0-9]+){6}/" +
                 str(sequence).encode() + rb"/([01]+)", terminal.output[output_start:]))
             if result[1].decode() != expected:
                 raise AssertionError(f"Wrong file validation results: {result[1].decode()} for {targets}")
@@ -149,6 +157,24 @@ int main(void) {
         (source / "valid-link.rs").symlink_to(target)
         (source / "broken-link.rs").symlink_to(source / "missing.rs")
         (home / "home.rs").touch()
+        identity = "019a1234-abcd-7000-aaaa-bbbbbbbbbbbb"
+        title = "codex | " + identity + " | Ready | project"
+        terminal.action("rename-pane", "--pane-id", str(agent_id), title)
+        records = home / ".local/state/codex-zellij-titles"
+        records.mkdir(parents=True)
+        (records / (identity + ".json")).write_text(json.dumps({"session":session, "pane":agent_id, "title":title,"ended":False}))
+        sessions = home / ".codex/sessions/2026/12/11"
+        sessions.mkdir(parents=True)
+        transcript = sessions / ("rollout-example-" + identity + ".jsonl")
+        transcript.write_text(json.dumps({"type":"session_meta","payload":{"id":identity,"cwd":str(source)}}) + "\n" +
+                              json.dumps({"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Open [gift comparison](<" + str(target) + ">) now."}]}}) + "\n")
+        recovered = {"path":str(target),"host":""}
+        candidates = [{"label":"gift comparison","context":"Open gift comparison now."},
+                      {"label":"missing label","context":"missing label"}]
+        closed(start_hint(None, recovery=[(candidates,[recovered,None])]))
+        closed(start_hint(recovered, validation=[([recovered],"1")], recovery=[(candidates,[recovered,None])]))
+        transcript.unlink()
+        closed(start_hint(None, recovery=[(candidates,[None,None])]))
         selection = {"path": "src/source file.rs", "line": 42, "column": 7}
         receiver = start_hint(selection, [
             ([{"path": "src"}, {"path": "missing.rs"}, {"path": "broken-link.rs"},

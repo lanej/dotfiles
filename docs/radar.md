@@ -15,6 +15,10 @@ Tool and technology decisions, organized by ring.
 
 ## Adopt
 
+### pulldown-cmark
+
+The Zellij file-hint receiver uses pulldown-cmark to recover local file destinations from the active Codex conversation's assistant Markdown, excluding code examples and rejecting ambiguous destinations. Parsing stays on the source host; the Kitty picker exchanges only visible candidates and resolved targets.
+
 ### Neovim
 
 [Neovim](neovim-pr-reviews.md): my editor for code navigation, editing, diagnostics, and pull request review. FzfLua provides fuzzy finding inside the editor; Octo is the default review UI, with ghlite available through a machine feature for review threads and pending feedback in ordinary source buffers. [Mermaid](neovim-mermaid.md) uses Tree-sitter for source highlighting and Snacks with the generated Sage Midnight diagram theme, with an image-pane fallback in Zellij.
