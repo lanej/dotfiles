@@ -103,12 +103,18 @@ On resume, read `progress.md` if present and check it against the current spec, 
 
 When writes are restricted, keep the checkpoint in the conversation or permitted artifact and say that saving `progress.md` is pending. Persist it when writes are available.
 
+## First-class requirements and decisions
+
+Write requirements as scoped and falsifiable predicates: **MUST** do X, **MUST NOT** allow Y, or **MUST** meet an explicit numeric or qualitative bound. Include applicability, baseline/units when needed, the observable acceptance signal, and a case that would fail. Keep feasibility hypotheses and measurement tasks out of the normative contract until their outcome is established.
+
+Write decisions as consequential choices with rationale, meaningful alternatives and reopening conditions. **"The user selected..." is process history, not a decision rationale.** A source observation is evidence, not a design decision; a requirement rephrased as a decision creates conflicting authorities. Requirements and decisions are peers with independent IDs and canonical definitions, whatever files contain them. Preserve approved legacy content; use these rules for new and substantively revised records.
+
 ## Evidence and the decision record
 
 Use these labels in `Basis / evidence`:
 
 - **Observed**: a directly inspected fact, with its source or file reference.
-- **Decided**: an explicit user choice, with the relevant statement or answer.
+- **Decided**: a consequential choice accepted by the operator or project policy. Cite actual authority when relevant, but write the decision as a standalone statement with its rationale rather than transcribing the selected option.
 - **Assumed**: a provisional inference; include the reason and what would falsify it.
 
 Observed facts are not assumptions. A plausible inference about priorities, risk,

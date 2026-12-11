@@ -19,6 +19,12 @@ Read [the shared dialogue procedure](references/dialogue.txt) before initializin
 
 Keep the session's `progress.md` current using the shared dialogue procedure. For a progress-only request, compare the saved checkpoint with the available session artifacts and report the last evidenced milestone and the next action or blocker. Keep the request read-only, even when the checkpoint is absent or stale.
 
+## Requirements and decisions
+
+Treat **requirements and decisions as first-class peers**. A requirement is a scoped, falsifiable property: the system **MUST** satisfy it, **MUST NOT** violate it, or **MUST** remain within an explicit bound, with units and baseline where applicable. Its acceptance check must identify evidence that would falsify it; "verify improvement" is not a criterion. Do not invent a numerical target or treat untested feasibility as solved.
+
+A decision records a consequential choice and **why it is appropriate**, including material alternatives or reconsideration triggers. Write "Retain the grouped constructor as fallback because it preserves complete packing," not "The user selected improve PR 19." Observations, measurements, and execution tasks belong in evidence/progress, not disguised as decisions. Never repeat the same normative rule in both a requirement and a decision. Preserve existing approved formats; apply this contract when authoring or substantively revising accepted knowledge. See the [document contract](references/documents.md).
+
 ## Turn flow and outcomes
 
 1. **Research the problem.** Select the session and preserve settled decisions. Investigate the observed failure, its consequences, affected people and systems, and competing causes. When necessary, **write and run disposable research code**: scripts, reproductions, synthetic fixtures, benchmarks or prototypes in a Git-ignored session scratch area or an external temporary workspace. These are experiments, not authorized product changes. Seek counterexamples and preserve sources for consequential findings; never imply access to unavailable data.
