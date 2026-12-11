@@ -78,12 +78,8 @@ def exercise(work):
     (work / "bin/zellij-image-hints").symlink_to(ROOT / "bin/zellij-image-hints")
     (work / "bin/zellij-helper").symlink_to(ROOT / "bin/zellij-helper")
     subprocess.run(["make", "-s", "kitty-config", "zellij-config"], cwd=ROOT, env=env, check=True)
-    nord = work / "nord"
-    subprocess.run([sys.executable, str(ROOT / "scripts/theme.py"), "--theme", "nord",
-                    "--output-dir", str(nord)], cwd=ROOT, env=env, check=True)
-    theme_link = home / ".config/dotfiles/theme"
-    theme_link.unlink()
-    theme_link.symlink_to(nord)
+    palette = dict(line.split() for line in (ROOT / "design-system/generated/kitty.conf").read_text().splitlines()
+                   if line and not line.startswith("#"))
     config = work / "config.kdl"
     # Keep the real image-hint binding independent of unrelated runtime/plugin modes.
     config.write_text(configuration())
@@ -144,15 +140,16 @@ signal.pause()
                 raise AssertionError(f"Expected native Go picker, found {active.get('cmdline')}")
         # The overlay dims individual cells rather than changing the window palette.
         colors = remote("get-colors", "--match", f"id:{overlay_id}")
-        if not re.search(r"background\s+#2e3440", colors, re.I):
+        if not re.search(r"^background\s+" + palette["background"] + r"$", colors, re.I | re.M):
             raise AssertionError("The overlay changed the source theme")
         artifacts = os.environ.get("KITTY_HINT_ARTIFACTS")
         if artifacts and (url_mode or fragment in ("screenshots/plan-viewer", "reference.rs")):
             image = ImageGrab.grab().convert("RGB")
             colors = dict((color, count) for count, color in image.getcolors(image.width * image.height))
-            expected = [(235, 203, 139), (67, 76, 94), (59, 66, 82)]
+            keys = ["selection_background", "color0"]
             if url_mode:
-                expected.extend([(136, 192, 208), (163, 190, 140), (173, 153, 114)])
+                keys += ["url_color", "color2"]
+            expected = [tuple(bytes.fromhex(palette[key].lstrip("#"))) for key in keys]
             for color in expected:
                 if colors.get(color, 0) < 5:
                     raise AssertionError(f"Missing rendered hint color {color}")

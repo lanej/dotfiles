@@ -8,11 +8,11 @@ import { pngDimensions, prepareThemeGallery } from './prepare-theme-gallery.mjs'
 
 const site = fileURLToPath(new URL('../', import.meta.url));
 
-test('gallery includes seven real PNG captures with linked verified sources', async () => {
+test('gallery includes four Sage Midnight PNG captures with linked verified sources', async () => {
   const samples = await prepareThemeGallery();
-  assert.equal(samples.length, 7);
-  assert.deepEqual(new Set(samples.map(sample => sample.id)).size, 7);
-  assert.deepEqual(new Set(samples.map(sample => sample.image)).size, 7);
+  assert.equal(samples.length, 4);
+  assert.deepEqual(new Set(samples.map(sample => sample.id)).size, 4);
+  assert.deepEqual(new Set(samples.map(sample => sample.image)).size, 4);
   assert.equal(samples.filter(sample => sample.engine.includes('rust-analyzer')).length, 1);
   for (const sample of samples) {
     assert.match(sample.src, /^\/dotfiles\/theme-gallery\/.+\.png$/);
@@ -22,7 +22,7 @@ test('gallery includes seven real PNG captures with linked verified sources', as
     assert.match(sample.source_url, /^https:\/\/github\.com\/lanej\/dotfiles\/blob\/[a-f0-9]{40}\//);
   }
   const report = JSON.parse(await readFile(resolve(site, 'src/generated-theme-gallery/gallery.json'), 'utf8'));
-  assert.equal(report.samples.length, 7);
+  assert.equal(report.samples.length, 4);
   assert.equal(report.samples.find(sample => sample.id === 'rust-lsp').preset, 'sage');
 });
 

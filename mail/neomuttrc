@@ -102,7 +102,7 @@ bind index,pager N search-opposite
 macro index,pager O "<shell-escape>mbsync -a && notmuch new<enter>" "Sync all mail"
 macro index,pager o "<shell-escape>mbsync gmail-inbox && notmuch new<enter>" "Sync inbox"
 
-# ===== Colors (Nord theme) =====
+# ===== Colors (terminal ANSI palette) =====
 # Basic colors
 color normal     default default
 color error      red default

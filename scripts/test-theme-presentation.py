@@ -55,7 +55,7 @@ class PresentationTests(unittest.TestCase):
         self.generate({})
 
     def generate(self, overrides, roles=None, symbols="unicode"):
-        preset = tomllib.loads((self.source / "themes/nord.toml").read_text())
+        preset = tomllib.loads((self.source / "themes/sage.toml").read_text())
         preset.update(name="variant", presentation=overrides)
         preset["roles"].update(roles or {})
         write_definition(self.source / "themes/variant.toml", preset)
@@ -207,7 +207,8 @@ assert(vim.trim(vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {details = true})[1]
         self.generate({"emphasis.heading": False, "space.inline": 3, "symbol.separator.section.left": ">", "symbol.git.hunk.change": "~", "symbol.git.staged_hunk.change": ":", "symbol.git.branch_hunk.change": "+"}, roles={"diff.change": "@status.error", "diff.change.dim": "@status.success"})
         glow = subprocess.check_output(["glow", "--style", str(self.output / "glow.json"), "--width=70", str(ROOT / "design-system/fixtures/document.md")], env=self.env, stdin=subprocess.DEVNULL, text=True)
         rows = native.ansi_cells(glow, lines=14)
-        heading = [cell for row in rows for cell in row if cell["fg"] == "88c0d0" and cell["data"].strip()]
+        heading_color = json.loads((self.output / "colors.json").read_text())["roles"]["heading"].lstrip("#").lower()
+        heading = [cell for row in rows for cell in row if cell["fg"] == heading_color and cell["data"].strip()]
         self.assertTrue(all(cell["bg"] == "default" for cell in heading))
         self.assertTrue(heading)
         self.assertTrue(all(not cell["bold"] for cell in heading))
@@ -247,11 +248,14 @@ require("git-branch-signs").render(0, "base\\n")
 local ns = vim.api.nvim_get_namespaces()["git-branch-signs"]
 assert(vim.trim(vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {details = true})[1][4].sign_text) == "+")
 local function check()
+  local roles = theme.colors()
+  local error_fg = tonumber(roles["status.error"]:sub(2), 16)
+  local success_fg = tonumber(roles["status.success"]:sub(2), 16)
   assert(not vim.api.nvim_get_hl(0, {name = "Title", link = false}).bold)
   assert(require("gitsigns.config").config.signs.change.text == "~")
-  assert(vim.api.nvim_get_hl(0, {name = "GitSignsChange", link = false}).fg == 0xBF616A)
-  assert(vim.api.nvim_get_hl(0, {name = "GitSignsStagedChange", link = false}).fg == 0xA3BE8C)
-  assert(vim.api.nvim_get_hl(0, {name = "DotfilesGitBranchChange", link = false}).fg == 0xA3BE8C)
+  assert(vim.api.nvim_get_hl(0, {name = "GitSignsChange", link = false}).fg == error_fg)
+  assert(vim.api.nvim_get_hl(0, {name = "GitSignsStagedChange", link = false}).fg == success_fg)
+  assert(vim.api.nvim_get_hl(0, {name = "DotfilesGitBranchChange", link = false}).fg == success_fg)
   assert(require("gitsigns.config").config.signs_staged.change.text == ":")
   assert(require("lualine").get_config().options.section_separators.left == ">")
 end

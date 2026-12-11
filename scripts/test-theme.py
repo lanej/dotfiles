@@ -43,21 +43,6 @@ def write_definition(path, data):
 
 
 class ThemeTests(unittest.TestCase):
-    def test_canonical_palette_and_aliases(self):
-        data = theme.read(theme.SOURCE / "themes/nord.toml")
-        colors, value = theme.resolve(data, theme.read(theme.SOURCE / "tokens.toml")["roles"])
-        self.assertEqual(colors["surface"], "#2E3440")
-        self.assertEqual(colors["accent"], "#88C0D0")
-        self.assertEqual(colors["focus"], "#B48EAD")
-        self.assertEqual(colors["tab.active.bg"], "#B48EAD")
-        self.assertEqual(colors["tab.active.fg"], "#2E3440")
-        self.assertEqual(colors["diff.add"], "#A3BE8C")
-        self.assertEqual(value("default"), "default")
-        self.assertEqual(colors["diff.add.bg"], "#414A4C")
-        self.assertEqual(colors["git.file.modified"], "#EBCB8B")
-        self.assertEqual(colors["git.file.stashed"], "#E5E9F0")
-        self.assertEqual(colors["syntax.exit"], colors["syntax.keyword"])
-
     def test_uniform_sage_palette_companions(self):
         data = theme.read(theme.SOURCE / "themes/sage.toml")
         palette = theme.expand_palette_variants(data)
@@ -82,8 +67,6 @@ class ThemeTests(unittest.TestCase):
                           if name not in ("syntax.variant", "syntax.number")})
         self.assertEqual(set(palette), set(data["palette"]) | {f + ".variant" for f in families})
         self.assertEqual(palette, json.loads(theme.compile_theme(theme.SOURCE, "sage")["colors.json"])["palette"])
-        self.assertEqual(theme.expand_palette_variants(theme.read(theme.SOURCE / "themes/nord.toml")),
-                         theme.read(theme.SOURCE / "themes/nord.toml")["palette"])
         for family in families:
             with self.subTest(family=family):
                 regular, variant = palette[family], palette[family + ".variant"]
@@ -152,12 +135,6 @@ class ThemeTests(unittest.TestCase):
         self.assertNotEqual(colors["syntax.number"], colors["syntax.type"])
         self.assertNotEqual(colors["syntax.number"], colors["syntax.variant"])
         self.assertNotEqual(colors["syntax.branch"], colors["syntax.keyword"])
-        nord = theme.read(theme.SOURCE / "themes/nord.toml")
-        nord_colors, _ = theme.resolve(nord, shared)
-        nord_report = theme.validate_matrix(matrix, nord_colors,
-                                            theme.expand_palette_variants(nord), "nord")
-        self.assertFalse(next(x["supported"] for x in nord_report["relations"]
-                              if x["id"] == "type-to-variant"))
 
     def test_semantic_matrix_negative_controls(self):
         catalog = theme.read(theme.SOURCE / "semantic-matrix.toml")
@@ -322,104 +299,97 @@ class ThemeTests(unittest.TestCase):
             "markup.quote": "#9CAB9F",
             "markup.link.destination": "#A3B1A7",
         }
-        for preset in ("sage", "nord"):
-            with self.subTest(preset=preset):
-                outputs = theme.compile_theme(source, preset)
-                colors = json.loads(outputs["colors.json"])["roles"]
-                if preset == "sage":
-                    self.assertEqual({role: colors[role] for role in expected}, expected)
-                    self.assertEqual(len({colors[role] for role in expected}), len(expected))
-                    self.assertNotEqual(colors["markup.link"], colors["link"])
-                    self.assertNotEqual(colors["markup.strong"], colors["status.error"])
-                    self.assertNotEqual(colors["markup.strong"], colors["text"])
-                self.assertEqual(colors["link"], colors["accent"])
-                glow = json.loads(outputs["glow.json"])
-                for group, role in (("heading", "markup.heading"), ("strong", "markup.strong"),
-                                    ("link", "markup.link"), ("link_text", "markup.link"),
-                                    ("code", "markup.code"), ("block_quote", "markup.quote")):
-                    self.assertEqual(glow[group]["color"], colors[role])
-                self.assertTrue(glow["strong"]["bold"])
-                self.assertTrue(glow["link"]["underline"])
-                self.assertTrue(glow["link_text"]["underline"])
-                self.assertEqual(glow["h1"]["color"], colors["markup.heading"])
-                self.assertNotIn("background_color", glow["h1"])
-                pi = json.loads(outputs["pi.json"])["colors"]
-                for token, role in (("mdHeading", "markup.heading"), ("mdLink", "markup.link"),
-                                    ("mdCode", "markup.code"), ("mdListBullet", "markup.list"),
-                                    ("mdQuote", "markup.quote"), ("mdLinkUrl", "markup.link.destination")):
-                    self.assertEqual(pi[token], colors[role])
-                self.assertEqual(json.loads(outputs["pi.json"])["vars"]["mdTableHeader"],
-                                 colors["markup.table.header"])
-                for token, role in (("syntaxBooleanTrue", "syntax.boolean.true"),
-                                    ("syntaxBooleanFalse", "syntax.boolean.false"),
-                                    ("syntaxAnnotation", "syntax.annotation"),
-                                    ("syntaxSymbol", "syntax.symbol"),
-                                    ("syntaxSpecial", "syntax.special"),
-                                    ("syntaxMember", "syntax.member"),
-                                    ("syntaxReference", "syntax.variable.reference"),
-                                    ("syntaxSection", "syntax.section"),
-                                    ("syntaxEscape", "syntax.escape")):
-                    self.assertEqual(json.loads(outputs["pi.json"])["vars"][token], colors[role])
-                lumis = json.loads(outputs["lumis.json"])["highlights"]
-                for scope, style in {
-                    "markup.heading": {"fg": colors["markup.heading"], "bold": True},
-                    "markup.heading.markdown": {"fg": colors["markup.table.header"], "bold": True},
-                    "markup.link": {"fg": colors["markup.link"]},
-                    "markup.link.label": {"fg": colors["markup.link"], "underline": True},
-                    "markup.link.url": {"fg": colors["markup.link.destination"], "underline": "none"},
-                    "markup.strong": {"fg": colors["markup.strong"], "bold": True},
-                    "markup.italic": {"italic": True},
-                    "markup.raw": {"fg": colors["markup.code"]},
-                    "markup.list": {"fg": colors["markup.list"]},
-                    "markup.quote": {"fg": colors["markup.quote"]},
-                }.items():
-                    self.assertEqual(lumis[scope], style)
-                for name in ("Dotfiles.tmTheme", "sage-midnight.tmTheme"):
-                    palette = expected if name == "sage-midnight.tmTheme" else colors
-                    scopes = {item.get("scope"): item["settings"] for item in
-                              plistlib.loads(outputs[name].encode())["settings"]}
-                    for scope, definition in theme.read(source / "adapters/syntax.toml").items():
-                        role = definition if isinstance(definition, str) else definition["role"]
-                        if role.startswith("markup."):
-                            self.assertEqual(scopes[scope]["foreground"], palette[role])
-                        if isinstance(definition, dict) and "font_style" in definition:
-                            self.assertEqual(scopes[scope]["fontStyle"], definition["font_style"])
-                # Resolve actual generated Neovim groups, including links used by Markview.
-                native = outputs["neovim.lua"]
-                for group, role in (("@markup.heading", "markup.heading"),
-                                    ("@markup.strong", "markup.strong"),
-                                    ("@markup.link", "markup.link"),
-                                    ("@markup.raw", "markup.code"),
-                                    ("@markup.list", "markup.list"),
-                                    ("@markup.quote", "markup.quote"),
-                                    ("MarkviewInlineCode", "markup.code")):
-                    self.assertIn(f'["{group}"] = {{\n["fg"] = "{colors[role]}",', native)
-                self.assertIn('["MarkviewHyperlink"] = {\n["link"] = "@markup.link",', native)
-                self.assertIn('["markdownBold"] = {\n["link"] = "@markup.strong",', native)
-                self.assertIn('["@markup.link.label.markdown_inline"] = {\n["link"] = "@markup.link",', native)
+        outputs = theme.compile_theme(source, "sage")
+        colors = json.loads(outputs["colors.json"])["roles"]
+        self.assertEqual({role: colors[role] for role in expected}, expected)
+        self.assertEqual(len({colors[role] for role in expected}), len(expected))
+        self.assertNotEqual(colors["markup.link"], colors["link"])
+        self.assertNotEqual(colors["markup.strong"], colors["status.error"])
+        self.assertNotEqual(colors["markup.strong"], colors["text"])
+        self.assertEqual(colors["link"], colors["accent"])
+        glow = json.loads(outputs["glow.json"])
+        for group, role in (("heading", "markup.heading"), ("strong", "markup.strong"),
+                            ("link", "markup.link"), ("link_text", "markup.link"),
+                            ("code", "markup.code"), ("block_quote", "markup.quote")):
+            self.assertEqual(glow[group]["color"], colors[role])
+        self.assertTrue(glow["strong"]["bold"])
+        self.assertTrue(glow["link"]["underline"])
+        self.assertTrue(glow["link_text"]["underline"])
+        self.assertEqual(glow["h1"]["color"], colors["markup.heading"])
+        self.assertNotIn("background_color", glow["h1"])
+        pi = json.loads(outputs["pi.json"])["colors"]
+        for token, role in (("mdHeading", "markup.heading"), ("mdLink", "markup.link"),
+                            ("mdCode", "markup.code"), ("mdListBullet", "markup.list"),
+                            ("mdQuote", "markup.quote"), ("mdLinkUrl", "markup.link.destination")):
+            self.assertEqual(pi[token], colors[role])
+        self.assertEqual(json.loads(outputs["pi.json"])["vars"]["mdTableHeader"],
+                         colors["markup.table.header"])
+        for token, role in (("syntaxBooleanTrue", "syntax.boolean.true"),
+                            ("syntaxBooleanFalse", "syntax.boolean.false"),
+                            ("syntaxAnnotation", "syntax.annotation"),
+                            ("syntaxSymbol", "syntax.symbol"),
+                            ("syntaxSpecial", "syntax.special"),
+                            ("syntaxMember", "syntax.member"),
+                            ("syntaxReference", "syntax.variable.reference"),
+                            ("syntaxSection", "syntax.section"),
+                            ("syntaxEscape", "syntax.escape")):
+            self.assertEqual(json.loads(outputs["pi.json"])["vars"][token], colors[role])
+        lumis = json.loads(outputs["lumis.json"])["highlights"]
+        for scope, style in {
+            "markup.heading": {"fg": colors["markup.heading"], "bold": True},
+            "markup.heading.markdown": {"fg": colors["markup.table.header"], "bold": True},
+            "markup.link": {"fg": colors["markup.link"]},
+            "markup.link.label": {"fg": colors["markup.link"], "underline": True},
+            "markup.link.url": {"fg": colors["markup.link.destination"], "underline": "none"},
+            "markup.strong": {"fg": colors["markup.strong"], "bold": True},
+            "markup.italic": {"italic": True},
+            "markup.raw": {"fg": colors["markup.code"]},
+            "markup.list": {"fg": colors["markup.list"]},
+            "markup.quote": {"fg": colors["markup.quote"]},
+        }.items():
+            self.assertEqual(lumis[scope], style)
+        for name in ("Dotfiles.tmTheme", "sage-midnight.tmTheme"):
+            palette = expected if name == "sage-midnight.tmTheme" else colors
+            scopes = {item.get("scope"): item["settings"] for item in
+                      plistlib.loads(outputs[name].encode())["settings"]}
+            for scope, definition in theme.read(source / "adapters/syntax.toml").items():
+                role = definition if isinstance(definition, str) else definition["role"]
+                if role.startswith("markup."):
+                    self.assertEqual(scopes[scope]["foreground"], palette[role])
+                if isinstance(definition, dict) and "font_style" in definition:
+                    self.assertEqual(scopes[scope]["fontStyle"], definition["font_style"])
+        # Resolve actual generated Neovim groups, including links used by Markview.
+        native = outputs["neovim.lua"]
+        for group, role in (("@markup.heading", "markup.heading"),
+                            ("@markup.strong", "markup.strong"),
+                            ("@markup.link", "markup.link"),
+                            ("@markup.raw", "markup.code"),
+                            ("@markup.list", "markup.list"),
+                            ("@markup.quote", "markup.quote"),
+                            ("MarkviewInlineCode", "markup.code")):
+            self.assertIn(f'["{group}"] = {{\n["fg"] = "{colors[role]}",', native)
+        self.assertIn('["MarkviewHyperlink"] = {\n["link"] = "@markup.link",', native)
+        self.assertIn('["markdownBold"] = {\n["link"] = "@markup.strong",', native)
+        self.assertIn('["@markup.link.label.markdown_inline"] = {\n["link"] = "@markup.link",', native)
 
-    def test_named_sage_themes_keep_colors_across_preset_changes(self):
+    def test_named_sage_themes_use_shared_colors(self):
         import plistlib
 
         sage = theme.compile_theme(theme.SOURCE, "sage")
-        nord = theme.compile_theme(theme.SOURCE, "nord")
-        chrome_manifest = "chrome-sage-midnight/manifest.json"
-        for name in ("sage-midnight.json", "sage-midnight.tmTheme", "sage-midnight.mermaid.json", chrome_manifest):
-            self.assertEqual(sage[name], nord[name])
         colors = json.loads(sage["colors.json"])["roles"]
-        chrome = json.loads(nord[chrome_manifest])["theme"]["colors"]
+        chrome = json.loads(sage["chrome-sage-midnight/manifest.json"])["theme"]["colors"]
         self.assertEqual(chrome["frame"], list(bytes.fromhex(colors["surface"][1:])))
         self.assertEqual(chrome["toolbar"], list(bytes.fromhex(colors["surface.raised"][1:])))
         self.assertEqual(chrome["toolbar_button_icon"], list(bytes.fromhex(colors["accent"][1:])))
-        claude = json.loads(nord["sage-midnight.json"])["overrides"]
-        codex = plistlib.loads(nord["sage-midnight.tmTheme"].encode())
+        claude = json.loads(sage["sage-midnight.json"])["overrides"]
+        codex = plistlib.loads(sage["sage-midnight.tmTheme"].encode())
         scopes = {item.get("scope"): item["settings"] for item in codex["settings"]}
         self.assertEqual(claude["claude"], colors["accent"])
         for change, token, scope in (("add", "diffAdded", "markup.inserted"), ("delete", "diffRemoved", "markup.deleted")):
             self.assertEqual(scopes[scope]["background"], colors[f"diff.{change}.bg"])
             self.assertEqual(claude[token], scopes[scope]["background"])
 
-    def test_named_codex_theme_uses_sage_gutter_with_nord_active(self):
+    def test_named_codex_theme_uses_sage_gutter(self):
         import plistlib
 
         with tempfile.TemporaryDirectory() as directory:
@@ -431,7 +401,7 @@ class ThemeTests(unittest.TestCase):
                 with self.subTest(explicit=explicit):
                     sage["presentation"]["gutter.explicit"] = explicit
                     write_definition(sage_path, sage)
-                    outputs = theme.compile_theme(source, "nord")
+                    outputs = theme.compile_theme(source, "sage")
                     codex = plistlib.loads(outputs["sage-midnight.tmTheme"].encode())
                     settings = codex["settings"][0]["settings"]
                     self.assertEqual("gutter" in settings, explicit)
@@ -442,7 +412,7 @@ class ThemeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="mermaid theme ") as directory:
             work = Path(directory)
             config = work / "sage-midnight.mermaid.json"
-            config.write_text(theme.compile_theme(theme.SOURCE, "nord")[config.name])
+            config.write_text(theme.compile_theme(theme.SOURCE, "sage")[config.name])
             observations, script = work / "options.json", work / "options.lua"
             script.write_text('''
 local mermaid = require("mermaid")
@@ -600,10 +570,6 @@ vim.cmd.qa()
         # Keep the selection readable without turning a full-width row into
         # an accent banner. White ink and the text floor bound the fill luminance.
         self.assertLess(luminance(selected["bg_color"]), luminance(c["accent"]))
-        nord = tomllib.loads(theme.compile_theme(theme.SOURCE, "nord")["bottom.toml"])
-        self.assertEqual(nord["styles"]["widgets"]["selected_text"],
-                         {"color": "#ECEFF4", "bg_color": "#434C5E"})
-
         neovim = theme.read(theme.SOURCE / "adapters/neovim.toml")
         for name in ("LineNr", "FoldColumn", "SignColumn", "SpecialKey", "Conceal"):
             style = theme.expand(neovim[name], value)
@@ -746,15 +712,13 @@ vim.cmd.qa()
                 (work / config).symlink_to(ROOT / "yabai" / config)
             env = {**os.environ, "PATH": str(tools) + os.pathsep + os.environ["PATH"]}
             env.pop("DOTFILES_THEME_DIR", None)
-            default_preset = theme.read(theme.SOURCE / "config.toml")["theme"]
-            alternate_preset = "nord" if default_preset == "sage" else "sage"
-            for preset in (default_preset, alternate_preset):
-                with self.subTest(preset=preset):
-                    outputs = theme.compile_theme(theme.SOURCE, preset)
+            for use_override in (False, True):
+                with self.subTest(use_override=use_override):
+                    outputs = theme.compile_theme(theme.SOURCE, "sage")
                     colors = json.loads(outputs["colors.json"])["roles"]
                     expected = {role: "0xff" + colors[role][1:].lower()
                                 for role in ("focus", "border", "accent.secondary")}
-                    if preset != default_preset:
+                    if use_override:
                         (work / "macos-window-colors.sh").write_text(outputs["macos-window-colors.sh"])
                         env["DOTFILES_THEME_DIR"] = str(work)
                     borders = subprocess.check_output([str(work / "bordersrc")], env=env, text=True)
@@ -773,12 +737,12 @@ vim.cmd.qa()
 
     def test_atuin_semantic_theme(self):
         adapter = theme.read(theme.SOURCE / "adapters/atuin.toml")
-        for preset in ("nord", "sage"):
-            outputs = theme.compile_theme(theme.SOURCE, preset)
-            colors = json.loads(outputs["colors.json"])["roles"]
-            native = tomllib.loads(outputs["atuin.toml"])
-            self.assertEqual(native["theme"]["name"], "dotfiles")
-            self.assertEqual(native["colors"], {name: colors[role] for name, role in adapter.items()})
+        preset = "sage"
+        outputs = theme.compile_theme(theme.SOURCE, preset)
+        colors = json.loads(outputs["colors.json"])["roles"]
+        native = tomllib.loads(outputs["atuin.toml"])
+        self.assertEqual(native["theme"]["name"], "dotfiles")
+        self.assertEqual(native["colors"], {name: colors[role] for name, role in adapter.items()})
         config = tomllib.loads((ROOT / "sh/atuin.toml").read_text())
         self.assertEqual(config["theme"]["name"], "dotfiles")
         self.assertTrue(config["auto_sync"])
@@ -786,22 +750,22 @@ vim.cmd.qa()
     def test_universal_role_schema(self):
         shared = theme.read(theme.SOURCE / "tokens.toml")
         expected = set(shared["roles"]) | set(shared["required_roles"])
-        for name in ("nord", "sage"):
-            data = theme.read(theme.SOURCE / "themes" / f"{name}.toml")
-            colors, value = theme.resolve(data, shared["roles"])
-            self.assertEqual(set(colors), expected)
-            self.assertEqual(value("@text.on.error"), colors["text.on.error"])
-            self.assertEqual(theme.render_roles("{{text.on.error}}", colors), colors["text.on.error"])
-            with self.assertRaises(KeyError):
-                value("@missing")
-            with self.assertRaises(KeyError):
-                value("@text.on.error|text.strong")
+        name = "sage"
+        data = theme.read(theme.SOURCE / "themes" / f"{name}.toml")
+        colors, value = theme.resolve(data, shared["roles"])
+        self.assertEqual(set(colors), expected)
+        self.assertEqual(value("@text.on.error"), colors["text.on.error"])
+        self.assertEqual(theme.render_roles("{{text.on.error}}", colors), colors["text.on.error"])
+        with self.assertRaises(KeyError):
+            value("@missing")
+        with self.assertRaises(KeyError):
+            value("@text.on.error|text.strong")
 
     def test_compiler_rejects_invalid_role_schema(self):
         with tempfile.TemporaryDirectory(prefix="theme-role-schema-") as directory:
             source = Path(directory) / "source"
             shutil.copytree(theme.SOURCE, source, ignore=shutil.ignore_patterns("generated", "baselines"))
-            path = source / "themes/nord.toml"
+            path = source / "themes/sage.toml"
             original = theme.read(path)
             for mutation in ("missing", "unknown"):
                 data = copy.deepcopy(original)
@@ -811,7 +775,7 @@ vim.cmd.qa()
                     data["roles"]["unregistered.role"] = "@text"
                 write_definition(path, data)
                 with self.subTest(mutation=mutation), self.assertRaisesRegex(ValueError, "theme role schema mismatch"):
-                    theme.compile_theme(source, "nord")
+                    theme.compile_theme(source, "sage")
 
     def test_semantic_state_review_catalog(self):
         groups = theme.read(theme.SOURCE / "semantic-states.toml")
@@ -819,10 +783,8 @@ vim.cmd.qa()
                          ["configuration", "severity", "execution", "health",
                           "interaction", "connectivity", "data", "access"])
         sage = theme.read(theme.SOURCE / "themes/sage.toml")
-        nord = theme.read(theme.SOURCE / "themes/nord.toml")
         shared = theme.read(theme.SOURCE / "tokens.toml")["roles"]
         sage_roles, _ = theme.resolve(sage, shared)
-        nord_roles, _ = theme.resolve(nord, shared)
         seen = set()
         for group in groups:
             for state in group["states"]:
@@ -831,7 +793,6 @@ vim.cmd.qa()
                     self.assertNotIn(key, seen)
                     seen.add(key)
                     self.assertIn(state["role"], sage_roles)
-                    self.assertIn(state["role"], nord_roles)
                     self.assertTrue(state["label"] and state["description"] and state["example"])
                     self.assertEqual(len(state["glyph"]), 1)
                     self.assertEqual(len(state["ascii"]), 1)
@@ -869,28 +830,28 @@ vim.cmd.qa()
     def test_semantic_state_tokens_are_exported_for_every_preset_and_symbol_mode(self):
         groups = theme.read(theme.SOURCE / "semantic-states.toml")
         shared = theme.read(theme.SOURCE / "tokens.toml")["roles"]
-        for name in ("nord", "sage"):
-            preset = theme.read(theme.SOURCE / "themes" / f"{name}.toml")
-            colors, _ = theme.resolve(preset, shared)
-            for symbols in ("unicode", "ascii"):
-                with self.subTest(preset=name, symbols=symbols):
-                    outputs = theme.compile_theme(theme.SOURCE, name, symbols)
-                    exported = json.loads(outputs["tokens.json"])["semantic_states"]
-                    self.assertEqual(len(exported), 39)
-                    for group in groups:
-                        for state in group["states"]:
-                            key = group["id"] + "." + state["id"]
-                            token = exported[key]
-                            role = state["role"]
-                            self.assertEqual(token["fg"], colors[role])
-                            self.assertEqual(token["color_role"], "@" + role)
-                            self.assertEqual(token["symbol"], state["ascii"] if symbols == "ascii" else state["glyph"])
-                            self.assertEqual(token.get("octicon"), state.get("octicon"))
-                            self.assertEqual(token["bold"], state.get("bold", False))
-                            self.assertEqual(token["label"], state["label"])
-                            self.assertEqual(token["description"], state["description"])
-                    self.assertEqual(exported["configuration.off"]["color_role"],
-                                     "@text.subtle")
+        name = "sage"
+        preset = theme.read(theme.SOURCE / "themes" / f"{name}.toml")
+        colors, _ = theme.resolve(preset, shared)
+        for symbols in ("unicode", "ascii"):
+            with self.subTest(preset=name, symbols=symbols):
+                outputs = theme.compile_theme(theme.SOURCE, name, symbols)
+                exported = json.loads(outputs["tokens.json"])["semantic_states"]
+                self.assertEqual(len(exported), 39)
+                for group in groups:
+                    for state in group["states"]:
+                        key = group["id"] + "." + state["id"]
+                        token = exported[key]
+                        role = state["role"]
+                        self.assertEqual(token["fg"], colors[role])
+                        self.assertEqual(token["color_role"], "@" + role)
+                        self.assertEqual(token["symbol"], state["ascii"] if symbols == "ascii" else state["glyph"])
+                        self.assertEqual(token.get("octicon"), state.get("octicon"))
+                        self.assertEqual(token["bold"], state.get("bold", False))
+                        self.assertEqual(token["label"], state["label"])
+                        self.assertEqual(token["description"], state["description"])
+                self.assertEqual(exported["configuration.off"]["color_role"],
+                                 "@text.subtle")
 
     def test_semantic_state_token_validation_rejects_invalid_declarations(self):
         groups = theme.read(theme.SOURCE / "semantic-states.toml")
@@ -920,7 +881,7 @@ vim.cmd.qa()
                 theme.compile_semantic_states(bad, colors, "unicode")
 
     def test_invalid_definitions(self):
-        base = theme.read(theme.SOURCE / "themes/nord.toml")
+        base = theme.read(theme.SOURCE / "themes/sage.toml")
         for changes in ({"accent": {"ansi": 16}}, {"accent": {"ansi": True}}, {"accent": "@missing"}, {"accent": "@accent"}, {"accent": "#123456"}, {"accent": {"mix": ["@surface", "@text"], "amount": 2}}):
             data = copy.deepcopy(base)
             data["roles"].update(changes)
@@ -932,7 +893,7 @@ vim.cmd.qa()
             work = Path(directory)
             source, output = work / "source", work / "output"
             shutil.copytree(theme.SOURCE, source, ignore=shutil.ignore_patterns("generated", "baselines"))
-            command = ["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output), "--theme", "nord"]
+            command = ["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output), "--theme", "sage"]
             subprocess.run(command, check=True)
             before = {name: path.read_bytes() for name, path in generated_files(output).items()}
             subprocess.run([*command, "--check"], check=True)
@@ -942,9 +903,9 @@ vim.cmd.qa()
             self.assertEqual((output / "kitty.conf").read_text(), "broken\n")
             subprocess.run(command, check=True)
             self.assertEqual(before, {name: path.read_bytes() for name, path in generated_files(output).items()})
-            data = theme.read(source / "themes/nord.toml")
+            data = theme.read(source / "themes/sage.toml")
             data["roles"]["accent"] = "@missing"
-            write_definition(source / "themes/nord.toml", data)
+            write_definition(source / "themes/sage.toml", data)
             self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
             self.assertEqual(before, {name: path.read_bytes() for name, path in generated_files(output).items()})
 
@@ -952,15 +913,16 @@ vim.cmd.qa()
         with tempfile.TemporaryDirectory(prefix="theme-ansi-") as directory:
             source, output = Path(directory) / "source", Path(directory) / "output"
             shutil.copytree(theme.SOURCE, source, ignore=shutil.ignore_patterns("generated", "baselines"))
-            command = ["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output), "--theme", "nord"]
+            command = ["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output), "--theme", "sage"]
             subprocess.run(command, check=True)
             before = {name: path.read_bytes() for name, path in generated_files(output).items()}
-            original = theme.read(source / "themes/nord.toml")
+            original = theme.read(source / "themes/sage.toml")
             for slots in ({3: {"ansi": 3}}, {3: {"ansi": 4}, 4: {"ansi": 3}}, {3: "@git.file.modified"}):
                 data = copy.deepcopy(original)
                 for slot, definition in slots.items():
                     data["ansi"][slot] = definition
-                write_definition(source / "themes/nord.toml", data)
+                data["roles"]["git.file.modified"] = {"ansi": 3}
+                write_definition(source / "themes/sage.toml", data)
                 result = subprocess.run(command, capture_output=True, text=True)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertRegex(result.stderr, "cyclic (ANSI slot|role)")
@@ -972,14 +934,13 @@ vim.cmd.qa()
             work = Path(directory)
             source, output = work / "source", work / "output"
             shutil.copytree(theme.SOURCE, source, ignore=shutil.ignore_patterns("generated", "baselines"))
-            original = source / "themes/nord.toml"
-            data = json.loads(json.dumps(theme.read(original)).replace("$nord", "$swatch"))
+            original = source / "themes/sage.toml"
+            data = theme.read(original)
             data["name"] = "forest"
-            data["palette"] = {key.replace("nord", "swatch"): value for key, value in data["palette"].items()}
-            data["palette"]["swatch8"] = "#74B87A"
-            data["palette"]["swatch12"] = "#C3A568"
+            data["palette_variants"]["excluded"] += ["custom_accent", "custom_attention"]
+            data["palette"].update(custom_accent="#74B87A", custom_attention="#C3A568")
+            data["roles"].update(accent="$custom_accent", **{"status.attention": "$custom_attention"})
             write_definition(source / "themes/forest.toml", data)
-            original.unlink()
             write_definition(source / "config.toml", {"theme": "forest"})
             command = ["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output)]
             subprocess.run(command, check=True)
@@ -992,17 +953,12 @@ vim.cmd.qa()
             colored = subprocess.check_output([str(ROOT / "bin/dotfiles-theme"), "--color=always"], text=True, env={**os.environ, "DOTFILES_THEME_DIR": str(output)})
             self.assertIn("\x1b[38;2;116;184;122m", colored)
             self.assertIn("\x1b[38;2;195;165;104m", colored)
-            for artifact in generated_files(output).values():
-                # Native Markdown syntax has an unrelated group name containing "nOrd".
-                text = artifact.read_text().replace("markdownOrderedListMarker", "")
-                self.assertNotIn("nord", text.lower())
-
     def test_ascii_representation_and_validation_preserve_outputs(self):
         with tempfile.TemporaryDirectory(prefix="theme-ascii-") as directory:
             source, output = Path(directory) / "source", Path(directory) / "output"
             shutil.copytree(theme.SOURCE, source, ignore=shutil.ignore_patterns("generated", "baselines"))
             command = ["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output)]
-            write_definition(source / "config.toml", {"theme": "nord", "symbols": "ascii"})
+            write_definition(source / "config.toml", {"theme": "sage", "symbols": "ascii"})
             subprocess.run(command, check=True)
             catalog = theme.read(output / "tokens.json")
             self.assertEqual(catalog["symbols"], "ascii")
@@ -1054,16 +1010,16 @@ vim.cmd.qa()
             work = Path(directory)
             source, output = work / "source", work / "output"
             shutil.copytree(theme.SOURCE, source, ignore=shutil.ignore_patterns("generated", "baselines"))
-            command = ["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output), "--theme", "nord"]
+            command = ["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output), "--theme", "sage"]
             subprocess.run(command, check=True)
             before = {name: path.read_bytes() for name, path in generated_files(output).items()}
-            preset = theme.read(source / "themes/nord.toml")
+            preset = theme.read(source / "themes/sage.toml")
             for override in ({"symbol.separator.section.left": "%Y"}, {"missing": True}, {"emphasis.heading": 1}, {"space.inline": True}, {"space.inline": -1}, {"symbol.git.file.modified": "bad\nline"}, {"emphasis.heading": {"token": "space.inline"}}, {"emphasis.heading": {"token": "emphasis.heading"}}, {"emphasis.heading": {"token": "missing"}}):
                 with self.subTest(override=override):
-                    write_definition(source / "themes/nord.toml", {**preset, "presentation": override})
+                    write_definition(source / "themes/sage.toml", {**preset, "presentation": override})
                     self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
                     self.assertEqual(before, {name: path.read_bytes() for name, path in generated_files(output).items()})
-            write_definition(source / "themes/nord.toml", preset)
+            write_definition(source / "themes/sage.toml", preset)
             shared = theme.read(source / "tokens.toml")
             shared["presentation"]["space.inline"]["unit"] = "row"
             write_definition(source / "tokens.toml", shared)
@@ -1135,11 +1091,11 @@ vim.cmd.qa()
             work = Path(directory)
             source, output, home = work / "source", work / "output", work / "home"
             shutil.copytree(theme.SOURCE, source, ignore=shutil.ignore_patterns("generated", "baselines"))
-            preset = theme.read(source / "themes/nord.toml")
+            preset = theme.read(source / "themes/sage.toml")
             preset["roles"]["file.directory"] = "@status.attention"
             preset["roles"]["git.file.modified"] = "@accent.secondary"
-            write_definition(source / "themes/nord.toml", preset)
-            subprocess.run(["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output), "--theme", "nord"], check=True)
+            write_definition(source / "themes/sage.toml", preset)
+            subprocess.run(["python3", str(ROOT / "scripts/theme.py"), "--source", str(source), "--output-dir", str(output), "--theme", "sage"], check=True)
             configuration = home / ".config/eza"
             configuration.mkdir(parents=True)
             (configuration / "theme.yml").symlink_to(output / "eza.yml")
@@ -1200,12 +1156,18 @@ vim.cmd.qa()
     def test_picker_shell_defaults_preserve_options_and_follow_preset_changes(self):
         with tempfile.TemporaryDirectory(prefix="theme-picker-shell-") as directory:
             work = Path(directory)
-            generated = {preset: theme.compile_theme(theme.SOURCE, preset) for preset in ("sage", "nord")}
+            source = work / "source"
+            shutil.copytree(theme.SOURCE, source, ignore=shutil.ignore_patterns("generated", "baselines"))
+            alternate = theme.read(source / "themes/sage.toml")
+            alternate["name"] = "alternate"
+            alternate["roles"]["match"] = "@focus"
+            write_definition(source / "themes/alternate.toml", alternate)
+            generated = {preset: theme.compile_theme(source, preset) for preset in ("sage", "alternate")}
             for preset, outputs in generated.items():
                 (work / f"{preset}.sh").write_text(outputs["shell.sh"])
             initial = "--reverse --prompt='Find a command > '"
             script = '''
-for preset in sage sage nord sage; do
+for preset in sage sage alternate sage; do
     . "$1/$preset.sh"
     printf '%s\n' "$FZF_DEFAULT_OPTS" "$SKIM_DEFAULT_OPTIONS"
 done
@@ -1214,7 +1176,7 @@ done
                 ["sh", "-c", script, "fixture", str(work)], text=True,
                 env={**os.environ, "FZF_DEFAULT_OPTS": initial, "SKIM_DEFAULT_OPTIONS": initial})
             observations = output.splitlines()
-            for step, preset in enumerate(("sage", "sage", "nord", "sage")):
+            for step, preset in enumerate(("sage", "sage", "alternate", "sage")):
                 for consumer, offset in (("fzf", 0), ("skim", 1)):
                     options = shlex.split(observations[step * 2 + offset])
                     self.assertEqual(options[:2], shlex.split(initial))
@@ -1504,9 +1466,7 @@ vim.cmd.qa()
 
     def test_sage_retains_explicit_delta_markers(self):
         sage = theme.compile_theme(theme.SOURCE, "sage")
-        nord = theme.compile_theme(theme.SOURCE, "nord")
         self.assertIn("keep-plus-minus-markers = true", sage["delta.gitconfig"])
-        self.assertNotIn("keep-plus-minus-markers", nord["delta.gitconfig"])
         with tempfile.TemporaryDirectory() as directory:
             for name in ("colors.json", "tokens.json"):
                 (Path(directory) / name).write_text(sage[name])

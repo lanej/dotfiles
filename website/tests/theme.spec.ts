@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('look up generated theme tokens and compare presets on a narrow screen', async ({ page }) => {
+test('look up generated theme tokens and inspect Sage tokens on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./design-system/');
   await page.getByRole('link', { name: 'token reference', exact: true }).last().click();
@@ -10,7 +10,7 @@ test('look up generated theme tokens and compare presets on a narrow screen', as
   const search = page.getByRole('searchbox', { name: 'Find a token or color' });
   await search.fill('syntax.string');
   const role = page.locator('[id="color-roles-syntax.string"]');
-  await expect(role.getByRole('cell').locator('code')).toHaveText(['#B7CB91', '#A3BE8C']);
+  await expect(role.getByRole('cell').locator('code')).toHaveText('#B7CB91');
   await expect(page.locator('[aria-labelledby="palettes"]')).toBeHidden();
 
   await search.fill('access.approved');
@@ -29,16 +29,13 @@ test('look up generated theme tokens and compare presets on a narrow screen', as
   await expect(page.locator('[id="presentation-tokens-symbol.git.summary.branch"]')).toContainText('');
   await search.fill('statusline.mode.fill');
   const mode = page.locator('[id="presentation-tokens-statusline.mode.fill"]');
-  const [sage, nord] = await mode.getByRole('cell').all();
+  const sage = mode.getByRole('cell');
   await expect(mode.getByRole('rowheader')).toContainText('statusline.mode.fill');
   await expect(sage).toContainText('Sage');
-  await expect(nord).toContainText('Nord');
   await expect(sage.getByText('NORMAL')).toHaveCSS('background-color', 'rgb(23, 35, 30)');
-  await expect(nord.getByText('NORMAL')).toHaveCSS('background-color', 'rgb(136, 192, 208)');
   await expect(sage.locator('.literal')).toContainText('false');
   await expect(sage.locator('.literal')).toHaveCSS('color', 'rgb(196, 178, 217)');
   await expect(sage.locator('.setting-mark')).toHaveText('○');
-  await expect(nord.locator('.setting-mark')).toHaveText('●');
   await search.fill('U+F467');
   const diagnostic = page.locator('[id="presentation-tokens-symbol.diagnostic.error"]');
   const error = diagnostic.getByRole('cell').first();
@@ -100,36 +97,16 @@ test('inspect native theme examples and follow atomic composition', async ({ pag
   await expect(source).toBeFocused();
 });
 
-test('Nord is documented as a preset with its own palette and native captures', async ({ page }) => {
-  await page.goto('./design-system/');
-  await page.getByRole('link', { name: 'Nord preset', exact: true }).first().click();
-  await expect(page).toHaveURL(/\/design-system\/nord\/$/);
-  await expect(page.getByRole('heading', { name: 'Nord preset', exact: true })).toBeVisible();
-  await expect(page.locator('#preset-palette')).toBeVisible();
-  const examples = page.locator('main img');
-  await expect(examples).toHaveCount(7);
-  for (const example of await examples.all()) {
-    await example.scrollIntoViewIfNeeded();
-    await expect.poll(() => example.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-    await expect(example).toHaveAttribute('src', /\/presets\/nord\//);
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('#preset-palette').scrollIntoViewIfNeeded();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-});
-
-test('Sage compares the default preset with Nord', async ({ page }) => {
+test('Sage shows the workspace preview', async ({ page }) => {
   await page.goto('./design-system/');
   await page.getByRole('link', { name: 'Sage preset', exact: true }).first().click();
   await expect(page).toHaveURL(/\/design-system\/sage\/$/);
   await expect(page.getByRole('heading', { name: 'Sage preset', exact: true })).toBeVisible();
   await expect(page.locator('section[aria-labelledby="preset-palette"]')).toContainText('#ACC8B7');
   const sage = page.locator('[data-preset-preview="sage"]');
-  const nord = page.locator('[data-preset-preview="nord"]');
   await expect(sage).toHaveCSS('background-color', 'rgb(13, 21, 19)');
   await expect(sage.locator('.tabs')).toHaveCSS('background-color', 'rgb(23, 35, 30)');
   await expect(sage.locator('.selected')).toHaveCSS('background-color', 'rgb(38, 53, 45)');
-  await expect(nord).toHaveCSS('background-color', 'rgb(46, 52, 64)');
   await expect(sage.getByText('Failed', { exact: true })).toHaveCSS('color', 'rgb(241, 140, 150)');
   await expect(sage.locator('.tab-error')).toHaveCSS('color', 'rgb(241, 140, 150)');
   await expect(sage.locator('.tab-error')).toHaveCSS('background-color', 'rgb(13, 21, 19)');
@@ -195,7 +172,7 @@ test('native gallery preserves readable, unwrapped source and links to the origi
   await expect(page.getByRole('heading', { name: 'Native theme gallery', exact: true })).toBeVisible();
   const gallery = page.locator('[data-native-theme-gallery]');
   await expect(gallery).toHaveAttribute('data-source-commit', /^[a-f0-9]{40}$/);
-  await expect(gallery.locator('[data-gallery-sample]')).toHaveCount(7);
+  await expect(gallery.locator('[data-gallery-sample]')).toHaveCount(4);
 
   const semantic = gallery.locator('[data-gallery-sample="rust-lsp"]');
   const rust = semantic.locator('.capture-code code');
@@ -213,13 +190,7 @@ test('native gallery preserves readable, unwrapped source and links to the origi
 
   for (const language of ['Rust', 'Go', 'JSON']) {
     const group = gallery.locator('[data-gallery-language="' + language + '"]');
-    await expect(group.locator('details')).toHaveCount(2);
-    await expect(group.locator('details').first()).toHaveAttribute('open');
-    await group.locator('details').last().locator('summary').click();
-    await expect(group.locator('details').last()).toHaveAttribute('open');
-    const examples = group.locator('.capture-code code');
-    await expect(examples).toHaveCount(2);
-    expect(await examples.first().textContent()).toBe(await examples.last().textContent());
+    await expect(group.locator('.capture-code code')).toHaveCount(1);
     for (const link of await group.getByRole('link', { name: 'Full-resolution capture' }).all()) {
       await expect(link).toHaveAttribute('href', /\/theme-gallery\/neovim-code-/);
     }

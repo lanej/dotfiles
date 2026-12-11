@@ -32,17 +32,6 @@
       "roles": []
     },
     {
-      "id": "rust-nord",
-      "title": "RUST · Nord",
-      "language": "Rust",
-      "preset": "nord",
-      "engine": "Neovim + Tree-sitter",
-      "image": "neovim-code-rust-nord.png",
-      "fixture": "design-system/fixtures/languages/retry.rs",
-      "description": "Native RUST syntax in the Nord preset, captured from an actual terminal grid.",
-      "roles": []
-    },
-    {
       "id": "go-sage",
       "title": "GO · Sage Midnight",
       "language": "Go",
@@ -54,17 +43,6 @@
       "roles": []
     },
     {
-      "id": "go-nord",
-      "title": "GO · Nord",
-      "language": "Go",
-      "preset": "nord",
-      "engine": "Neovim + Tree-sitter",
-      "image": "neovim-code-go-nord.png",
-      "fixture": "design-system/fixtures/languages/retry.go",
-      "description": "Native GO syntax in the Nord preset, captured from an actual terminal grid.",
-      "roles": []
-    },
-    {
       "id": "json-sage",
       "title": "JSON · Sage Midnight",
       "language": "JSON",
@@ -73,17 +51,6 @@
       "image": "neovim-code-json-sage.png",
       "fixture": "design-system/fixtures/languages/retry.json",
       "description": "Native JSON syntax in the Sage Midnight preset, captured from an actual terminal grid.",
-      "roles": []
-    },
-    {
-      "id": "json-nord",
-      "title": "JSON · Nord",
-      "language": "JSON",
-      "preset": "nord",
-      "engine": "Neovim + Tree-sitter",
-      "image": "neovim-code-json-nord.png",
-      "fixture": "design-system/fixtures/languages/retry.json",
-      "description": "Native JSON syntax in the Nord preset, captured from an actual terminal grid.",
       "roles": []
     }
   ]

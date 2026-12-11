@@ -2,22 +2,11 @@
 import NativeGalleryCode from './NativeGalleryCode.astro';
 import gallery from '../generated-theme-gallery/gallery.json';
 import sage from '../generated-theme-inputs/themes/sage.json';
-import nord from '../generated-theme-inputs/themes/nord.json';
 
-const presets: Record<string, Record<string, string>> = {
-  sage: sage.resolved_roles,
-  nord: nord.resolved_roles,
-};
+const palette: Record<string, string> = sage.resolved_roles;
 const featured = gallery.samples.find(sample => sample.id === 'rust-lsp');
 if (!featured) throw new Error('Missing verified Rust semantic gallery capture');
-const languages = ['Rust', 'Go', 'JSON'];
-const groups = languages.map(language => ({
-  language,
-  items: gallery.samples.filter(sample => sample.language === language && sample.id !== 'rust-lsp')
-    .sort((a, b) => (a.preset === 'sage' ? -1 : 1) - (b.preset === 'sage' ? -1 : 1)),
-}));
-if (groups.some(group => group.items.length !== 2))
-  throw new Error('Gallery must have both native presets for Rust, Go and JSON');
+const samples = gallery.samples.filter(sample => sample.id !== 'rust-lsp');
 const roleLabels: Record<string, string> = {
   'syntax.type': 'Type',
   'syntax.variant': 'Variant',
@@ -49,9 +38,9 @@ const roleLabels: Record<string, string> = {
         <div class="semantic-legend" aria-label="Verified Sage semantic foregrounds">
           {featured.roles.map(role => (
             <div class="legend-role">
-              <span class="ink" style={{ backgroundColor: presets.sage[role] }} aria-hidden="true"></span>
+              <span class="ink" style={{ backgroundColor: palette[role] }} aria-hidden="true"></span>
               <span>{roleLabels[role] ?? role}</span>
-              <code>{presets.sage[role]}</code>
+              <code>{palette[role]}</code>
             </div>
           ))}
         </div>
@@ -63,28 +52,21 @@ const roleLabels: Record<string, string> = {
     </figure>
   </section>
 
-  <section aria-labelledby="gallery-compare-presets">
-    <h2 id="gallery-compare-presets">Syntax across presets</h2>
-    <p>Each pair uses the same fixture, captured independently with Neovim and Tree-sitter.
-      Sage and Nord may differ in palette, but the source code is identical.</p>
-    {groups.map(group => (
-      <div class="language-group" data-gallery-language={group.language}>
-        <h3>{group.language}</h3>
-        {group.items.map(item => (
-          <details class="sample-details" open={item.preset === 'sage'}>
-            <summary>{item.preset === 'sage' ? 'Sage Midnight' : 'Nord baseline'} · Neovim / Tree-sitter</summary>
-            <figure class="gallery-capture" data-gallery-sample={item.id}>
-              <NativeGalleryCode sample={item} />
-              <figcaption>
-                <p>{item.description}</p>
-                <div class="capture-links">
-                  <a href={item.src} target="_blank" rel="noopener noreferrer">Full-resolution capture</a>
-                  <a href={item.source_url}>Source fixture</a>
-                </div>
-              </figcaption>
-            </figure>
-          </details>
-        ))}
+  <section aria-labelledby="gallery-syntax">
+    <h2 id="gallery-syntax">Tree-sitter syntax highlighting</h2>
+    {samples.map(item => (
+      <div class="language-group" data-gallery-language={item.language}>
+        <h3>{item.language}</h3>
+        <figure class="gallery-capture" data-gallery-sample={item.id}>
+          <NativeGalleryCode sample={item} />
+          <figcaption>
+            <p>{item.description}</p>
+            <div class="capture-links">
+              <a href={item.src} target="_blank" rel="noopener noreferrer">Full-resolution capture</a>
+              <a href={item.source_url}>Source fixture</a>
+            </div>
+          </figcaption>
+        </figure>
       </div>
     ))}
   </section>
@@ -108,9 +90,6 @@ const roleLabels: Record<string, string> = {
   .legend-role .ink { width: 1rem; height: 1rem; border-radius: .2rem; border: 1px solid #6b8575; flex-shrink: 0; }
   .legend-role code { color: #d7dfd9; font-size: .75rem; background: none; padding: 0; margin-inline-start: auto; }
   .language-group { margin: 1.5rem 0; }
-  .sample-details { background: var(--gallery-panel); margin-block: .6rem; border: 1px solid var(--gallery-border); border-radius: .5rem; }
-  .sample-details summary { padding: .65rem .85rem; color: #eef1ee; cursor: pointer; font-size: .9rem; }
-  .sample-details .gallery-capture { border: 0; border-top: 1px solid var(--gallery-border); border-radius: 0; margin: 0; }
   @media (max-width: 48rem) {
     .semantic-legend { grid-template-columns: 1fr 1fr; }
   }
