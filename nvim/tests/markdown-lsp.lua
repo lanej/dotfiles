@@ -81,17 +81,22 @@ local function start()
 	vim.fn.writefile(source, path)
 	vim.cmd.edit(vim.fn.fnameescape(path))
 	local buf = vim.api.nvim_get_current_buf()
+	assert(vim.bo[buf].filetype == "markdown", "Markdown filetype detection did not run")
+	assert(vim.lsp.is_enabled("marksman"), "Marksman is not enabled")
 	assert(
 		vim.wait(20000, function()
 			local client = vim.lsp.get_clients({ name = "marksman", bufnr = buf })[1]
 			return client and client.initialized
 		end, 50),
-		"Marksman did not initialize on a normal Markdown file"
+		"Marksman did not initialize on a normal Markdown file; see " .. vim.lsp.log.get_filename()
 	)
 	local clients = vim.lsp.get_clients({ name = "marksman", bufnr = buf })
 	assert(#clients == 1, "More than one Marksman client attached")
 	assert(clients[1].config.root_dir == root, "Marksman selected the wrong workspace")
-	assert(#vim.lsp.get_clients({ name = "pkm-lsp", bufnr = buf }) == 0, "Legacy PKM LSP attached instead of using Marksman exclusively")
+	assert(
+		#vim.lsp.get_clients({ name = "pkm-lsp", bufnr = buf }) == 0,
+		"Legacy PKM LSP attached instead of using Marksman exclusively"
+	)
 	assert(
 		vim.wait(5000, function()
 			return require("markview.state").buf_attached(buf)
@@ -128,9 +133,12 @@ end
 vim.api.nvim_create_autocmd("VimEnter", {
 	once = true,
 	callback = function()
-		local ok, err = xpcall(start, debug.traceback)
-		if not ok then
-			finish(false, err)
-		end
+		-- Open the document outside VimEnter so FileType and BufEnter handlers can run.
+		vim.schedule(function()
+			local ok, err = xpcall(start, debug.traceback)
+			if not ok then
+				finish(false, err)
+			end
+		end)
 	end,
 })
