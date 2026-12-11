@@ -11,9 +11,9 @@ Significance depends on the task. A syntax highlighter can identify a return sta
 
 The operational rule is: **name the distinction, define its scope, and state an observable counterexample before giving it emphasis.** The [semantic relationship matrix](../../design-system/semantic-matrix.toml) now makes those distinctions executable: an enum-to-variant refinement must preserve a spectral family, while a true/false polarity pair must remain distinguishable without borrowing success or error meaning. A grammar category by itself is insufficient justification for a new accent. The [Sage preset](sage.mdx) applies this rule to the shared [syntax roles](../../design-system/tokens.toml).
 
-Rust's `Ok` and `Err` are named enum alternatives, not success/error
-diagnostics. They use the same `syntax.variant` treatment as ordinary
-variants. `Debug` in `#[derive(Debug)]` uses annotation/callable cyan,
+Rust's `Ok` and `Err` use `syntax.exit` in explicit returns and in tail
+expressions that supply the return value, including tail `if` and `match`
+branches. Match patterns and intermediate constructions use `syntax.variant`. `Debug` in `#[derive(Debug)]` uses annotation/callable cyan,
 an inline helper uses the function color at both declaration and call, and
 `panic!` retains macro identity but receives the separate `syntax.abort` rose
 ink to make termination easy to locate; this is not an LSP error diagnostic.

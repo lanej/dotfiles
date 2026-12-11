@@ -106,7 +106,9 @@ def verify_lsp_screen(semantic_dir, colors):
         "derive_macro": "syntax.annotation",
         "derive_trait": "syntax.annotation", "inline_attribute": "syntax.annotation",
         "inline_definition": "syntax.function", "inline_usage": "syntax.function",
-        "return": "syntax.exit", "Err": "syntax.variant", "Ok": "syntax.variant",
+        "return": "syntax.exit", "Err": "syntax.exit", "Ok": "syntax.exit",
+        "local_ok": "syntax.variant", "ok_pattern": "syntax.variant", "err_pattern": "syntax.variant",
+        "ok_arm": "syntax.exit", "err_arm": "syntax.exit",
         "panic": "syntax.abort", "panic_bang": "syntax.abort", "panic_full": "syntax.abort",
         "format": "syntax.function", "if": "syntax.branch", "else": "syntax.branch",
     }
@@ -234,9 +236,9 @@ def post_comment(repo, pr, head_sha, run_id):
         "Actual Neovim TUI, rust-analyzer and Tree-sitter; "
         "terminal-cell colors verified by the same CI run.", "",
         f"![Rust source with actual Debug, inline fn, Ok/Err, panic and return colors in native Neovim]({root}/rust-lsp-native.png)", "",
-        "**Verified cells:** PackError #B7BDE3; NoSolution / Ok / Err #A4A5EB; "
+        "**Verified cells:** PackError #B7BDE3; NoSolution and match patterns #A4A5EB; "
         "Debug / inline helper #8CC5CC; if/else #95B5D3; "
-        "panic! #F18C96; return #DDA783; "
+        "panic! #F18C96; return and returned Ok/Err #DDA783; "
         "self #ACC8B7; rejection_counts #8FB9A8.", "",
         "### Real JSON syntax: truth vs absence", "",
         f"![Real Neovim Tree-sitter JSON showing true false and gray null]({root}/neovim-code-json-sage.png)", "",
