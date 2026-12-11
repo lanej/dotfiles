@@ -338,8 +338,33 @@ fn codex_directory_argument(pane: &Value) -> Option<&str> {
         .or_else(|| args.strip_prefix("-C ").or_else(|| args.strip_prefix("-C")))
 }
 
+fn registered_codex_directory(cwd: &str, argument: &str) -> Option<PathBuf> {
+    let worktrees = run(
+        "git",
+        &["-C", cwd, "worktree", "list", "--porcelain", "-z"],
+        Instant::now() + Duration::from_secs(1),
+    )
+    .ok()?;
+    let mut matches = worktrees
+        .split('\0')
+        .filter_map(|record| record.strip_prefix("worktree "))
+        .skip(1)
+        .filter(|root| {
+            argument
+                .strip_prefix(root)
+                .is_some_and(|suffix| suffix.starts_with(' '))
+        });
+    let root = matches.next()?;
+    if matches.next().is_some() {
+        return None;
+    }
+    let path = Path::new(root);
+    path.is_dir().then(|| path.to_owned())
+}
+
 pub(crate) fn source_directory(pane: &Value) -> Result<Option<PathBuf>> {
-    let cwd = Path::new(text(pane, "pane_cwd")?);
+    let pane_cwd = text(pane, "pane_cwd")?;
+    let cwd = Path::new(pane_cwd);
     ensure!(
         cwd.is_absolute(),
         "The source pane has no absolute working directory"
@@ -347,8 +372,8 @@ pub(crate) fn source_directory(pane: &Value) -> Result<Option<PathBuf>> {
     let Some(argument) = codex_directory_argument(pane) else {
         return Ok(Some(cwd.to_owned()));
     };
-    // The worktree launcher puts --cd first. Zellij flattens argv, so only a
-    // following option is evidence of a boundary inside the directory text.
+    // Zellij flattens argv. A following option can delimit the --cd directory.
+    // A startup prompt has no option delimiter, so check Git's registered roots.
     let mut directories = argument
         .match_indices(' ')
         .filter_map(|(index, _)| {
@@ -373,7 +398,7 @@ pub(crate) fn source_directory(pane: &Value) -> Result<Option<PathBuf>> {
     if directories.next().is_some() {
         return Ok(None);
     }
-    Ok(directory)
+    Ok(directory.or_else(|| registered_codex_directory(pane_cwd, argument)))
 }
 
 pub(crate) fn source_pane(session: &str, origin: u64, expected: &Value) -> Result<Value> {

@@ -25,9 +25,14 @@ Terminal = module.Terminal
 def exercise(work, binary):
     home, runtime, primary = work / "home", work / "run", work / "primary"
     source = primary / "Codex worktree"
-    for directory in (home, runtime, primary, source, work / "bin"):
+    for directory in (home, runtime, primary, work / "bin"):
         directory.mkdir()
     (primary / "Codex").mkdir()
+    subprocess.run(["git", "-C", str(primary), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(primary), "-c", "user.name=Test", "-c",
+                    "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+                    "commit", "-qm", "fixture", "--allow-empty"], check=True)
+    subprocess.run(["git", "-C", str(primary), "worktree", "add", "-q", "--detach", str(source)], check=True)
     for alias in ("zellij-helper", "zellij-image-hints"):
         (work / "bin" / alias).symlink_to(binary)
     env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"),
@@ -79,7 +84,7 @@ int main(void) {
     layout = work / "layout.kdl"
     layout.write_text('layout {\n pane split_direction="vertical" {\n'
                       'pane command=' + json.dumps(str(fixture)) + ' cwd=' + json.dumps(str(primary)) +
-                      ' { args "--cd" ' + json.dumps(str(source)) + ' "--no-alt-screen"; }\n'
+                      ' { args "--cd" ' + json.dumps(str(source)) + ' "review the diff"; }\n'
                       'pane command="nvim" close_on_exit=true cwd=' + json.dumps(str(source)) +
                       ' { args "-u" ' + json.dumps(str(init)) + ' "--listen" ' + json.dumps(str(socket)) +
                       ' ' + json.dumps(str(scratch)) + '; }\n}\n}\n')
