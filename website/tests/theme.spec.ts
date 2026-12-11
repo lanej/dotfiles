@@ -190,7 +190,7 @@ test('Sage exposes all semantic token families with distinct meanings', async ({
 });
 
 
-test('native gallery exposes verified terminal captures in both presets without shrinking their pixels', async ({ page }) => {
+test('native gallery fits complete terminal captures and links to the original pixels', async ({ page }) => {
   await page.goto('./design-system/gallery/');
   await expect(page.getByRole('heading', { name: 'Native theme gallery', exact: true })).toBeVisible();
 
@@ -223,10 +223,37 @@ test('native gallery exposes verified terminal captures in both presets without 
     }
   }
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await gallery.scrollIntoViewIfNeeded();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  const frame = semantic.locator('.capture-frame');
-  expect(await frame.evaluate((element: HTMLElement) => element.scrollWidth > element.clientWidth)).toBe(true);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      `document overflow at ${width}px`).toBeLessThanOrEqual(1);
+    for (const frame of await gallery.locator('.capture-frame').all()) {
+      const { id, viewport, overflow, rendered, naturalWidth, naturalHeight } = await frame.evaluate(element => {
+        const image = element.querySelector('img')!;
+        const { width, height } = image.getBoundingClientRect();
+        return {
+          id: image.alt,
+          viewport: element.clientWidth,
+          overflow: element.scrollWidth - element.clientWidth,
+          rendered: { width, height },
+          naturalWidth: image.naturalWidth,
+          naturalHeight: image.naturalHeight,
+        };
+      });
+      const label = `${id} at ${width}px`;
+      expect(overflow, `${label}: horizontally clipped`).toBeLessThanOrEqual(1);
+      expect(Math.abs(rendered.width - Math.min(viewport, naturalWidth)), `${label}: fitted width`).toBeLessThanOrEqual(1);
+      expect(Math.abs(rendered.height - rendered.width * naturalHeight / naturalWidth), `${label}: aspect ratio`).toBeLessThanOrEqual(1);
+    }
+  }
   await expect(semantic.getByRole('link', { name: /open full resolution/i })).toHaveAttribute('target', '_blank');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const [fullResolution] = await Promise.all([
+    page.waitForEvent('popup'),
+    semantic.getByRole('link', { name: /open full resolution/i }).click(),
+  ]);
+  await expect(fullResolution).toHaveURL(/\/theme-gallery\/rust-lsp-native\.png$/);
+  await expect.poll(() => fullResolution.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBe(await hero.evaluate((image: HTMLImageElement) => image.naturalWidth));
+
 });

@@ -112,9 +112,8 @@ const roleLabels: Record<string, string> = {
   .capture-heading { padding: .65rem .8rem; display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .35rem 1rem; background: var(--gallery-panel); font-size: .84rem; }
   .capture-heading strong { color: #eef1ee; font-size: .9rem; }
   .capture-heading span { color: var(--gallery-muted); }
-  .capture-frame { width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
-  .capture-frame a { display: block; width: max-content; min-width: 100%; }
-  .capture-frame img { display: block; width: auto; height: auto; max-width: none; }
+  .capture-frame a { display: block; }
+  .capture-frame img { display: block; width: auto; height: auto; max-width: 100%; margin-inline: auto; }
   .gallery-capture figcaption { padding: .75rem .9rem; border-top: 1px solid var(--gallery-border); }
   .gallery-capture figcaption p { font-size: .86rem; margin: 0 0 .6rem; color: var(--gallery-muted); }
   .capture-links { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; font-size: .84rem; }
@@ -128,7 +127,6 @@ const roleLabels: Record<string, string> = {
   .sample-details summary { padding: .65rem .85rem; color: #eef1ee; cursor: pointer; font-size: .9rem; }
   .sample-details .gallery-capture { border: 0; border-top: 1px solid var(--gallery-border); border-radius: 0; margin: 0; }
   @media (max-width: 48rem) {
-    .capture-frame img { min-width: 740px; }
     .semantic-legend { grid-template-columns: 1fr 1fr; }
   }
 </style>
