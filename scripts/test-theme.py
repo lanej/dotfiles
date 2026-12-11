@@ -1128,8 +1128,10 @@ vim.cmd.qa()
             self.assertIn("MM", plain)
             self.assertIn("M-", plain)
             self.assertIn("-N", plain)
-            self.assertIn("38;2;208;135;112m", preview)
-            self.assertIn("38;2;143;188;187m", preview)
+            roles = json.loads((output / "colors.json").read_text())["roles"]
+            for role in ("file.directory", "git.file.modified"):
+                rgb = ";".join(str(component) for component in bytes.fromhex(roles[role][1:]))
+                self.assertIn(f"38;2;{rgb}m", preview)
             # WHY: The native letters and index/worktree columns are eza-owned, not glyph tokens.
             self.assertIn("modified.txt", plain)
 
