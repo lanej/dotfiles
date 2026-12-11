@@ -10,12 +10,9 @@ import importlib.util
 import json
 from pathlib import Path
 import re
-import shutil
-import sys
-import tempfile
 from itertools import groupby
 
-from theme_review import palette_lookup
+from theme_review import palette_lookup, render_svg
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/publish-theme-pr-preview.py"
@@ -59,28 +56,59 @@ def code_lines(rows, source, theme):
     return lines
 
 
-def export_code(source, review_dir, semantic_dir, output_dir):
+def verify_syntax_capture(syntax_dir, consumer, language, colors_path, revision):
+    # The conformance harness captures the complete, audited source for longer fixtures.
+    audit = json.loads((syntax_dir / "syntax-audit.json").read_text())
+    metadata = audit["source"]
+    if (audit["preset"] != "sage" or metadata["revision"] != revision
+            or metadata["colors_sha256"] != hashlib.sha256(colors_path.read_bytes()).hexdigest()):
+        raise ValueError("Syntax and native reviews must share the Sage palette and revision")
+    verdict = next((entry for entry in audit["coverage"]
+                    if entry["consumer"] == consumer and entry["language"] == language), None)
+    if not verdict or not verdict["pass"] or verdict["pass"] != verdict["total"]:
+        raise ValueError(f"{consumer}/{language}: syntax conformance did not pass")
+    name = f"{consumer}-{language}"
+    grid = json.loads((syntax_dir / f"{name}.grid.json").read_text())
+    image = syntax_dir / f"{name}.svg"
+    if image.read_text() != render_svg(name, grid, json.loads(colors_path.read_text())):
+        raise ValueError(f"{name}: SVG differs from the observed cells")
+    return image, grid
+
+
+def export_code(source, review_dir, semantic_dir, syntax_dir, output_dir):
     samples = {}
+    colors_path = review_dir / "sage/colors.json"
+    colors = json.loads(colors_path.read_text())
+    revision = json.loads((review_dir / "sage/manifest.json").read_text())["commit"]
     for capture in source["captures"]:
-        preset = capture["preset"]
-        colors = json.loads((review_dir / preset / "colors.json").read_text())
+        language = capture["language"].lower()
         if capture["id"] == "rust-lsp":
-            # Prove the semantic grid replays the same audited SVG as the PNG source.
-            preview.verify_lsp_screen(semantic_dir, colors)
-            grid = (semantic_dir / "rust-lsp-native.grid.json").read_bytes()
+            image = preview.verify_lsp_screen(semantic_dir, colors)
+            rows = json.loads((semantic_dir / "rust-lsp-native.grid.json").read_text())
+            zoom = "2"
+        elif consumer := capture.get("syntax_consumer"):
+            image, rows = verify_syntax_capture(syntax_dir, consumer, language, colors_path, revision)
+            zoom = "1"
         else:
-            surface = f"neovim-code-{capture['language'].lower()}"
-            _, manifest = preview.verify_capture(review_dir, preset, surface)
+            surface = f"neovim-code-{language}"
+            image, manifest = preview.verify_capture(review_dir, "sage", surface)
             entry = manifest["surfaces"][surface]
             grid_name = surface + ".grid.json"
-            grid = (review_dir / preset / grid_name).read_bytes()
+            grid = (review_dir / "sage" / grid_name).read_bytes()
             if hashlib.sha256(grid).hexdigest() != entry["sha256"].get(grid_name):
-                raise ValueError(f"{preset}/{surface}: terminal grid differs from the verified capture")
+                raise ValueError(f"sage/{surface}: terminal grid differs from the verified capture")
+            rows = json.loads(grid)
+            zoom = "1"
         fixture = (ROOT / capture["fixture"]).read_text()
+        lines = code_lines(rows, fixture, colors)
+        target = output_dir / capture["image"]
+        preview.command("rsvg-convert", "--zoom", zoom, "--format", "png", "--output", str(target), str(image))
+        if target.stat().st_size < 1000:
+            raise ValueError(f"empty exported gallery capture: {target.name}")
         samples[capture["id"]] = {
             "background": colors["roles"]["surface"],
-            "png_sha256": hashlib.sha256((output_dir / capture["image"]).read_bytes()).hexdigest(),
-            "lines": code_lines(json.loads(grid), fixture, colors),
+            "png_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
+            "lines": lines,
         }
     return {"source_commit": source["source_commit"], "ci_run": source["ci_run"], "samples": samples}
 
@@ -101,29 +129,21 @@ def write_code(destination, data):
                            + ",\n".join(samples) + "\n  }\n}\n")
 
 
-def export(review_dir, semantic_dir, output_dir, manifest_path, sha, run_id):
+def export(review_dir, semantic_dir, syntax_dir, output_dir, manifest_path, sha, run_id):
     if not re.fullmatch(r"[a-f0-9]{40}", sha) or not str(run_id).isdigit():
         raise ValueError("native gallery provenance requires a full SHA and numeric CI run")
     source = json.loads((ROOT / "website/theme-gallery-source.json").read_text())
-    if source.get("schema_version") != 1 or len(source.get("captures", [])) != 7:
-        raise ValueError("gallery source definition lacks the seven native samples")
-    with tempfile.TemporaryDirectory(prefix="native-gallery-") as temp:
-        generated = preview.render(Path(review_dir), Path(semantic_dir), Path(temp))
-        output_dir.mkdir(parents=True, exist_ok=True)
-        for capture in source["captures"]:
-            name = capture["image"]
-            if name not in generated:
-                raise ValueError(f"missing verified gallery capture: {name}")
-            target = output_dir / name
-            shutil.copyfile(generated[name], target)
-            if target.stat().st_size < 1000:
-                raise ValueError(f"empty exported gallery capture: {name}")
+    if source.get("schema_version") != 1 or not source.get("captures") or any(
+        capture["preset"] != "sage" for capture in source["captures"]
+    ):
+        raise ValueError("gallery source definition must contain only Sage captures")
+    output_dir.mkdir(parents=True, exist_ok=True)
     source["source_commit"] = sha
     source["ci_run"] = f"https://github.com/lanej/dotfiles/actions/runs/{run_id}"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(source, indent=2) + "\n")
     write_code(manifest_path.with_name("theme-gallery-code.json"),
-               export_code(source, Path(review_dir), Path(semantic_dir), output_dir))
+               export_code(source, review_dir, semantic_dir, syntax_dir, output_dir))
     print(f"Generated {len(source['captures'])} verified native gallery images: {sha}")
 
 
@@ -131,12 +151,13 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--review-dir", type=Path, required=True)
     p.add_argument("--semantic-dir", type=Path, required=True)
+    p.add_argument("--syntax-dir", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, default=ROOT / "website/public/theme-gallery")
     p.add_argument("--manifest", type=Path, default=ROOT / "website/theme-gallery-source.json")
     p.add_argument("--source-sha", required=True)
     p.add_argument("--run-id", required=True)
     args = p.parse_args()
-    export(args.review_dir, args.semantic_dir, args.output_dir, args.manifest,
+    export(args.review_dir, args.semantic_dir, args.syntax_dir, args.output_dir, args.manifest,
            args.source_sha, args.run_id)
 
 

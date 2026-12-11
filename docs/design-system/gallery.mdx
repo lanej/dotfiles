@@ -5,14 +5,14 @@ description: Native Neovim highlighting for Sage Midnight, with selectable code 
 
 import NativeThemeGallery from '@components/NativeThemeGallery.astro';
 
-The gallery renders selectable code in HTML using **colors recorded from native Neovim**, not a second syntax highlighter. The paired Rust, Go and JSON samples come from the same fixtures under both presets. A separate Rust sample uses real rust-analyzer semantic tokens, including type/variant identity, macro effects and numeric literals.
-
-Code stays at a consistent font size and preserves the original line breaks. Swipe sideways on a code block to see long lines, or focus it and use the arrow keys. The full-resolution links open the untouched terminal images for inspection. Captures are pinned to a verified CI run and generated from the theme's native review artifacts.
+Sage Midnight in Neovim. Swipe the tabs for more languages.
 
 <NativeThemeGallery />
 
+The code is selectable. Long lines scroll without wrapping. With a keyboard, focus the code and use the arrow keys.
+
 ## Updating the gallery
 
-Run the native theme validation and export the verified captures using `scripts/export-native-theme-gallery.py`. It exports the observed source-color runs alongside the same rendered images that CI validates into `website/public/theme-gallery/` and records their source commit and CI run in `website/theme-gallery-source.json`. The website build rejects mismatched source, screenshots, or provenance.
+Run the native theme and syntax-conformance reviews and export the verified captures using `scripts/export-native-theme-gallery.py`. It exports the observed source-color runs alongside the same rendered images that CI validates into `website/public/theme-gallery/` and records their source commit and CI run in `website/theme-gallery-source.json`. The website build rejects mismatched source, screenshots, or provenance.
 
 The gallery's source of truth is the rendered native terminal, not a second syntax-coloring implementation. Changes to fixture content, palette roles or capture geometry require regeneration and review.

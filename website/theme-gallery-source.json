@@ -5,7 +5,7 @@
   "captures": [
     {
       "id": "rust-lsp",
-      "title": "Rust · semantic tokens",
+      "title": "Rust \u00b7 semantic tokens",
       "language": "Rust",
       "preset": "sage",
       "engine": "Neovim + rust-analyzer + Tree-sitter",
@@ -22,7 +22,7 @@
     },
     {
       "id": "rust-sage",
-      "title": "RUST · Sage Midnight",
+      "title": "RUST \u00b7 Sage Midnight",
       "language": "Rust",
       "preset": "sage",
       "engine": "Neovim + Tree-sitter",
@@ -33,7 +33,7 @@
     },
     {
       "id": "go-sage",
-      "title": "GO · Sage Midnight",
+      "title": "GO \u00b7 Sage Midnight",
       "language": "Go",
       "preset": "sage",
       "engine": "Neovim + Tree-sitter",
@@ -44,13 +44,116 @@
     },
     {
       "id": "json-sage",
-      "title": "JSON · Sage Midnight",
+      "title": "JSON \u00b7 Sage Midnight",
       "language": "JSON",
       "preset": "sage",
       "engine": "Neovim + Tree-sitter",
       "image": "neovim-code-json-sage.png",
       "fixture": "design-system/fixtures/languages/retry.json",
       "description": "Native JSON syntax in the Sage Midnight preset, captured from an actual terminal grid.",
+      "roles": []
+    },
+    {
+      "id": "typescript-sage",
+      "title": "TypeScript \u00b7 Sage Midnight",
+      "language": "TypeScript",
+      "preset": "sage",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-typescript-sage.png",
+      "fixture": "design-system/fixtures/languages/retry.ts",
+      "description": "Native TypeScript highlighting recorded from the Sage Midnight terminal grid.",
+      "roles": []
+    },
+    {
+      "id": "python-sage",
+      "title": "Python \u00b7 Sage Midnight",
+      "language": "Python",
+      "preset": "sage",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-python-sage.png",
+      "fixture": "design-system/fixtures/languages/retry.py",
+      "description": "Native Python highlighting recorded from the Sage Midnight terminal grid.",
+      "roles": [],
+      "syntax_consumer": "neovim-treesitter"
+    },
+    {
+      "id": "ruby-sage",
+      "title": "Ruby \u00b7 Sage Midnight",
+      "language": "Ruby",
+      "preset": "sage",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-ruby-sage.png",
+      "fixture": "design-system/fixtures/languages/retry.rb",
+      "description": "Native Ruby highlighting recorded from the Sage Midnight terminal grid.",
+      "roles": []
+    },
+    {
+      "id": "lua-sage",
+      "title": "Lua \u00b7 Sage Midnight",
+      "language": "Lua",
+      "preset": "sage",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-lua-sage.png",
+      "fixture": "design-system/fixtures/languages/retry.lua",
+      "description": "Native Lua highlighting recorded from the Sage Midnight terminal grid.",
+      "roles": []
+    },
+    {
+      "id": "bash-sage",
+      "title": "Bash \u00b7 Sage Midnight",
+      "language": "Bash",
+      "preset": "sage",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-bash-sage.png",
+      "fixture": "design-system/fixtures/languages/retry.sh",
+      "description": "Native Bash highlighting recorded from the Sage Midnight terminal grid.",
+      "roles": [],
+      "syntax_consumer": "neovim-treesitter"
+    },
+    {
+      "id": "zsh-sage",
+      "title": "Zsh \u00b7 Sage Midnight",
+      "language": "Zsh",
+      "preset": "sage",
+      "engine": "Neovim + Vim syntax",
+      "image": "neovim-code-zsh-sage.png",
+      "fixture": "design-system/fixtures/languages/retry.zsh",
+      "description": "Native Zsh highlighting recorded from the Sage Midnight terminal grid.",
+      "roles": [],
+      "syntax_consumer": "neovim-legacy"
+    },
+    {
+      "id": "toml-sage",
+      "title": "TOML \u00b7 Sage Midnight",
+      "language": "TOML",
+      "preset": "sage",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-toml-sage.png",
+      "fixture": "design-system/fixtures/languages/retry.toml",
+      "description": "Native TOML highlighting recorded from the Sage Midnight terminal grid.",
+      "roles": []
+    },
+    {
+      "id": "yaml-sage",
+      "title": "YAML \u00b7 Sage Midnight",
+      "language": "YAML",
+      "preset": "sage",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-yaml-sage.png",
+      "fixture": "design-system/fixtures/data/service.yaml",
+      "description": "Native YAML highlighting recorded from the Sage Midnight terminal grid.",
+      "roles": [],
+      "syntax_consumer": "neovim-treesitter"
+    },
+    {
+      "id": "markdown-sage",
+      "title": "Markdown \u00b7 Sage Midnight",
+      "language": "Markdown",
+      "preset": "sage",
+      "engine": "Neovim + Tree-sitter",
+      "image": "neovim-code-markdown-sage.png",
+      "fixture": "design-system/fixtures/languages/review.md",
+      "description": "Native Markdown highlighting recorded from the Sage Midnight terminal grid.",
       "roles": []
     }
   ]

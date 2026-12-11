@@ -8,6 +8,8 @@ const localSite = fileURLToPath(new URL('../', import.meta.url));
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const commitPattern = /^[a-f0-9]{40}$/;
 const imagePattern = /^[a-z0-9][a-z0-9-]*\.png$/;
+const archivedRustCapture = '5dae908003e51b870bc55c96c30174c0eeff3dca';
+const languages = ['rust', 'go', 'typescript', 'python', 'ruby', 'lua', 'bash', 'zsh', 'json', 'toml', 'yaml', 'markdown'];
 
 export function pngDimensions(bytes, name) {
   if (bytes.length < 64 || !bytes.subarray(0, 8).equals(PNG_SIGNATURE)
@@ -28,8 +30,8 @@ export async function prepareThemeGallery({ site = localSite, repo = resolve(sit
       || !/^https:\/\/github\.com\/lanej\/dotfiles\/actions\/runs\/[0-9]+$/.test(definition.ci_run)) {
     throw new Error('Gallery evidence must identify a verified Git commit and CI run');
   }
-  if (!Array.isArray(definition.captures) || definition.captures.length !== 4) {
-    throw new Error('Gallery requires the native semantic Rust capture and Sage Midnight captures for Rust, Go and JSON');
+  if (!Array.isArray(definition.captures) || definition.captures.length !== languages.length + 1) {
+    throw new Error('Gallery requires Sage captures for the current review languages and Rust semantic tokens');
   }
   const ids = new Set();
   const images = new Set();
@@ -39,6 +41,9 @@ export async function prepareThemeGallery({ site = localSite, repo = resolve(sit
     if (!/^[a-z0-9-]+$/.test(item.id) || ids.has(item.id)
         || !imagePattern.test(item.image) || images.has(item.image)
         || item.preset !== 'sage'
+        || typeof item.language !== 'string' || !languages.includes(item.language.toLowerCase())
+        || (item.id === 'rust-lsp' ? item.language !== 'Rust' :
+          item.id !== `${item.language.toLowerCase()}-sage` || item.image !== `neovim-code-${item.id}.png`)
         || typeof item.title !== 'string' || !item.title
         || typeof item.description !== 'string' || !item.description
         || typeof item.engine !== 'string' || !item.engine.startsWith('Neovim')
@@ -51,7 +56,8 @@ export async function prepareThemeGallery({ site = localSite, repo = resolve(sit
     const bytes = await readFile(resolve(site, 'public/theme-gallery', item.image));
     const dimensions = pngDimensions(bytes, item.image);
     // The semantic capture predates the live Rust preview fixture.
-    const fixturePath = item.id === 'rust-lsp' ? 'website/theme-gallery-fixtures/rust-lsp.rs' : item.fixture;
+    const fixturePath = item.id === 'rust-lsp' && definition.source_commit === archivedRustCapture
+      ? 'website/theme-gallery-fixtures/rust-lsp.rs' : item.fixture;
     const fixture = await readFile(resolve(repo, fixturePath), 'utf8');
     fixtureById.set(item.id, { fixture, pngDigest: createHash('sha256').update(bytes).digest('hex') });
     samples.push({
@@ -61,7 +67,7 @@ export async function prepareThemeGallery({ site = localSite, repo = resolve(sit
       source_url: `https://github.com/lanej/dotfiles/blob/${definition.source_commit}/${item.fixture}`,
     });
   }
-  const expectedImages = ['rust-lsp-native.png', ...['rust', 'go', 'json'].map(lang => `neovim-code-${lang}-sage.png`)];
+  const expectedImages = ['rust-lsp-native.png', ...languages.map(lang => `neovim-code-${lang}-sage.png`)];
   if (expectedImages.some(name => !images.has(name)) || images.size !== expectedImages.length) {
     throw new Error('Gallery image set must match the verified native source captures exactly');
   }

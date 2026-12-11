@@ -6,6 +6,7 @@ return {
 	"bnf",
 	"rust",
 	"python",
+	"proto",
 	"ruby",
 	"json",
 	"yaml",

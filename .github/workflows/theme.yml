@@ -403,6 +403,11 @@ jobs:
         with:
           name: semantic-provider-coverage
           path: ${{ runner.temp }}/semantic-review
+      - uses: actions/download-artifact@v4
+        if: steps.preview_scope.outputs.gallery == 'true'
+        with:
+          name: theme-syntax-conformance
+          path: ${{ runner.temp }}/theme-syntax-review
       - name: Install SVG renderer
         if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
         run: |
@@ -430,6 +435,7 @@ jobs:
           python3 scripts/export-native-theme-gallery.py \
             --review-dir "$RUNNER_TEMP/native-theme-review" \
             --semantic-dir "$RUNNER_TEMP/semantic-review" \
+            --syntax-dir "$RUNNER_TEMP/theme-syntax-review" \
             --output-dir "$RUNNER_TEMP/native-theme-site-gallery" \
             --manifest "$RUNNER_TEMP/native-theme-site-gallery/theme-gallery-source.json" \
             --source-sha "${{ github.event.pull_request.head.sha }}" \
