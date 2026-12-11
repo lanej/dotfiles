@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 
 test('look up generated theme tokens and inspect Sage tokens on a narrow screen', async ({ page }) => {
@@ -186,10 +187,12 @@ test('Sage gallery switches languages in one panel and keeps the original code l
   await expect(rust.getByText('NoSolution', { exact: true }).first()).toHaveCSS('color', 'rgb(164, 165, 235)');
   await expect(rust.getByText('panic!', { exact: true })).toHaveCSS('color', 'rgb(241, 140, 150)');
   await expect(rust.getByText('1000', { exact: true })).toHaveCSS('color', 'rgb(82, 176, 150)');
-  const rustText = await rust.textContent();
-  expect(rustText?.split('\n')).toHaveLength(22);
-  expect(rustText).toMatch(/^#\[derive\(Debug\)\]\n/);
-  expect(rustText).toMatch(/\n}\n$/);
+  // The build checks the captured lines against the pinned source fixture.
+  // Here, check that the browser renders those complete lines without edits.
+  const capture = JSON.parse(await readFile(new URL('../theme-gallery-code.json', import.meta.url), 'utf8'));
+  const rustSource = capture.samples['rust-lsp'].lines
+    .map((line: { text: string }[]) => line.map(segment => segment.text).join('')).join('\n') + '\n';
+  expect(await rust.textContent()).toBe(rustSource);
   await expect(semantic.getByRole('link', { name: 'Source fixture' })).toHaveAttribute('href', /^https:\/\/github\.com\/lanej\/dotfiles\/blob\/[a-f0-9]{40}\//);
 
   for (const width of [320, 390, 1440]) {
@@ -220,6 +223,24 @@ test('Sage gallery switches languages in one panel and keeps the original code l
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await gallery.getByRole('tab', { name: 'Go', exact: true }).click();
+  const go = gallery.getByRole('tabpanel', { name: 'Go' }).locator('.capture-code code');
+  for (const field of ['DelayMS', 'Retry']) {
+    for (const occurrence of await go.getByText(field, { exact: true }).all()) {
+      await expect(occurrence).toHaveCSS('color', 'rgb(143, 185, 168)');
+    }
+    await expect(go.getByText(field, { exact: true }).first()).toBeVisible();
+  }
+  for (const shell of ['Bash', 'Zsh']) {
+    await gallery.getByRole('tab', { name: shell, exact: true }).click();
+    const panel = gallery.getByRole('tabpanel', { name: shell });
+    await expect(panel).toContainText('Neovim + Tree-sitter');
+    await expect(panel.locator('.capture-code code').getByText('local', { exact: true }).first())
+      .toHaveCSS('color', 'rgb(172, 200, 183)');
+    await expect(panel.locator('.capture-code code').getByText('attempt', { exact: true }).first())
+      .toHaveCSS('color', 'rgb(143, 185, 168)');
+  }
+  await gallery.getByRole('tab', { name: 'Markdown', exact: true }).click();
   await gallery.getByRole('tab', { name: 'Markdown', exact: true }).focus();
   await page.keyboard.press('ArrowLeft');
   await expect(gallery.getByRole('tab', { name: 'YAML', selected: true })).toBeFocused();
