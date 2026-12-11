@@ -190,12 +190,16 @@ test('Sage exposes all semantic token families with distinct meanings', async ({
 });
 
 
-test('native gallery preserves readable, unwrapped source and links to the original pixels', async ({ page }) => {
+test('Sage gallery switches languages in one panel and keeps the original code lines', async ({ page }) => {
   await page.goto('./design-system/gallery/');
   await expect(page.getByRole('heading', { name: 'Native theme gallery', exact: true })).toBeVisible();
   const gallery = page.locator('[data-native-theme-gallery]');
   await expect(gallery).toHaveAttribute('data-source-commit', /^[a-f0-9]{40}$/);
-  await expect(gallery.locator('[data-gallery-sample]')).toHaveCount(7);
+  const tabs = gallery.getByRole('tab');
+  const languages = ['Rust', 'Go', 'TypeScript', 'Python', 'Ruby', 'Lua', 'Bash', 'Zsh', 'JSON', 'TOML', 'YAML', 'Markdown'];
+  await expect(tabs).toHaveText(languages);
+  await expect(gallery.getByRole('tablist')).toHaveCount(1);
+  await expect(gallery.getByRole('tab', { name: 'Rust', selected: true })).toBeVisible();
 
   const semantic = gallery.locator('[data-gallery-sample="rust-lsp"]');
   const rust = semantic.locator('.capture-code code');
@@ -211,42 +215,40 @@ test('native gallery preserves readable, unwrapped source and links to the origi
   expect(rustText).toMatch(/\n}\n$/);
   await expect(semantic.getByRole('link', { name: 'Source fixture' })).toHaveAttribute('href', /^https:\/\/github\.com\/lanej\/dotfiles\/blob\/[a-f0-9]{40}\//);
 
-  for (const language of ['Rust', 'Go', 'JSON']) {
-    const group = gallery.locator('[data-gallery-language="' + language + '"]');
-    await expect(group.locator('details')).toHaveCount(2);
-    await expect(group.locator('details').first()).toHaveAttribute('open');
-    await group.locator('details').last().locator('summary').click();
-    await expect(group.locator('details').last()).toHaveAttribute('open');
-    const examples = group.locator('.capture-code code');
-    await expect(examples).toHaveCount(2);
-    expect(await examples.first().textContent()).toBe(await examples.last().textContent());
-    for (const link of await group.getByRole('link', { name: 'Full-resolution capture' }).all()) {
-      await expect(link).toHaveAttribute('href', /\/theme-gallery\/neovim-code-/);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const language of languages) {
+      const tab = gallery.getByRole('tab', { name: language, exact: true });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expect(gallery.getByRole('tabpanel')).toHaveCount(1);
+      const panel = gallery.getByRole('tabpanel', { name: language, exact: true });
+      const code = panel.locator('.capture-code code');
+      await expect(code).toBeVisible();
+      const { height, sourceHeight, fontSize } = await code.evaluate(element => {
+        const style = getComputedStyle(element);
+        return {
+          height: element.getBoundingClientRect().height,
+          sourceHeight: (element.textContent!.split('\n').length - 1) * parseFloat(style.lineHeight),
+          fontSize: style.fontSize,
+        };
+      });
+      expect(Math.abs(height - sourceHeight), `${language} wraps source lines at ${width}px`).toBeLessThanOrEqual(1);
+      expect(fontSize).toBe('14px');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+        `document overflow in ${language} at ${width}px`).toBeLessThanOrEqual(1);
+      await expect(panel.getByRole('link', { name: 'Full-resolution capture' })).toHaveAttribute('href', /\/theme-gallery\/[^/]+\.png$/);
+      await expect(panel.getByRole('link', { name: 'Source fixture' })).toHaveAttribute('href', /\/blob\/[a-f0-9]{40}\//);
     }
   }
 
-  let codeFontSize: number | undefined;
-  for (const width of [320, 390, 1440]) {
-    await page.setViewportSize({ width, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-      `document overflow at ${width}px`).toBeLessThanOrEqual(1);
-    for (const code of await gallery.locator('.capture-code code').all()) {
-      const { label, height, sourceHeight, fontSize } = await code.evaluate(element => {
-        const style = getComputedStyle(element);
-        return {
-          label: element.parentElement?.getAttribute('aria-label'),
-          height: element.getBoundingClientRect().height,
-          sourceHeight: (element.textContent!.split('\n').length - 1) * parseFloat(style.lineHeight),
-          fontSize: parseFloat(style.fontSize),
-        };
-      });
-      expect(Math.abs(height - sourceHeight), `${label} wraps source lines at ${width}px`).toBeLessThanOrEqual(1);
-      expect(fontSize, `${label} is too small at ${width}px`).toBeGreaterThanOrEqual(14);
-      codeFontSize ??= fontSize;
-      expect(fontSize, `${label} changes font size at ${width}px`).toBe(codeFontSize);
-    }
-  }
   await page.setViewportSize({ width: 390, height: 844 });
+  await gallery.getByRole('tab', { name: 'Markdown', exact: true }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(gallery.getByRole('tab', { name: 'YAML', selected: true })).toBeFocused();
+  await expect(gallery.getByRole('tabpanel', { name: 'YAML' }).locator('pre')).toContainText('service: &defaults');
+  await page.keyboard.press('Home');
+  await expect(gallery.getByRole('tab', { name: 'Rust', selected: true })).toBeFocused();
   const scroller = semantic.locator('pre.capture-code');
   await expect(scroller).toHaveAttribute('tabindex', '0');
   await scroller.focus();
