@@ -1295,12 +1295,11 @@ require("lazy").setup({
 				-- vim.lsp.config()/vim.lsp.enable() API instead, so it never fires there.
 				-- List servers explicitly to keep them installed by Mason.
 				ensure_installed = {
+					"marksman",
 					"lua_ls",
-					-- "csharp_ls",
 					"ts_ls",
 					"gopls",
 					"bqls",
-					-- "ruby_lsp",
 					"jsonls",
 					"taplo",
 					"pylsp",
@@ -1682,22 +1681,7 @@ require("lazy").setup({
 			require("pr-reviews").setup()
 		end,
 	},
-	{
-		"OXY2DEV/markview.nvim",
-		lazy = true, -- Recommended
-		enabled = true,
-		ft = "markdown", -- If you decide to lazy-load anyway
-		dependencies = {
-			-- You will not need this if you installed the
-			-- parsers manually
-			-- Or if the parsers are in your $RUNTIMEPATH
-			"nvim-treesitter/nvim-treesitter",
-			"nvim-tree/nvim-web-devicons",
-		},
-		opts = function()
-			return require("markview-config")
-		end,
-	},
+	require("markview-spec"),
 	{
 		"stevearc/conform.nvim",
 		config = function()
