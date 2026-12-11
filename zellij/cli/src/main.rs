@@ -10,6 +10,7 @@ mod config;
 mod context;
 mod editor;
 mod file_routes;
+mod hint_recovery;
 mod image_hints;
 mod image_view;
 mod ipc;

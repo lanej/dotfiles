@@ -286,3 +286,93 @@ func hasFileMarks(marks []Mark) bool {
 	}
 	return false
 }
+
+// recoveryCandidate offsets stay local; only label and context cross the PTY.
+type recoveryCandidate struct {
+	Label            string `json:"label"`
+	Context          string `json:"context"`
+	start, end       int
+	row, left, right int
+}
+
+func recoveryCandidates(text styledText, links []Mark, pane FilePane) []recoveryCandidate {
+	rows := displayRows(text.plain)
+	var result []recoveryCandidate
+	for y, row := range rows {
+		if y < pane.Top || y >= pane.Top+pane.Height {
+			continue
+		}
+		var label, context strings.Builder
+		start, end := -1, -1
+		left, right := 0, 0
+		flush := func() {
+			if start < 0 {
+				return
+			}
+			value := strings.Join(strings.Fields(label.String()), " ")
+			if value != "" && len(value) <= 512 && left >= pane.Left && right <= pane.Left+pane.Width {
+				result = append(result, recoveryCandidate{Label: value, start: start, end: end, row: y, left: left, right: right})
+			}
+			label.Reset()
+			start, end = -1, -1
+		}
+		first := len(result)
+		for _, cell := range row.cells {
+			if cell.x >= pane.Left && cell.x+cell.width <= pane.Left+pane.Width {
+				context.WriteString(cell.text)
+			}
+			underlined := false
+			for _, run := range text.runs {
+				if run.start <= cell.start && cell.start < run.end {
+					underlined = run.style.decoration != 0
+					break
+				}
+			}
+			for _, link := range links {
+				if cell.start < link.End && link.Start < cell.end {
+					underlined = false
+					break
+				}
+			}
+			if !underlined {
+				flush()
+				continue
+			}
+			if start < 0 {
+				start = cell.start
+				left = cell.x
+			}
+			right = cell.x + cell.width
+			end = cell.end
+			label.WriteString(cell.text)
+		}
+		flush()
+		for i := first; i < len(result); i++ {
+			result[i].Context = strings.Join(strings.Fields(strings.TrimLeft(context.String(), " •-*│")), " ")
+		}
+	}
+	var joined []recoveryCandidate
+	for _, candidate := range result {
+		if len(candidate.Context) > 1024 {
+			continue
+		}
+		if len(joined) > 0 {
+			previous := &joined[len(joined)-1]
+			if previous.row+1 == candidate.row && previous.right >= pane.Left+pane.Width-4 && candidate.left <= pane.Left+4 && len(previous.Label)+len(candidate.Label) < 510 {
+				previous.Label += " " + candidate.Label
+				previous.Context += " " + candidate.Context
+
+				previous.row, previous.right = candidate.row, candidate.right
+				continue
+			}
+		}
+		joined = append(joined, candidate)
+	}
+	filtered := joined[:0]
+	for _, candidate := range joined {
+		if len(candidate.Context) <= 1024 {
+			filtered = append(filtered, candidate)
+		}
+	}
+	return filtered
+}
