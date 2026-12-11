@@ -190,7 +190,7 @@ test('Sage exposes all semantic token families with distinct meanings', async ({
 });
 
 
-test('native gallery reflows the verified source at a readable size and links to the original pixels', async ({ page }) => {
+test('native gallery preserves readable, unwrapped source and links to the original pixels', async ({ page }) => {
   await page.goto('./design-system/gallery/');
   await expect(page.getByRole('heading', { name: 'Native theme gallery', exact: true })).toBeVisible();
   const gallery = page.locator('[data-native-theme-gallery]');
@@ -231,20 +231,32 @@ test('native gallery reflows the verified source at a readable size and links to
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       `document overflow at ${width}px`).toBeLessThanOrEqual(1);
     for (const code of await gallery.locator('.capture-code code').all()) {
-      const { label, overflow, fontSize } = await code.evaluate(element => ({
-        label: element.parentElement?.getAttribute('aria-label'),
-        overflow: element.scrollWidth - element.clientWidth,
-        fontSize: parseFloat(getComputedStyle(element).fontSize),
-      }));
-      expect(overflow, `${label} overflows at ${width}px`).toBeLessThanOrEqual(1);
+      const { label, height, sourceHeight, fontSize } = await code.evaluate(element => {
+        const style = getComputedStyle(element);
+        return {
+          label: element.parentElement?.getAttribute('aria-label'),
+          height: element.getBoundingClientRect().height,
+          sourceHeight: (element.textContent!.split('\n').length - 1) * parseFloat(style.lineHeight),
+          fontSize: parseFloat(style.fontSize),
+        };
+      });
+      expect(Math.abs(height - sourceHeight), `${label} wraps source lines at ${width}px`).toBeLessThanOrEqual(1);
       expect(fontSize, `${label} is too small at ${width}px`).toBeGreaterThanOrEqual(14);
       codeFontSize ??= fontSize;
       expect(fontSize, `${label} changes font size at ${width}px`).toBe(codeFontSize);
     }
   }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const scroller = semantic.locator('pre.capture-code');
+  await expect(scroller).toHaveAttribute('tabindex', '0');
+  await scroller.focus();
+  await expect(scroller).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => scroller.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollX)).toBe(0);
+
   const original = semantic.getByRole('link', { name: 'Full-resolution capture' });
   await expect(original).toHaveAttribute('target', '_blank');
-  await page.setViewportSize({ width: 390, height: 844 });
   const [fullResolution] = await Promise.all([page.waitForEvent('popup'), original.click()]);
   await expect(fullResolution).toHaveURL(/\/theme-gallery\/rust-lsp-native\.png$/);
   await expect.poll(() => fullResolution.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth))
