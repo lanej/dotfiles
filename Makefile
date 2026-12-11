@@ -36,8 +36,16 @@ BASE_TARGETS = $(DOTFILES_NATIVE_TARGETS_$(UNAME_S))
 all setup: configure
 
 .PHONY: bootstrap install
-bootstrap install:
-	@bash "$(DOTFILES)/bootstrap.sh" "$@"
+bootstrap:
+	@bash "$(DOTFILES)/bootstrap.sh" bootstrap
+
+ifneq ($(filter sync,$(MAKECMDGOALS)),)
+# Sync already installs. A combined invocation must share that run.
+install: sync
+else
+install:
+	@bash "$(DOTFILES)/bootstrap.sh" install
+endif
 
 .PHONY: config-init config plan test-dotfiles-config test-dotfiles-config-editor
 config-init:
@@ -67,8 +75,10 @@ test-dotfiles-config-editor:
 base: config-init
 base: SELECTED_TARGETS = $(BASE_TARGETS)
 configure: SELECTED_TARGETS = $(SETUP_TARGETS)
-configure: export DOTFILES_WORKTREE_POLICY_ENABLED = $(if $(filter worktree-policy,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false)
-configure: export DOTFILES_WORKTREE_MANAGER_ENABLED = $(if $(filter worktree-manager,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false)
+# Preserve the current provider when installation of a selected provider failed.
+worktree-provider-ready = $(if $(filter worktree-policy worktree-manager,$(DOTFILES_FAILED_TOOLS)),,true)
+configure: export DOTFILES_WORKTREE_POLICY_ENABLED = $(if $(worktree-provider-ready),$(if $(filter worktree-policy,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false))
+configure: export DOTFILES_WORKTREE_MANAGER_ENABLED = $(if $(worktree-provider-ready),$(if $(filter worktree-manager,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false))
 base configure:
 ifneq ($(findstring n,$(firstword $(filter-out --%,$(MAKEFLAGS)))),)
 	+@$(MAKE) -f "$(firstword $(MAKEFILE_LIST))" --no-print-directory --keep-going $(or $(SELECTED_TARGETS),setup-empty)
@@ -664,14 +674,15 @@ test-intent-ssh:
 	@"$(UV)" run --no-project python "$(DOTFILES)/scripts/test-intent-ssh.py"
 
 .PHONY: sync update-zellij update-projects project-updates test-project-update
-sync: install
+sync:
+	@bash "$(DOTFILES)/bootstrap.sh" sync
 
 project-updates: update-projects
 
 update-zellij:
 	@bash "$(MAKE_SCRIPTS)/project-update.sh" "$(DOTFILES)" zellij
 
-sync update-projects:
+update-projects:
 	@bash "$(MAKE_SCRIPTS)/project-update.sh" "$(DOTFILES)" --all
 
 test-project-update:

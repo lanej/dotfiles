@@ -54,7 +54,7 @@ Installer command failures report the failing command, exit status, and captured
 | `make plan` | Preview the selected tools and configuration before installation. |
 | `make install` | Install selected tools and apply their configuration and integrations. Ensures uv and Python are available first. |
 
-`bash bootstrap.sh` and `bash bootstrap.sh install` are the script equivalents of `make bootstrap` and `make install`. The default `make` runs project updates after a successful install. Linting and tests run separately with `make lint` and the `test` targets.
+`bash bootstrap.sh` and `bash bootstrap.sh install` are the script equivalents of `make bootstrap` and `make install`. If a tool fails, installation continues with independent tools and their configuration. Post-install hooks run after configuration succeeds. Default `make` still runs project updates after a partial install once the shared plan has been validated. It returns failure if either stage is incomplete. Linting and tests run separately with `make lint` and the `test` targets.
 
 Bootstrap and installation show a progress bar in a terminal and plain phase lines in redirected logs. If a phase fails, its output appears with the failure. Authentication prompts and sudo notices stay visible while the command runs. Set `DOTFILES_BOOTSTRAP_VERBOSE=1` to stream all installer output or set `NO_COLOR=1` for a monochrome bar.
 

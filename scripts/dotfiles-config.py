@@ -109,6 +109,13 @@ def native_package_rows():
     return "\n".join(rows)
 
 
+def tool_dependencies(name, recipe, host, zellij_source, *, rocky8=False):
+    if name == "zellij" and zellij_source == "release":
+        return []
+    platform_requires = "requires_rocky8" if rocky8 and "requires_rocky8" in recipe else f"requires_{host}"
+    return [*recipe.get("requires", []), *recipe.get(platform_requires, [])]
+
+
 def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=False):
     """Resolve a concrete ordered tool plan; explicit disables constrain dependencies."""
     ordered, visiting = [], []
@@ -145,13 +152,7 @@ def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=Fal
             if any(hook not in HOOKS for hook in recipe.get(phase, [])):
                 raise ValueError(f"{TOOL_SOURCES[name]}: unknown {phase} hook for {name}")
         visiting.append(name)
-        platform_requires = f"requires_{host}"
-        if rocky8 and "requires_rocky8" in recipe:
-            platform_requires = "requires_rocky8"
-        dependencies = [*recipe.get("requires", []), *recipe.get(platform_requires, [])]
-        if name == "zellij" and values["zellij.source"] == "release":
-            dependencies = []
-        for dependency in dependencies:
+        for dependency in tool_dependencies(name, recipe, host, values["zellij.source"], rocky8=rocky8):
             enable(dependency, name)
         visiting.pop()
         if not values[key]:
@@ -392,7 +393,7 @@ def main():
             print(f"{variable}={shlex.quote(','.join(values)) if options.format == 'shell' else ','.join(values)}")
         if options.format == "shell":
             print(f"DOTFILES_NATIVE_PACKAGES={shlex.quote(native_packages)}")
-            rows = []
+            rows, steps = [], []
             for tool in result["tools"]:
                 name = tool["name"]
                 installer = tool.get("installer", "package")
@@ -402,7 +403,11 @@ def main():
                     name, installer, tool.get("package", name),
                     tool.get("version", "-"), *package_fallback(name, tool),
                 )))
+                dependencies = tool_dependencies(name, tool, host, result["settings"]["zellij.source"], rocky8=rocky8)
+                steps.append(":".join([name, ",".join(dependencies),
+                                       *(",".join(tool.get(phase, [])) for phase in ("prepare", "setup", "post"))]))
             print(f"DOTFILES_INSTALL_PLAN={shlex.quote(chr(10).join(rows))}")
+            print(f"DOTFILES_INSTALL_STEPS={shlex.quote(chr(10).join(steps))}")
     else:
         print(f"# Machine configuration: {path}")
         print(f"# OS baseline: {', '.join(result['baseline']['sets'])}")
