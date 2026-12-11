@@ -51,7 +51,9 @@ export async function prepareThemeGallery({ site = localSite, repo = resolve(sit
     images.add(item.image);
     const bytes = await readFile(resolve(site, 'public/theme-gallery', item.image));
     const dimensions = pngDimensions(bytes, item.image);
-    const fixture = await readFile(resolve(repo, item.fixture), 'utf8');
+    // The semantic capture predates the live Rust preview fixture.
+    const fixturePath = item.id === 'rust-lsp' ? 'website/theme-gallery-fixtures/rust-lsp.rs' : item.fixture;
+    const fixture = await readFile(resolve(repo, fixturePath), 'utf8');
     fixtureById.set(item.id, { fixture, pngDigest: createHash('sha256').update(bytes).digest('hex') });
     samples.push({
       ...item,
