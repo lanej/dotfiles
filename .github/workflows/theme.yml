@@ -343,17 +343,48 @@ jobs:
     permissions:
       actions: read
       contents: write
-      issues: write
-      pull-requests: read
+      pull-requests: write
     steps:
       - name: Check for design system changes
         id: preview_scope
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
             --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/theme-pr-paths"
+          # Adding a language server to the inventory is not a visual design change.
+          # Compare the actual non-provider contract so semantic edits still publish.
+          python3 - "$RUNNER_TEMP/theme-pr-paths" <<'PY'
+          import base64
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          import tomllib
+
+          paths = Path(sys.argv[1])
+          inventory = "design-system/semantic-coverage.toml"
+          changed = paths.read_text().splitlines()
+
+          def contract(ref):
+              endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/{inventory}?ref={ref}"
+              response = json.loads(subprocess.check_output(["gh", "api", endpoint]))
+              data = tomllib.loads(base64.b64decode(response["content"]).decode())
+              data.pop("providers", None)
+              return data
+
+          if inventory in changed:
+              try:
+                  unchanged = contract(os.environ["BASE_SHA"]) == contract(os.environ["HEAD_SHA"])
+              except (subprocess.CalledProcessError, ValueError, KeyError):
+                  unchanged = False
+              if unchanged:
+                  paths.write_text("".join(path + "\n" for path in changed if path != inventory))
+          PY
           if grep -Eq '^(design-system/|scripts/theme\.py$)' "$RUNNER_TEMP/theme-pr-paths"; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
