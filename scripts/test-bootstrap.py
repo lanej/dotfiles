@@ -205,12 +205,12 @@ load_dotfiles_config() {
     DOTFILES_INSTALL_PLAN=$'fixture-missing-a\\tsystem-batch\\tfixture-missing-a\\t-\\nfixture-missing-b\\tsystem-batch\\tfixture-missing-b\\t-\\nnext\\tpackage\\tnext\\t1'
 }
 brew() { printf 'brew %s\\n' "$*"; }
-install_package_version() { echo "unexpected next tool"; }
+install_package_version() { echo "installed independent tool"; }
 install_dependencies
 ''', success=False)
         assert "brew install fixture-missing-a fixture-missing-b" in failed_batch.stdout, failed_batch.stdout
         assert "System package installation did not provide fixture-missing-a" in failed_batch.stderr, failed_batch.stderr
-        assert "unexpected next tool" not in failed_batch.stdout, failed_batch.stdout
+        assert "installed independent tool" in failed_batch.stdout, failed_batch.stdout
 
         local_package = run('''
 installed_semver() { test -f "$HOME/local-recipe" && printf '1.2.3\\n'; }
@@ -660,10 +660,10 @@ install_config_runtime() {
 }
 install_dependencies() {
     DOTFILES_TOOLS=gh
+    DOTFILES_INSTALL_STEPS='gh::github-auth::'
     bootstrap_tool_progress 'Install GitHub CLI'
     printf 'fixture installer chatter\n' >&2
 }
-run_configured_hooks() { :; }
 gh() {
     [ "$*" = "auth status" ] && return 1
     printf 'fixture unexpected GitHub action\n' >&2

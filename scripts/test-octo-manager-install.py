@@ -267,20 +267,20 @@ else:
             self.assertIn("Publisher is not installed; run make publisher-install", failed.stderr)
             self.assertNotIn("Traceback", failed.stderr)
 
-    def test_real_bootstrap_dispatch_stops_on_installer_failure(self):
+    def test_real_bootstrap_dispatch_continues_after_installer_failure(self):
         with tempfile.TemporaryDirectory() as temporary:
             log = Path(temporary) / "calls"
             script = '''source "$1"
 install_config_runtime() { :; }
 load_dotfiles_config() { DOTFILES_TOOLS=publisher; DOTFILES_INSTALL_PLAN=$'publisher\\tpublisher\\tpublisher\\t-\\nnext\\tpackage\\tnext\\t1'; }
 python3() { printf '%s\\n' "$*" >> "$TEST_LOG"; case "$1" in *prepare-project-runtimes.py) return 0;; *) return 17;; esac; }
-install_package_version() { printf 'unexpected next tool\\n' >> "$TEST_LOG"; }
+install_package_version() { printf 'installed independent tool\\n' >> "$TEST_LOG"; }
 install_dependencies
 '''
             result = subprocess.run(["bash", "-c", script, "test", str(ROOT / "bootstrap.sh")], env={**os.environ,"TEST_LOG":str(log)}, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
-            self.assertEqual(log.read_text().splitlines()[-1], str(ROOT / "scripts/install-octo-manager.py"))
-            self.assertEqual(len(log.read_text().splitlines()), 2)
+            self.assertEqual(log.read_text().splitlines()[-2:],
+                             [str(ROOT / "scripts/install-octo-manager.py"), "installed independent tool"])
 
     def test_make_install_reinstall_and_latest_select_their_exact_revisions(self):
         with tempfile.TemporaryDirectory(prefix="octo make ") as temporary:
@@ -361,6 +361,26 @@ class SharedBun(unittest.TestCase):
             with patch.object(runpy, "run_path", side_effect=adapter):
                 prepared = preparation["prepare"]({"studio", "publisher"})
             self.assertEqual(prepared, expected)
+            unavailable = OSError("fixture source unavailable")
+
+            def publisher_unavailable(path):
+                if Path(path).name == "install-octo-manager.py":
+                    raise unavailable
+                return adapter(path)
+
+            with patch.object(runpy, "run_path", side_effect=publisher_unavailable):
+                failures = []
+                partial = preparation["prepare"]({"studio", "publisher"},
+                                                 lambda tool, error: failures.append((tool, error)))
+            self.assertEqual(failures, [("publisher", unavailable)])
+            self.assertEqual(partial, {"projects": {"studio": expected["projects"]["studio"]}})
+
+            manifest = sources["octo-manager"] / "package.json"
+            manifest.write_text('{"engines":{"bun":"^1.10.0"}}')
+            with patch.object(runpy, "run_path", side_effect=adapter):
+                with self.assertRaisesRegex(ValueError, "runtime requirement must be a minimum"):
+                    preparation["prepare"]({"publisher"}, lambda *_: self.fail("Invalid manifest was skipped"))
+
             requirements = home / "prepared.json"
             requirements.write_text(json.dumps(prepared))
             config = home / "machine.toml"

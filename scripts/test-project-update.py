@@ -470,30 +470,67 @@ class LifecycleTests(unittest.TestCase):
                     if code:
                         self.assertIn(f"Error {code}", result.stderr)
 
-    def test_default_make_installs_before_updating_projects(self):
+    def test_default_make_reports_project_updates_after_partial_install(self):
         fixture = self.base / "make fixture"
         (fixture / "bin").mkdir(parents=True)
-        (fixture / "bootstrap.sh").write_text(
-            'test "$*" = install || exit 7\nprintf "install\\n" >> "$SYNC_LOG"\nexit "$INSTALL_RESULT"\n')
+        (fixture / "scripts/make").mkdir(parents=True)
+        shutil.copyfile(ROOT / "bootstrap.sh", fixture / "bootstrap-real.sh")
+        shutil.copyfile(ROOT / "scripts/make/project-update.sh", fixture / "scripts/make/project-update.sh")
+        (fixture / "bootstrap.sh").write_text(r'''source "$(dirname "$0")/bootstrap-real.sh"
+prepare_bootstrap_environment() { :; }
+install_config_runtime() { test "$RUNTIME_RESULT" = 0; }
+load_dotfiles_config() {
+    DOTFILES_TOOLS=first,dependent,independent
+    DOTFILES_INSTALL_PLAN=$'first\tpackage\tfirst\t1\ndependent\tpackage\tdependent\t1\nindependent\tpackage\tindependent\t1'
+    DOTFILES_INSTALL_STEPS=$'first:::first-config:\ndependent:first::dependent-config:\nindependent:::independent-config:lumis-queries'
+}
+install_package_version() {
+    printf 'install %s\n' "$1" >> "$SYNC_LOG"
+    printf 'installer output for %s\n' "$1"
+    [ "$1" != first ] || return "$INSTALL_RESULT"
+}
+make() { printf 'configure %s\n' "${4#SELECTED_TARGETS=}" >> "$SYNC_LOG"; }
+run_install_hook() { printf 'hook %s\n' "$1" >> "$SYNC_LOG"; }
+bootstrap_dotfiles "$@"
+''')
         update = fixture / "bin/project-update"
-        update.write_text('#!/bin/sh\ntest "$*" = "update --all" || exit 8\n'
-                          'printf "update\\n" >> "$SYNC_LOG"\nexit "$UPDATE_RESULT"\n')
+        update.write_text('''#!/bin/sh
+test "$*" = "update --all" || exit 8
+printf 'update\n' >> "$SYNC_LOG"
+printf '[{"project":"fixture"}]\n'
+exit "$UPDATE_RESULT"
+''')
         update.chmod(0o755)
         command = ["make", "--no-print-directory", "-j4", "-f", str(ROOT / "Makefile"), f"DOTFILES={fixture}"]
         log = self.base / "sync.log"
-        for install, update_code, expected, preview in (
-            (0, 0, [], True), (0, 0, ["install", "update"], False),
-            (1, 0, ["install"], False), (0, 3, ["install", "update"], False),
+        complete = ["install first", "install dependent", "install independent",
+                    "configure first-config dependent-config independent-config", "hook lumis-queries", "update"]
+        partial = ["install first", "install independent", "configure independent-config", "hook lumis-queries", "update"]
+        for runtime, install, update_code, expected, arguments in (
+            (0, 0, 0, [], ["-n"]), (0, 0, 0, complete, []), (0, 17, 0, partial, []),
+            (0, 0, 3, complete, []), (1, 0, 0, [], []),
+            (0, 0, 0, complete, ["install", "sync"]), (0, 0, 0, complete[:-1], ["install"]),
         ):
-            with self.subTest(install=install, update=update_code, preview=preview):
+            with self.subTest(runtime=runtime, install=install, update=update_code, arguments=arguments):
                 log.unlink(missing_ok=True)
                 env = {**self.env, "SYNC_LOG": str(log), "INSTALL_RESULT": str(install),
-                       "UPDATE_RESULT": str(update_code)}
-                result = subprocess.run([*command, *(["-n"] if preview else [])],
-                                        env=env, text=True, capture_output=True)
-                self.assertEqual(result.returncode == 0, install == update_code == 0,
+                       "RUNTIME_RESULT": str(runtime), "UPDATE_RESULT": str(update_code)}
+                result = subprocess.run([*command, *arguments], env=env, text=True, capture_output=True)
+                self.assertEqual(result.returncode == 0, runtime == install == update_code == 0,
                                  result.stdout + result.stderr)
-                self.assertEqual(log.read_text().splitlines() if log.exists() else [], expected)
+                self.assertEqual(log.read_text().splitlines() if log.exists() else [], expected,
+                                 result.stdout + result.stderr)
+                if "update" in expected and not arguments:
+                    direct = subprocess.run([str(update), "update", "--all"], env=env, text=True, capture_output=True)
+                    self.assertEqual(result.stdout, direct.stdout)
+                if install:
+                    self.assertIn("Failed to install first", result.stderr)
+                    self.assertIn("Skipped dependent: prerequisite first did not install", result.stderr)
+                    self.assertIn("Dotfiles installation incomplete", result.stderr)
+                if runtime:
+                    self.assertIn("Project updates skipped", result.stderr)
+                if update_code:
+                    self.assertIn(f"Error {update_code}", result.stderr)
 
     def test_status_tracks_declared_and_checked_out_semantic_versions(self):
         self.git(self.checkout, "tag", "v1.2.3")

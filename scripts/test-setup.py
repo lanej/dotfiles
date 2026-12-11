@@ -292,6 +292,15 @@ def main():
         assert not (home / ".config/nvim").exists()
         assert (home / ".tmux.conf").resolve() == repo / "rc/tmux.conf"
         assert not (home / "broker-installed").exists()
+        policy = home / ".config/dotfiles/worktree-policy.gitconfig"
+        original_policy = policy.read_bytes()
+        machine_config.write_text('[tools]\nworktree-manager = true\n')
+        provider_failed = subprocess.run(
+            [*configure, "SELECTED_TARGETS=git", "DOTFILES_FAILED_TOOLS=worktree-manager"],
+            cwd=repo, env=env, capture_output=True, text=True, timeout=30,
+        )
+        assert provider_failed.returncode == 0, provider_failed.stdout + provider_failed.stderr
+        assert policy.read_bytes() == original_policy, "Partial install changed the active Git worktree provider"
         machine_config.write_text('sets = ["workstation"]\n')
 
         # The default multiplexer can be configured before its binary is
