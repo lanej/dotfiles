@@ -338,11 +338,14 @@ var cleanRows=strings.NewReplacer("\x00"," ","\r","\r\n","\n","\r\n")
 
 // Sweep the two sorted lists of style runs and mark spans. No reconstruction
 // of a cell grid, no per-URL selection bitmap, no repeated whole-screen splice.
-func (f *styledFrame) render(prefix string) string {
+func (f *styledFrame) render(prefix string, showHints bool) string {
 	var b strings.Builder
 	b.Grow(len(f.text.plain)*2)
 	b.WriteString("\x1b[0m")
-	spans:=f.spans(prefix)
+	var spans []span
+	if showHints {
+		spans = f.spans(prefix)
+	}
 	ri,si,pos:=0,0,0
 	var last paint
 	havePaint:=false
@@ -387,8 +390,10 @@ func (f *styledFrame) render(prefix string) string {
 			if p.decoration==0{p.decoration=1}
 			p.underline=f.cache.correct(f.req.Accent,p.bg,3,false)
 		default:
-			p.fg=f.cache.correct(p.fg,p.bg,4.5,true)
-			if p.decoration!=0{p.underline=f.cache.correct(p.underline,p.bg,3,true)}
+			if showHints {
+				p.fg=f.cache.correct(p.fg,p.bg,4.5,true)
+				if p.decoration!=0{p.underline=f.cache.correct(p.underline,p.bg,3,true)}
+			}
 		}
 		put(p,cleanRows.Replace(text))
 		pos=next
@@ -426,7 +431,7 @@ func (f *styledFrame) pick() (*Mark,error) {
 	draw:=func(){
 		lp.StartAtomicUpdate()
 		lp.ClearScreen()
-		lp.QueueWriteString(f.render(prefix))
+		lp.QueueWriteString(f.render(prefix, true))
 		lp.EndAtomicUpdate()
 	}
 	choose:=func(i int){chosen=i;lp.Quit(0)}

@@ -23,8 +23,9 @@ Terminal = module.Terminal
 
 
 def exercise(work, binary):
-    home, runtime, source = work / "home", work / "run", work / "worktree"
-    for directory in (home, runtime, source, work / "bin"):
+    home, runtime, primary = work / "home", work / "run", work / "primary"
+    source = primary / "Codex worktree"
+    for directory in (home, runtime, primary, source, work / "bin"):
         directory.mkdir()
     for alias in ("zellij-helper", "zellij-image-hints"):
         (work / "bin" / alias).symlink_to(binary)
@@ -60,13 +61,24 @@ def exercise(work, binary):
     target = source / "src/source file.rs"
     target.parent.mkdir()
     target.write_text("fn reference_line() {}\n" * 60)
-    fixture = work / "agent.py"
-    fixture.write_text("import signal\nprint('src/source file.rs:42:7', flush=True)\nsignal.pause()\n")
+    fixture = work / "bin/codex"
+    # Keep the fixture's OS cwd in the primary checkout, as Codex does with --cd.
+    subprocess.run(["cc", "-x", "c", "-o", str(fixture), "-"], check=True, text=True, input="""
+#include <stdio.h>
+#include <unistd.h>
+
+int main(void) {
+    puts("src/source file.rs:42:7");
+    fflush(stdout);
+    pause();
+    return 0;
+}
+""")
     socket = work / "nvim.sock"
     layout = work / "layout.kdl"
     layout.write_text('layout {\n pane split_direction="vertical" {\n'
-                      'pane command="' + sys.executable + '" cwd=' + json.dumps(str(source)) +
-                      ' { args ' + json.dumps(str(fixture)) + '; }\n'
+                      'pane command=' + json.dumps(str(fixture)) + ' cwd=' + json.dumps(str(primary)) +
+                      ' { args "--cd" ' + json.dumps(str(source)) + ' "--no-alt-screen"; }\n'
                       'pane command="nvim" close_on_exit=true cwd=' + json.dumps(str(source)) +
                       ' { args "-u" ' + json.dumps(str(init)) + ' "--listen" ' + json.dumps(str(socket)) +
                       ' ' + json.dumps(str(scratch)) + '; }\n}\n}\n')
@@ -117,7 +129,11 @@ def exercise(work, binary):
 
     try:
         terminal.until("agent and editor", lambda: len(terminal.terminals()) == 2 and socket.exists())
-        agent_id = next(p["id"] for p in terminal.terminals() if str(fixture) in (p.get("terminal_command") or ""))
+        agent = terminal.until("Codex foreground command", lambda: next(
+            (p for p in terminal.terminals() if "codex --cd " + str(source) in (p.get("pane_command") or "")), None))
+        if agent["pane_cwd"] != str(primary):
+            raise AssertionError(f"Expected the pane cwd to be {primary}, got {agent['pane_cwd']}")
+        agent_id = agent["id"]
         editor_id = next(p["id"] for p in terminal.terminals() if p["id"] != agent_id)
         registry = runtime / f"lane-zellij-editors-{os.getuid()}"
         terminal.until("editor registration", lambda: registry.exists() and list(registry.glob("*.json")))

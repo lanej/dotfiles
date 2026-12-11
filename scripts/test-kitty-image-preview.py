@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import struct
 import subprocess
 import sys
@@ -75,7 +76,14 @@ def exercise(work):
     (work / "run").mkdir(mode=0o700)
     (work / "bin").mkdir()
     (work / "bin/hint-native").symlink_to(Path(os.environ["KITTY_NATIVE_HINTS_BIN"]).resolve())
-    (work / "bin/zellij-image-hints").symlink_to(ROOT / "bin/zellij-image-hints")
+    release_receiver = work / "release-receiver"
+    receiver = work / "bin/zellij-image-hints"
+    receiver.write_text(
+        "#!/bin/sh\n"
+        f"while [ ! -f {shlex.quote(str(release_receiver))} ]; do sleep .05; done\n"
+        f'exec {shlex.quote(str(ROOT / "bin/zellij-image-hints"))} "$@"\n'
+    )
+    receiver.chmod(0o755)
     (work / "bin/zellij-helper").symlink_to(ROOT / "bin/zellij-helper")
     subprocess.run(["make", "-s", "kitty-config", "zellij-config"], cwd=ROOT, env=env, check=True)
     palette = dict(line.split() for line in (ROOT / "design-system/generated/kitty.conf").read_text().splitlines()
@@ -119,7 +127,7 @@ signal.pause()
         return json.loads(command("zellij", "--session", session, "action", "list-panes", "--json"))
     def key(name):
         command("xdotool", "key", "--clearmodifiers", name)
-    def hint(fragment, label, url_mode=False):
+    def hint(fragment, label, url_mode=False, check_receiver_hidden=False):
         title = "Choose URL" if url_mode else "Choose text"
         def find():
             for os_window in json.loads(remote("ls")):
@@ -131,6 +139,12 @@ signal.pause()
                                 return window["id"]
             return None
         key("ctrl+shift+e" if url_mode else "super+shift+u")
+        if check_receiver_hidden:
+            until("the Zellij receiver pane", lambda: any(p["title"] == "Kitty hints" for p in panes()))
+            visible = remote("get-text")
+            if "Kitty hints" in visible or "Kitty hint selection" not in visible:
+                raise AssertionError("The receiver interrupted the source view before the hints appeared")
+            release_receiver.touch()
         overlay_id = until("a native Kitty hint for " + fragment, find)
         expected_helper = os.environ.get("KITTY_NATIVE_HINTS_BIN")
         if expected_helper:
@@ -183,7 +197,7 @@ signal.pause()
                       for tab in os_window["tabs"] for window in tab["windows"]))
             if remote("get-colors") != source_colors:
                 raise AssertionError("Cancelling URL hints changed the source pane colors")
-            hint("screenshots/plan-viewer", "a")
+            hint("screenshots/plan-viewer", "a", check_receiver_hidden=True)
             def preview_has_focus():
                 current = panes()
                 original = next((p for p in current if str(fixture) in (p.get("terminal_command") or "")), None)

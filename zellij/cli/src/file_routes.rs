@@ -324,6 +324,44 @@ pub fn focus_pane(session: &str, id: &str) -> Result<()> {
     result.map(|_| ())
 }
 
+fn codex_directory_argument(pane: &Value) -> Option<&str> {
+    let (program, args) = pane["pane_command"].as_str()?.split_once(' ')?;
+    if Path::new(program).file_name()?.to_str()? != "codex" {
+        return None;
+    }
+    args.strip_prefix("--cd ")
+        .or_else(|| args.strip_prefix("--cd="))
+        .or_else(|| args.strip_prefix("-C ").or_else(|| args.strip_prefix("-C")))
+}
+
+pub(crate) fn source_directory(pane: &Value) -> Result<PathBuf> {
+    let cwd = Path::new(text(pane, "pane_cwd")?);
+    ensure!(
+        cwd.is_absolute(),
+        "The source pane has no absolute working directory"
+    );
+    let Some(argument) = codex_directory_argument(pane) else {
+        return Ok(cwd.to_owned());
+    };
+    // Zellij joins process arguments with spaces. Accept only an unambiguous
+    // directory prefix so a path with spaces cannot resolve in the wrong checkout.
+    let mut directories = argument
+        .match_indices(' ')
+        .map(|(index, _)| &argument[..index])
+        .chain(std::iter::once(argument))
+        .filter(|candidate| !candidate.is_empty())
+        .map(|candidate| cwd.join(candidate))
+        .filter(|path| path.is_dir());
+    let directory = directories
+        .next()
+        .context("The Codex working directory is unavailable")?;
+    ensure!(
+        directories.next().is_none(),
+        "The Codex working directory is ambiguous"
+    );
+    Ok(directory)
+}
+
 pub(crate) fn source_pane(session: &str, origin: u64, expected: &Value) -> Result<Value> {
     let panes = snapshot(session, "panes")?;
     let current = panes
@@ -333,7 +371,8 @@ pub(crate) fn source_pane(session: &str, origin: u64, expected: &Value) -> Resul
     ensure!(
         current["tab_id"] == expected["tab_id"]
             && current["pane_cwd"] == expected["pane_cwd"]
-            && current["terminal_command"] == expected["terminal_command"],
+            && current["terminal_command"] == expected["terminal_command"]
+            && codex_directory_argument(current) == codex_directory_argument(expected),
         "The source pane moved or changed; select the file again"
     );
     Ok(current.clone())

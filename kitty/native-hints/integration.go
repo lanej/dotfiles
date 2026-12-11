@@ -35,6 +35,7 @@ var (
 type windowState struct {
 	ID uint `json:"id"`
 	PID int `json:"pid"`
+	Active bool `json:"is_active"`
 	Lines int `json:"lines"`
 	Columns int `json:"columns"`
 	Alternate bool `json:"in_alternate_screen"`
@@ -177,6 +178,32 @@ func (c kittyClient) marker(cols int)(receiverState,error){
 	raw,err:=c.text("get-text",map[string]any{"match":c.match,"extent":"screen","ansi":true,"wrap_markers":true,"cursor":true})
 	if err!=nil{return receiverState{},err}
 	return markerAtCursor(raw,cols)
+}
+
+func showSourceSnapshot(frame *styledFrame) error {
+	id, err := strconv.ParseUint(os.Getenv("KITTY_WINDOW_ID"), 10, 32)
+	if err != nil {
+		return fmt.Errorf("read Kitty overlay window ID: %w", err)
+	}
+	overlay := kittyClient{id: uint(id), match: fmt.Sprintf("id:%d", id)}
+	// Cover the source before sending input that opens Zellij's receiver pane.
+	if _, err := fmt.Fprint(os.Stdout, "\x1b[?2026h\x1b[?25l\x1b[?7l\x1b[H", frame.render("", false),
+		"\x1b[?2026l\x1bP@kitty-overlay-ready|\x1b\\"); err != nil {
+		return err
+	}
+	// The PTY write can finish before Kitty processes the readiness signal.
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		window, err := overlay.window()
+		if err != nil {
+			return err
+		}
+		if window.Active {
+			return nil
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return fmt.Errorf("Kitty picker overlay did not become active")
 }
 
 func (c kittyClient) acquireReceiver(req *StyledRequest)(*receiverState,error){
@@ -347,6 +374,9 @@ func RunDirectHints(mode string,id uint) (err error){
 			marks:=make([]Mark,0,len(candidate.marks))
 			for _,mark:=range candidate.marks{marks=append(marks,mark.Mark)}
 			if hasFileMarks(marks){
+				if err := showSourceSnapshot(candidate); err != nil {
+					return err
+				}
 				receiver,err=c.acquireReceiver(&req);if err!=nil{return err}
 				if receiver!=nil{
 					// On cancellation, render error or stale selection, release
