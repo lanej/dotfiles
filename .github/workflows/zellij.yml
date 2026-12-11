@@ -173,8 +173,12 @@ jobs:
           treesitter.setup({ install_dir = vim.env.SNACKS_SITE })
           local ok, installed = treesitter.install({ "markdown", "markdown_inline", "latex" }):pwait(180000)
           assert(ok and installed, "Markdown and LaTeX parser installation failed")
+          LUA
+          nvim --headless -u NONE -i NONE -l /dev/stdin <<'LUA'
+          vim.opt.runtimepath:prepend(vim.env.SNACKS_SITE)
           for _, language in ipairs({ "markdown", "markdown_inline", "latex" }) do
-            assert(vim.treesitter.language.add(language), "Missing parser " .. language)
+            local loaded, err = vim.treesitter.language.add(language)
+            assert(loaded, ("Missing parser %s (%s)"):format(language, err))
           end
           LUA
       - name: Typeset and scroll a Markdown equation in Kitty and Zellij
