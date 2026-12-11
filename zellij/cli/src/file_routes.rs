@@ -345,21 +345,26 @@ fn registered_codex_directory(cwd: &str, argument: &str) -> Option<PathBuf> {
         Instant::now() + Duration::from_secs(1),
     )
     .ok()?;
-    let mut matches = worktrees
+    let linked: Vec<_> = worktrees
         .split('\0')
         .filter_map(|record| record.strip_prefix("worktree "))
         .skip(1)
-        .filter(|root| {
-            argument
-                .strip_prefix(root)
-                .is_some_and(|suffix| suffix.starts_with(' '))
+        .map(Path::new)
+        .collect();
+    let mut matches = argument
+        .match_indices(' ')
+        .map(|(index, _)| Path::new(&argument[..index]))
+        .filter_map(|candidate| {
+            let root = linked.iter().find(|root| candidate.starts_with(root))?;
+            let directory = candidate.canonicalize().ok()?;
+            let root = root.canonicalize().ok()?;
+            (directory.starts_with(root) && directory.is_dir()).then_some(directory)
         });
-    let root = matches.next()?;
+    let directory = matches.next()?;
     if matches.next().is_some() {
         return None;
     }
-    let path = Path::new(root);
-    path.is_dir().then(|| path.to_owned())
+    Some(directory)
 }
 
 pub(crate) fn source_directory(pane: &Value) -> Result<Option<PathBuf>> {

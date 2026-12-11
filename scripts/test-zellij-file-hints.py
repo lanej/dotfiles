@@ -24,7 +24,8 @@ Terminal = module.Terminal
 
 def exercise(work, binary):
     home, runtime, primary = work / "home", work / "run", work / "primary"
-    source = primary / "Codex worktree"
+    worktree = primary / "Codex worktree"
+    source = worktree / "nested project"
     for directory in (home, runtime, primary, work / "bin"):
         directory.mkdir()
     (primary / "Codex").mkdir()
@@ -32,7 +33,8 @@ def exercise(work, binary):
     subprocess.run(["git", "-C", str(primary), "-c", "user.name=Test", "-c",
                     "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
                     "commit", "-qm", "fixture", "--allow-empty"], check=True)
-    subprocess.run(["git", "-C", str(primary), "worktree", "add", "-q", "--detach", str(source)], check=True)
+    subprocess.run(["git", "-C", str(primary), "worktree", "add", "-q", "--detach", str(worktree)], check=True)
+    source.mkdir()
     for alias in ("zellij-helper", "zellij-image-hints"):
         (work / "bin" / alias).symlink_to(binary)
     env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"),
