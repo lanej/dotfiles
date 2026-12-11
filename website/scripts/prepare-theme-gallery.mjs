@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -34,6 +35,7 @@ export async function prepareThemeGallery({ site = localSite, repo = resolve(sit
   const ids = new Set();
   const images = new Set();
   const samples = [];
+  const fixtureById = new Map();
   for (const item of definition.captures) {
     if (!/^[a-z0-9-]+$/.test(item.id) || ids.has(item.id)
         || !imagePattern.test(item.image) || images.has(item.image)
@@ -49,7 +51,8 @@ export async function prepareThemeGallery({ site = localSite, repo = resolve(sit
     images.add(item.image);
     const bytes = await readFile(resolve(site, 'public/theme-gallery', item.image));
     const dimensions = pngDimensions(bytes, item.image);
-    await readFile(resolve(repo, item.fixture));
+    const fixture = await readFile(resolve(repo, item.fixture), 'utf8');
+    fixtureById.set(item.id, { fixture, pngDigest: createHash('sha256').update(bytes).digest('hex') });
     samples.push({
       ...item,
       ...dimensions,
@@ -64,6 +67,25 @@ export async function prepareThemeGallery({ site = localSite, repo = resolve(sit
   }
   if (samples.find(item => item.id === 'rust-lsp')?.engine !== 'Neovim + rust-analyzer + Tree-sitter') {
     throw new Error('Semantic token capture cannot be represented as syntax-only rendering');
+  }
+  const observed = JSON.parse(await readFile(resolve(site, 'theme-gallery-code.json'), 'utf8'));
+  if (observed.source_commit !== definition.source_commit || observed.ci_run !== definition.ci_run
+      || !observed.samples || Object.keys(observed.samples).length !== samples.length) {
+    throw new Error('Gallery code and captures must identify the same verified source');
+  }
+  const hex = value => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value);
+  for (const sample of samples) {
+    const code = observed.samples[sample.id];
+    const { fixture, pngDigest } = fixtureById.get(sample.id);
+    if (!code || code.png_sha256 !== pngDigest || !hex(code.background) || !Array.isArray(code.lines)
+        || !code.lines.every(line => Array.isArray(line) && line.every(segment =>
+          segment && typeof segment.text === 'string' && segment.text !== '' && !/[\r\n]/.test(segment.text)
+          && hex(segment.color) && (segment.background === undefined || hex(segment.background))
+          && ['bold', 'italic', 'underline'].every(flag => segment[flag] === undefined || segment[flag] === true)))
+        || code.lines.map(line => line.map(segment => segment.text).join('')).join('\n') + '\n' !== fixture) {
+      throw new Error(`Gallery code for ${sample.id} does not match its captured image or source fixture`);
+    }
+    sample.code = { background: code.background, lines: code.lines };
   }
   const output = resolve(site, 'src/generated-theme-gallery/gallery.json');
   await mkdir(dirname(output), { recursive: true });
