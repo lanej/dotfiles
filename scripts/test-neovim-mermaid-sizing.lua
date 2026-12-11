@@ -1,14 +1,12 @@
 -- Exercise the adapter against the locked Snacks placement state in real Neovim
--- windows, without requiring a graphics terminal or a Chromium process.
-local snacks_path = assert(arg[1], "usage: nvim --headless -u NONE -l scripts/test-neovim-mermaid-sizing.lua <snacks>")
+-- windows. The Python driver attaches an actual 240x65 RPC UI before executing this chunk.
+local snacks_path = assert(..., "missing locked Snacks checkout")
 vim.opt.runtimepath:prepend(snacks_path)
 vim.opt.runtimepath:prepend(vim.fn.getcwd() .. "/nvim")
 local snacks = require("snacks")
 local placement = snacks.image.placement
 local terminal = snacks.image.terminal
 
-vim.o.columns = 240
-vim.o.lines = 65
 vim.wo.number = true
 vim.wo.signcolumn = "yes"
 local buf = vim.api.nvim_get_current_buf()
@@ -45,6 +43,8 @@ local wrapped = placement.new
 sizing.setup()
 check(placement.new, wrapped, "setup is idempotent")
 
+vim.cmd.redraw({ bang = true })
+check(vim.api.nvim_win_get_width(0), 240, "RPC UI establishes the requested editor width")
 local chart = placement.new(buf, "123-content.chart.mmd", opts("chart", true))
 check(chart.opts.auto_resize, true, "Mermaid updates on window resize")
 local wide = chart:state().loc
@@ -57,6 +57,7 @@ local split = vim.api.nvim_get_current_win()
 vim.wo.number = true
 vim.wo.signcolumn = "yes"
 vim.api.nvim_win_set_width(split, 70)
+vim.cmd.redraw({ bang = true })
 local info = vim.fn.getwininfo(split)[1]
 local available = info.width - info.textoff - 2
 local narrow = chart:state().loc
@@ -64,10 +65,12 @@ check(narrow.width, available, "narrow split subtracts gutter and fence indent")
 check(narrow.height, math.floor(available / 12 + 0.5), "narrow split preserves aspect ratio")
 
 vim.api.nvim_win_set_width(split, 90)
+vim.cmd.redraw({ bang = true })
 info = vim.fn.getwininfo(split)[1]
 check(chart:state().loc.width, info.width - info.textoff - 2, "resizing an existing placement grows it")
 vim.api.nvim_win_close(split, true)
 vim.api.nvim_set_current_win(original)
+vim.cmd.redraw({ bang = true })
 check(chart:state().loc.width, 180, "closing the narrow split restores full width")
 
 chart.img.info.size = { width = 100, height = 1000 }
@@ -80,10 +83,12 @@ chart.img.info.size = { width = 600, height = 100 }
 vim.cmd("split")
 local short = vim.api.nvim_get_current_win()
 vim.api.nvim_win_set_height(short, 8)
+vim.cmd.redraw({ bang = true })
 local short_height = vim.api.nvim_win_get_height(short)
 check(chart:state().loc.height, short_height, "short window limits diagram height")
 check(chart:state().loc.width, short_height * 12, "short window constrains width proportionally")
 vim.api.nvim_win_close(short, true)
+vim.cmd.redraw({ bang = true })
 
 for _, case in ipairs({
 	{ "photo.png", "image", true },
