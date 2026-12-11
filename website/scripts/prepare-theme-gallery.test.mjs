@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
-import { mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile, mkdir, copyFile, cp } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pngDimensions, prepareThemeGallery } from './prepare-theme-gallery.mjs';
@@ -17,6 +17,8 @@ test('gallery includes seven real PNG captures with linked verified sources', as
   for (const sample of samples) {
     assert.match(sample.src, /^\/dotfiles\/theme-gallery\/.+\.png$/);
     assert.ok(sample.width >= 700 && sample.height >= 250);
+    assert.ok(sample.code.lines.length >= 13);
+    assert.match(sample.code.background, /^#[a-f0-9]{6}$/i);
     assert.match(sample.source_url, /^https:\/\/github\.com\/lanej\/dotfiles\/blob\/[a-f0-9]{40}\//);
   }
   const report = JSON.parse(await readFile(resolve(site, 'src/generated-theme-gallery/gallery.json'), 'utf8'));
@@ -47,5 +49,27 @@ test('fail closed on a malformed capture record instead of emitting placeholder 
     await assert.rejects(prepareThemeGallery({site: fakeSite, repo: root}), /Invalid gallery entry/);
   } finally {
     await rm(root, {recursive: true, force: true});
+  }
+});
+
+test('reject a plain-text or screenshot change that no longer matches the observed code', async () => {
+  const temp = await mkdtemp(resolve(tmpdir(), 'native-gallery-proof-'));
+  try {
+    const repo = resolve(site, '..');
+    await mkdir(resolve(temp, 'public'), { recursive: true });
+    await cp(resolve(site, 'public/theme-gallery'), resolve(temp, 'public/theme-gallery'), { recursive: true });
+    await copyFile(resolve(site, 'theme-gallery-source.json'), resolve(temp, 'theme-gallery-source.json'));
+    const sidecar = resolve(temp, 'theme-gallery-code.json');
+    const original = await readFile(resolve(site, 'theme-gallery-code.json'), 'utf8');
+    const edited = JSON.parse(original);
+    edited.samples['rust-lsp'].lines[0][0].text += '!';
+    await writeFile(sidecar, JSON.stringify(edited));
+    await assert.rejects(prepareThemeGallery({ site: temp, repo }), /rust-lsp does not match/);
+    await writeFile(sidecar, original);
+    const capture = resolve(temp, 'public/theme-gallery/rust-lsp-native.png');
+    await writeFile(capture, Buffer.concat([await readFile(capture), Buffer.from([0])]));
+    await assert.rejects(prepareThemeGallery({ site: temp, repo }), /rust-lsp does not match/);
+  } finally {
+    await rm(temp, { recursive: true, force: true });
   }
 });

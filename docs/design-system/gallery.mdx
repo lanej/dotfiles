@@ -1,18 +1,18 @@
 ---
 title: Native theme gallery
-description: Verified Neovim screenshots for Sage Midnight and Nord, built from real terminal-cell captures.
+description: Native Neovim highlighting for Sage Midnight and Nord, with selectable code and verified terminal screenshots.
 ---
 
 import NativeThemeGallery from '@components/NativeThemeGallery.astro';
 
-The gallery shows **native syntax highlighting**, not HTML approximations. The paired Rust, Go and JSON samples come from the same fixtures under both presets. A separate Rust sample uses real rust-analyzer semantic tokens, including type/variant identity, macro effects and numeric literals.
+The gallery renders selectable code in HTML using **colors recorded from native Neovim**, not a second syntax highlighter. The paired Rust, Go and JSON samples come from the same fixtures under both presets. A separate Rust sample uses real rust-analyzer semantic tokens, including type/variant identity, macro effects and numeric literals.
 
-Images open at their original resolution for inspection. Captures are pinned to a verified CI run and generated from the theme's native review artifacts.
+The code reflows at a consistent font size. The full-resolution links open the untouched terminal images for inspection. Captures are pinned to a verified CI run and generated from the theme's native review artifacts.
 
 <NativeThemeGallery />
 
 ## Updating the gallery
 
-Run the native theme validation and export the verified captures using `scripts/export-native-theme-gallery.py`. It copies the same rendered images that CI validates into `website/public/theme-gallery/` and records their source commit and CI run in `website/theme-gallery-source.json`. The website build rejects missing, malformed or incomplete captures.
+Run the native theme validation and export the verified captures using `scripts/export-native-theme-gallery.py`. It exports the observed source-color runs alongside the same rendered images that CI validates into `website/public/theme-gallery/` and records their source commit and CI run in `website/theme-gallery-source.json`. The website build rejects mismatched source, screenshots, or provenance.
 
 The gallery's source of truth is the rendered native terminal, not a second syntax-coloring implementation. Changes to fixture content, palette roles or capture geometry require regeneration and review.

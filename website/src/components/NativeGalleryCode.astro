@@ -1,0 +1,45 @@
+---
+type Segment = {
+  text: string;
+  color: string;
+  background?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+};
+
+interface Props {
+  sample: { title: string; code: { background: string; lines: Segment[][] } };
+}
+
+const { sample } = Astro.props;
+const styles = (segment: Segment) => ({
+  color: segment.color,
+  'background-color': segment.background,
+  'font-weight': segment.bold ? 'bold' : undefined,
+  'font-style': segment.italic ? 'italic' : undefined,
+  'text-decoration': segment.underline ? 'underline' : undefined,
+});
+---
+
+<pre class="capture-code not-content" aria-label={sample.title} style={{ 'background-color': sample.code.background }}><code>{sample.code.lines.map(line => <>{line.map(segment => <span style={styles(segment)}>{segment.text}</span>)}{'\n'}</>)}</code></pre>
+
+<style>
+  .capture-code {
+    margin: 0;
+    padding: .75rem .85rem;
+    font: .875rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-ligatures: none;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .capture-code code {
+    display: block;
+    padding: 0;
+    color: inherit;
+    background: none;
+    font: inherit;
+    white-space: inherit;
+    overflow-wrap: inherit;
+  }
+</style>

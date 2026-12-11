@@ -190,23 +190,25 @@ test('Sage exposes all semantic token families with distinct meanings', async ({
 });
 
 
-test('native gallery exposes verified terminal captures in both presets without shrinking their pixels', async ({ page }) => {
+test('native gallery reflows the verified source at a readable size and links to the original pixels', async ({ page }) => {
   await page.goto('./design-system/gallery/');
   await expect(page.getByRole('heading', { name: 'Native theme gallery', exact: true })).toBeVisible();
-
   const gallery = page.locator('[data-native-theme-gallery]');
   await expect(gallery).toHaveAttribute('data-source-commit', /^[a-f0-9]{40}$/);
   await expect(gallery.locator('[data-gallery-sample]')).toHaveCount(7);
-  await expect(gallery).toContainText('rust-analyzer');
-  await expect(gallery).toContainText('Tree-sitter');
 
   const semantic = gallery.locator('[data-gallery-sample="rust-lsp"]');
-  await expect(semantic).toBeVisible();
-  await expect(semantic).toContainText('#52B096');
-  await expect(semantic).toContainText('#F18C96');
-  const hero = semantic.getByRole('img');
-  await expect.poll(() => hero.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(700);
-  await expect(semantic.getByRole('link', { name: /full-resolution capture/i })).toHaveAttribute('href', /\/theme-gallery\/rust-lsp-native\.png$/);
+  const rust = semantic.locator('.capture-code code');
+  await expect(semantic).toContainText('rust-analyzer');
+  await expect(semantic).toContainText('Tree-sitter');
+  await expect(rust.getByText('PackError', { exact: true }).first()).toHaveCSS('color', 'rgb(183, 189, 227)');
+  await expect(rust.getByText('NoSolution', { exact: true }).first()).toHaveCSS('color', 'rgb(164, 165, 235)');
+  await expect(rust.getByText('panic!', { exact: true })).toHaveCSS('color', 'rgb(241, 140, 150)');
+  await expect(rust.getByText('1000', { exact: true })).toHaveCSS('color', 'rgb(82, 176, 150)');
+  const rustText = await rust.textContent();
+  expect(rustText?.split('\n')).toHaveLength(22);
+  expect(rustText).toMatch(/^#\[derive\(Debug\)\]\n/);
+  expect(rustText).toMatch(/\n}\n$/);
   await expect(semantic.getByRole('link', { name: 'Source fixture' })).toHaveAttribute('href', /^https:\/\/github\.com\/lanej\/dotfiles\/blob\/[a-f0-9]{40}\//);
 
   for (const language of ['Rust', 'Go', 'JSON']) {
@@ -215,18 +217,36 @@ test('native gallery exposes verified terminal captures in both presets without 
     await expect(group.locator('details').first()).toHaveAttribute('open');
     await group.locator('details').last().locator('summary').click();
     await expect(group.locator('details').last()).toHaveAttribute('open');
-    const images = group.locator('img');
-    await expect(images).toHaveCount(2);
-    for (const image of await images.all()) {
-      await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(700);
-      await expect(image).toHaveAttribute('src', /\/theme-gallery\/neovim-code-/);
+    const examples = group.locator('.capture-code code');
+    await expect(examples).toHaveCount(2);
+    expect(await examples.first().textContent()).toBe(await examples.last().textContent());
+    for (const link of await group.getByRole('link', { name: 'Full-resolution capture' }).all()) {
+      await expect(link).toHaveAttribute('href', /\/theme-gallery\/neovim-code-/);
     }
   }
 
+  let codeFontSize: number | undefined;
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      `document overflow at ${width}px`).toBeLessThanOrEqual(1);
+    for (const code of await gallery.locator('.capture-code code').all()) {
+      const { label, overflow, fontSize } = await code.evaluate(element => ({
+        label: element.parentElement?.getAttribute('aria-label'),
+        overflow: element.scrollWidth - element.clientWidth,
+        fontSize: parseFloat(getComputedStyle(element).fontSize),
+      }));
+      expect(overflow, `${label} overflows at ${width}px`).toBeLessThanOrEqual(1);
+      expect(fontSize, `${label} is too small at ${width}px`).toBeGreaterThanOrEqual(14);
+      codeFontSize ??= fontSize;
+      expect(fontSize, `${label} changes font size at ${width}px`).toBe(codeFontSize);
+    }
+  }
+  const original = semantic.getByRole('link', { name: 'Full-resolution capture' });
+  await expect(original).toHaveAttribute('target', '_blank');
   await page.setViewportSize({ width: 390, height: 844 });
-  await gallery.scrollIntoViewIfNeeded();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  const frame = semantic.locator('.capture-frame');
-  expect(await frame.evaluate((element: HTMLElement) => element.scrollWidth > element.clientWidth)).toBe(true);
-  await expect(semantic.getByRole('link', { name: /open full resolution/i })).toHaveAttribute('target', '_blank');
+  const [fullResolution] = await Promise.all([page.waitForEvent('popup'), original.click()]);
+  await expect(fullResolution).toHaveURL(/\/theme-gallery\/rust-lsp-native\.png$/);
+  await expect.poll(() => fullResolution.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(1800);
 });
