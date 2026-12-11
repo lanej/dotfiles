@@ -8,7 +8,7 @@ const localSite = fileURLToPath(new URL('../', import.meta.url));
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const commitPattern = /^[a-f0-9]{40}$/;
 const imagePattern = /^[a-z0-9][a-z0-9-]*\.png$/;
-const allowedPresets = new Set(['sage', 'nord']);
+const languages = ['rust', 'go', 'typescript', 'python', 'ruby', 'lua', 'bash', 'zsh', 'json', 'toml', 'yaml', 'markdown'];
 
 export function pngDimensions(bytes, name) {
   if (bytes.length < 64 || !bytes.subarray(0, 8).equals(PNG_SIGNATURE)
@@ -29,8 +29,8 @@ export async function prepareThemeGallery({ site = localSite, repo = resolve(sit
       || !/^https:\/\/github\.com\/lanej\/dotfiles\/actions\/runs\/[0-9]+$/.test(definition.ci_run)) {
     throw new Error('Gallery evidence must identify a verified Git commit and CI run');
   }
-  if (!Array.isArray(definition.captures) || definition.captures.length !== 7) {
-    throw new Error('Gallery requires the native semantic Rust capture and both presets for Rust, Go and JSON');
+  if (!Array.isArray(definition.captures) || definition.captures.length !== languages.length + 1) {
+    throw new Error('Gallery requires Sage captures for the current review languages and Rust semantic tokens');
   }
   const ids = new Set();
   const images = new Set();
@@ -39,7 +39,10 @@ export async function prepareThemeGallery({ site = localSite, repo = resolve(sit
   for (const item of definition.captures) {
     if (!/^[a-z0-9-]+$/.test(item.id) || ids.has(item.id)
         || !imagePattern.test(item.image) || images.has(item.image)
-        || !allowedPresets.has(item.preset)
+        || item.preset !== 'sage'
+        || typeof item.language !== 'string' || !languages.includes(item.language.toLowerCase())
+        || (item.id === 'rust-lsp' ? item.language !== 'Rust' :
+          item.id !== `${item.language.toLowerCase()}-sage` || item.image !== `neovim-code-${item.id}.png`)
         || typeof item.title !== 'string' || !item.title
         || typeof item.description !== 'string' || !item.description
         || typeof item.engine !== 'string' || !item.engine.startsWith('Neovim')
@@ -60,8 +63,7 @@ export async function prepareThemeGallery({ site = localSite, repo = resolve(sit
       source_url: `https://github.com/lanej/dotfiles/blob/${definition.source_commit}/${item.fixture}`,
     });
   }
-  const expectedImages = ['rust-lsp-native.png', ...['rust', 'go', 'json'].flatMap(lang =>
-    ['sage', 'nord'].map(preset => `neovim-code-${lang}-${preset}.png`))];
+  const expectedImages = ['rust-lsp-native.png', ...languages.map(lang => `neovim-code-${lang}-sage.png`)];
   if (expectedImages.some(name => !images.has(name)) || images.size !== expectedImages.length) {
     throw new Error('Gallery image set must match the verified native source captures exactly');
   }
