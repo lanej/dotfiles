@@ -20,7 +20,7 @@ func TestDotfilesStyledANSI(t *testing.T){
 	if len(f.marks)!=1||f.marks[0].Text!="https://example.org/path"{t.Fatalf("wrong marks: %#v",f.marks)}
 	p:=f.spans("")
 	if len(p)!=3||p[0].kind!='h'||p[1].text!=" a "||p[2].start!=17{t.Fatalf("wrong scheme spans: %#v",p)}
-	out:=f.render("")
+	out:=f.render("", true)
 	if strings.Contains(out,"https://")||!strings.Contains(out,"example.org/")||!strings.Contains(out,"38;2;136;192;208")||!strings.Contains(out,"38;2;163;190;140"){t.Fatalf("wrong rendered colors or scheme: %q",out)}
 }
 func TestDotfilesContrast(t *testing.T){

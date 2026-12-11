@@ -3,7 +3,7 @@ use crate::context::Session;
 use crate::file_routes::{self, Target};
 use crate::util::{
     atomic_write, flag, hash, native, nonce, number, origin_id, pane_id, private_dir, session,
-    snapshot, state, text, Lock,
+    snapshot, state, Lock,
 };
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
@@ -76,11 +76,7 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
     let receiver = terminal(&panes, pane_id()?)?;
-    let cwd = Path::new(text(pane, "pane_cwd")?);
-    ensure!(
-        cwd.is_absolute(),
-        "The source pane has no absolute working directory"
-    );
+    let cwd = file_routes::source_directory(pane)?;
     let ticket = nonce()?;
     let marker = format!(
         "dotfiles-hints-v3://{ticket}/{}/{}/{}/{}/{}/{}",
@@ -128,7 +124,7 @@ pub fn run() -> Result<()> {
             let results: String = targets
                 .iter()
                 .map(|target| {
-                    if file_routes::resolve(target, cwd).is_ok() {
+                    if file_routes::resolve(target, cwd.as_deref()).is_ok() {
                         '1'
                     } else {
                         '0'
@@ -146,7 +142,7 @@ pub fn run() -> Result<()> {
     drop(raw);
     if let Err(error) = server
         .validate(&session)
-        .and_then(|()| open(&session, origin, pane, cwd, &reply))
+        .and_then(|()| open(&session, origin, pane, cwd.as_deref(), &reply))
     {
         // A failed tiled split may have hidden this receiver. Bring its message back.
         let _ = native(
@@ -190,7 +186,7 @@ fn read_frame(input: &mut impl BufRead) -> Result<Option<String>> {
     }
 }
 
-fn open(session: &str, origin: u64, pane: &Value, cwd: &Path, reply: &str) -> Result<()> {
+fn open(session: &str, origin: u64, pane: &Value, cwd: Option<&Path>, reply: &str) -> Result<()> {
     let target: Target = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(reply)?)?;
     file_routes::source_pane(session, origin, pane)?;
     file_routes::open(session, origin, pane, cwd, target)

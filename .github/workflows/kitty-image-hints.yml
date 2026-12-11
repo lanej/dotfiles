@@ -65,8 +65,9 @@ jobs:
           echo "$RUNNER_TEMP/zellij" >> "$GITHUB_PATH"
           curl --fail --location --retry 3 https://github.com/neovim/neovim/releases/download/v0.12.5/nvim-linux-x86_64.tar.gz | tar -xz -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
-          sudo apt-get update --error-on=any -o Acquire::Retries=3
-          sudo apt-get install -y xvfb xauth xdotool libgl1-mesa-dri libxcb-xkb1 libxkbcommon-x11-0 libxcursor1 fzf file
+          ubuntu_apt=(sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          "${ubuntu_apt[@]}" update --error-on=any -o Acquire::Retries=3
+          "${ubuntu_apt[@]}" install -y xvfb xauth xdotool libgl1-mesa-dri libxcb-xkb1 libxkbcommon-x11-0 libxcursor1 fzf file
           python -m pip install Pillow
       - name: Build Go hint picker
         run: bash scripts/build-kitty-native-hints.sh "$RUNNER_TEMP/hint-native"
