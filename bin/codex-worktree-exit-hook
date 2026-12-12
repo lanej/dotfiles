@@ -6,7 +6,7 @@
 """Remove only the merged, unused linked checkout from a Codex SessionEnd.
 
 The synchronous hook starts a detached worker outside the checkout. The worker
-keeps branches and delegates Git safety checks to git-worktree-cleanup, without
+keeps branches and delegates Git safety checks to worktree prune, without
 the sweep's 24-hour age cutoff. Other sessions, processes, dirty work, locks,
 Git operations, and valuable ignored files prevent removal.
 """
@@ -195,12 +195,46 @@ def generated_config(root, primary):
             shutil.rmtree(recovery_directory)
 
 
+def registration(root, primary):
+    if checkout(root) != (root, primary):
+        raise ValueError("checkout registration changed")
+    gitdir = Path(git(root, "rev-parse", "--absolute-git-dir").stdout.strip()).resolve()
+    identity = gitdir.stat()
+    return gitdir, identity.st_dev, identity.st_ino
+
+
+def prune_report(backend, root, primary, *, apply=False):
+    args = [backend, "prune", "-a", "0", "--integrated", "--json", "--worktree", str(root)]
+    if apply:
+        args.append("--apply")
+    result = subprocess.run(
+        args, cwd=primary, capture_output=True, text=True, timeout=20,
+        env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
+    )
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or "worktree prune failed")
+    envelope = json.loads(result.stdout)
+    if envelope["schema_version"] != 1 or envelope["command"] != "prune":
+        raise ValueError("unsupported worktree prune report")
+    report = envelope["result"]
+    if report["complete"] is not True or report["outcome"] != ("applied" if apply else "preview"):
+        raise ValueError("worktree prune did not return a complete report")
+    rows = report["worktrees"]
+    if len(rows) != 1 or Path(rows[0]["path"]) != root:
+        raise ValueError("worktree prune returned an unexpected checkout")
+    return report, rows[0]
+
+
 def reap(event):
     root, primary = checkout(event["cwd"])
     if root == primary:
         return
+    backend = shutil.which("worktree")
+    if not backend:
+        log_result(event, "retained", "worktree executable unavailable", root)
+        return
+    expected = registration(root, primary)
     control = runpy.run_path(str(SOURCE.with_name("codex-cleanup")))
-    backend = SOURCE.with_name("git-worktree-cleanup")
     deadline = time.monotonic() + 30
     while root.is_dir():
         removed = False
@@ -209,37 +243,31 @@ def reap(event):
             log_result(event, "retained", reason, root)
             return
         with generated_config(root, primary):
-            preview = subprocess.run(
-                ["/bin/bash", str(backend), "-a", "0", "--integrated",
-                 "--json", "--worktree", str(root)],
-                capture_output=True, text=True, timeout=20,
-                env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
-            )
-            plan = json.loads(preview.stdout)
-            rows = [row for row in plan["worktrees"] if Path(row["path"]).resolve() == root]
-            if preview.returncode or len(rows) != 1:
-                raise ValueError(preview.stderr.strip() or "checkout inspection unavailable")
-            reason = rows[0]["reason"]
-            if rows[0]["action"] == "remove":
+            _, preview = prune_report(backend, root, primary)
+            reason = preview["reason"]
+            if preview["action"] == "remove":
                 reason = agent_reason(root, event, control)
                 if not reason:
-                    result = subprocess.run(
-                        ["/bin/bash", str(backend), "-a", "0", "--integrated",
-                         "-y", "--worktree", str(root)],
-                        capture_output=True, text=True, timeout=20,
-                        env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
-                    )
+                    if registration(root, primary) != expected:
+                        raise ValueError("checkout registration changed after preview")
+                    report, applied = prune_report(backend, root, primary, apply=True)
+                    outcome = applied["outcome"]
                     registered = git(primary, "worktree", "list", "--porcelain", "-z").stdout
-                    removed = not root.exists() and f"worktree {root}\0" not in registered
-                    if not removed:
-                        if result.returncode:
-                            raise ValueError(result.stderr.strip() or "worktree removal failed")
-                        # Exit references can appear between Git inspections.
-                        reason = "active process" if "active process" in result.stdout else (
-                            "checkout changed before removal"
-                        )
+                    present = f"worktree {root}\0" in registered
+                    if outcome == "removed":
+                        removed = not os.path.lexists(root) and not present
+                        if not removed:
+                            raise ValueError("removal receipt disagrees with Git or checkout state")
+                    elif outcome in {"retained", "not_attempted"} and present and root.is_dir():
+                        activity = f"Retaining {root}: active process"
+                        if applied["reason"] == "active process" or activity in report["mutation_log"].splitlines():
+                            reason = "active process"
+                        else:
+                            reason = "checkout changed before removal"
+                    else:
+                        raise ValueError("worktree prune outcome could not be confirmed")
         if removed:
-            log_result(event, "removed", "merged checkout removed; branches preserved", root)
+            log_result(event, "removed", "merged checkout removed and branch retained", root)
             return
         if reason != "active process" or time.monotonic() >= deadline:
             log_result(event, "retained", reason, root)

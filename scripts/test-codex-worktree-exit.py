@@ -44,12 +44,16 @@ def main():
         paseo = wrappers / "paseo"
         paseo.write_text("#!/bin/sh\nprintf '[]\\n'\n")
         paseo.chmod(0o755)
+        assert shutil.which("worktree"), "worktree must be installed for the exit-hook integration test"
         env = {**os.environ, "CODEX_HOME": str(home),
                "PATH": str(wrappers) + os.pathsep + os.environ["PATH"],
                "UV_CACHE_DIR": subprocess.check_output(
                    ["uv", "cache", "dir"], text=True).strip(),
                "XDG_CACHE_HOME": str(folder / "cache"),
+               "XDG_STATE_HOME": str(folder / "state"),
+               "WORKTREE_CONFIG": str(folder / "worktree.json"),
                "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+        Path(env["WORKTREE_CONFIG"]).write_text("{}\n")
         env.pop("WORKTREE_CLEANUP_BASE_BRANCH", None)
         env.pop("WORKTREE_CLEANUP_AGE_HOURS", None)
 
@@ -125,9 +129,9 @@ def main():
         def records():
             return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 
-        def end():
-            subprocess.run(["/bin/sh", "-c", command], input=json.dumps(event),
-                           text=True, env=env, cwd=ended, check=True, timeout=3)
+        def end(session=event):
+            subprocess.run(["/bin/sh", "-c", command], input=json.dumps(session),
+                           text=True, env=env, cwd=session["cwd"], check=True, timeout=3)
 
         with unix_serve(handler, str(socket), ping_interval=None) as server:
             serving = threading.Thread(target=server.serve_forever)
@@ -144,10 +148,25 @@ def main():
                 config.write_bytes(custom_config)
                 end()
                 wait_for(lambda: len(records()) == 2)
-                assert records()[-1]["action"] == "retained"
-                assert records()[-1]["reason"] == "ignored files"
+                assert records()[-1]["action"] == "retained", records()[-1]
+                assert records()[-1]["reason"] == "ignored files", records()[-1]
                 assert ended.is_dir() and config.read_bytes() == custom_config
                 config.write_bytes(expected_config)
+
+                managed = json.loads(subprocess.check_output(
+                    ["worktree", "create", "--agent", "codex", "--owner-id", "managed-owner", "--json"],
+                    cwd=project, env=env, text=True, timeout=20,
+                ))["result"]
+                managed_path = Path(managed["path"])
+                end({**event, "session_id": "managed-owner", "cwd": str(managed_path)})
+                wait_for(lambda: len(records()) == 3)
+                assert records()[-1]["action"] == "retained", records()[-1]
+                assert records()[-1]["reason"] == "active task", records()[-1]
+                assert managed_path.is_dir()
+                assert "locked worktree-manager:" + managed["id"] in git(
+                    project, "worktree", "list", "--porcelain",
+                )
+
                 # The exiting process can still hold its cwd after SessionEnd.
                 process = subprocess.Popen(
                     [sys.executable, "-c", "import time; time.sleep(120)"], cwd=ended,
@@ -175,7 +194,7 @@ def main():
                 server.shutdown()
                 serving.join(timeout=5)
     print("PASS: SessionEnd retains another agent and an exiting process, then removes "
-          "only the squash-integrated checkout, preserving commits and existing hooks.")
+          "only the squash-integrated checkout, preserving task locks, commits and existing hooks.")
 
 
 if __name__ == "__main__":
