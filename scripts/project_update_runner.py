@@ -12,7 +12,7 @@ import sys
 import tempfile
 import uuid
 
-from dotfiles_project_config import SEMVER, clone_project
+from dotfiles_project_config import SEMVER, STUDIO_REPOSITORY_URLS, clone_project
 from project_update_activation import (IncompleteActivation, native, original_restored,
                                        reconcile_sessions, verified)
 from project_update_operations import (acquire, private_directory,
@@ -179,6 +179,15 @@ def shared_git_directory(path):
         return None
 
 
+def linked_worktree(path):
+    if not (path / ".git").is_file() or (common := shared_git_directory(path)) is None:
+        return False
+    try:
+        return common != Path(git(path, "rev-parse", "--absolute-git-dir")).resolve()
+    except (OSError, subprocess.CalledProcessError):
+        return False
+
+
 def stage_batches(step, names, projects, git_directories, jobs):
     """Schedule independent checkouts and keep unclassified adapter effects exclusive."""
     pending = list(names)
@@ -213,7 +222,7 @@ def stage_batches(step, names, projects, git_directories, jobs):
 
 def execute_step(step, project, row, fetch, pulled, log=None):
     path, name = project["path"], row["project"]
-    deferred = step == "build" and project.get("build_deferred")
+    deferred = step in ("pull", "build") and project.get(f"{step}_deferred")
     try:
         if step == "pull":
             ensure_checkout(path, project, log)
@@ -249,9 +258,17 @@ def execute_step(step, project, row, fetch, pulled, log=None):
         row["completed"].append(step)
     except (OSError, ValueError, IncompleteActivation, subprocess.SubprocessError) as error:
         failure(row, error)
+        if isinstance(error, subprocess.CalledProcessError):
+            row["failed_step"] = step
+            row["step_exit_code"] = error.returncode
         if log is not None:
+            if isinstance(error, subprocess.CalledProcessError) and error.stderr:
+                log.write(error.stderr.encode("utf-8", errors="replace"))
+                log.flush()
             detail = Path(log.name).name if isinstance(log.name, str) else "grouped stderr"
             row["error"] += f" (see {detail})"
+            if isinstance(log.name, str):
+                row["step_log"] = detail
 
 
 def prepare_projects(action, names, projects, *, select_all, restart_zellij):
@@ -262,6 +279,8 @@ def prepare_projects(action, names, projects, *, select_all, restart_zellij):
                 and not (name == "zellij" and restart_zellij))
             project["build_deferred"] = (
                 select_all and name == "zellij" and project["activation_deferred"])
+            project["pull_deferred"] = (
+                action == "update" and project["build_deferred"] and linked_worktree(project["path"]))
         if restart_zellij and "zellij" not in affected_projects(names, projects):
             raise ValueError("--restart-zellij requires Zellij in the affected selection")
     ordered(names, projects)
@@ -280,7 +299,7 @@ def preview(action, names, projects):
         if project.get("activation_deferred"):
             row["steps"] = ["inventory"]
             if action == "update":
-                stage_steps = ["pull"] if project.get("build_deferred") else ["pull", "build"]
+                stage_steps = [step for step in ("pull", "build") if not project.get(f"{step}_deferred")]
                 row["steps"] = [*stage_steps, *row["steps"]]
             row["activation"] = "deferred"
         for field in ("version", "branch"):
@@ -334,7 +353,7 @@ def execute(action, names, projects, fetch=False, directory=None, jobs=1):
                        if step in ("pull", "build") else ([name] for name in selected))
             for batch in batches:
                 active_steps.update({name: step for name in batch
-                                     if step != "build" or not projects[name].get("build_deferred")})
+                                     if not projects[name].get(f"{step}_deferred")})
                 save()
                 if len(batch) == 1:
                     name, = batch
@@ -422,8 +441,14 @@ def remote_for(path, project):
     remote = project.get("remote", "upstream" if "upstream" in remotes else "origin")
     if remote not in remotes:
         raise ValueError(f"No {remote} remote in {path}")
-    if project.get("verify_remote") and git(path, "remote", "get-url", remote) != project["repository"]:
-        raise ValueError(f"{path}: remote {remote} does not match the registered repository URL")
+    if project.get("verify_remote"):
+        fetch_url = git(path, "remote", "get-url", remote)
+        repository = project["repository"]
+        studio_match = (project["name"] == "studio"
+                        and repository in STUDIO_REPOSITORY_URLS
+                        and fetch_url in STUDIO_REPOSITORY_URLS)
+        if fetch_url != repository and not studio_match:
+            raise ValueError(f"{path}: remote {remote} does not match the registered repository URL")
     return remote
 
 

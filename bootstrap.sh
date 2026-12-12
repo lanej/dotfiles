@@ -1548,7 +1548,7 @@ flush_system_packages() {
 install_dependencies() {
 	install_plan_ready=0
 	failed_tools=''
-	install_config_runtime || return 1
+	bootstrap_install_task "Failed to install uv or Python" install_config_runtime || return 1
 	load_dotfiles_config || return 1
 	local tool installer package version fallback fallback_package dotfiles_root requirements dependency preparation_failures
 	local system_packages=() system_tools=()
@@ -1585,9 +1585,10 @@ install_dependencies() {
 			continue
 		fi
 		bootstrap_tool_progress "Install $tool"
-		printf 'Configuring tool: %s\n' "$tool"
-		if ! install_tool "$tool" "$installer" "$package" "$version" "$fallback" "$fallback_package" "$dotfiles_root"; then
-			printf 'Failed to install %s\n' "$tool" >&2
+		if [ "${DOTFILES_BOOTSTRAP_VERBOSE:-0}" = 1 ]; then
+			printf 'Configuring tool: %s\n' "$tool"
+		fi
+		if ! bootstrap_install_task "Failed to install $tool" install_tool "$tool" "$installer" "$package" "$version" "$fallback" "$fallback_package" "$dotfiles_root"; then
 			failed_tools="${failed_tools:-} $tool"
 		fi
 	done 8<<<"$DOTFILES_INSTALL_PLAN"
@@ -1649,8 +1650,7 @@ run_install_hook() {
 run_configured_hooks() {
 	local hooks=$1 configuration_root=${2:-$HOME/.files} hook failed=0
 	for hook in ${hooks//,/ }; do
-		if ! run_install_hook "$hook" "$configuration_root"; then
-			printf 'Failed setup hook: %s\n' "$hook" >&2
+		if ! bootstrap_install_task "Failed setup hook: $hook" run_install_hook "$hook" "$configuration_root"; then
 			failed=1
 		fi
 	done
@@ -1759,6 +1759,36 @@ bootstrap_tool_progress() {
 	fi
 }
 
+# Keep successful siblings out of a failed phase's diagnostics.
+bootstrap_install_task() {
+	local failure=$1 status=0
+	shift
+	if [ "${bootstrap_capturing:-0}" != 1 ]; then
+		"$@" || status=$?
+		if [ "$status" -ne 0 ]; then
+			printf '%s\n' "$failure" >&2
+		fi
+		return "$status"
+	fi
+	bootstrap_task_log=$(mktemp "${TMPDIR:-/tmp}/dotfiles-task.XXXXXX") || return 1
+	"$@" >"$bootstrap_task_log" 2>&1 || status=$?
+	if [ "$status" -ne 0 ]; then
+		printf '%s\n' "$failure" >&2
+		if ! awk 'NR > 20 || length($0) > 500 { exit 1 }' "$bootstrap_task_log"; then
+			tail -n 20 "$bootstrap_task_log" | cut -c 1-500 >&2
+			printf '\nFull log: %s\n' "$bootstrap_task_log" >&2
+			bootstrap_task_log=''
+		else
+			cat "$bootstrap_task_log" >&2
+		fi
+	fi
+	if [ -n "$bootstrap_task_log" ]; then
+		rm -f -- "$bootstrap_task_log"
+		bootstrap_task_log=''
+	fi
+	return "$status"
+}
+
 bootstrap_step() {
 	local label=$1 status=0 bootstrap_capturing=0
 	shift
@@ -1860,11 +1890,12 @@ bootstrap_dotfiles() {
 	fi
 	root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
 	bootstrap_log=''
+	bootstrap_task_log=''
 	if [ "$stage" != sync ]; then
 		bootstrap_run "$stage" "$root" 9>&2
 		return
 	fi
-	# Keep stdout available for the updater's terminal report or JSON result.
+	# Keep installer diagnostics separate from the updater report.
 	bootstrap_run install "$root" 9>&2 >&2 || status=$?
 	if [ "$install_plan_ready" != 1 ]; then
 		printf 'Project updates skipped: the shared installation plan could not be prepared.\n' >&2
@@ -1879,6 +1910,9 @@ bootstrap_dotfiles() {
 
 bootstrap_exit() {
 	local status=$1
+	if [ -n "$bootstrap_task_log" ]; then
+		printf '\nFull log: %s\n' "$bootstrap_task_log" >&9
+	fi
 	if [ -z "$bootstrap_log" ]; then
 		return
 	fi
@@ -1893,6 +1927,7 @@ bootstrap_exit() {
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
 	set -eo pipefail
 	bootstrap_log=''
+	bootstrap_task_log=''
 	exec 9>&2
 	trap 'bootstrap_exit "$?"' EXIT
 	bootstrap_dotfiles "$@"

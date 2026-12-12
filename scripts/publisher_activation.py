@@ -37,8 +37,9 @@ def main():
                        if row.get("outcome") != "ok"), "activation unconfirmed")
         print(f"Publisher activation incomplete: {reason}. "
               f"Inspect recovery details with project-update wait {directory.name}.", file=sys.stderr)
+        return result["exit_code"]
     print(json.dumps({**result, "recovery_path": str(directory)}))
-    return result["exit_code"]
+    return 0
 
 
 if __name__ == "__main__":
