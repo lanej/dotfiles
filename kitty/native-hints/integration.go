@@ -28,7 +28,7 @@ const (
 )
 
 var (
-	receiverPattern = regexp.MustCompile("^dotfiles-hints(-v[23])?://([0-9a-f]{32})/([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)(?:/([0-9]+)/([01]+))?$")
+	receiverPattern = regexp.MustCompile("^dotfiles-hints(-v[234])?://([0-9a-f]{32})/([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)(?:/([0-9]+)/([A-Za-z0-9_-]+))?$")
 	cursorReport = regexp.MustCompile("\x1b\\[([0-9]+);([0-9]+)H")
 )
 
@@ -134,6 +134,7 @@ func configuredPolicy(req *StyledRequest) (string,error) {
 type receiverState struct {
 	marker,ticket string
 	version,sequence,validation string
+	pendingRecovery string
 	x,y int
 	pane FilePane
 }
@@ -244,7 +245,7 @@ func (c kittyClient) checkReceiver(req *StyledRequest, original windowState, rec
 	if err != nil {
 		return err
 	}
-	if now.marker != receiver.marker {
+	if now.marker != receiver.marker && !receiver.acceptRecovery(now) {
 		return fmt.Errorf("file receiver changed")
 	}
 	return nil
@@ -252,10 +253,11 @@ func (c kittyClient) checkReceiver(req *StyledRequest, original windowState, rec
 
 func (c kittyClient) validateFiles(req *StyledRequest, original windowState, receiver *receiverState, targets []fileTarget) ([]bool, error) {
 	valid := make([]bool, len(targets))
-	if receiver == nil || receiver.version != "-v3" {
+	if receiver == nil || (receiver.version != "-v3" && receiver.version != "-v4") {
 		return valid, nil
 	}
-	sequence := 0
+	sequence, _ := strconv.Atoi(receiver.sequence)
+	if receiver.pendingRecovery != "" { sequence, _ = strconv.Atoi(receiver.pendingRecovery) }
 	for start := 0; start < len(targets); {
 		// Account for the ticket, operation, JSON array and terminator before sending.
 		batch := []byte{'['}
@@ -304,11 +306,14 @@ func (c kittyClient) waitForValidation(cols int, receiver *receiverState, sequen
 			return err
 		}
 		if now.marker != receiver.marker {
+			if receiver.acceptRecovery(now) { continue }
 			if now.ticket != receiver.ticket || now.version != receiver.version || now.sequence != sequence {
 				return fmt.Errorf("file receiver changed during validation")
 			}
 			receiver.marker = now.marker
-			if len(now.validation) != len(valid) {
+			receiver.sequence = now.sequence
+			receiver.pendingRecovery = ""
+			if len(now.validation) != len(valid) || strings.Trim(now.validation,"01") != "" {
 				return fmt.Errorf("wrong number of file validation results")
 			}
 			for i := range valid {
@@ -373,7 +378,7 @@ func RunDirectHints(mode string,id uint) (err error){
 			candidate,err:=newStyledFrame(&probe);if err!=nil{return err}
 			marks:=make([]Mark,0,len(candidate.marks))
 			for _,mark:=range candidate.marks{marks=append(marks,mark.Mark)}
-			if hasFileMarks(marks){
+			if hasFileMarks(marks) || len(recoveryCandidates(candidate.text, marks, *probe.Pane)) > 0 {
 				if err := showSourceSnapshot(candidate); err != nil {
 					return err
 				}
@@ -383,6 +388,9 @@ func RunDirectHints(mode string,id uint) (err error){
 					// only the original receiver, never the newly active pane.
 					defer func(){if receiver!=nil{err=errors.Join(err,c.releaseReceiver(&req,original,receiver,nil))}}()
 					req.Pane=&receiver.pane
+					req.RecoverFiles = func(candidates []recoveryCandidate) []Mark {
+						return c.recoverFiles(&req, original, receiver, candidates)
+					}
 				}
 			}
 			req.ValidateFiles = func(targets []fileTarget) ([]bool, error) {
@@ -408,3 +416,70 @@ func RunDirectHints(mode string,id uint) (err error){
 	return c.openLink(chosen.Text,chosen.Is_hyperlink,permission)
 }
 
+func (c kittyClient) recoverFiles(req *StyledRequest, original windowState, receiver *receiverState, candidates []recoveryCandidate) []Mark {
+	if receiver == nil || receiver.version != "-v4" {
+		return nil
+	}
+	var marks []Mark
+	for start := 0; start < len(candidates); {
+		end := min(start+8, len(candidates))
+		batch := candidates[start:end]
+		data, err := json.Marshal(batch)
+		if err != nil || len(receiver.ticket)+2+base64.RawURLEncoding.EncodedLen(len(data)) > receiverMessageLimit {
+			return marks
+		}
+		if err = c.checkReceiver(req, original, receiver); err != nil {
+			return marks
+		}
+		sequence, _ := strconv.Atoi(receiver.sequence)
+		if err = c.send(receiver.ticket + "~" + base64.RawURLEncoding.EncodeToString(data) + "."); err != nil {
+			return marks
+		}
+		receiver.pendingRecovery = strconv.Itoa(sequence + 1)
+		deadline := time.Now().Add(4 * time.Second)
+		responded := false
+		for time.Now().Before(deadline) {
+			now, err := c.marker(req.Cols)
+			if err != nil {
+				return marks
+			}
+			if now.marker != receiver.marker {
+				if now.ticket != receiver.ticket || now.version != receiver.version || now.sequence != strconv.Itoa(sequence+1) || !strings.HasPrefix(now.validation, "r") {
+					return marks
+				}
+				*receiver = now
+				decoded, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(now.validation, "r"))
+				if err != nil {
+					return marks
+				}
+				var targets []*fileTarget
+				if json.Unmarshal(decoded, &targets) != nil || len(targets) != len(batch) {
+					return marks
+				}
+				for i, target := range targets {
+					if target != nil {
+						marks = append(marks, Mark{Start: batch[i].start, End: batch[i].end, Text: target.Path, Groupdict: map[string]any{"file": *target}})
+					}
+				}
+				responded = true
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		if !responded {
+			return marks
+		}
+		start = end
+	}
+	return marks
+}
+
+// A timed-out recovery may finish before a later validation or cancellation.
+// Consume only that known response, preserving the ticket and source geometry.
+func (r *receiverState) acceptRecovery(now receiverState) bool {
+	if r.pendingRecovery == "" || now.ticket != r.ticket || now.version != r.version || now.pane != r.pane || now.sequence != r.pendingRecovery || !strings.HasPrefix(now.validation, "r") {
+		return false
+	}
+	*r = now
+	return true
+}

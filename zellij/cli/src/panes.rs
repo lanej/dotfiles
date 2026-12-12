@@ -9,13 +9,14 @@ use std::process::Command;
 const HELP: &str = "\
 Usage: zellij-context inspect [--session NAME] [--json]
        zellij-pane open [--session NAME] [--tab ID] [--name TITLE] [--cwd DIR] -- COMMAND [ARG...]
-       zellij-pane image [--session NAME] [--tab ID] [--name TITLE] [--cwd DIR] IMAGE
+       zellij-pane preview [--session NAME] [--tab ID] [--name TITLE] [--cwd DIR] FILE
        zellij-pane capture [--session NAME] --pane ID [--ansi] [--full]
 
 Session defaults to verified ZELLIJ_SESSION_NAME. Tab defaults to the verified
-calling pane's tab; outside that context, pass --tab. Open and image preserve
+calling pane's tab; outside that context, pass --tab. Open and preview preserve
 focus and print the pane ID. Open leaves an interactive shell after the command.
-Image updates the tab's preview pane. Press q, Esc, or Enter to close it.
+Preview (alias image) updates one pane per tab. Press q to close.
+Models (GLB, glTF, STL, OBJ, PLY) use hjkl to orbit, +/- to zoom and r to reset.
 Capture prints pane text, optionally styled or including scrollback, not pixels.";
 
 #[derive(Default)]
@@ -47,7 +48,7 @@ fn options(operation: &str, args: &[String]) -> Result<Options> {
             options.command.extend(rest.cloned());
             break;
         }
-        let creates = matches!(operation, "open" | "image");
+        let creates = matches!(operation, "open" | "preview");
         match arg.as_str() {
             "--session" => {
                 options.session = Some(rest.next().context("--session needs a name")?.clone())
@@ -67,7 +68,9 @@ fn options(operation: &str, args: &[String]) -> Result<Options> {
             "--json" if operation == "inspect" => options.json = true,
             "--ansi" if operation == "capture" => options.ansi = true,
             "--full" if operation == "capture" => options.full = true,
-            _ if operation == "image" && !arg.starts_with('-') => options.command.push(arg.clone()),
+            _ if operation == "preview" && !arg.starts_with('-') => {
+                options.command.push(arg.clone())
+            }
             _ => bail!("Unexpected argument {arg:?}\n{HELP}"),
         }
     }
@@ -248,18 +251,18 @@ fn capture(options: &Options) -> Result<()> {
     Ok(())
 }
 
-fn image(options: &Options) -> Result<()> {
-    let [image] = options.command.as_slice() else {
-        bail!("Image requires one local image path\n{HELP}");
+fn preview(options: &Options) -> Result<()> {
+    let [file] = options.command.as_slice() else {
+        bail!("Preview requires one local file path\n{HELP}");
     };
     let cwd = options.cwd.clone().unwrap_or(env::current_dir()?);
-    let image = cwd
-        .join(image)
+    let path = cwd
+        .join(file)
         .canonicalize()
-        .context("Cannot read image path")?;
-    let image = crate::image_hints::Image::new(&image)?;
+        .context("Cannot read preview path")?;
+    let preview = crate::file_routes::preview(&path)?;
     let (session, tab) = target(options)?;
-    let id = crate::image_hints::show(&session, tab, image, |slot| {
+    let id = crate::image_hints::show(&session, tab, preview, |slot| {
         let tab_arg = tab.to_string();
         let executable = executable()?;
         let args = [
@@ -270,7 +273,7 @@ fn image(options: &Options) -> Result<()> {
             "--no-focus",
             "--close-on-exit",
             "--name",
-            options.name.as_deref().unwrap_or("Image preview"),
+            options.name.as_deref().unwrap_or("Preview"),
             "--",
             executable.to_str().context("Helper path must be UTF-8")?,
             "image-view",
@@ -278,11 +281,11 @@ fn image(options: &Options) -> Result<()> {
             slot,
         ];
         let result =
-            native(&session.session, &args).context("Image pane creation was not confirmed")?;
+            native(&session.session, &args).context("Preview pane creation was not confirmed")?;
         let id = terminal_id(result.trim())?;
         let panes = query(&session, "panes")?;
         if terminal(&panes, id)?["tab_id"] != tab {
-            bail!("Image pane moved before confirmation");
+            bail!("Preview pane moved before confirmation");
         }
         Ok(format!("terminal_{id}"))
     })?;
@@ -365,18 +368,27 @@ pub fn main(args: &[String]) -> Result<()> {
             .exec();
         return Err(error).context("Cannot start persistent view shell");
     }
-    if !matches!(operation.as_str(), "open" | "capture" | "image") {
+    let operation = match operation.as_str() {
+        "image" => "preview",
+        other => other,
+    };
+    if !matches!(operation, "open" | "capture" | "preview") {
         bail!("{HELP}");
     }
     if matches!(args, [arg] if matches!(arg.as_str(), "--help" | "-h")) {
-        println!("{HELP}");
+        let help = if operation == "preview" {
+            crate::image_view::HELP
+        } else {
+            HELP
+        };
+        println!("{help}");
         return Ok(());
     }
     let options = options(operation, args)?;
-    match operation.as_str() {
+    match operation {
         "capture" => capture(&options),
         "open" => open(&options, &options.command),
-        "image" => image(&options),
+        "preview" => preview(&options),
         _ => unreachable!(),
     }
 }

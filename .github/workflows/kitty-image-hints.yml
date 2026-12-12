@@ -24,7 +24,9 @@ on:
       - 'zellij/file-routes.toml'
       - 'zellij/config*.kdl'
       - 'zellij/cli/src/image_hints.rs'
+      - 'zellij/cli/src/hint_recovery.rs'
       - 'zellij/cli/src/image_view.rs'
+      - 'zellij/cli/src/model_view.rs'
       - 'zellij/cli/src/panes.rs'
       - 'zellij/cli/src/file_routes.rs'
       - 'zellij/cli/src/editor.rs'
@@ -69,6 +71,12 @@ jobs:
           "${ubuntu_apt[@]}" update --error-on=any -o Acquire::Retries=3
           "${ubuntu_apt[@]}" install -y xvfb xauth xdotool libgl1-mesa-dri libxcb-xkb1 libxkbcommon-x11-0 libxcursor1 fzf file
           python -m pip install Pillow
+      - name: Install the model viewer selected by the terminal bundle
+        run: |
+          source bootstrap.sh
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["rasterminal"]["version"])')
+          install_rasterminal "$version"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build Go hint picker
         run: bash scripts/build-kitty-native-hints.sh "$RUNNER_TEMP/hint-native"
       - name: Capture representative normal and URL hint modes

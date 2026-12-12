@@ -154,7 +154,7 @@ runpy.run_path(script, run_name="__main__")
         assert baseline["sets"] == ["base", platform_set, "shell", "terminal"]
         assert {tool["name"] for tool in baseline["baseline"]["tools"]} == native_tools
         assert "mergiraf" in {tool["name"] for tool in baseline["tools"]}
-        assert {"git", "zsh", "fzf", "tmux", "zellij", "kitty"} <= {tool["name"] for tool in baseline["tools"]}
+        assert {"git", "zsh", "fzf", "tmux", "zellij", "kitty", "rasterminal"} <= {tool["name"] for tool in baseline["tools"]}
         assert baseline["settings"]["tools.wezterm"] is False
         assert "wezterm" not in baseline["setup"]
         assert "wezterm" not in {tool["name"] for tool in baseline["tools"]}
