@@ -1,6 +1,9 @@
 //! Pane-aware image preview for Kitty hints. Kitty decodes and transfers the image;
 //! this module owns only terminal layout, input, and resize handling.
-use crate::image_hints::Image;
+use crate::{
+    image_hints::{Preview, Renderer},
+    model_view::Model,
+};
 use anyhow::{bail, Context, Result};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -175,10 +178,10 @@ fn dimensions(path: &Path) -> Option<(u32, u32)> {
     (width > 0 && height > 0).then_some((width, height))
 }
 
-impl Image {
+impl Preview {
     fn command(&self) -> Command {
         let mut command = Command::new(&self.viewer);
-        if self.kitty {
+        if self.renderer == Renderer::Kitty {
             command.arg("+kitten");
         }
         command.arg("icat");
@@ -282,7 +285,7 @@ impl Terminal {
     fn enter() -> Result<Self> {
         let mut original = std::mem::MaybeUninit::uninit();
         if unsafe { libc::tcgetattr(0, original.as_mut_ptr()) } != 0 {
-            return Err(io::Error::last_os_error()).context("Image preview requires a TTY");
+            return Err(io::Error::last_os_error()).context("Preview requires a TTY");
         }
         let original = unsafe { original.assume_init() };
         let mut raw = original;
@@ -290,20 +293,33 @@ impl Terminal {
         raw.c_cc[libc::VMIN] = 0;
         raw.c_cc[libc::VTIME] = 0;
         if unsafe { libc::tcsetattr(0, libc::TCSANOW, &raw) } != 0 {
-            return Err(io::Error::last_os_error()).context("Cannot set raw image preview input");
+            return Err(io::Error::last_os_error()).context("Cannot set raw preview input");
         }
-        let terminal = Self(original);
-        print!("\x1b[?1049h\x1b[?25l");
-        io::stdout().flush()?;
-        Ok(terminal)
+        Ok(Self(original))
     }
 }
 
 impl Drop for Terminal {
     fn drop(&mut self) {
+        unsafe { libc::tcsetattr(0, libc::TCSANOW, &self.0) };
+    }
+}
+
+// Rasterminal owns the alternate screen for the lifetime of each model.
+struct ImageScreen;
+
+impl ImageScreen {
+    fn enter() -> Result<Self> {
+        print!("\x1b[?1049h\x1b[?25l");
+        io::stdout().flush()?;
+        Ok(Self)
+    }
+}
+
+impl Drop for ImageScreen {
+    fn drop(&mut self) {
         print!("\x1b[?25h\x1b[?1049l");
         let _ = io::stdout().flush();
-        unsafe { libc::tcsetattr(0, libc::TCSANOW, &self.0) };
     }
 }
 
@@ -313,33 +329,64 @@ fn close_key(bytes: &[u8]) -> bool {
         .any(|b| matches!(b, b'q' | b'Q' | 13 | 10 | 27 | 3))
 }
 
-pub fn view(mut image: Image, slot: Option<&Path>) -> Result<()> {
-    let mut image_size = dimensions(Path::new(&image.path));
+fn show_error(screen: Screen, message: &str) -> Result<()> {
+    let label = clip(&format!("Preview: {message}"), usize::from(screen.cols));
+    print!("\x1b[2J\x1b[H{label}");
+    io::stdout().flush()?;
+    Ok(())
+}
+
+pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
     let _terminal = Terminal::enter()?;
     let mut last_screen = None;
+    let mut model = None;
+    let mut image_screen = None;
+    let mut image_size = None;
     loop {
         if let Some(slot) = slot {
-            let next: Image = serde_json::from_slice(&fs::read(slot)?)?;
-            if image != next {
-                image = next;
-                image_size = dimensions(Path::new(&image.path));
+            let next: Preview = serde_json::from_slice(&fs::read(slot)?)?;
+            if preview != next {
+                model = None;
+                preview = next;
                 last_screen = None;
             }
         }
         let screen = terminal_size()?;
-        if last_screen != Some(screen) {
-            if let Err(error) = image.render(Path::new(&image.path), screen, image_size) {
+        if last_screen.is_none()
+            || (preview.renderer != Renderer::Rasterminal && last_screen != Some(screen))
+        {
+            let result = if preview.renderer == Renderer::Rasterminal {
+                image_screen = None;
+                Model::start(&preview).map(|viewer| model = Some(viewer))
+            } else {
+                if image_screen.is_none() {
+                    image_screen = Some(ImageScreen::enter()?);
+                }
+                let path = Path::new(&preview.path);
+                if last_screen.is_none() {
+                    image_size = dimensions(path);
+                }
+                preview.render(path, screen, image_size)
+            };
+            if let Err(error) = result {
                 if slot.is_none() {
                     return Err(error);
                 }
-                let label = clip(
-                    &format!("Image preview: {error:#}"),
-                    usize::from(screen.cols),
-                );
-                print!("\x1b[2J\x1b[H{label}");
-                io::stdout().flush()?;
+                show_error(screen, &format!("{error:#}"))?;
             }
             last_screen = Some(screen);
+        }
+        if let Some(viewer) = &mut model {
+            if let Some(status) = viewer.status()? {
+                if status.success() {
+                    break;
+                }
+                if slot.is_none() {
+                    bail!("rasterminal failed with {status}");
+                }
+                model = None;
+                show_error(screen, &format!("rasterminal failed with {status}"))?;
+            }
         }
         // Some Zellij versions do not forward SIGWINCH to every pane. Poll
         // geometry as well as input; this redraws after terminal and pane resizes.
@@ -365,7 +412,12 @@ pub fn view(mut image: Image, slot: Option<&Path>) -> Result<()> {
             }
             let mut bytes = [0u8; 64];
             let count = io::stdin().read(&mut bytes)?;
-            if count == 0 || close_key(&bytes[..count]) {
+            if count == 0 {
+                break;
+            }
+            if let Some(viewer) = &mut model {
+                viewer.send(&mut bytes[..count])?;
+            } else if close_key(&bytes[..count]) {
                 break;
             }
         }

@@ -151,6 +151,10 @@ Strict Protobuf compilation, lint, formatting, and compatibility checks through 
 
 [Beads](beads.md) provides a shared local work graph through one managed HTTP endpoint backed by a private Dolt SQL server. macOS uses preinstalled Homebrew Beads and Dolt with version and CLI capability preflights; Linux retains pinned, checksum-verified private binaries. Pi's local task workflow reads and claims native beads over HTTP. The [Neovim explorer](neovim-beads.md) edits task documents through generated native Lua bindings. Octo owns GitHub delivery. Issue synchronization requires separate integration.
 
+### Rasterminal
+
+[Rasterminal](https://github.com/PavolUlicny/rasterminal) renders interactive 3D models in the [Kitty and Zellij preview](keybindings.md#open-a-file-from-a-zellij-pane). The viewer runs on the same host as the file and accepts Vim movement keys through the preview helper.
+
 ### Mergiraf
 
 [Mergiraf](mergiraf.md): selected by the `shell` set, with a machine-level `tools.mergiraf = false` opt-out. Installation activates syntax-aware Git merging for its supported file types. Runnable TOML, Lua, and JSON examples demonstrate combined independent edits and retained disagreements. Revisit the trial after reviewing resolutions during normal branch integration; Zsh remains outside the installed binary's advertised language coverage.

@@ -1,11 +1,11 @@
 ---
 name: zellij
-description: Use when working in or collaborating through Zellij, including over SSH; when a contextual "show me" request calls for a shared command, file, log, terminal UI, or image view; or when asked to inspect, capture, open, or manage Zellij panes. Recognize shared terminal context proactively, verify targets, and use the collaboration helpers.
+description: Use when working in or collaborating through Zellij, including over SSH; when a contextual "show me" request calls for a shared command, file, log, terminal UI, image, or interactive 3D model; or when asked to inspect, capture, open, or manage Zellij panes. Recognize shared terminal context proactively, verify targets, and use the collaboration helpers.
 ---
 
 # Zellij collaboration
 
-Treat the terminal workspace as shared context. Proactively inspect relevant panes and present useful commands, files, logs, terminal UIs, or images within the task’s authority. For work that gains nothing from shared terminal context, continue normally.
+Treat the terminal workspace as shared context. Proactively inspect relevant panes and present useful commands, files, logs, terminal UIs, images, or 3D models within the task’s authority. For work that gains nothing from shared terminal context, continue normally.
 
 Use `zellij-context inspect` to discover live context and `zellij-pane --help` for supported operations. Verify the session, pane, and tab against the task; do not select an unrelated session merely because it exists. Missing environment variables or restricted socket access do not establish that a session has exited. Read the matching reference before operating:
 
@@ -13,7 +13,7 @@ Use `zellij-context inspect` to discover live context and `zellij-pane --help` f
 | --- | --- |
 | Discover sessions, verify caller identity, select an explicit target | [Context](references/context.md) |
 | Capture text, inspect geometry, distinguish screenshots from reconstructed images | [Capture](references/capture.md) |
-| Open a persistent command view or stream an image over SSH | [Shared views](references/shared-views.md) |
+| Open a persistent command or preview an image or 3D model locally or over SSH | [Shared views](references/shared-views.md) |
 | Create, restore, or restart a server without inheriting agent-runner overrides | [Server environment](references/server-environment.md) |
 | Send input, clean up owned panes, preserve focus and peer sessions | [Shared workspace](references/workspace.md) |
 

@@ -11,7 +11,7 @@ import tempfile
 import time
 import zlib
 
-from PIL import ImageGrab
+from PIL import ImageChops, ImageGrab
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = Path("docs/screenshots/plan-viewer/fixture-running-overview.png")
@@ -256,8 +256,8 @@ signal.pause()
             preview = next(p for p in initial if "image-view --slot" in (p.get("terminal_command") or ""))
             command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{original['id']}")
 
-            def update_preview(path):
-                result = command("zellij-helper", "pane", "image", "--session", session,
+            def update_preview(path, operation="image"):
+                result = command("zellij-helper", "pane", operation, "--session", session,
                                  "--tab", str(original["tab_id"]), str(path)).strip()
                 if result != f"terminal_{preview['id']}":
                     raise AssertionError(f"CLI returned {result} instead of reusing pane {preview['id']}")
@@ -291,6 +291,38 @@ signal.pause()
                 frames = [frame.crop(bounds) for frame in (before, after)]
                 frames[0].save(Path(artifacts) / "preview-reuse.gif", save_all=True,
                                append_images=frames[1:], duration=1500, loop=0)
+
+            # A sloped mesh makes camera movement visible even in a narrow split.
+            model = source / "box.obj"
+            model.write_text("v -1 -1 0\nv 1 -1 0\nv 0 1 0\nv 0 0 -1\n"
+                             "f 1 2 3\nf 1 4 2\nf 2 4 3\nf 3 4 1\n")
+            update_preview(model, "preview")
+            command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{preview['id']}")
+            until("the model viewer", lambda: "box.obj" in remote("get-text"))
+            geometry = dict(line.split("=", 1) for line in
+                            command("xdotool", "getwindowgeometry", "--shell", xid).splitlines())
+            x, y, width, height = (int(geometry[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
+            # Exclude pane borders, status, and FPS. Only compare the model itself.
+            body = (x + width * 55 // 100, y + height // 5, x + width * 95 // 100, y + height * 4 // 5)
+            def model_frame():
+                frame = screenshot().crop(body).convert("L")
+                return frame if frame.getextrema()[1] > 80 else None
+
+            start = until("visible model pixels", model_frame)
+            def rotated_frame():
+                frame = model_frame()
+                if frame and sum(ImageChops.difference(start, frame).histogram()[32:]) > 300:
+                    return frame
+                return None
+
+            for movement in "hjkl":
+                key(movement)
+                rotated = until(f"model movement from {movement}", rotated_frame)
+                if artifacts:
+                    rotated.save(Path(artifacts) / f"orbit-{movement}.png")
+                key("r")
+                until("the original camera angle", lambda: model_frame() and not rotated_frame())
+            command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{original['id']}")
 
             tiny = source / "tiny-4px.png"
             png(tiny, green, width=4, height=4)

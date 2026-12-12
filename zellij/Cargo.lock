@@ -865,6 +865,7 @@ dependencies = [
  "kdl",
  "lane-zellij-protocol",
  "libc",
+ "nix 0.31.4",
  "prost",
  "pulldown-cmark",
  "regex",

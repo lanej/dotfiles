@@ -131,6 +131,11 @@ entries:
     icon: kitty.png
     rationale: |-
       Terminal emulator. Implements tabs entirely within a single OS window — yabai sees exactly one window per Kitty instance, so tiling and focus work correctly.
+  - id: rasterminal
+    name: Rasterminal
+    ring: trial
+    rationale: |-
+      [Rasterminal](https://github.com/PavolUlicny/rasterminal) renders interactive 3D models in the [Kitty and Zellij preview](keybindings.md#open-a-file-from-a-zellij-pane). The viewer runs on the same host as the file and accepts Vim movement keys through the preview helper.
   - id: yabai
     name: yabai
     ring: adopt

@@ -267,6 +267,12 @@ print(reply if isinstance(reply, str) else json.dumps(reply), end="")''',
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"Image viewer unavailable", result.stderr)
         self.assertEqual(self.calls(), [])
+        model = self.home / "layout 'trial'.GLB"
+        model.write_bytes(b"fixture")
+        result = self.run_helper("zellij-pane", "preview", str(model), check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"install rasterminal", result.stderr)
+        self.assertEqual(self.calls(), [])
         kitten = self.bin / "kitten"
         kitten.write_text("#!/bin/sh\nexit 0\n")
         kitten.chmod(0o755)
@@ -286,6 +292,17 @@ print(reply if isinstance(reply, str) else json.dumps(reply), end="")''',
             self.assertEqual(update.stdout, first.stdout)
             self.assertFalse(any("new-pane" in call for call in self.calls()))
             self.assertNotEqual(json.loads(slot.read_text())["revision"], original["revision"])
+
+            viewer_path = self.bin / "rasterminal"
+            viewer_path.write_text("#!/bin/sh\nexit 0\n")
+            viewer_path.chmod(0o755)
+            self.plan([[pane(7), viewer], [{"tab_id": 4}], [pane(7), viewer]])
+            update = self.run_helper("zellij-pane", "preview", "--cwd", str(self.home), model.name)
+            self.assertEqual(update.stdout, first.stdout)
+            self.assertFalse(any("new-pane" in call for call in self.calls()))
+            selected = json.loads(slot.read_text())
+            self.assertEqual(selected["path"], str(model.resolve()))
+            self.assertEqual(selected["viewer"], str(viewer_path.resolve()))
 
     def test_popup_alias_and_dispatcher_preserve_prompt_environment(self):
         layouts = self.home / ".config/zellij/layouts"
