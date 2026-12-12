@@ -46,7 +46,7 @@ def main():
         source = checkout(project)
         if str(Path(__file__).with_name("studio-collection-update.py")) in project["command"]:
             subprocess.run([*project["command"], "pull"], cwd=source, check=True)
-        return subprocess.call(build)
+        return subprocess.call([*build, "--format", "human"])
     source = Path.cwd()
     validate_source(source)
     indie = source / "indie"

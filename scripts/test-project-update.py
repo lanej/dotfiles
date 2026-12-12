@@ -218,6 +218,24 @@ class LifecycleTests(unittest.TestCase):
         self.assertIn("second: build output\nsecond project needs its runtime", failed.stderr)
         self.assertNotIn("second project needs its runtime", failed.stdout)
 
+    def test_human_update_points_to_captured_git_error(self):
+        second = self.base / "second"
+        self.git(self.base, "clone", str(self.origin), str(second))
+        missing = self.base / "missing.git"
+        self.git(second, "remote", "set-url", "origin", str(missing))
+        self.config.write_text("\n".join(
+            f"[projects.{name}]\npath = {json.dumps(str(path))}\nbranch = 'trunk'\n"
+            f"command = {json.dumps([sys.executable, str(self.base / 'hook.py')])}\n"
+            for name, path in (("fixture", self.checkout), ("second", second))))
+        result = subprocess.run([sys.executable, str(COMMAND), "update", "--all", "--jobs", "2",
+                                 "--config", str(self.config), "--format", "human"],
+                                env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
+        self.assertIn("Pull failed (exit 128). See pull-02.log", result.stdout)
+        directory = next(line.removeprefix("Run details: ") for line in result.stdout.splitlines()
+                         if line.startswith("Run details: "))
+        self.assertIn(str(missing), (Path(directory) / "pull-02.log").read_text())
+
     def test_tracks_configured_branch_when_remote_default_differs(self):
         self.git(self.source, "switch", "-c", "main")
         self.commit("main content")
@@ -333,6 +351,20 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(requested[0]["completed"],
                          ["inventory", "checkpoint", "restart", "restore", "verify"])
         self.assertNotEqual(runtime.read_text(), "old-runtime")
+
+    def test_routine_update_keeps_linked_zellij_worktree_on_its_branch(self):
+        linked = self.base / "linked-zellij"
+        self.git(self.checkout, "-c", "core.hooksPath=/dev/null", "worktree", "add", "-b", "task", str(linked))
+        self.config.write_text(
+            f'[projects.zellij]\npath={json.dumps(str(linked))}\nbranch="trunk"\n'
+            f'command={json.dumps([sys.executable, str(self.base / "hook.py")])}\n'
+            'lifecycle="terminal"\nautomatic_restart=false\n')
+        self.assertEqual(self.invoke("update", "--all", "--dry-run")[0]["steps"], ["inventory"])
+        row = self.invoke("update", "--all")[0]
+        self.assertEqual(row["completed"], ["inventory"])
+        self.assertEqual(row["activation"], "deferred")
+        self.assertEqual(self.git(linked, "branch", "--show-current"), "task")
+        self.assertIn("switch to trunk explicitly", self.invoke("update", "zellij", code=1)[0]["error"])
 
     def test_deferred_terminal_preserves_its_application_before_checkpoint(self):
         hook = self.base / "hook.py"
@@ -464,8 +496,9 @@ class LifecycleTests(unittest.TestCase):
                     result = subprocess.run(
                         ["make", "--no-print-directory", "-f", str(ROOT / "Makefile"),
                          f"DOTFILES={fixture}", target],
-                        env={**self.env, "UPDATE_RESULT": str(code)}, text=True, capture_output=True)
-                    self.assertEqual(json.loads(result.stdout), ["update", selection])
+                        env={**self.env, "UPDATE_RESULT": str(code), "PROJECT_UPDATE_FORMAT": ""},
+                        text=True, capture_output=True)
+                    self.assertEqual(json.loads(result.stdout), ["update", selection, "--format", "human"])
                     self.assertEqual(result.returncode == 0, code == 0, result.stderr)
                     if code:
                         self.assertIn(f"Error {code}", result.stderr)
@@ -487,7 +520,14 @@ load_dotfiles_config() {
 install_package_version() {
     printf 'install %s\n' "$1" >> "$SYNC_LOG"
     printf 'installer output for %s\n' "$1"
-    [ "$1" != first ] || return "$INSTALL_RESULT"
+    if [ "$1" = first ] && [ "$INSTALL_RESULT" != 0 ]; then
+        for ((line = 1; line <= 50; line++)); do
+            printf 'compiler progress %s\n' "$line"
+        done
+        printf 'fixture compiler error\n' >&2
+        printf 'fixture receipt:%0700d:end of fixture receipt\n' 0
+        return "$INSTALL_RESULT"
+    fi
 }
 make() { printf 'configure %s\n' "${4#SELECTED_TARGETS=}" >> "$SYNC_LOG"; }
 run_install_hook() { printf 'hook %s\n' "$1" >> "$SYNC_LOG"; }
@@ -495,9 +535,13 @@ bootstrap_dotfiles "$@"
 ''')
         update = fixture / "bin/project-update"
         update.write_text('''#!/bin/sh
-test "$*" = "update --all" || exit 8
+test "$1 $2 $3" = "update --all --format" || exit 8
 printf 'update\n' >> "$SYNC_LOG"
-printf '[{"project":"fixture"}]\n'
+case "$4" in
+  human) printf 'Project update\n  fixture\n' ;;
+  json) printf '[{"project":"fixture"}]\n' ;;
+  *) exit 8 ;;
+esac
 exit "$UPDATE_RESULT"
 ''')
         update.chmod(0o755)
@@ -509,22 +553,36 @@ exit "$UPDATE_RESULT"
         for runtime, install, update_code, expected, arguments in (
             (0, 0, 0, [], ["-n"]), (0, 0, 0, complete, []), (0, 17, 0, partial, []),
             (0, 0, 3, complete, []), (1, 0, 0, [], []),
+            (0, 17, 0, partial, ["PROJECT_UPDATE_FORMAT=json"]),
             (0, 0, 0, complete, ["install", "sync"]), (0, 0, 0, complete[:-1], ["install"]),
         ):
             with self.subTest(runtime=runtime, install=install, update=update_code, arguments=arguments):
                 log.unlink(missing_ok=True)
                 env = {**self.env, "SYNC_LOG": str(log), "INSTALL_RESULT": str(install),
-                       "RUNTIME_RESULT": str(runtime), "UPDATE_RESULT": str(update_code)}
+                       "RUNTIME_RESULT": str(runtime), "UPDATE_RESULT": str(update_code),
+                       "TMPDIR": str(self.base), "DOTFILES_BOOTSTRAP_VERBOSE": "0", "PROJECT_UPDATE_FORMAT": ""}
                 result = subprocess.run([*command, *arguments], env=env, text=True, capture_output=True)
                 self.assertEqual(result.returncode == 0, runtime == install == update_code == 0,
                                  result.stdout + result.stderr)
                 self.assertEqual(log.read_text().splitlines() if log.exists() else [], expected,
                                  result.stdout + result.stderr)
-                if "update" in expected and not arguments:
-                    direct = subprocess.run([str(update), "update", "--all"], env=env, text=True, capture_output=True)
-                    self.assertEqual(result.stdout, direct.stdout)
+                if "PROJECT_UPDATE_FORMAT=json" in arguments:
+                    self.assertEqual(json.loads(result.stdout), [{"project": "fixture"}])
+                elif arguments == ["install", "sync"]:
+                    self.assertIn("Project update\n  fixture\n", result.stdout)
+                elif "update" in expected:
+                    self.assertEqual(result.stdout, "Project update\n  fixture\n")
                 if install:
                     self.assertIn("Failed to install first", result.stderr)
+                    self.assertIn("fixture compiler error", result.stderr)
+                    self.assertNotIn("installer output for independent", result.stderr)
+                    self.assertNotIn("compiler progress 1\n", result.stderr)
+                    self.assertNotIn("end of fixture receipt", result.stderr)
+                    full_log = next(line.removeprefix("Full log: ") for line in result.stderr.splitlines()
+                                    if line.startswith("Full log: "))
+                    details = Path(full_log).read_text()
+                    self.assertIn("compiler progress 1\n", details)
+                    self.assertIn("end of fixture receipt", details)
                     self.assertIn("Skipped dependent: prerequisite first did not install", result.stderr)
                     self.assertIn("Dotfiles installation incomplete", result.stderr)
                 if runtime:
@@ -1241,7 +1299,7 @@ command = {json.dumps([sys.executable, str(adapter)])}
                 if "workstation" in sets:
                     terminal = plan["zellij"]
                     self.assertEqual(terminal["activation"], "deferred")
-                    self.assertEqual(terminal["steps"], ["pull", "inventory"])
+                    self.assertIn(terminal["steps"], (["pull", "inventory"], ["inventory"]))
 
     def test_replacement_adapter_needs_its_own_parallel_build_opt_in(self):
         machine = self.base / "machine.toml"
@@ -1389,6 +1447,20 @@ command = {json.dumps([sys.executable, str(adapter)])}
                 self.assertEqual(status["installed_revision"], selected)
                 self.assertEqual(Path(status["runtime"]).resolve(), runtime.resolve())
                 self.assertFalse(data.exists(), "Using the Studio runtime created editor data")
+
+    def test_studio_pulls_registered_ssh_origin(self):
+        self.git(self.checkout, "remote", "set-url", "origin", "git@github.com:lanej/studio.git")
+        self.commit("second")
+        self.git(self.source, "push", "origin", "trunk")
+        transport = self.base / "ssh-fixture"
+        transport.write_text('#!/bin/sh\nexec git upload-pack "$STUDIO_FIXTURE_REMOTE"\n')
+        transport.chmod(0o755)
+        self.env.pop("GIT_SSH_COMMAND", None)
+        self.env.update(GIT_SSH=str(transport), GIT_SSH_VARIANT="simple", STUDIO_FIXTURE_REMOTE=str(self.origin))
+        self.config.write_text(self.config.read_text().replace("[projects.fixture]", "[projects.studio]") +
+                               'repository="https://github.com/lanej/studio.git"\nverify_remote=true\nbranch="trunk"\n')
+        self.assertEqual(self.invoke("pull", "studio")[0]["completed"], ["pull"])
+        self.assertEqual(self.git(self.checkout, "rev-parse", "HEAD"), self.git(self.source, "rev-parse", "HEAD"))
 
     def test_studio_refuses_to_pull_an_unrelated_checkout(self):
         machine = self.base / "machine.toml"

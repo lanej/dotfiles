@@ -80,6 +80,8 @@ def milestones(action, project, row):
         steps.append("verify")
     if action != "update" or row.get("participation") == "dependent-recovery":
         return steps
+    if project.get("pull_deferred"):
+        return steps
     if project.get("build_deferred") or row.get("staging") == "deferred":
         return ["pull", *steps]
     return ["pull", "build", *steps]
@@ -190,7 +192,9 @@ def summary(action, rows, *, preview=False, directory=None):
             continue
         state = outcome(row)
         reason = row.get("error") or row.get("reason")
-        if reason:
+        if row.get("failed_step") and row.get("step_log"):
+            detail = f"{row['failed_step'].capitalize()} failed (exit {row['step_exit_code']}). See {text(row['step_log'])}"
+        elif reason:
             detail = reason_text(reason)
         elif state == "deferred":
             detail = "Existing sessions preserved"
@@ -228,5 +232,5 @@ def summary(action, rows, *, preview=False, directory=None):
                                (("ok", "completed"), ("deferred", "deferred"),
                                 ("incomplete", "incomplete"), ("failed", "failed")) if counts[state]))
         if directory is not None:
-            lines.append(f"Details: {text(directory / 'coordinator.log')}")
+            lines.append(f"Run details: {text(directory)}")
     return "\n".join(lines)
