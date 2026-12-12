@@ -14,7 +14,8 @@ Use `zellij-context inspect` to discover live context and `zellij-pane --help` f
 | Discover sessions, verify caller identity, select an explicit target | [Context](references/context.md) |
 | Capture text, inspect geometry, distinguish screenshots from reconstructed images | [Capture](references/capture.md) |
 | Choose a file or format for review, compare revisions, or diagnose a misleading preview | [File review](references/file-review.md) |
-| Open a persistent command or preview an image or 3D model locally or over SSH | [Shared views](references/shared-views.md) |
+| Open a persistent command, diff or terminal UI | [Shared views](references/shared-views.md) |
+| Preview an image or 3D model, reload it, or explain the controls | [Preview](../preview/SKILL.md) |
 | Create, restore, or restart a server without inheriting agent-runner overrides | [Server environment](references/server-environment.md) |
 | Send input, clean up owned panes, preserve focus and peer sessions | [Shared workspace](references/workspace.md) |
 

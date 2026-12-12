@@ -12,6 +12,24 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 use unicode_width::UnicodeWidthChar;
 
+pub const HELP: &str = "\
+Usage: zellij-helper preview FILE
+       zellij-pane preview [--session NAME] [--tab ID] [--name TITLE] [--cwd DIR] FILE
+
+Use zellij-helper in the current Kitty terminal, or zellij-pane to update
+one preview per tab without moving focus. Outside a verified calling pane,
+specify the session and tab. The pane command prints its pane ID.
+Rerun to reload a changed file. Reopening a model resets the camera.
+
+Images (Kitty icat) fit the window without upscaling. Resize to refit.
+Models (Rasterminal) support GLB, glTF, STL, OBJ and PLY by default.
+Focus the viewer to use hjkl to orbit, +/- to zoom, r to reset the camera,
+and 1/2/3 for wireframe, flat or Phong shading. Press q to close either view.
+
+Examples:
+  zellij-helper preview layout.stl
+  zellij-pane preview layout.png";
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Screen {
     cols: u16,

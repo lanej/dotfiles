@@ -60,7 +60,11 @@ fn run(args: &[String]) -> Result<()> {
             "clipboard" => clipboard::main(rest)?,
             "image-hints" if rest.is_empty() => image_hints::run()?,
             "preview" | "image-view" => match rest {
+                [flag] if matches!(flag.as_str(), "--help" | "-h") => {
+                    println!("{}", image_view::HELP)
+                }
                 [path] => image_hints::view(path)?,
+                [flag, path] if flag == "--" => image_hints::view(path)?,
                 [flag, slot] if flag == "--slot" => image_hints::view_slot(slot)?,
                 _ => bail!("Usage: zellij-helper preview FILE"),
             },

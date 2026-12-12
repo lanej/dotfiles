@@ -258,6 +258,18 @@ print(reply if isinstance(reply, str) else json.dumps(reply), end="")''',
             self.assertEqual(result.stdout, b"")
             self.assertIn(b"changed during capture", result.stderr)
 
+    def test_preview_help_works_without_a_viewer_or_session(self):
+        self.env["PATH"] = str(self.bin)
+        self.env.pop("ZELLIJ_SESSION_NAME")
+        for command in ("zellij-helper", "zellij-pane"):
+            for flag in ("--help", "-h"):
+                with self.subTest(command=command, flag=flag):
+                    result = self.run_helper(command, "preview", flag, check=False)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(f"{command} preview".encode(), result.stdout)
+                    self.assertIn(b"hjkl", result.stdout)
+        self.assertEqual(self.calls(), [])
+
     def test_pane_image_uses_installed_viewer_and_reports_its_absence_before_creation(self):
         image = self.home / "image 'quoted'.png"
         image.write_bytes(b"fixture")

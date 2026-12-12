@@ -376,7 +376,12 @@ pub fn main(args: &[String]) -> Result<()> {
         bail!("{HELP}");
     }
     if matches!(args, [arg] if matches!(arg.as_str(), "--help" | "-h")) {
-        println!("{HELP}");
+        let help = if operation == "preview" {
+            crate::image_view::HELP
+        } else {
+            HELP
+        };
+        println!("{help}");
         return Ok(());
     }
     let options = options(operation, args)?;
