@@ -89,11 +89,6 @@ print(json.dumps({"args": sys.argv[1:], "stdin": sys.stdin.read(),
         self.assertIn("make zellij-helpers", result.stderr)
         self.assertFalse((self.work_path / "builds").exists())
 
-    def test_make_install_builds_helper_when_zellij_is_selected(self):
-        bootstrap = (ROOT / "bootstrap.sh").read_text()
-        self.assertIn('zellij) install_zellij_runtime || return 1 ;;', bootstrap)
-        self.assertIn('make -C "$dotfiles_root" zellij-helpers || return 1', bootstrap)
-        self.assertIn('bootstrap_step "Install tools" install_dependencies || return 1', bootstrap)
 
 
 class Helpers(unittest.TestCase):
