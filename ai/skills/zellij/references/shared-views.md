@@ -15,13 +15,8 @@ Open defaults to the current working directory, preserves focus, passes command 
 
 The helper runs the command in a persistent interactive shell, reports its exit status in that pane, and leaves a prompt after completion. This keeps the view navigable with the installed plugin; a created pane ID confirms creation, not successful command completion. Opening a pane does not broaden authorization for the command it runs. Native `new-pane --close-on-exit` remains useful for disposable views.
 
-To show a local image in a shared pane:
-
-```sh
-zellij-pane image --session "$zellij_session" --tab "$zellij_tab_id" \
-  --name "Shared image" /absolute/path/to/image.png
-```
-
-Image uses an installed `kitten icat` or `kitty +kitten icat`, streams image data for remote terminals, and retains a shell after the viewer exits. It reports missing viewers before creating a pane and installs nothing. A viewer exit status cannot establish rendered pixels; use an actual image capture or the user's observation when that distinction matters. Check navigation as well as the displayed content before handing off a view.
-
 Tell the user where the view is and what it shows, for example: “Opened ‘Review diff’ in tab ‘backend’, pane terminal_12; the changes are visible there.” Refer to observed pane contents in the discussion rather than asking the user to copy text the agent can already read.
+
+## Review a file
+
+Read [File review](file-review.md) to choose the right view. For an image or 3D model, use [Preview](../../preview/SKILL.md) with the verified session and tab. Check who is using the tab's preview before replacing its contents.

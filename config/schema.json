@@ -232,6 +232,10 @@
           "type": "boolean",
           "description": "Install the selected Zellij runtime; patched uses the lanej/zellij fork with native fixes."
         },
+        "rasterminal": {
+          "type": "boolean",
+          "description": "Render interactive 3D previews in Kitty and Zellij."
+        },
         "nerd-font": {
           "type": "boolean",
           "description": "Enable the nerd-font bootstrap recipe."

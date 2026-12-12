@@ -75,13 +75,17 @@ References such as `src/main.rs:42:7` open at line 42, column 7. Absolute paths,
 
 Images open in a preview split on the right. The preview is centered, never automatically enlarged beyond its source resolution, and refits when the Zellij pane or terminal resizes. Press **q**, **Escape**, or **Enter** to close it. From a floating source pane, a new editor or preview opens in another floating pane. The same picker opens ordinary hyperlinks with Kitty.
 
+GLB, glTF, STL, OBJ and PLY files open in the same preview pane as images. Focus the model and press **h/l** to orbit left/right or **j/k** to tilt down/up. Use **+** or **=** to zoom in, **-** to zoom out, **r** to reset, **1/2/3** for wireframe, flat or Phong shading, **Space** to spin and **q** to close. Uppercase **K** toggles backface culling and **L** cycles lighting.
+
+Run `zellij-pane preview layout.glb` from the source pane to update the preview without moving focus. Rerun it after regenerating the file to reload it and reset the camera. `zellij-pane image` remains an alias. For a full-window view directly in Kitty use `zellij-helper preview layout.glb`. The terminal set installs [Rasterminal](https://github.com/PavolUlicny/rasterminal) on the host running the viewer with `make install`. Disable it with `tools.rasterminal = false` to keep just image support.
+
 Relative filenames resolve in the source pane's working directory. A wrapped `docs/screenshots/plan-viewer/fixture-running-overview.png` opens from that worktree. Over `zssh`, the remote host resolves files, routes them, and streams image previews to Kitty. Other files use the associated application on that host; a missing application produces an error without downloading the file.
 
 Run `make kitty-config zellij-helpers zellij-config vim-config` and reload Kitty with **Cmd+Shift+R**. On the machine running Zellij, use the managed 0.46 runtime and install Neovim, `file`, and `kitten`. Restart existing Neovim instances to register them for reuse. For a remote session, apply the helper, Zellij, and Neovim configuration on that host too. Older image-only helpers retain image hints until updated. Standalone Kitty retains its ordinary hyperlink behavior.
 
 ### File routing
 
-Edit [the extension-routing table](../zellij/file-routes.toml), installed as `~/.config/zellij/file-routes.toml`. It is read on every selection. Extension matching ignores case and prefers the longest suffix, so `tar.gz` takes precedence over `gz`. Assign each extension once. Built-in handlers are `neovim`, `image`, and `system`; the last uses `open` on macOS or `xdg-open` on Linux. Unmatched files use MIME detection: text opens in Neovim, supported images use the preview, and other files use the system opener.
+Edit [the extension-routing table](../zellij/file-routes.toml), installed as `~/.config/zellij/file-routes.toml`. It is read on every selection. Extension matching ignores case and prefers the longest suffix, so `tar.gz` takes precedence over `gz`. Assign each extension once. Built-in handlers are `neovim`, `image`, `model`, and `system`; the last uses `open` on macOS or `xdg-open` on Linux. Unmatched files use MIME detection: text opens in Neovim, supported images use the preview, and other files use the system opener.
 
 Custom programs use separate arguments and run without a shell. `launch = "pane"` opens an interactive pane beside the source; `launch = "background"` starts the program without a pane. The placeholders `{path}`, `{line}`, and `{column}` expand once, with missing positions defaulting to 1. For example:
 

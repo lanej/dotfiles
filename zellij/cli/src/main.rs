@@ -14,6 +14,7 @@ mod hint_recovery;
 mod image_hints;
 mod image_view;
 mod ipc;
+mod model_view;
 mod navigation;
 mod notify;
 mod panes;
@@ -27,7 +28,7 @@ mod util;
 mod view;
 use anyhow::{bail, Result};
 use std::io::{IsTerminal, Write};
-const HELP:&str="Usage: zellij-helper <status|agent|attach|ssh|auto-title|shell-title|clipboard|context|pane|image-hints|navigate|popup|shutdown|balance|notify|picker|claude-title|codex-title> [arguments]";
+const HELP:&str="Usage: zellij-helper <status|agent|attach|ssh|auto-title|shell-title|clipboard|context|pane|preview|image-hints|navigate|popup|shutdown|balance|notify|picker|claude-title|codex-title> [arguments]";
 fn run(args: &[String]) -> Result<()> {
     match args {
         [] => println!("{HELP}"),
@@ -58,10 +59,14 @@ fn run(args: &[String]) -> Result<()> {
             }
             "clipboard" => clipboard::main(rest)?,
             "image-hints" if rest.is_empty() => image_hints::run()?,
-            "image-view" => match rest {
+            "preview" | "image-view" => match rest {
+                [flag] if matches!(flag.as_str(), "--help" | "-h") => {
+                    println!("{}", image_view::HELP)
+                }
                 [path] => image_hints::view(path)?,
+                [flag, path] if flag == "--" => image_hints::view(path)?,
                 [flag, slot] if flag == "--slot" => image_hints::view_slot(slot)?,
-                _ => bail!("Usage: zellij-helper image-view IMAGE"),
+                _ => bail!("Usage: zellij-helper preview FILE"),
             },
             "editor-register" | "editor-unregister" if rest.len() == 2 => {
                 editor::register(&rest[0], &rest[1], command == "editor-unregister")?;

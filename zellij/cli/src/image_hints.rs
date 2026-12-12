@@ -214,36 +214,55 @@ fn open(session: &str, origin: u64, pane: &Value, cwd: Option<&Path>, reply: &st
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
-pub(crate) struct Image {
+pub(crate) enum Renderer {
+    Kitten,
+    Kitty,
+    Rasterminal,
+}
+
+#[derive(Deserialize, PartialEq, Serialize)]
+pub(crate) struct Preview {
     pub(crate) path: String,
     pub(crate) viewer: String,
-    pub(crate) kitty: bool,
+    pub(crate) renderer: Renderer,
     revision: String,
 }
 
-impl Image {
-    pub(crate) fn new(path: &Path) -> Result<Self> {
-        ensure!(path.is_file(), "Image path must be a file");
+impl Preview {
+    pub(crate) fn new(path: &Path, model: bool) -> Result<Self> {
+        ensure!(path.is_file(), "Preview path must be a file");
         let search = std::env::var_os("PATH").unwrap_or_default();
         // Pass the caller's viewer to the pane, since the server may have a different PATH.
-        for program in ["kitten", "kitty"] {
+        let programs: &[&str] = if model {
+            &["rasterminal"]
+        } else {
+            &["kitten", "kitty"]
+        };
+        for &program in programs {
             for directory in std::env::split_paths(&search) {
                 let viewer = directory.join(program);
                 if fs::metadata(&viewer)
                     .is_ok_and(|info| info.is_file() && info.permissions().mode() & 0o111 != 0)
                 {
                     return Ok(Self {
-                        path: path.to_str().context("Image path must be UTF-8")?.into(),
+                        path: path.to_str().context("Preview path must be UTF-8")?.into(),
                         viewer: viewer
                             .canonicalize()?
                             .into_os_string()
                             .into_string()
                             .map_err(|_| anyhow::anyhow!("Viewer path must be UTF-8"))?,
-                        kitty: program == "kitty",
+                        renderer: match program {
+                            "kitty" => Renderer::Kitty,
+                            "kitten" => Renderer::Kitten,
+                            _ => Renderer::Rasterminal,
+                        },
                         revision: nonce()?,
                     });
                 }
             }
+        }
+        if model {
+            anyhow::bail!("3D viewer unavailable: install rasterminal on this host");
         }
         anyhow::bail!("Image viewer unavailable: install kitten or kitty on this host")
     }
@@ -252,10 +271,10 @@ impl Image {
 pub fn show(
     server: &Session,
     tab: u64,
-    image: Image,
+    preview: Preview,
     create: impl FnOnce(&str) -> Result<String>,
 ) -> Result<String> {
-    let directory = state("dotfiles/zellij/image-previews")?;
+    let directory = state("dotfiles/zellij/previews")?;
     private_dir(&directory)?;
     let key = hash(&format!("{}:{tab}", server.identity));
     let slot = directory.join(format!("{key}.json"));
@@ -266,7 +285,7 @@ pub fn show(
     )?;
     let panes = crate::panes::query(server, "panes")?;
     let command_suffix = format!("image-view --slot {slot_name}");
-    let preview = panes.iter().find(|pane| {
+    let existing = panes.iter().find(|pane| {
         pane["tab_id"] == tab
             && !flag(pane, "is_plugin")
             && !flag(pane, "exited")
@@ -276,15 +295,16 @@ pub fn show(
     });
     server.validate(&server.session)?;
     // A new revision also repaints a file regenerated at the same path.
-    atomic_write(&slot, &serde_json::to_vec(&image)?)?;
-    if let Some(pane) = preview {
+    atomic_write(&slot, &serde_json::to_vec(&preview)?)?;
+    if let Some(pane) = existing {
         return Ok(format!("terminal_{}", number(pane, "id")?));
     }
     create(slot_name)
 }
 
 pub fn view(path: &str) -> Result<()> {
-    crate::image_view::view(Image::new(Path::new(path))?, None)
+    let path = Path::new(path).canonicalize()?;
+    crate::image_view::view(file_routes::preview(&path)?, None)
 }
 
 pub fn view_slot(slot: &str) -> Result<()> {

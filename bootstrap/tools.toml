@@ -94,6 +94,12 @@ requires = ["rust", "jq"]
 setup = ["zellij-config"]
 post = ["zellij-status", "zellij-copy-hop"]
 
+[tools.rasterminal]
+description = "Render interactive 3D previews in Kitty and Zellij."
+installer = "rasterminal"
+version = "0.1.0-alpha.2"
+requires = ["build"]
+
 [tools.nerd-font]
 installer = "font"
 requires = ["unzip"]
