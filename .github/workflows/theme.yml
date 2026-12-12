@@ -258,7 +258,8 @@ jobs:
             --require-no-fail studio-codeblock --require-no-fail studio-tool-output \
             --require-no-fail codex --require-no-fail charmed --require-no-fail charmed-codeblock \
             --require-pass neovim-treesitter:json --require-pass neovim-treesitter:python \
-            --require-pass neovim-legacy:bash --require-pass neovim-legacy:zsh || failed=1
+            --require-pass neovim-legacy:bash --require-pass neovim-legacy:zsh \
+            --require-pass neovim-treesitter:zsh || failed=1
           if [[ -f "$review/syntax-audit.md" ]]; then
             cat "$review/syntax-audit.md" >> "$GITHUB_STEP_SUMMARY"
           fi
