@@ -133,10 +133,15 @@ impl Resources {
         }
         if let Some((up, down)) = self.rates {
             let (tx, rx) = if ascii { ("TX", "RX") } else { ("↑", "↓") };
-            add(vec![
+            let mut rates = Vec::with_capacity(3);
+            if !ascii {
+                rates.push((format!("{} ", glyphs::NETWORK), muted));
+            }
+            rates.extend([
                 (format!("{tx}{} ", rate(up)), text.emphasis_3),
                 (format!("{rx}{}/s ", rate(down)), text.emphasis_2),
             ]);
+            add(rates);
         }
         if let Some(n) = sample.disk {
             add(meter(if ascii { "D" } else { glyphs::DISK }, n));

@@ -227,7 +227,9 @@ mod tests {
             let row = render(&mode, 160);
             if loc.contains("SSH") {
                 assert!(
-                    row.contains("▆ ") && row.contains("17% ↑1.4M ↓180K/s ") && row.contains("85%"),
+                    row.contains("▆ ")
+                        && row.contains(&format!("17% {} ↑1.4M ↓180K/s ", crate::glyphs::NETWORK))
+                        && row.contains("85%"),
                     "{row}"
                 );
                 for cols in 55..160 {

@@ -159,6 +159,7 @@ prompt = "@accent"
 "symbol.system.cpu" = { type = "string", value = "", ascii = "C" }
 "symbol.system.memory" = { type = "string", value = "󰍛", ascii = "M" }
 "symbol.system.ram" = { type = "string", value = "", ascii = "M" }
+"symbol.system.network" = { type = "string", value = "󰌗", ascii = "N" }
 "symbol.system.disk" = { type = "string", value = "󰋊", ascii = "D" }
 "symbol.system.gpu" = { type = "string", value = "󰢮", ascii = "G" }
 "symbol.battery.full" = { type = "string", value = "", ascii = "5" }

@@ -1883,6 +1883,7 @@ return {
 ["symbol.system.cpu"] = "",
 ["symbol.system.memory"] = "󰍛",
 ["symbol.system.ram"] = "",
+["symbol.system.network"] = "󰌗",
 ["symbol.system.disk"] = "󰋊",
 ["symbol.system.gpu"] = "󰢮",
 ["symbol.battery.full"] = "",

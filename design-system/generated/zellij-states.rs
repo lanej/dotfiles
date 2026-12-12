@@ -13,6 +13,7 @@ pub const LOCK: &str = "";
 pub const FULLSCREEN: &str = "󰊓";
 pub const CPU: &str = "";
 pub const RAM: &str = "";
+pub const NETWORK: &str = "󰌗";
 pub const DISK: &str = "󰋊";
 pub const GPU: &str = "󰢮";
 pub const SSH: &str = "";
