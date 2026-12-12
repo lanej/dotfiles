@@ -1,6 +1,6 @@
 {
-  "source_commit": "62606cdf31e963d2003ff15a2858cb718c80004f",
-  "ci_run": "https://github.com/lanej/dotfiles/actions/runs/48899150082",
+  "source_commit": "10727179331f7a38ed6cdf4bdf5fd8d72707c9f6",
+  "ci_run": "https://github.com/lanej/dotfiles/actions/runs/48939677795",
   "samples": {
     "rust-lsp": {
       "background": "#0D1513",
@@ -63,7 +63,7 @@
     },
     "go-sage": {
       "background": "#0D1513",
-      "png_sha256": "7252a00ef4b5c85c58125c7c9420a3adbe9f7a5ac33af36afbfefc2dbe807b90",
+      "png_sha256": "b851968821c518b239c14d370fbbdd6b909f2076d6d7a2545ccdedba7582f37a",
       "lines": [
         [{"text": "p", "color": "#ACC8B7", "underline": true}, {"text": "ackage", "color": "#ACC8B7"}, {"text": " retry", "color": "#D7DFD9"}],
         [],
@@ -80,6 +80,11 @@
         [{"text": "        ", "color": "#D7DFD9"}, {"text": "return", "color": "#DDA783"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Decision", "color": "#B7BDE3"}, {"text": "{", "color": "#D7DFD9"}, {"text": "Retry", "color": "#8FB9A8"}, {"text": ": ", "color": "#D7DFD9"}, {"text": "false", "color": "#C4B2D9"}, {"text": "}, fmt.", "color": "#D7DFD9"}, {"text": "Errorf", "color": "#8CC5CC"}, {"text": "(", "color": "#D7DFD9"}, {"text": "\"retry: %w\"", "color": "#B7CB91"}, {"text": ", err)", "color": "#D7DFD9"}],
         [{"text": "    }", "color": "#D7DFD9"}],
         [{"text": "    ", "color": "#D7DFD9"}, {"text": "return", "color": "#DDA783"}, {"text": " ", "color": "#D7DFD9"}, {"text": "Decision", "color": "#B7BDE3"}, {"text": "{", "color": "#D7DFD9"}, {"text": "DelayMS", "color": "#8FB9A8"}, {"text": ": ms, ", "color": "#D7DFD9"}, {"text": "Retry", "color": "#8FB9A8"}, {"text": ": ", "color": "#D7DFD9"}, {"text": "true", "color": "#95B5D3"}, {"text": "}, ", "color": "#D7DFD9"}, {"text": "nil", "color": "#B2BDB5"}],
+        [{"text": "}", "color": "#D7DFD9"}],
+        [],
+        [{"text": "func", "color": "#ACC8B7"}, {"text": " (d ", "color": "#D7DFD9"}, {"text": "Decision", "color": "#B7BDE3"}, {"text": ") ", "color": "#D7DFD9"}, {"text": "Schedule", "color": "#8CC5CC"}, {"text": "(service ", "color": "#D7DFD9"}, {"text": "string", "color": "#B7BDE3"}, {"text": ") ", "color": "#D7DFD9"}, {"text": "map", "color": "#B7BDE3"}, {"text": "[", "color": "#D7DFD9"}, {"text": "string", "color": "#B7BDE3"}, {"text": "]", "color": "#D7DFD9"}, {"text": "int", "color": "#B7BDE3"}, {"text": " {", "color": "#D7DFD9"}],
+        [{"text": "    ", "color": "#D7DFD9"}, {"text": "if", "color": "#ACC8B7"}, {"text": " !d.", "color": "#D7DFD9"}, {"text": "Retry", "color": "#8FB9A8"}, {"text": " { ", "color": "#D7DFD9"}, {"text": "return", "color": "#DDA783"}, {"text": " ", "color": "#D7DFD9"}, {"text": "nil", "color": "#B2BDB5"}, {"text": " }", "color": "#D7DFD9"}],
+        [{"text": "    ", "color": "#D7DFD9"}, {"text": "return", "color": "#DDA783"}, {"text": " ", "color": "#D7DFD9"}, {"text": "map", "color": "#B7BDE3"}, {"text": "[", "color": "#D7DFD9"}, {"text": "string", "color": "#B7BDE3"}, {"text": "]", "color": "#D7DFD9"}, {"text": "int", "color": "#B7BDE3"}, {"text": "{service: d.", "color": "#D7DFD9"}, {"text": "DelayMS", "color": "#8FB9A8"}, {"text": "}", "color": "#D7DFD9"}],
         [{"text": "}", "color": "#D7DFD9"}]
       ]
     },
@@ -258,9 +263,9 @@
     },
     "zsh-sage": {
       "background": "#0D1513",
-      "png_sha256": "4359b5c55defbcd3aab45c261c8aaefff7af7486a2f298e86304a325df609965",
+      "png_sha256": "76efc536ad2830d6eee05875ce82088b229af4f2e010dab01760153aa6abace3",
       "lines": [
-        [{"text": "#!/usr/bin/env zsh", "color": "#ACC8B7"}],
+        [{"text": "#!/usr/bin/env zsh", "color": "#9CAB9F"}],
         [{"text": "setopt", "color": "#8CC5CC"}, {"text": " err_exit nounset pipe_fail", "color": "#D7DFD9"}],
         [],
         [{"text": "# Print the delay or return when the retry budget is exhausted.", "color": "#9CAB9F"}],
@@ -269,7 +274,7 @@
         [{"text": "  ", "color": "#D7DFD9"}, {"text": "local", "color": "#ACC8B7"}, {"text": " -a ", "color": "#D7DFD9"}, {"text": "delays", "color": "#8FB9A8"}],
         [{"text": "  ", "color": "#D7DFD9"}, {"text": "delays", "color": "#8FB9A8"}, {"text": "=(", "color": "#D7DFD9"}, {"text": "100", "color": "#52B096"}, {"text": " ", "color": "#D7DFD9"}, {"text": "200", "color": "#52B096"}, {"text": " ", "color": "#D7DFD9"}, {"text": "400", "color": "#52B096"}, {"text": ")", "color": "#D7DFD9"}],
         [],
-        [{"text": "  ", "color": "#D7DFD9"}, {"text": "if", "color": "#ACC8B7"}, {"text": " (( attempt >= ", "color": "#D7DFD9"}, {"text": "0", "color": "#52B096"}, {"text": " && attempt < ", "color": "#D7DFD9"}, {"text": "${", "color": "#8FB9A8"}, {"text": "#", "color": "#D7DFD9"}, {"text": "delays", "color": "#8FB9A8"}, {"text": "[@]", "color": "#D7DFD9"}, {"text": "}", "color": "#8FB9A8"}, {"text": " )); ", "color": "#D7DFD9"}, {"text": "then", "color": "#ACC8B7"}],
+        [{"text": "  ", "color": "#D7DFD9"}, {"text": "if", "color": "#ACC8B7"}, {"text": " (( ", "color": "#D7DFD9"}, {"text": "attempt", "color": "#8FB9A8"}, {"text": " >= ", "color": "#D7DFD9"}, {"text": "0", "color": "#52B096"}, {"text": " && ", "color": "#D7DFD9"}, {"text": "attempt", "color": "#8FB9A8"}, {"text": " < ", "color": "#D7DFD9"}, {"text": "${", "color": "#8FB9A8"}, {"text": "#", "color": "#D7DFD9"}, {"text": "delays", "color": "#8FB9A8"}, {"text": "[@]", "color": "#D7DFD9"}, {"text": "}", "color": "#8FB9A8"}, {"text": " )); ", "color": "#D7DFD9"}, {"text": "then", "color": "#ACC8B7"}],
         [{"text": "    ", "color": "#D7DFD9"}, {"text": "local", "color": "#ACC8B7"}, {"text": " ", "color": "#D7DFD9"}, {"text": "delay", "color": "#8FB9A8"}, {"text": "=", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "${delays", "color": "#8FB9A8"}, {"text": "[", "color": "#D7DFD9"}, {"text": "attempt+1", "color": "#B7CB91"}, {"text": "]", "color": "#D7DFD9"}, {"text": "}", "color": "#8FB9A8"}, {"text": "\"", "color": "#B7CB91"}],
         [{"text": "    ", "color": "#D7DFD9"}, {"text": "printf", "color": "#8CC5CC"}, {"text": " ", "color": "#D7DFD9"}, {"text": "'retry in %s ms\\n'", "color": "#B7CB91"}, {"text": " ", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "$delay", "color": "#8FB9A8"}, {"text": "\"", "color": "#B7CB91"}, {"text": " | ", "color": "#D7DFD9"}, {"text": "tee", "color": "#8CC5CC"}, {"text": " /dev/stderr", "color": "#D7DFD9"}],
         [{"text": "  ", "color": "#D7DFD9"}, {"text": "else", "color": "#ACC8B7"}],
@@ -292,7 +297,7 @@
         [{"text": "  ", "color": "#D7DFD9"}, {"text": "exit", "color": "#8CC5CC"}, {"text": " ", "color": "#D7DFD9"}, {"text": "0", "color": "#52B096"}],
         [{"text": "fi", "color": "#ACC8B7"}],
         [],
-        [{"text": "retry_delay", "color": "#8CC5CC"}, {"text": " ", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "$@", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}]
+        [{"text": "retry_delay", "color": "#8CC5CC"}, {"text": " ", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}, {"text": "$", "color": "#8FB9A8"}, {"text": "@", "color": "#D7DFD9"}, {"text": "\"", "color": "#B7CB91"}]
       ]
     },
     "toml-sage": {
