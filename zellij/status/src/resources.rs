@@ -1,6 +1,7 @@
+use crate::glyphs;
 use lane_zellij_protocol::HostSample;
 use unicode_width::UnicodeWidthStr;
-use zellij_tile::prelude::ModeInfo;
+use zellij_tile::prelude::{ModeInfo, PaletteColor, Styling};
 
 pub fn ssh(mode: &ModeInfo) -> bool {
     mode.remote_client
@@ -11,8 +12,7 @@ pub fn ssh(mode: &ModeInfo) -> bool {
 #[derive(Default)]
 pub struct Resources {
     last: Option<HostSample>,
-    cpu: Option<u8>,
-    cores: String,
+    cores: Vec<Option<u8>>,
     rates: Option<(f64, f64)>,
 }
 
@@ -32,7 +32,6 @@ fn rate(bytes: f64) -> String {
 
 impl Resources {
     pub fn update(&mut self, now: HostSample) {
-        self.cpu = None;
         self.cores.clear();
         self.rates = None;
         if let Some(old) = &self.last {
@@ -45,21 +44,14 @@ impl Resources {
                     let active = ticks.checked_sub(idle.checked_sub(wait)?)?;
                     Some(((100 * active + ticks / 2).checked_div(ticks)?) as u8)
                 };
-                self.cpu = usage("cpu");
-                // Keep logical CPUs in numeric order and bound the strip on large hosts.
-                if now.cpu.len() <= 33 {
-                    let mut ids = now
-                        .cpu
-                        .keys()
-                        .filter_map(|name| name.strip_prefix("cpu")?.parse::<u32>().ok())
-                        .collect::<Vec<_>>();
-                    ids.sort_unstable();
-                    for id in ids {
-                        self.cores.push(usage(&format!("cpu{id}")).map_or('·', |n| {
-                            ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'][n as usize * 8 / 101]
-                        }));
-                    }
-                }
+                let mut ids = now
+                    .cpu
+                    .keys()
+                    .filter_map(|name| Some((name.strip_prefix("cpu")?.parse::<u32>().ok()?, name)))
+                    .collect::<Vec<_>>();
+                ids.sort_unstable();
+                self.cores
+                    .extend(ids.into_iter().map(|(_, name)| usage(name)));
                 if let (Some((dev, rx, tx)), Some((prev, r, t))) = (&now.network, &old.network) {
                     if dev == prev && rx >= r && tx >= t {
                         self.rates = Some(((tx - t) as f64 / elapsed, (rx - r) as f64 / elapsed));
@@ -70,49 +62,153 @@ impl Resources {
         self.last = Some(now);
     }
 
-    pub fn fit(&self, budget: usize, ascii: bool) -> Vec<(String, Option<u8>)> {
+    pub fn fit(&self, budget: usize, ascii: bool, colors: Styling) -> Vec<(String, PaletteColor)> {
         let Some(sample) = &self.last else {
             return vec![];
         };
+        let muted = colors.ribbon_unselected.base;
+        let text = colors.text_unselected;
+        // High utilization is a load signal. Reserve the error color for failures.
+        let load = |n| match n {
+            95.. => colors.ribbon_unselected.emphasis_0,
+            80.. => text.emphasis_0,
+            50.. => text.emphasis_2,
+            10.. => text.emphasis_1,
+            _ => muted,
+        };
         let mut parts = Vec::new();
         let mut room = budget;
-        let mut add = |text: String, value| {
-            let cost = text.width() + 2;
-            if cost > room {
-                return false;
+        let icon = if ascii { "C" } else { glyphs::CPU };
+        if !self.cores.is_empty() && room >= icon.width() + 3 {
+            // Group only when necessary. Keep the busiest core in each group
+            // visible and distinguish grouped bars from individual cores.
+            let grouped = self.cores.len() > room - icon.width() - 2;
+            let label = if grouped {
+                format!("{icon}+")
+            } else {
+                format!("{icon} ")
+            };
+            parts.push((label, muted));
+            room -= icon.width() + 2;
+            let stride = self.cores.len().div_ceil(room);
+            for group in self.cores.chunks(stride) {
+                let value = group.iter().flatten().copied().max();
+                let bar = match value {
+                    None => {
+                        if ascii {
+                            '?'
+                        } else {
+                            '·'
+                        }
+                    }
+                    Some(n) => {
+                        let index = n as usize * 8 / 101;
+                        if ascii {
+                            b".:-=+*#@"[index] as char
+                        } else {
+                            ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'][index]
+                        }
+                    }
+                };
+                let color = value.map_or(muted, load);
+                if let Some((span, _)) = parts.last_mut().filter(|(_, prev)| *prev == color) {
+                    span.push(bar);
+                } else {
+                    parts.push((bar.to_string(), color));
+                }
+                room -= 1;
             }
-            room -= cost;
-            parts.push((text, value));
-            true
+            parts.push((" ".into(), muted));
+        }
+        let mut add = |fields: Vec<(String, PaletteColor)>| {
+            let cost = fields.iter().map(|(s, _)| s.width()).sum::<usize>();
+            if cost <= room {
+                room -= cost;
+                parts.extend(fields);
+            }
         };
-        for (label, value) in [
-            ("CPU", self.cpu),
-            ("MEM", sample.memory),
-            ("DSK", sample.disk),
+        let meter = |icon: &str, n| vec![(format!("{icon} "), muted), (format!("{n}% "), load(n))];
+        if let Some(n) = sample.memory {
+            add(meter(if ascii { "M" } else { glyphs::RAM }, n));
+        }
+        if let Some((up, down)) = self.rates {
+            let (tx, rx) = if ascii { ("TX", "RX") } else { ("↑", "↓") };
+            add(vec![
+                (format!("{tx}{} ", rate(up)), text.emphasis_3),
+                (format!("{rx}{}/s ", rate(down)), text.emphasis_2),
+            ]);
+        }
+        if let Some(n) = sample.disk {
+            add(meter(if ascii { "D" } else { glyphs::DISK }, n));
+        }
+        if let Some(n) = sample.gpu {
+            add(meter(if ascii { "G" } else { glyphs::GPU }, n));
+        }
+        parts
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hot_core_stays_visible_in_numeric_order_and_in_a_group() {
+        let mut colors = ModeInfo::default().style.colors;
+        let gold = PaletteColor::EightBit(3);
+        let orange = PaletteColor::EightBit(9);
+        colors.text_unselected.emphasis_0 = gold;
+        colors.ribbon_unselected.emphasis_0 = orange;
+        colors.text_unselected.emphasis_3 = PaletteColor::EightBit(5);
+        colors.text_unselected.emphasis_2 = PaletteColor::EightBit(2);
+        let mut resources = Resources::default();
+        for t in [1u64, 2] {
+            resources.update(HostSample {
+                uptime: t as f64,
+                cpu: [
+                    ("cpu10".into(), (100 * t, 5 * t)),
+                    ("cpu2".into(), (100 * t, 20 * t)),
+                    ("cpu0".into(), (100 * t, 99 * t)),
+                ]
+                .into(),
+                network: Some(("en0".into(), 100 * t, 200 * t)),
+                ..Default::default()
+            });
+        }
+        let spans = resources.fit(80, false, colors);
+        let row = spans.iter().map(|(s, _)| s.as_str()).collect::<String>();
+        assert!(
+            row.contains("▁▇█"),
+            "expected CPUs 0, 2, 10 in order: {row}"
+        );
+        for (s, color) in [
+            ("▇", gold),
+            ("█", orange),
+            ("↑200B ", colors.text_unselected.emphasis_3),
+            ("↓100B/s ", colors.text_unselected.emphasis_2),
         ] {
-            if let Some(n) = value {
-                if !add(format!("{label} {n}%"), Some(n)) {
-                    return parts;
+            assert!(
+                spans.contains(&(s.to_string(), color)),
+                "missing {s} in {color:?}: {spans:?}"
+            );
+        }
+        let grouped = resources.fit(4, false, colors);
+        assert!(
+            grouped.contains(&("█".into(), orange)),
+            "peak disappeared: {grouped:?}"
+        );
+        for ascii in [false, true] {
+            for width in 0..50 {
+                let row = resources
+                    .fit(width, ascii, colors)
+                    .into_iter()
+                    .map(|(s, _)| s)
+                    .collect::<String>();
+                assert!(row.width() <= width, "{row} exceeds {width} cells");
+                if ascii {
+                    assert!(row.is_ascii(), "{row}");
                 }
             }
         }
-        if let Some((up, down)) = self.rates {
-            let (u, d) = if ascii {
-                ("TX ", "RX ")
-            } else {
-                ("↑", "↓")
-            };
-            if !add(format!("{u}{} {d}{}/s", rate(up), rate(down)), None) {
-                return parts;
-            }
-        }
-        if let Some(n) = sample.gpu {
-            add(format!("GPU {n}%"), Some(n));
-        }
-        if !ascii && self.cpu.is_some() && !self.cores.is_empty() && self.cores.width() + 2 <= room
-        {
-            parts.insert(1, (self.cores.clone(), None));
-        }
-        parts
     }
 }

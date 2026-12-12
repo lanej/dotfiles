@@ -681,6 +681,7 @@ def compile_theme(source, theme_name, symbols="unicode"):
     fullscreen_mark = json.dumps(zellij_states["fullscreen"] + " ", ensure_ascii=False)
     output("zellij-fullscreen.patch", native_tab_patch.replace("{{fullscreen_mark}}", fullscreen_mark))
     zellij_modules = {
+        **{name: ui_symbols[f"system.{name}"] for name in ("cpu", "ram", "disk", "gpu")},
         "ssh": ui_symbols["terminal.ssh"],
         "prompt": ui_symbols["ui.selection"] + " ",
         "unknown_counts": " ".join(state_symbols[f"execution.{state}"] + "?"

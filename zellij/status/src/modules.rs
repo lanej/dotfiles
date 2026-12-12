@@ -151,14 +151,8 @@ pub(crate) fn right_side(
             }
             // Spend only space left after full tab names and the existing host modules.
             if remote {
-                for (text, percent) in resources.fit(generous.saturating_sub(width), ascii) {
-                    let color = match percent {
-                        Some(95..) => colors.exit_code_error.base,
-                        Some(80..) => colors.ribbon_unselected.emphasis_0,
-                        _ => normal,
-                    };
+                for (text, color) in resources.fit(generous.saturating_sub(width), ascii, colors) {
                     out.push(&text, color, false);
-                    out.push("  ", normal, false);
                 }
             }
             let mut first = true;
@@ -206,7 +200,7 @@ mod tests {
         };
         resources.update(sample(1., 100, 50, 100, 200));
         assert!(resources
-            .fit(100, false)
+            .fit(100, false, ModeInfo::default().style.colors)
             .iter()
             .all(|(s, _)| !s.contains("/s")));
         resources.update(sample(3., 300, 100, 360100, 2800200));
@@ -233,14 +227,15 @@ mod tests {
             let row = render(&mode, 160);
             if loc.contains("SSH") {
                 assert!(
-                    row.contains("CPU 75%  ▆  MEM 17%  DSK 85%  ↑1.4M ↓180K/s"),
+                    row.contains("▆ ") && row.contains("17% ↑1.4M ↓180K/s ") && row.contains("85%"),
                     "{row}"
                 );
                 for cols in 55..160 {
                     assert!(render(&mode, cols).contains("dev"));
                 }
-                assert!(!render(&mode, 55).contains("CPU"));
-                assert!(!render(&mode, 80).contains("/s"));
+                assert!(render(&mode, 55).contains(crate::glyphs::CPU));
+                assert!(!render(&mode, 49).contains(crate::glyphs::CPU));
+                assert!(!render(&mode, 65).contains("/s"));
             } else {
                 assert_eq!(row.trim(), "dev");
             }
@@ -248,7 +243,7 @@ mod tests {
         resources.update(sample(5., 500, 120, 1, 1));
         assert!(
             resources
-                .fit(100, false)
+                .fit(100, false, ModeInfo::default().style.colors)
                 .iter()
                 .all(|(s, _)| !s.contains("/s")),
             "reset counters must not spike"
