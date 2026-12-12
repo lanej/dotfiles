@@ -767,6 +767,9 @@ link = "Identifier"
 ["@variable.member.rust"]
 fg = "@syntax.member"
 
+["@property.go"]
+fg = "@syntax.member"
+
 ["@variable.member.go"]
 fg = "@syntax.member"
 
@@ -868,6 +871,9 @@ link = "Delimiter"
 
 ["@keyword"]
 link = "Keyword"
+
+["@keyword.directive.zsh"]
+link = "Comment"
 
 ["@keyword.directive.bash"]
 link = "Comment"

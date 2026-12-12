@@ -764,6 +764,9 @@ return {
 ["@variable.member.rust"] = {
 ["fg"] = "#8FB9A8",
 },
+["@property.go"] = {
+["fg"] = "#8FB9A8",
+},
 ["@variable.member.go"] = {
 ["fg"] = "#8FB9A8",
 },
@@ -859,6 +862,9 @@ return {
 },
 ["@keyword"] = {
 ["link"] = "Keyword",
+},
+["@keyword.directive.zsh"] = {
+["link"] = "Comment",
 },
 ["@keyword.directive.bash"] = {
 ["link"] = "Comment",

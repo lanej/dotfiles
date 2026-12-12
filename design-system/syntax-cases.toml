@@ -816,6 +816,18 @@ anchor = '"${BASH_SOURCE[0]}"'
 token = "BASH_SOURCE"
 
 [[cases]]
+id = "shell-arithmetic-reference"
+description = "Bare variable names in shell arithmetic read the value of the variable."
+role = "syntax.variable.reference"
+consumers = ["neovim-treesitter"]
+[cases.examples.bash]
+anchor = "(( attempt >= 0"
+token = "attempt"
+[cases.examples.zsh]
+anchor = "(( attempt >= 0"
+token = "attempt"
+
+[[cases]]
 id = "zsh-local-declaration"
 description = "Local declarations use the same keyword role as Bash."
 role = "syntax.keyword"

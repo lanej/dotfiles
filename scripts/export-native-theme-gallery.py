@@ -138,11 +138,6 @@ def export(review_dir, semantic_dir, syntax_dir, output_dir, manifest_path, sha,
     ):
         raise ValueError("gallery source definition must contain only Sage captures")
     output_dir.mkdir(parents=True, exist_ok=True)
-    # Older checked-in captures can predate the production Zsh renderer.
-    # Change the engine label only when exporting freshly audited evidence.
-    for capture in source["captures"]:
-        if capture["id"] == "zsh-sage":
-            capture.update(engine="Neovim + Tree-sitter", syntax_consumer="neovim-treesitter")
     source["source_commit"] = sha
     source["ci_run"] = f"https://github.com/lanej/dotfiles/actions/runs/{run_id}"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
