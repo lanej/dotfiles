@@ -17,7 +17,7 @@ The helper runs the command in a persistent interactive shell, reports its exit 
 
 ## Preview images and 3D models
 
-For a request like “show me the packing layout”, prefer the model when the user wants to inspect it from different angles. Run the command on the host containing the file and the verified Zellij session. Choose one file at a time.
+Read [File review](file-review.md) when choosing between formats or comparing revisions. Run the command on the host containing the file and the verified Zellij session. Choose one file at a time.
 
 ```sh
 zellij-pane preview --session "$zellij_session" --tab "$zellij_tab_id" \
