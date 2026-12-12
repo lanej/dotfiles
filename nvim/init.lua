@@ -497,8 +497,14 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 			return
 		end
 		local diff = vim.system({
-			"git", "-C", vim.fs.dirname(path), "--literal-pathspecs",
-			"diff", "--quiet", "--", vim.fs.basename(path),
+			"git",
+			"-C",
+			vim.fs.dirname(path),
+			"--literal-pathspecs",
+			"diff",
+			"--quiet",
+			"--",
+			vim.fs.basename(path),
 		}):wait(500)
 		if diff.code ~= 1 then
 			return
