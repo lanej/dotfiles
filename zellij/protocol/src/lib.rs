@@ -167,6 +167,18 @@ pub struct BatteryReading {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
+pub struct HostSample {
+    pub uptime: f64,
+    /// CPU name to (total ticks, idle ticks including iowait).
+    pub cpu: BTreeMap<String, (u64, u64)>,
+    pub memory: Option<u8>,
+    pub disk: Option<u8>,
+    /// Default interface, bytes received, bytes sent.
+    pub network: Option<(String, u64, u64)>,
+    pub gpu: Option<u8>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
 pub struct StatusView {
     pub session: Option<String>,
     pub auto_titles: BTreeMap<String, String>,
@@ -175,6 +187,8 @@ pub struct StatusView {
     pub battery: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub power: Option<BatteryReading>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample: Option<HostSample>,
 }
 
 #[cfg(test)]

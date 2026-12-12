@@ -70,7 +70,7 @@ fn battery(
 }
 
 pub(crate) fn right_side(
-    view: &StatusView,
+    (view, resources): (&StatusView, &crate::resources::Resources),
     mode: &ModeInfo,
     counts: &str,
     notice: Option<(&str, PaletteColor)>,
@@ -102,10 +102,7 @@ pub(crate) fn right_side(
         out.push(&counts, normal, false);
     } else {
         out.push(&counts, normal, false);
-        let remote = mode
-            .remote_client
-            .as_deref()
-            .is_some_and(|loc| loc.starts_with("from a terminal, over SSH"));
+        let remote = crate::resources::ssh(mode);
         let ascii = mode.capabilities.arrow_fonts;
         let host = clipped(&plain(&view.host), 20);
         let host = if remote && !host.is_empty() {
@@ -152,6 +149,18 @@ pub(crate) fn right_side(
             if !counts.is_empty() {
                 out.push(gap, normal, false);
             }
+            // Spend only space left after full tab names and the existing host modules.
+            if remote {
+                for (text, percent) in resources.fit(generous.saturating_sub(width), ascii) {
+                    let color = match percent {
+                        Some(95..) => colors.exit_code_error.base,
+                        Some(80..) => colors.ribbon_unselected.emphasis_0,
+                        _ => normal,
+                    };
+                    out.push(&text, color, false);
+                    out.push("  ", normal, false);
+                }
+            }
             let mut first = true;
             for (i, text) in parts.into_iter().enumerate().filter(|(_, s)| !s.is_empty()) {
                 if !first {
@@ -180,6 +189,73 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_ssh_clients_see_host_rates_and_only_in_spare_columns() {
+        use lane_zellij_protocol::HostSample;
+        let mut resources = crate::resources::Resources::default();
+        let sample = |t, ticks, idle, rx, tx| HostSample {
+            uptime: t,
+            cpu: [
+                ("cpu".into(), (ticks, idle)),
+                ("cpu0".into(), (ticks, idle)),
+            ]
+            .into(),
+            memory: Some(17),
+            disk: Some(85),
+            network: Some(("eth0".into(), rx, tx)),
+            gpu: None,
+        };
+        resources.update(sample(1., 100, 50, 100, 200));
+        assert!(resources
+            .fit(100, false)
+            .iter()
+            .all(|(s, _)| !s.contains("/s")));
+        resources.update(sample(3., 300, 100, 360100, 2800200));
+        let view = StatusView {
+            host: "dev".into(),
+            ..Default::default()
+        };
+        let mut mode = ModeInfo::default();
+        mode.capabilities.arrow_fonts = false;
+        let render = |mode: &ModeInfo, cols| {
+            let side = right_side((&view, &resources), mode, "", None, cols, 40, 20);
+            assert!(
+                side.width() + 40 <= cols,
+                "tab space lost at {cols} columns"
+            );
+            side.spans.into_iter().map(|s| s.0).collect::<String>()
+        };
+        for loc in [
+            "from a terminal",
+            "through the web server",
+            "from a terminal, over SSH from 192.0.2.1",
+        ] {
+            mode.remote_client = Some(loc.into());
+            let row = render(&mode, 160);
+            if loc.contains("SSH") {
+                assert!(
+                    row.contains("CPU 75%  ▆  MEM 17%  DSK 85%  ↑1.4M ↓180K/s"),
+                    "{row}"
+                );
+                for cols in 55..160 {
+                    assert!(render(&mode, cols).contains("dev"));
+                }
+                assert!(!render(&mode, 55).contains("CPU"));
+                assert!(!render(&mode, 80).contains("/s"));
+            } else {
+                assert_eq!(row.trim(), "dev");
+            }
+        }
+        resources.update(sample(5., 500, 120, 1, 1));
+        assert!(
+            resources
+                .fit(100, false)
+                .iter()
+                .all(|(s, _)| !s.contains("/s")),
+            "reset counters must not spike"
+        );
+    }
+
+    #[test]
     fn ssh_follows_the_attached_client_and_idle_battery_disappears() {
         let mut mode = ModeInfo::default();
         mode.capabilities.arrow_fonts = false;
@@ -201,7 +277,15 @@ mod tests {
             (None, false),
         ] {
             mode.remote_client = location.map(str::to_owned);
-            let rendered = text(right_side(&view, &mode, "", None, 100, 25, 20));
+            let rendered = text(right_side(
+                (&view, &Default::default()),
+                &mode,
+                "",
+                None,
+                100,
+                25,
+                20,
+            ));
             assert_eq!(
                 rendered.contains(&format!("{} dev", crate::glyphs::SSH)),
                 lock
@@ -210,7 +294,16 @@ mod tests {
             assert!(!rendered.contains("192.0.2.1"));
         }
         view.power.as_mut().unwrap().state = PowerState::Idle;
-        assert!(!text(right_side(&view, &mode, "", None, 100, 25, 20)).contains('%'));
+        assert!(!text(right_side(
+            (&view, &Default::default()),
+            &mode,
+            "",
+            None,
+            100,
+            25,
+            20
+        ))
+        .contains('%'));
     }
     #[test]
     fn notices_and_long_hosts_leave_space_for_the_selected_title() {
@@ -224,7 +317,15 @@ mod tests {
                 None,
                 Some(("copy\x1b\nfailure", mode.style.colors.exit_code_error.base)),
             ] {
-                let right = right_side(&view, &mode, "!1 ✓2", notice, cols, 45, 25);
+                let right = right_side(
+                    (&view, &Default::default()),
+                    &mode,
+                    "!1 ✓2",
+                    notice,
+                    cols,
+                    45,
+                    25,
+                );
                 assert!(right.width() <= cols.saturating_sub(20));
                 assert!(right
                     .spans
@@ -242,7 +343,18 @@ mod tests {
             clock: "12:34".into(),
             ..Default::default()
         };
-        let bar = right_side(&view, &mode, "!2 ●2", None, 120, 97, 39);
-        assert_eq!(bar.spans.into_iter().map(|s| s.0).collect::<String>(), " !2 ●2 ");
+        let bar = right_side(
+            (&view, &Default::default()),
+            &mode,
+            "!2 ●2",
+            None,
+            120,
+            97,
+            39,
+        );
+        assert_eq!(
+            bar.spans.into_iter().map(|s| s.0).collect::<String>(),
+            " !2 ●2 "
+        );
     }
 }
