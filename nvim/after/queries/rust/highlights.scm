@@ -54,3 +54,10 @@
   "=>"
   "_"
 ] @operator
+
+; Leave the marker muted. Injected Markdown can refine the prose.
+(doc_comment) @comment.prose
+
+((doc_comment) @comment.heading
+  (#lua-match? @comment.heading "^%s*#+%s")
+  (#set! priority 105))

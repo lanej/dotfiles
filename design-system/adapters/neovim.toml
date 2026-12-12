@@ -1720,3 +1720,20 @@ component = "git.branch_hunk.delete"
 
 [DotfilesGitBranchTopdelete]
 component = "git.branch_hunk.topdelete"
+
+["@comment.documentation"]
+fg = "@comment.prose"
+
+["@comment.documentation.rust"]
+fg = "@comment.delimiter"
+
+["@comment.prose"]
+fg = "@comment.prose"
+
+["@comment.heading"]
+fg = "@comment.heading"
+bold = true
+
+[TodoFgSAFETY]
+fg = "@comment.action"
+bold = true
