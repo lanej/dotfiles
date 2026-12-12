@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 
 test('look up generated theme tokens and inspect Sage tokens on a narrow screen', async ({ page }) => {
@@ -167,6 +168,34 @@ test('Sage exposes all semantic token families with distinct meanings', async ({
 });
 
 
+test('Go members and shell references keep their native colors in the gallery', async ({ page }) => {
+  await page.goto('./design-system/gallery/');
+  const gallery = page.locator('[data-native-theme-gallery]');
+  const teal = 'rgb(143, 185, 168)';
+  const method = 'rgb(140, 197, 204)';
+  const keyword = 'rgb(172, 200, 183)';
+
+  for (const language of ['Go', 'Bash', 'Zsh']) {
+    await gallery.getByRole('tab', { name: language, exact: true }).click();
+    const panel = gallery.getByRole('tabpanel', { name: language, exact: true });
+    await expect(panel).toContainText('Neovim + Tree-sitter');
+    const code = panel.locator('.capture-code code');
+    const colors = (word: string) => code.getByText(word, { exact: true })
+      .evaluateAll(spans => spans.map(span => getComputedStyle(span).color));
+
+    if (language === 'Go') {
+      // Declaration, keyed literals and field reads must all survive rendering.
+      expect(await colors('DelayMS'), 'DelayMS declaration, literal and field read').toEqual([teal, teal, teal]);
+      expect(await colors('Retry'), 'Retry declaration, literals and field read').toEqual([teal, teal, teal, teal]);
+      expect(await colors('Delay'), 'Delay interface method and call').toEqual([method, method]);
+    } else {
+      expect(await colors('local'), `${language} local declarations`).toEqual([keyword, keyword, keyword, keyword]);
+      // The binding and both arithmetic operands precede the array subscript.
+      expect((await colors('attempt')).slice(0, 3), `${language} attempt binding and arithmetic`).toEqual([teal, teal, teal]);
+    }
+  }
+});
+
 test('Sage gallery switches languages in one panel and keeps the original code lines', async ({ page }) => {
   await page.goto('./design-system/gallery/');
   await expect(page.getByRole('heading', { name: 'Native theme gallery', exact: true })).toBeVisible();
@@ -186,11 +215,15 @@ test('Sage gallery switches languages in one panel and keeps the original code l
   await expect(rust.getByText('NoSolution', { exact: true }).first()).toHaveCSS('color', 'rgb(164, 165, 235)');
   await expect(rust.getByText('panic!', { exact: true })).toHaveCSS('color', 'rgb(241, 140, 150)');
   await expect(rust.getByText('1000', { exact: true })).toHaveCSS('color', 'rgb(82, 176, 150)');
-  const rustText = await rust.textContent();
-  expect(rustText?.split('\n')).toHaveLength(22);
-  expect(rustText).toMatch(/^#\[derive\(Debug\)\]\n/);
-  expect(rustText).toMatch(/\n}\n$/);
-  await expect(semantic.getByRole('link', { name: 'Source fixture' })).toHaveAttribute('href', /^https:\/\/github\.com\/lanej\/dotfiles\/blob\/[a-f0-9]{40}\//);
+  const { captures, source_commit } = JSON.parse(await readFile(new URL('../theme-gallery-source.json', import.meta.url), 'utf8'));
+  const sources = new Map<string, { text: string; url: string }>();
+  for (const { id, language, fixture } of captures) {
+    if (id === 'rust-sage') continue; // The Rust tab shows the semantic capture.
+    sources.set(language, {
+      text: await readFile(new URL('../../' + fixture, import.meta.url), 'utf8'),
+      url: `https://github.com/lanej/dotfiles/blob/${source_commit}/${fixture}`,
+    });
+  }
 
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
@@ -202,6 +235,8 @@ test('Sage gallery switches languages in one panel and keeps the original code l
       const panel = gallery.getByRole('tabpanel', { name: language, exact: true });
       const code = panel.locator('.capture-code code');
       await expect(code).toBeVisible();
+      const source = sources.get(language)!;
+      expect(await code.textContent(), `${language} source at ${width}px`).toBe(source.text);
       const { height, sourceHeight, fontSize } = await code.evaluate(element => {
         const style = getComputedStyle(element);
         return {
@@ -215,7 +250,7 @@ test('Sage gallery switches languages in one panel and keeps the original code l
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
         `document overflow in ${language} at ${width}px`).toBeLessThanOrEqual(1);
       await expect(panel.getByRole('link', { name: 'Full-resolution capture' })).toHaveAttribute('href', /\/theme-gallery\/[^/]+\.png$/);
-      await expect(panel.getByRole('link', { name: 'Source fixture' })).toHaveAttribute('href', /\/blob\/[a-f0-9]{40}\//);
+      await expect(panel.getByRole('link', { name: 'Source fixture' })).toHaveAttribute('href', source.url);
     }
   }
 

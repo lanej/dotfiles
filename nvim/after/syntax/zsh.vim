@@ -8,6 +8,16 @@ syntax cluster zshDerefs add=DotfilesShellReference
 syntax match DotfilesShellReference /\$\h\w*/
 syntax match DotfilesShellReference /\${\h\w*}/
 
+" Give the first local binding the same role with or without an initializer.
+" Stay within native declaration syntax; do not color command arguments.
+syntax keyword zshTypes local nextgroup=DotfilesZshLocalOption,DotfilesZshLocalName skipwhite
+syntax match DotfilesZshLocalOption /[-+]\a\+/ contained nextgroup=DotfilesZshLocalOption,DotfilesZshLocalName skipwhite
+syntax match DotfilesZshLocalName /\h\w*/ contained
+
+" Unmodified simple references are handled above. Match the parameter name
+" inside indexed, length and default-value expansions, not their modifier.
+syntax match DotfilesZshModifiedReference /\%(\${#\?\)\@<=\%(\h\w*\|\d\+\)\ze[[:punct:]]/ contained containedin=zshSubst,zshSubstQuoted
+
 " The (q) quoting flag belongs to the expansion, not the referenced name.
 " Restrict the name match to the native parameter-substitution regions.
 syntax match DotfilesZshFlaggedReference /\%(\${(\a\+)\)\@<=\h\w*/ contained containedin=zshSubst,zshSubstQuoted
@@ -21,6 +31,9 @@ if &l:filetype ==# 'zsh'
 endif
 
 highlight default link DotfilesShellReference Identifier
+highlight default link DotfilesZshLocalOption Delimiter
+highlight default link DotfilesZshLocalName DotfilesShellReference
+highlight default link DotfilesZshModifiedReference DotfilesShellReference
 highlight default link DotfilesZshFlaggedReference DotfilesShellReference
 highlight default link DotfilesSyntaxInterpolation Delimiter
 
