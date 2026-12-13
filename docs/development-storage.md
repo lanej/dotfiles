@@ -32,7 +32,7 @@ Branches and their commits remain accessible after removal. Detached HEAD still 
 
 Preview preservation of dirty or unmerged work with `worktree prune --wip-push ~/src`. This mode accepts only effective GitHub push URLs owned by `easypost-sandbox`, preferring `origin` or another approved remote. The table shows each proposed recovery branch. Add `-y` to create a unique `wip/cleanup/...` branch, commit tracked changes and untracked source, push that snapshot, verify its remote ref, and remove the checkout. Original branches are retained; detached work gets a named recovery branch too. The age threshold applies before the snapshot commit. A base ref is unnecessary in this mode, and the usual activity, lock, and ignored-artifact checks still apply. Unfinished Git operations are retained. Commit or push failures, remote verification failures, and changes made during publication leave the checkout in place, with any completed WIP commit retained on its local recovery branch.
 
-The Codex `SessionEnd` hook uses targeted `worktree prune` for eligible linked checkouts. Automatic removal requires the Worktree Manager from the `worktrees` configuration set. The hook still checks Codex and Paseo session activity before requesting removal.
+The Codex `SessionEnd` hook records the ending session for existing Treehouse leases. Stagehand’s separate archive hook schedules targeted `worktree prune` from confirmed Codex archive state when installed and enabled.
 
 These are periodic size budgets. Go build cache entries are trimmed oldest first,
 retaining entries whose mtimes are within the last 25 hours, open, or referenced by an

@@ -4,9 +4,6 @@ on:
   pull_request:
     paths:
       - 'bin/codex-worktree-exit-hook'
-      - 'bin/codex-cleanup'
-      - 'bootstrap/tools.toml'
-      - 'scripts/install-worktree-manager'
       - 'scripts/test-codex-worktree-exit.py'
       - '.github/workflows/codex-worktree-exit.yml'
   push:
@@ -14,9 +11,6 @@ on:
       - master
     paths:
       - 'bin/codex-worktree-exit-hook'
-      - 'bin/codex-cleanup'
-      - 'bootstrap/tools.toml'
-      - 'scripts/install-worktree-manager'
       - 'scripts/test-codex-worktree-exit.py'
       - '.github/workflows/codex-worktree-exit.yml'
 permissions:
@@ -27,11 +21,4 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: sudo apt-get update && sudo apt-get install -y lsof
-      - name: Install pinned worktree manager
-        run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml","rb"))["tools"]["worktree-manager"]["version"])')
-          HOME="$RUNNER_TEMP/manager" sh scripts/install-worktree-manager "$version"
-          echo "$RUNNER_TEMP/manager/.local/bin" >> "$GITHUB_PATH"
-      - run: make test-codex-worktree-exit
+      - run: python3 scripts/test-codex-worktree-exit.py

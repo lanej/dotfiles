@@ -410,7 +410,7 @@ codex-worktree-exit-hook: codex-tmux
 
 .PHONY: test-codex-worktree-exit
 test-codex-worktree-exit:
-	@"$(UV)" run --script "$(DOTFILES)/scripts/test-codex-worktree-exit.py"
+	@python3 "$(DOTFILES)/scripts/test-codex-worktree-exit.py"
 
 .PHONY: test-agent-worktree test-agent-treehouse
 test-agent-worktree:
