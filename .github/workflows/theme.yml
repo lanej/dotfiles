@@ -33,6 +33,9 @@ on:
       - 'nvim/after/syntax/**'
       - 'nvim/lua/dotfiles-theme.lua'
       - 'nvim/lua/rust-return-position.lua'
+      - 'nvim/lua/documentation.lua'
+      - 'nvim/tests/documentation.lua'
+      - 'website/src/components/documentation-cells.json'
       - 'nvim/lua/mermaid.lua'
       - 'nvim/lua/fzfconfig.lua'
       - 'nvim/lua/markdown-fenced-languages.lua'
@@ -145,6 +148,8 @@ jobs:
       - name: Install locked Tree-sitter grammars and Markview
         id: markdown_tools
         run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/theme-nvim-tools.py "$RUNNER_TEMP/theme-nvim-tools"
+      - name: Check documentation colors against Neovim cells
+        run: NVIM_TEST_SITE="$RUNNER_TEMP/theme-nvim-tools/site" "$RUNNER_TEMP/theme-tools/bin/nvim" --headless -u NONE -l nvim/tests/documentation.lua
       - name: Validate compiler and configuration wiring
         run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site" make theme-check test-theme
       - name: Check shell highlighting on the bootstrap Neovim release

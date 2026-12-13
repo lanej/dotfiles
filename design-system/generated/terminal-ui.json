@@ -117,6 +117,12 @@
     "comment.heading": "#ACC8B7",
     "comment.action": "#E8C88B",
     "comment.note": "#8CC5CC",
+    "comment.parameter": "#D7DFD9",
+    "comment.type": "#B7BDE3",
+    "comment.reference": "#8CC5CC",
+    "comment.tag": "#8CC5CC",
+    "markup.code": "#B7CB91",
+    "comment.example": "#B7CB91",
     "diff.add.bg": "#253225",
     "diff.change.bg": "#303226",
     "diff.delete.bg": "#312828",
@@ -145,7 +151,6 @@
     "file.archive": "#DDA783",
     "file.project": "#E8C88B",
     "markup.heading": "#ACC8B7",
-    "markup.code": "#B7CB91",
     "markup.link.destination": "#A3B1A7"
   },
   "ansi": [

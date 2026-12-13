@@ -54,7 +54,7 @@ def main():
         definitions = json.loads(spec.read_text())
     languages = set(tomllib.loads((ROOT / "design-system/native-review-contract.toml").read_text())["languages"])
     languages.update(tomllib.loads((ROOT / "design-system/syntax-cases.toml").read_text())["languages"])
-    languages.add("markdown_inline")
+    languages.update({"markdown_inline", "javascript", "tsx", "c", "cpp", "zsh"})
     revisions = {}
     for language in sorted(languages):
         info = definitions[language]["install_info"]

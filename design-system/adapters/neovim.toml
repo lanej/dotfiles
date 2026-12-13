@@ -1737,3 +1737,21 @@ bold = true
 [TodoFgSAFETY]
 fg = "@comment.action"
 bold = true
+
+["@comment.parameter"]
+fg = "@comment.parameter"
+
+["@comment.type"]
+fg = "@comment.type"
+
+["@comment.reference"]
+fg = "@comment.reference"
+
+["@comment.tag"]
+fg = "@comment.tag"
+
+["@comment.example"]
+fg = "@comment.example"
+
+["@comment.delimiter"]
+fg = "@comment.delimiter"

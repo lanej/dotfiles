@@ -1,0 +1,32 @@
+---
+import cells from './documentation-cells.json';
+import NativeGalleryCode from './NativeGalleryCode.astro';
+import sage from '../generated-theme-inputs/themes/sage.json';
+
+type Capture = [string, [string, string, boolean][][]];
+const samples = (cells as Capture[]).map(([language, rows]) => ({
+  language,
+  title: language + ' documentation',
+  code: {
+    background: sage.resolved_roles.surface,
+    lines: rows.map(row => row.map(([text, color, bold]) => ({ text, color, bold }))),
+  },
+}));
+---
+<details>
+  <summary>Compare documentation across languages</summary>
+  <p>Neovim highlights references in cyan, types in periwinkle and parameter names in the same color as variables. These examples use Tree-sitter without a language server.</p>
+  <div class="examples">
+    {samples.map(sample => (
+      <figure>
+        <figcaption>{sample.language}</figcaption>
+        <NativeGalleryCode sample={sample} />
+      </figure>
+    ))}
+  </div>
+</details>
+<style>
+  .examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; }
+  figure { min-width: 0; margin: 0; background: #0d1513; border: 1px solid #3c4d44; border-radius: .5rem; overflow: hidden; }
+  figcaption { color: #acc8b7; background: #17231e; padding: .4rem .85rem; font-weight: 600; }
+</style>

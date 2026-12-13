@@ -1716,6 +1716,24 @@ return {
 ["fg"] = "#E8C88B",
 ["bold"] = true,
 },
+["@comment.parameter"] = {
+["fg"] = "#D7DFD9",
+},
+["@comment.type"] = {
+["fg"] = "#B7BDE3",
+},
+["@comment.reference"] = {
+["fg"] = "#8CC5CC",
+},
+["@comment.tag"] = {
+["fg"] = "#8CC5CC",
+},
+["@comment.example"] = {
+["fg"] = "#B7CB91",
+},
+["@comment.delimiter"] = {
+["fg"] = "#909F95",
+},
 },
 ["ansi"] = {"#17231E", "#F18C96", "#A6CD82", "#E8C88B", "#95B5D3", "#C4B2D9", "#8CC5CC", "#D7DFD9", "#9CAB9F", "#F18C96", "#A6CD82", "#E8C88B", "#95B5D3", "#C4B2D9", "#8FB9A8", "#EEF1EE"},
 ["roles"] = {
@@ -1836,6 +1854,12 @@ return {
 ["comment.heading"] = "#ACC8B7",
 ["comment.action"] = "#E8C88B",
 ["comment.note"] = "#8CC5CC",
+["comment.parameter"] = "#D7DFD9",
+["comment.type"] = "#B7BDE3",
+["comment.reference"] = "#8CC5CC",
+["comment.tag"] = "#8CC5CC",
+["markup.code"] = "#B7CB91",
+["comment.example"] = "#B7CB91",
 ["diff.add.bg"] = "#253225",
 ["diff.change.bg"] = "#303226",
 ["diff.delete.bg"] = "#312828",
@@ -1864,7 +1888,6 @@ return {
 ["file.archive"] = "#DDA783",
 ["file.project"] = "#E8C88B",
 ["markup.heading"] = "#ACC8B7",
-["markup.code"] = "#B7CB91",
 ["markup.link.destination"] = "#A3B1A7",
 },
 ["tokens"] = {
