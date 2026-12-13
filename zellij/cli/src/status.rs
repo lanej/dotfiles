@@ -19,7 +19,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
                     sample: Some(crate::resources::sample()),
                     ..view
                 };
-                println!("{}", serde_json::to_string(&view).map_err(|e| e.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string(&view).map_err(|e| e.to_string())?
+                );
             }
             [command, separator, session] if command == "view" && separator == "--" => println!(
                 "{}",
