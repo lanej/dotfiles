@@ -16,18 +16,19 @@ pub struct Resources {
     rates: Option<(f64, f64)>,
 }
 
-fn rate(bytes: f64) -> String {
-    for (scale, suffix) in [(1e9, "G"), (1e6, "M"), (1e3, "K")] {
-        if bytes >= scale {
-            let n = bytes / scale;
-            return if n < 10.0 {
-                format!("{n:.1}{suffix}")
+fn rate(mut bytes: f64) -> String {
+    for suffix in ["B", "K", "M", "G", "T", "P", "E"] {
+        // Promote before rounding would produce a fourth digit.
+        if bytes.round() < 1000.0 {
+            return if suffix != "B" && bytes < 9.95 {
+                format!("{bytes:.1}{suffix}")
             } else {
-                format!("{n:.0}{suffix}")
+                format!("{bytes:>3.0}{suffix}")
             };
         }
+        bytes /= 1000.0;
     }
-    format!("{bytes:.0}B")
+    "999+".into()
 }
 
 impl Resources {
@@ -127,7 +128,9 @@ impl Resources {
                 parts.extend(fields);
             }
         };
-        let meter = |icon: &str, n| vec![(format!("{icon} "), muted), (format!("{n}% "), load(n))];
+        let meter = |icon: &str, n| {
+            vec![(format!("{icon} "), muted), (format!("{n:>3}% "), load(n))]
+        };
         if let Some(n) = sample.memory {
             add(meter(if ascii { "M" } else { glyphs::RAM }, n));
         }
@@ -156,6 +159,45 @@ impl Resources {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rounded_rates_keep_their_units_and_precision() {
+        assert_eq!(rate(0.0), "  0B");
+        assert_eq!(rate(999.5), "1.0K");
+        assert_eq!(rate(9_949.0), "9.9K");
+        assert_eq!(rate(9_999.0), " 10K");
+        assert_eq!(rate(999_500.0), "1.0M");
+    }
+
+    #[test]
+    fn resource_columns_stay_put_across_digit_and_unit_changes() {
+        let colors = ModeInfo::default().style.colors;
+        for ascii in [false, true] {
+            let render = |n, up, down, width| {
+                let resources = Resources {
+                    last: Some(HostSample {
+                        memory: Some(n),
+                        disk: Some(n),
+                        gpu: Some(n),
+                        ..Default::default()
+                    }),
+                    rates: Some((up, down)),
+                    ..Default::default()
+                };
+                resources
+                    .fit(width, ascii, colors)
+                    .into_iter()
+                    .map(|(s, _)| s.width())
+                    .collect::<Vec<_>>()
+            };
+            for width in 0..=50 {
+                let baseline = render(100, 1.1e6, 180e3, width);
+                assert_eq!(render(9, 0.0, 91e3, width), baseline);
+                assert_eq!(render(24, 999.9, 999_999.0, width), baseline);
+                assert_eq!(render(80, 9_999.0, 1e12, width), baseline);
+            }
+        }
+    }
 
     #[test]
     fn a_hot_core_stays_visible_in_numeric_order_and_in_a_group() {
