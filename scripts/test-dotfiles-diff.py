@@ -1,12 +1,15 @@
 """Exercise the installed Git pager, patch filter and native Lumis in a real repository."""
 
 import errno
+import fcntl
 import os
 from pathlib import Path
 import pty
 import re
+import struct
 import subprocess
 import tempfile
+import termios
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +25,7 @@ class GitDiff(unittest.TestCase):
         self.env = dict(os.environ, HOME=work.name, GIT_CONFIG_NOSYSTEM="1",
                         GIT_CONFIG_GLOBAL=str(ROOT / "git/gitconfig"),
                         DOTFILES_THEME_DIR=str(ROOT / "design-system/generated"),
-                        PATH=f"{ROOT}/bin:{os.environ['PATH']}", TERM="xterm-256color")
+                        COLUMNS="80", PATH=f"{ROOT}/bin:{os.environ['PATH']}", TERM="xterm-256color")
         for key in ("NO_COLOR", "GIT_PAGER", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"):
             self.env.pop(key, None)
         # Git only starts the configured pager on a terminal. Capture its input
@@ -43,10 +46,11 @@ class GitDiff(unittest.TestCase):
 
     def terminal(self, *args):
         master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
         with os.fdopen(master, "rb", buffering=0) as stream:
             with os.fdopen(slave, "wb") as output:
                 subprocess.run(["git", *args], cwd=self.repo, env=self.env,
-                               stdout=output, check=True, timeout=15)
+                               stdout=output, stderr=output, check=True, timeout=15)
             result = bytearray()
             while True:
                 try:
@@ -67,11 +71,31 @@ class GitDiff(unittest.TestCase):
                 self.git("commit", "-qam", "Ready")
             data = self.terminal(*args)
             plain = SGR.sub(b"", data)
-            self.assertIn('  2     │ -    return "waiting"'.encode(), plain)
-            self.assertIn('      2 │ +    return "ready"'.encode(), plain)
+            self.assertIn('  2⋮    │-    return "waiting"'.encode(), plain)
+            self.assertIn('   ⋮  2 │+    return "ready"'.encode(), plain)
+            self.assertEqual(plain.count(b"parcel.py"), 1)
+            self.assertIn(b"parcel.py  L1", plain)
+            self.assertNotIn(b"diff --git ", plain)
+            self.assertNotIn(b"index ", plain)
+            changed = [row.decode() for row in plain.splitlines() if b"return" in row]
+            self.assertEqual([len(row) for row in changed], [80, 80])
             for color in (b"38;2;221;167;131", b"48;2;37;50;37", b"48;2;49;40;40",
                           b"48;2;44;58;41", b"48;2;59;45;45"):
                 self.assertIn(color, data)
+
+    def test_compact_headers(self):
+        patch = (b"diff --git a/a b.py b/a b.py\nindex 1234567..abcdef0 100644\n"
+                 b"--- a/a b.py\n+++ b/a b.py\n@@ -2 +2 @@ def load():\n--- old\n+++ new\n"
+                 b"@@ -20 +20 @@ def save():\n-a\n+b\n"
+                 b"diff --git old new\nsimilarity index 100%\nrename from old\nrename to new\n"
+                 b"diff --git task task\nold mode 100644\nnew mode 100755\n"
+                 b"diff --git icon icon\nindex abcdef0..1234567 100644\nBinary files icon and icon differ\n")
+        data = subprocess.check_output([VIEWER, "--preview"], input=patch, env=self.env)
+        plain = SGR.sub(b"", data)
+        self.assertEqual(plain, b"a b.py  L2  def load():\n--- old\n+++ new\n"
+                         b"L20  def save():\n-a\n+b\nsimilarity index 100%\n"
+                         b"rename from old\nrename to new\ntask\nold mode 100644\n"
+                         b"new mode 100755\nicon\nBinary change\n")
 
     def test_staging(self):
         patch = self.git("diff", "--color=always")
@@ -88,8 +112,8 @@ class GitDiff(unittest.TestCase):
         broken.write_text("#!/bin/sh\necho partial\nexit 1\n")
         broken.chmod(0o755)
         data = subprocess.check_output([VIEWER], env=self.env, input=patch)
-        self.assertIn("      8 │ +first".encode(), SGR.sub(b"", data))
-        self.assertIn("2000      │ -last".encode(), SGR.sub(b"", data))
+        self.assertIn("   ⋮  8 │+first".encode(), SGR.sub(b"", data))
+        self.assertIn("2000⋮     │-last".encode(), SGR.sub(b"", data))
         filtered = subprocess.check_output([VIEWER, "--color-only"], env=self.env, input=patch)
         self.assertEqual(SGR.sub(b"", filtered), patch)
         self.env["NO_COLOR"] = "1"

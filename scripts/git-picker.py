@@ -67,13 +67,12 @@ def diff(args, paint, paths=(), summary=False):
     if summary:
         command.append("--numstat")
     command.extend(["--", *paths])
-    native = os.environ.get("DOTFILES_PREVIEW_COLOR") == "always"
     with subprocess.Popen(command, stdout=subprocess.PIPE) as source:
         patch = source.stdout
         if summary:
             patch = render_stats(patch, paint, 0 if short else min(3, preview_height() // 8))
         first = next(patch, None)
-        if paths and (not native or first is None):
+        if paths and first is None:
             print(paint(paths[0], "heading", bold=True))
         if first is None:
             if paths:
@@ -81,42 +80,15 @@ def diff(args, paint, paths=(), summary=False):
             return source.wait()
         sys.stdout.flush()
         viewer = Path(__file__).resolve().parents[1] / "bin/dotfiles-diff"
-        preview = subprocess.Popen([viewer, "--preview"], stdin=subprocess.PIPE) if native else None
-        in_hunk = False
-        try:
+        with subprocess.Popen([viewer, "--preview"], stdin=subprocess.PIPE) as preview:
             for raw in chain((first,), patch):
                 line = safe(os.fsdecode(raw.removesuffix(b"\n")).expandtabs(4))
-                if line.startswith("diff --"):
-                    in_hunk = False
-                if line.startswith("@@"):
-                    in_hunk = True
-                    # Keep combined-diff ranges intact when a long function signature would wrap.
-                    ranges = re.match(r"^(@@+)( .*? )\1", line) if short else None
-                    rendered = paint(ranges.group() if ranges else line, "text.muted")
-                elif preview:
-                    rendered = line
-                elif not in_hunk and line.startswith("diff --"):
-                    if paths:
-                        continue
-                    rendered = paint(line, "heading", bold=True)
-                elif not in_hunk and line.startswith(("index ", "--- ", "+++ ")):
-                    continue
-                else:
-                    role = {"+": "diff.add", "-": "diff.delete"}.get(line[:1], "text")
-                    rendered = paint(line, role)
-                if preview:
-                    preview.stdin.write((rendered + "\n").encode())
-                else:
-                    print(rendered)
-        finally:
-            source.stdout.close()
-            if preview:
-                preview.stdin.close()
-                preview.wait()
-        status = source.wait()
-        if preview and not status:
-            return preview.returncode
-        return status
+                if short and line.startswith("@@"):
+                    ranges = re.match(r"^(@@+)( .*? )\1", line)
+                    if ranges:
+                        line = ranges.group()
+                preview.stdin.write((line + "\n").encode())
+        return source.wait() or preview.returncode
 
 
 def commit_details(ref):
