@@ -20,7 +20,7 @@
 	bl = branch --list
 	blm = "!git branch --list --format='%(color:bold blue)%(committerdate:relative)\t%(color:yellow)%(refname:short)\t%(color:red)%(objectname:short)' --sort=-committerdate --no-merged | column -t -s $'\t'"
 	bp = !bash -lc 'git_checkout_branch'
-	bpr = !git for-each-ref --format='%(refname:short)' --sort=-committerdate refs/remotes/ --no-merged | fzf --reverse --height 30% --preview \"git diff --stat --color origin/master...{}\" --preview-window=down:70% | xargs git ct
+	bpr = !bash -c '. \"$HOME/.files/sh/functions\" && . \"$HOME/.files/sh/interactive/git.sh\" && git_track_branch'
 	br = branch
 	cah = commit --amend -CHEAD
 	cahr = commit --amend -CHEAD --reset-author
@@ -75,7 +75,7 @@
 	rp = reset -p
 	r = rebase
 	rrecent = "!git for-each-ref --format='%(color:bold blue)%(committerdate:relative)\t%(color:bold white)%(refname)\t%(color:yellow)%(authorname) %(authoremail)' --sort=-committerdate refs/remotes/ --count 25 | column -t -s $'\t'"
-	sa = !git diff --name-only | fzf -m --reverse --height 70% --preview \"git diff --color {}\" --preview-window=right:80% | xargs git add
+	sa = "!. \"$HOME/.files/sh/functions\" && exec python3 \"$HOME/.files/scripts/git-picker.py\" stage \"$(fzf_preview_window)\""
 	sh = show HEAD --show-signature
 	sl = !bash -lc 'git_search_log'
 	slb = lg origin/master..HEAD

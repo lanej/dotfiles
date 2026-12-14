@@ -190,7 +190,7 @@ legend_text = { color = "{{text}}" }
 [styles.cpu]
 all_entry_color = "{{accent}}"
 avg_entry_color = "{{status.warning}}"
-cpu_core_colors = ["{{accent}}", "{{accent.secondary}}", "{{syntax.number}}", "{{status.success}}", "{{status.warning}}", "{{status.attention}}"]
+cpu_core_colors = ["{{accent}}", "{{accent.secondary}}", "{{focus}}", "{{status.success}}", "{{status.warning}}", "{{status.attention}}"]
 [styles.memory]
 ram_color = "{{accent}}"
 cache_color = "{{accent.secondary}}"

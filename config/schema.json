@@ -24,6 +24,7 @@
               "macos",
               "octo-manager",
               "personal",
+              "publisher",
               "shell",
               "terminal",
               "workstation",
@@ -195,6 +196,10 @@
           "type": "boolean",
           "description": "Enable the git bootstrap recipe."
         },
+        "chrome-theme": {
+          "type": "boolean",
+          "description": "Stage the unpacked Sage Midnight Chrome theme for profile activation."
+        },
         "worktree-manager": {
           "type": "boolean",
           "description": "Repository-local agent worktrees with task protection, global tracking and safe pruning."
@@ -226,6 +231,10 @@
         "zellij": {
           "type": "boolean",
           "description": "Install the selected Zellij runtime; patched uses the lanej/zellij fork with native fixes."
+        },
+        "rasterminal": {
+          "type": "boolean",
+          "description": "Render interactive 3D previews in Kitty and Zellij."
         },
         "nerd-font": {
           "type": "boolean",
@@ -319,6 +328,10 @@
           "type": "boolean",
           "description": "Enable the shfmt bootstrap recipe."
         },
+        "zsh-lint": {
+          "type": "boolean",
+          "description": "Enable the zsh-lint bootstrap recipe."
+        },
         "bash-language-server": {
           "type": "boolean",
           "description": "Enable the bash-language-server bootstrap recipe."
@@ -375,6 +388,22 @@
           "type": "boolean",
           "description": "Enable the imagemagick bootstrap recipe."
         },
+        "latex-preview": {
+          "type": "boolean",
+          "description": "Install the LaTeX and PDF conversion tools for inline Neovim math."
+        },
+        "ghostscript": {
+          "type": "boolean",
+          "description": "Enable the ghostscript bootstrap recipe."
+        },
+        "tectonic": {
+          "type": "boolean",
+          "description": "Enable the tectonic bootstrap recipe."
+        },
+        "pdflatex": {
+          "type": "boolean",
+          "description": "Enable the pdflatex bootstrap recipe."
+        },
         "mermaid": {
           "type": "boolean",
           "description": "Enable the mermaid bootstrap recipe."
@@ -393,7 +422,7 @@
         },
         "source-code": {
           "type": "boolean",
-          "description": "Install project lifecycle, skill validation, and upgrade commands."
+          "description": "Install the standalone Source Code project and link its commands."
         },
         "ruby": {
           "type": "boolean",
@@ -429,11 +458,11 @@
         },
         "studio": {
           "type": "boolean",
-          "description": "Install Studio's Pi host and extension using the shared Bun runtime; optional integrations stay separately configured."
+          "description": "Install Indie, Producer, Publisher, Copydesk, and Stagehand from one Studio checkout."
         },
-        "octo-manager": {
+        "publisher": {
           "type": "boolean",
-          "description": "Opt-in Octo service with Codex session, PR tracking and receipt hooks on macOS and Linux."
+          "description": "Opt-in Publisher service with Codex session, PR tracking and receipt hooks on macOS and Linux."
         },
         "treehouse": {
           "type": "boolean",
@@ -502,6 +531,10 @@
         "paseo": {
           "type": "boolean",
           "description": "Legacy machine alias for project_updates.paseo. Use the project setting for new configurations."
+        },
+        "octo-manager": {
+          "type": "boolean",
+          "description": "Legacy alias for tools.publisher."
         }
       }
     }

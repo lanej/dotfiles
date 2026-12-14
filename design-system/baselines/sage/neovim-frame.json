@@ -42,7 +42,7 @@
       "bg": "default",
       "bold": false,
       "data": "3",
-      "fg": "c4b2d9",
+      "fg": "52b096",
       "italics": false,
       "reverse": false,
       "underscore": false
@@ -127,7 +127,7 @@
       "bg": "default",
       "bold": false,
       "data": "nil",
-      "fg": "d89dae",
+      "fg": "b2bdb5",
       "italics": false,
       "reverse": false,
       "underscore": false

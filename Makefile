@@ -36,8 +36,16 @@ BASE_TARGETS = $(DOTFILES_NATIVE_TARGETS_$(UNAME_S))
 all setup: configure
 
 .PHONY: bootstrap install
-bootstrap install:
-	@bash "$(DOTFILES)/bootstrap.sh" "$@"
+bootstrap:
+	@bash "$(DOTFILES)/bootstrap.sh" bootstrap
+
+ifneq ($(filter sync,$(MAKECMDGOALS)),)
+# Sync already installs. A combined invocation must share that run.
+install: sync
+else
+install:
+	@bash "$(DOTFILES)/bootstrap.sh" install
+endif
 
 .PHONY: config-init config plan test-dotfiles-config test-dotfiles-config-editor
 config-init:
@@ -52,30 +60,12 @@ plan:
 test-dotfiles-config:
 	@python3 "$(DOTFILES)/scripts/test-dotfiles-config.py"
 
-.PHONY: source-code-python-tools source-code-python-check test-python-quality
-source-code-python-tools:
-	@python3 "$(DOTFILES)/scripts/check-python.py" tools
-
-source-code-python-check:
-	@python3 "$(DOTFILES)/scripts/check-python.py" all
-
-test-python-quality:
-	@python3 "$(DOTFILES)/scripts/test-python-quality.py"
-
 .PHONY: test-source-code-hydration
 test-source-code-hydration:
 	@python3 "$(DOTFILES)/scripts/test-source-code-hydration.py"
 
-.PHONY: test-repo-bootstrap
-test-repo-bootstrap:
-	@python3 "$(DOTFILES)/scripts/test-repo-bootstrap.py"
-
 source-code-config:
-	@bash "$(MAKE_SCRIPTS)/config.sh" "$@" "$(DOTFILES)" "$(HOME)" "$(UV)" "$(UNAME_S)"
-
-.PHONY: test-go-quality
-test-go-quality:
-	@python3 "$(DOTFILES)/scripts/test-go-quality.py"
+	@python3 "$(DOTFILES)/scripts/install-source-code.py" configure
 
 test-dotfiles-config-editor:
 	$(call require-command,nvim)
@@ -85,8 +75,10 @@ test-dotfiles-config-editor:
 base: config-init
 base: SELECTED_TARGETS = $(BASE_TARGETS)
 configure: SELECTED_TARGETS = $(SETUP_TARGETS)
-configure: export DOTFILES_WORKTREE_POLICY_ENABLED = $(if $(filter worktree-policy,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false)
-configure: export DOTFILES_WORKTREE_MANAGER_ENABLED = $(if $(filter worktree-manager,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false)
+# Preserve the current provider when installation of a selected provider failed.
+worktree-provider-ready = $(if $(filter worktree-policy worktree-manager,$(DOTFILES_FAILED_TOOLS)),,true)
+configure: export DOTFILES_WORKTREE_POLICY_ENABLED = $(if $(worktree-provider-ready),$(if $(filter worktree-policy,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false))
+configure: export DOTFILES_WORKTREE_MANAGER_ENABLED = $(if $(worktree-provider-ready),$(if $(filter worktree-manager,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false))
 base configure:
 ifneq ($(findstring n,$(firstword $(filter-out --%,$(MAKEFLAGS)))),)
 	+@$(MAKE) -f "$(firstword $(MAKEFILE_LIST))" --no-print-directory --keep-going $(or $(SELECTED_TARGETS),setup-empty)
@@ -110,7 +102,7 @@ instruction-size:
 	$(call require-command,jq)
 	@bash "$(DOTFILES)/claude/evals/skill-maintenance/check_size.sh" --base "$(INSTRUCTION_SIZE_BASE)" --installed-home "$(HOME)"
 
-lint: shellcheck shell-format-check audit-skills instruction-size theme-check lua-check
+lint: shellcheck zsh-lint shell-format-check audit-skills instruction-size theme-check lua-check
 
 .PHONY: lua-check lua-format
 lua-check:
@@ -133,15 +125,25 @@ theme-generate:
 	@python3 "$(DOTFILES)/scripts/theme.py"
 theme-check:
 	@python3 "$(DOTFILES)/scripts/theme.py" --check
+CHROME_THEME_DIR := $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/dotfiles/chrome-sage-midnight
+chrome-theme-install:
+	@mkdir -p "$(CHROME_THEME_DIR)"
+	@install -m 644 "$(DOTFILES)/design-system/generated/chrome-sage-midnight/manifest.json" "$(CHROME_THEME_DIR)/manifest.json"
 theme-cache delta-theme:
 	@bash "$(MAKE_SCRIPTS)/config.sh" "$@" "$(DOTFILES)" "$(HOME)" "$(UV)" "$(UNAME_S)"
 .PHONY: lumis-queries
 lumis-queries:
 	@python3 "$(DOTFILES)/scripts/lumis-queries.py"
 test-theme:
+	@python3 "$(DOTFILES)/scripts/test-theme-semantic-coverage.py"
 	@python3 "$(DOTFILES)/scripts/test-theme.py"
 	@python3 "$(DOTFILES)/scripts/test-theme-review-contract.py"
 	@python3 "$(DOTFILES)/scripts/test-theme-syntax-contract.py"
+# Static semantic mapping report; live server evidence is generated in CI.
+.PHONY: theme-semantic-audit
+theme-semantic-audit:
+	@python3 "$(DOTFILES)/scripts/theme-semantic-coverage.py"
+
 test-theme-presentation:
 	@"$(UV)" run --script "$(DOTFILES)/scripts/test-theme-presentation.py"
 test-theme-native:
@@ -158,6 +160,10 @@ shell-format-check:
 shellcheck:
 	$(call require-command,shellcheck)
 	@bash "$(MAKE_SCRIPTS)/shellcheck.sh" "$(DOTFILES)"
+
+.PHONY: zsh-lint
+zsh-lint:
+	@python3 "$(DOTFILES)/scripts/check-zsh.py"
 
 mermaid-config:
 	@python3 "$(DOTFILES)/scripts/mermaid-cli.py" "$(DOTFILES)"
@@ -312,10 +318,6 @@ test-dev-cache-prune: FORCE
 	@python3 "$(DOTFILES)/scripts/test-dev-cache-prune.py"
 test-tmp-cleanup: FORCE
 	@python3 "$(DOTFILES)/scripts/test-tmp-cleanup.py"
-test-git-worktree-cleanup: FORCE
-	@python3 "$(DOTFILES)/scripts/test-git-worktree-cleanup.py"
-	@python3 "$(DOTFILES)/scripts/test-git-worktree-size-cache.py"
-	@python3 "$(DOTFILES)/scripts/test-git-worktree-wip-push.py"
 .PHONY: worktree-policy-native test-git-worktree-policy test-treehouse-worktree-policy test-install-git-worktree-hooks
 worktree-policy-native:
 	@sh "$(DOTFILES)/scripts/build-worktree-policy.sh" "$(DOTFILES)/tools/worktree-policy/target"
@@ -407,7 +409,7 @@ codex-worktree-exit-hook: codex-tmux
 
 .PHONY: test-codex-worktree-exit
 test-codex-worktree-exit:
-	@"$(UV)" run --script "$(DOTFILES)/scripts/test-codex-worktree-exit.py"
+	@python3 "$(DOTFILES)/scripts/test-codex-worktree-exit.py"
 
 .PHONY: test-agent-worktree test-agent-treehouse
 test-agent-worktree:
@@ -642,10 +644,17 @@ test-octo-manager-install:
 	@python3 "$(DOTFILES)/scripts/test-octo-manager-install.py"
 
 .PHONY: octo-manager-install octo-manager-reinstall octo-manager-pull-latest octo-manager-pull octo-manager-start octo-manager-restart
-octo-manager-install octo-manager-reinstall octo-manager-pull-latest octo-manager-start octo-manager-restart:
-	@python3 "$(DOTFILES)/scripts/install-octo-manager.py" "$(patsubst octo-manager-%,%,$@)" --home "$(HOME)"
+publisher-install publisher-reinstall publisher-pull-latest publisher-start publisher-restart:
+	@python3 "$(DOTFILES)/scripts/install-octo-manager.py" "$(patsubst publisher-%,%,$@)" --home "$(HOME)"
 
-octo-manager-pull: octo-manager-pull-latest
+.PHONY: publisher-install publisher-reinstall publisher-pull-latest publisher-pull publisher-start publisher-restart
+publisher-pull: publisher-pull-latest
+
+octo-manager-install: publisher-install
+octo-manager-reinstall: publisher-reinstall
+octo-manager-pull-latest octo-manager-pull: publisher-pull-latest
+octo-manager-start: publisher-start
+octo-manager-restart: publisher-restart
 
 # SSH transport activation awaits the stable-socket production integration.
 .PHONY: intent-install keylease-install intent-ssh intent-ssh-remove keylease-ssh-remove test-intent-ssh
@@ -660,14 +669,15 @@ test-intent-ssh:
 	@"$(UV)" run --no-project python "$(DOTFILES)/scripts/test-intent-ssh.py"
 
 .PHONY: sync update-zellij update-projects project-updates test-project-update
-sync: install
+sync:
+	@bash "$(DOTFILES)/bootstrap.sh" sync
 
 project-updates: update-projects
 
 update-zellij:
 	@bash "$(MAKE_SCRIPTS)/project-update.sh" "$(DOTFILES)" zellij
 
-sync update-projects:
+update-projects:
 	@bash "$(MAKE_SCRIPTS)/project-update.sh" "$(DOTFILES)" --all
 
 test-project-update:

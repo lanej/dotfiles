@@ -19,7 +19,7 @@ class CaptureUnavailable(RuntimeError):
 
 
 def runtime_version(app):
-    executable = {"neovim": "nvim", "bat": "bat", "lumis": "lumis"}[app]
+    executable = {"neovim": "nvim", "bat": "bat", "lumis": "lumis", "shfmt": "shfmt"}[app]
     if not shutil.which(executable):
         raise CaptureUnavailable(f"{executable} is not installed or is absent from PATH")
     output = subprocess.check_output([executable, "--version"], text=True,
@@ -267,6 +267,10 @@ def run_audit(args, theme, *, root, generated, capture, environment, render, dec
                         # themselves, but do not supply the native base queries.
                         if not (treesitter / "queries" / language / "highlights.scm").is_file():
                             raise CaptureUnavailable(f"Neovim {language} base highlight query is missing from --treesitter-site")
+                    if consumer == "neovim-legacy" and language in {"bash", "zsh"}:
+                        if "shfmt" not in versions:
+                            versions["shfmt"] = runtime_version("shfmt")
+                        observation["command_parser"] = {"name": "shfmt", "version": versions["shfmt"]}
                     if app == "lumis":
                         require_lumis_parser(lumis_data, language)
                     if app in {"studio", "codex", "charmed"}:

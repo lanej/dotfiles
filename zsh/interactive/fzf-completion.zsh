@@ -15,7 +15,7 @@ if [[ -r "${HOME}/.local/share/fzf-tab/fzf-tab.plugin.zsh" ]]; then
 	# Only path completions provide $realpath.
 	zstyle ':fzf-tab:complete:*:*' fzf-preview '
 			[[ -n $realpath ]] && "$HOME/.files/bin/dotfiles-preview" path -- "$realpath"'
-	zstyle ':fzf-tab:*' fzf-flags --bind=tab:accept -i --preview-window="$(__fzf_dynamic_preview_window)"
+	zstyle ':fzf-tab:*' fzf-flags '--prompt=Complete argument > ' --bind=tab:accept -i --preview-window="$(fzf_preview_window)"
 	zstyle ':fzf-tab:*' switch-group '<' '>'
 fi
 
@@ -24,9 +24,9 @@ fi
 __fzf_ctrl_g_dirfile="${TMPDIR:-/tmp}/.zsh-fzf-ctrl-g-dir.$$"
 
 __fzf_ctrl_g_opts() {
-	local icon=$1 typeflag=$2
-	local prompt="$icon > " toggle="$HOME/.files/bin/fzf-ctrl-g-toggle"
-	local binding="ctrl-g:transform:${(q)toggle} ${(q)__fzf_ctrl_g_dirfile} ${(q)icon} ${(q)typeflag}"
+	local label=$1 typeflag=$2
+	local prompt="$label > " toggle="$HOME/.files/bin/fzf-ctrl-g-toggle"
+	local binding="ctrl-g:transform:${(q)toggle} ${(q)__fzf_ctrl_g_dirfile} ${(q)label} ${(q)typeflag}"
 	printf '%s' "--prompt=${(qqq)prompt} --bind=${(qqq)binding}"
 }
 
@@ -56,9 +56,9 @@ _fzf_dir_completion() {
 }
 
 # Favor the shortest matching path when completion scores tie.
-export FZF_COMPLETION_OPTS="--tiebreak=length,pathname --preview='\"\$HOME/.files/bin/dotfiles-preview\" path -- {}' --preview-window=$(__fzf_dynamic_preview_window)"
-export FZF_COMPLETION_DIR_OPTS="$(__fzf_ctrl_g_opts "$DOTFILES_DIRECTORY_SYMBOL" '--type d')"
-export FZF_COMPLETION_PATH_OPTS="$(__fzf_ctrl_g_opts "$DOTFILES_SEARCH_SYMBOL" '')"
+export FZF_COMPLETION_OPTS="--tiebreak=length,pathname --preview='\"\$HOME/.files/bin/dotfiles-preview\" path -- {}' --preview-window=$(fzf_preview_window)"
+export FZF_COMPLETION_DIR_OPTS="$(__fzf_ctrl_g_opts "Complete directory" '--type d')"
+export FZF_COMPLETION_PATH_OPTS="$(__fzf_ctrl_g_opts "Complete path" '')"
 
 # An empty trigger opens recursive completion immediately on Ctrl-G.
 export FZF_COMPLETION_TRIGGER=''

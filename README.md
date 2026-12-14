@@ -14,7 +14,7 @@
   <a href="docs/radar.md">Tech radar</a>
 </p>
 
-My daily environment for editing code, navigating repositories, and working with terminal agents. Machine-local TOML selects the tools; Make and symlinks apply their configuration. The shared Sage theme ties the workspace together, with Nord available as an alternate preset.
+My daily environment for editing code, navigating repositories, and working with terminal agents. Machine-local TOML selects the tools; Make and symlinks apply their configuration. The shared Sage Midnight theme ties the workspace together.
 
 [![Customized Zellij tabs with interlocking chevrons, numbered sessions, SSH and battery indicators](docs/images/zellij-status.png)](docs/zellij/status-bar.mdx)
 
@@ -28,7 +28,7 @@ The [directory and worktree picker](docs/directory-picker.md) adds ranked paths,
 
 | Workflow | What’s included |
 | --- | --- |
-| **Navigate projects** | `Ctrl-B` / `zz` searches directory history; `Alt-W` / `zw` searches worktrees, with README and Git previews. [Picker guide →](docs/directory-picker.md) |
+| **Navigate projects** | `gwt [query]`, `zw`, or `Alt-W` switches Git worktrees. `Ctrl-B` or `zz` searches directory history. [Picker guide →](docs/directory-picker.md) |
 | **Manage terminal sessions** | Zellij and tmux share a `Ctrl-f` prefix. Zellij adds attention triage, a command palette, a shared popup, and status for local and SSH sessions. [Terminal workflows →](docs/terminal-workflows.mdx) |
 | **Edit and review code** | Lua-based Neovim configuration, language tooling, [Mermaid diagrams](docs/neovim-mermaid.md), and a GitHub PR review queue with local review worktrees. [Review workflow →](docs/neovim-pr-reviews.md) |
 | **Work with agents** | Studio connects specification, agent execution, isolated worktrees, Neovim editing, and GitHub delivery. [The Studio toolchain →](docs/studio-toolchain.mdx) · [Agent configuration →](docs/agent-configuration.md) · [Studio setup →](docs/pi.md#install) |
@@ -123,7 +123,7 @@ The [shell configuration map](sh/README.md) shows where to edit aliases, command
 | **Configuration and source files** | [Architecture](docs/architecture.mdx) · [Components](docs/components.mdx) · [Tool catalog](bootstrap/tools.toml) |
 | **Platform setup** | [macOS](docs/stack-darwin.md) · [Linux](docs/stack-linux.md) · [Machine migration](docs/install.md#machine-migration) |
 | **Terminal controls** | [Zellij](docs/zellij.md) · [tmux](docs/tmux.md) · [Keybindings](docs/keybindings.md) |
-| **Agent and project workflows** | [Worktree manager](docs/worktree-manager.md) · [Source-code setup](docs/repository-bootstrap.md) · [Octo Manager](docs/octo-manager.md) |
+| **Agent and project workflows** | [Worktree manager](docs/worktree-manager.md) · [Source-code setup](docs/repository-bootstrap.md) · [Publisher](docs/octo-manager.md) |
 | **Maintenance and recovery** | [Shared shell history](docs/install.md#shared-shell-history) · [SSH approval status](docs/intent-ssh.md) · [Project updates](docs/project-updates.md) |
 
 Changes and experiments are frequent. The [tech radar](docs/radar.md) records what I use, what I’m evaluating, and why.

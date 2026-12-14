@@ -121,18 +121,6 @@ func (m *picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.pos = g.vertical(m.pos, delta)
 			return m, m.requestPreview()
-		case "left", "right":
-			if len(g.rows) > 0 {
-				row := g.rows[g.active]
-				if len(row.slots) > 1 {
-					if msg.String() == "left" {
-						m.pos = max(row.start, m.pos-1)
-					} else {
-						m.pos = min(row.start+len(row.slots)-1, m.pos+1)
-					}
-					return m, m.requestPreview()
-				}
-			}
 		case "ctrl+space", "ctrl+@":
 			if len(m.matches) > 0 {
 				m.scope = slices.Clone(m.matches)

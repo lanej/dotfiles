@@ -41,14 +41,14 @@ For a focused installation without the rest of the selected tools, run `bash scr
 ## Update and build locally
 
 ```sh
-project-update pull worktree-manager
-project-update build worktree-manager
-project-update restart worktree-manager
+project-update pull studio
+project-update build studio
+project-update restart studio
 # Or run all three steps:
-project-update update worktree-manager
+project-update update studio
 ```
 
-The project entry pulls dotfiles' default branch, discovers the highest numeric `vMAJOR.MINOR.PATCH` tag from the upstream Git repository, and shallow clones it into a shared source cache. Release candidates are excluded. Build compiles that selected source with the checked-in patches, installs Git and the pinned worktree manager, then applies Git configuration. Build requires a preceding source pull and does not query a newer release implicitly. Both commands load their installed runtime on their next invocation; no service restart is required. The manager itself still uses its checksum-verified release executable.
+The project entry pulls the Studio collection. The Stagehand adapter selects the latest stable upstream Git tag and shallow clones it into a shared source cache. Build uses that Git source with dotfiles' patches, installs Stagehand from the selected Studio revision, and applies Git configuration. Run pull before build to select the Git source. Git and Stagehand load their installed runtime on their next invocation.
 
 The Git builder requires Python 3.11+, a C toolchain, Make, Git, Perl, tar, development libraries for zlib, libcurl and expat, and `bsdtar` for staged extraction. macOS uses its command line developer tools and SDK libraries. On Ubuntu, install `build-essential libcurl4-openssl-dev libexpat1-dev zlib1g-dev libarchive-tools`; on Rocky Linux, install `gcc make perl libcurl-devel expat-devel zlib-devel bsdtar`.
 
@@ -84,7 +84,7 @@ See [worktree policy](git-worktree-policy.md) for global inventory, optional per
 
 ## Source-code guidance
 
-The global `post-worktree` hook invokes `source-code-worktree-hook` when a linked worktree is created. It is disabled by default. `make source-code-config` installs the hook and CLI, enables the worktree integration, and disables the legacy global checkout hook in the local Git configuration include. Ordinary clones and branch checkouts do not install source-code guidance. Automatic worktree setup uses configured-hook support from the patched Git runtime. With older Git, run hydration explicitly or configure it through a repository-specific hook manager.
+The global `post-worktree` hook invokes `source-code-worktree-hook` when a linked worktree is created. It is disabled by default. `make source-code-config` links the standalone CLI and installs the hook, enables the worktree integration, and disables the legacy global checkout hook in the local Git configuration include. Ordinary clones and branch checkouts do not install source-code guidance. Automatic worktree setup uses configured-hook support from the patched Git runtime. With older Git, run hydration explicitly or configure it through a repository-specific hook manager.
 
 On worktree creation, `source-code hydrate --repo PATH` restores a missing installation using the target checkout's `source-code.toml`. When that file is locally excluded, it falls back to the primary checkout's configuration and recorded selections. Configured packages are rendered separately in each worktree; canonical shared resources retain their normal links. Repositories without configuration or an existing installation are skipped. Hydration leaves complete installations alone.
 

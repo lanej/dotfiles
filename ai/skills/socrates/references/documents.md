@@ -2,12 +2,22 @@
 
 Read this contract when creating or substantively revising a specification, plan, review, or verification report. Apply it across the selected session. Preserve existing approved artifacts on resume; presentation differences alone do not reopen settled work.
 
+## Requirements and decisions are peer records
+
+**Requirements answer "what MUST be true?"** Express an observable predicate with scope. Use **MUST**, **MUST NOT**, or a bounded **MUST** statement with comparator, value, units and baseline where they affect meaning. State a concrete acceptance signal and a counterexample that would fail it. A desired improvement is not automatically a feasible or measured outcome: record an experiment or unknown before promoting a specific threshold.
+
+Examples: a grouped shipment **MUST** preserve every constituent's orientation mask; grouping **MUST NOT** accept parcels with no common allowed slab placement; a selected packing result **MUST** use at most one carton for the tested shipment and budget. Each has a possible falsifying result. Do not mistake a successful test run for proof beyond its tested scope.
+
+**Decisions answer "what was chosen, and why?"** Name the approach, rationale, tradeoff, and condition for revisiting it. The decision stands without the interview. "Retain the upright grouped constructor as fallback because it packs completely" is useful; "the user selected improve PR 19" is not. A measurement belongs in evidence, and an investigation belongs in research/progress. Requirements are not repeated as decisions. If operator approval is material, record it in the authority/evidence field, not as the decision's rationale.
+
+**Equal semantic status does not require identical storage.** In linked-v1, `spec.md` has peer `## Requirements` and `## Decision Record` sections. Requirements link to their single canonical file while decisions have stable named headings inline; either can refer to the other. Neither is a subordinate of the other, and a physical link does not make a requirement less authoritative. Reconcile existing approved records without a presentation-only migration.
+
 ## Entry points and canonical files
 
 For new sessions with workspace writes, set `Document Format: linked-v1` in `spec.md` and `plan.md`. Keep all current planning content in the following locations and make it reachable through the two entry points:
 
 - `spec.md`: intent, scope, constraints, authority, named decisions, material unknowns, and a linked requirement index. Its **Specification documents** section can refer to that index and adds any shared acceptance protocol that belongs to the frozen specification.
-- `requirements/`: one independently reviewable requirement per file, such as `R1-keep-one-release.md`. Start with its descriptive heading and state the obligation, rationale or source, and observable acceptance criteria. Create only actual requirements.
+- `requirements/`: one independently reviewable requirement per file, such as `R1-keep-one-release.md`. Start with its descriptive heading and state a scoped **MUST/MUST NOT** or bounded **MUST** predicate, its observable pass/fail acceptance, and relevant units or baseline. Create only actual requirements.
 - `plan.md`: the decision-facing overview and execution handoff. Its **Documents** section links the specification and every task, design, and review document in this revision. A linked task sequence can double as the task index.
 - `tasks/`: one executable task per file, such as `T2-inventory-live-ownership-and-callers.md`. Include enough purpose, inputs, and completion criteria to start work from this file; link shared rules directly.
 - `design/`: substantial shared protocols or design views used by multiple tasks. Keep a rule in one authoritative location. A specification-owned acceptance protocol is frozen with the specification; a plan revision cannot silently change it.
@@ -40,7 +50,7 @@ Start `plan.md` with the outcome and construction target, followed by **Decision
 - Material unknowns, where they will be resolved, and the consequence of an unfavorable result for feasibility, scope, timing, or release. A long prospective evidence wait that blocks a joint release belongs here even when its methodology lives elsewhere.
 - Work that can proceed within current authority, the next useful evidence, and dependencies that really require a passing gate.
 
-Label directly inspected facts **Observed**, explicit user choices **Decided**, and provisional inferences **Assumed**. State unverified questions as unknowns rather than turning a proposed choice into a fact. Carry the dialogue's actual authority and uncertainty-acceptance rules through the overview; formatting never adds another approval requirement.
+Label directly inspected facts **Observed**, authorized choices **Decided**, and provisional inferences **Assumed** in evidence/basis. The decision text must explain a standalone choice and rationale, not who clicked an option. State unverified questions as unknowns rather than turning a proposal into a fact. Carry the dialogue's actual authority and uncertainty-acceptance rules through the overview; formatting never adds another approval requirement.
 
 Keep the affected design views reviewable before execution. `plan.md` explains the consequential design decisions and links directly to the complete concrete views in `design/` when they are substantial. Present named task links in dependency order and explain parallel work and shared-state serialization. Use a compact diagram only when it clarifies branching or dependencies.
 

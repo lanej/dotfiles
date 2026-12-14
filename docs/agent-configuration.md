@@ -21,11 +21,11 @@ The `.claude/settings.json` source is tracked. The `claude-settings` Git clean f
 From this checkout, preview and refresh the installed profile with:
 
 ```sh
-bin/source-code setup --repo . --authority owned --adoption new --conflict skip --dry-run
-bin/source-code setup --repo . --authority owned --adoption new --conflict skip
-bin/source-code validate --repo . --strict
+source-code setup --repo . --authority owned --adoption new --conflict skip --dry-run
+source-code setup --repo . --authority owned --adoption new --conflict skip
+source-code validate --repo . --strict
 ```
 
-Review the preview before applying it. The explicit skip preserves this repository’s customized `.github/workflows/python-quality.yml`, including its scoped path filters and macOS/Linux matrix. Do not use replacement to discard customizations. Existing Python paths and test commands stay in `.python-quality.json`; provision its tools with `python3 scripts/check-python.py tools` and run its checks with `python3 scripts/check-source-code.py python`. Other language guidance is installed without adding root-level check profiles for the nested applications and examples. Their existing checks remain authoritative.
+Review the preview before applying it. Dotfiles uses the installed policy for guidance and runs its existing component checks independently. See the [Source Code integration guide](repository-bootstrap.md) for checkout setup and linked-project migration.
 
 Commit the managed profile, installed packages, and `.agents/repo-bootstrap.json` together. Keep unrelated local agent state untracked. Start a new agent session or reload skill discovery after installing or refreshing the profile.

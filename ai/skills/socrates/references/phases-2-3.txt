@@ -1,5 +1,7 @@
 # Socrates planning handoff
 
+This is an **internal activity of `/socrates`** after consequential ambiguity is resolved, not a second user command. A plan or critique is not a prerequisite for asking the next important question. Execution and merging still require authority for the concrete action.
+
 Read `dialogue.txt` beside this file first. It owns readiness, freezing, reconciliation, and reopening. Read [the document contract](documents.md) for linked files, readable references, and whole-set approval. This companion governs planning, approval, and handoff to execution after readiness.
 
 ## Draft the concrete plan

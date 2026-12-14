@@ -16,7 +16,7 @@ typeset -g _dotfiles_prompt_ssh_prefix=''
 typeset -g _dotfiles_prompt_git_segment='' _dotfiles_prompt_git_pwd=''
 typeset -g _dotfiles_prompt_git_key='' _dotfiles_prompt_git_scan_key=''
 typeset -g _dotfiles_prompt_git_cache_key='' _dotfiles_prompt_git_cache=''
-typeset -gi _dotfiles_prompt_generation=0 _dotfiles_prompt_git_generation=0 _dotfiles_prompt_git_fd=-1
+typeset -gi _dotfiles_prompt_generation=0 _dotfiles_prompt_git_generation=0 _dotfiles_prompt_git_fd=-1 _dotfiles_prompt_columns=0
 typeset -gi _dotfiles_prompt_git_waiting=0 _dotfiles_prompt_git_cooldown_centiseconds=0
 typeset -gF _dotfiles_prompt_git_started_at=0
 if zmodload zsh/datetime zsh/zselect 2>/dev/null; then
@@ -24,6 +24,47 @@ if zmodload zsh/datetime zsh/zselect 2>/dev/null; then
 fi
 typeset -g _dotfiles_prompt_full='${_dotfiles_prompt_ssh_prefix}%-1<…<${_dotfiles_prompt_context}${_dotfiles_prompt_git_segment}%<<
 ${_dotfiles_prompt_color}%B${_dotfiles_prompt_character}%b%f '
+
+# Prompt styles use zero-width ANSI sequences. Expand and remove their SGR codes
+# before measuring the directory/Git segments against the available columns.
+_dotfiles_prompt_visible_width() {
+	emulate -L zsh -o extendedglob
+	local rendered=${(%)1}
+	rendered=${rendered//$'\e'\[[0-9;]##m/}
+	REPLY=${#rendered}
+}
+
+_dotfiles_prompt_ssh_identity() {
+	_dotfiles_prompt_columns=$COLUMNS
+	_dotfiles_prompt_ssh_prefix=''
+	[[ -n ${SSH_CONNECTION-} || -n ${SSH_CLIENT-} || -n ${SSH_TTY-} ]] || return 0
+
+	local username=${(%):-%n} full_hostname=${(%):-%M} hostname='%m'
+	local chevron=${DOTFILES_PROMPT_CHEVRON:-›}
+	chevron=${chevron//\%/%%}
+
+	_dotfiles_prompt_visible_width "${_dotfiles_prompt_context}${_dotfiles_prompt_git_segment}"
+	# Reserve the rest of the first line, a chevron, a separator, and two
+	# columns of slack before opting into the fully qualified hostname.
+	if (( REPLY + ${#username} + ${#full_hostname} + 5 <= COLUMNS )); then
+		hostname='%M'
+	fi
+
+	local background=${DOTFILES_PROMPT_RAISED-}
+	if [[ -n $background ]]; then
+		_dotfiles_prompt_ssh_prefix="%K{$background}%F{11}%n@${hostname}%f%k%F{$background}$chevron%f "
+	else
+		local outline=${DOTFILES_PROMPT_OUTLINE:-›}
+		_dotfiles_prompt_ssh_prefix="%F{11}%n@${hostname}%f %F{${DOTFILES_PROMPT_BORDER:-8}}${outline//\%/%%}%f "
+	fi
+}
+
+_dotfiles_prompt_columns_redraw() {
+	if (( COLUMNS != _dotfiles_prompt_columns )); then
+		_dotfiles_prompt_ssh_identity
+		zle reset-prompt
+	fi
+}
 
 _dotfiles_prompt_git_group() {
 	local count glyph color
@@ -174,6 +215,7 @@ _dotfiles_prompt_git_ready() {
 		_dotfiles_prompt_git_cache=$segment
 		if [[ $segment != "$_dotfiles_prompt_git_segment" ]]; then
 			_dotfiles_prompt_git_segment=$segment
+			_dotfiles_prompt_ssh_identity
 			zle reset-prompt
 		fi
 	fi
@@ -215,10 +257,6 @@ _dotfiles_prompt_precmd() {
 	fi
 	(( ++_dotfiles_prompt_generation ))
 	_dotfiles_prompt_character='$'
-	_dotfiles_prompt_ssh_prefix=''
-	if [[ -n ${SSH_CONNECTION-} || -n ${SSH_CLIENT-} || -n ${SSH_TTY-} ]]; then
-		_dotfiles_prompt_ssh_prefix='%F{11}%n@%f'
-	fi
 	_dotfiles_prompt_cwd
 	_dotfiles_prompt_context="%F{14}${REPLY}%f"
 	_dotfiles_prompt_git_key=${(pj:\0:)git_context}
@@ -226,6 +264,7 @@ _dotfiles_prompt_precmd() {
 	if [[ $_dotfiles_prompt_git_key == "$_dotfiles_prompt_git_cache_key" ]]; then
 		_dotfiles_prompt_git_segment=$_dotfiles_prompt_git_cache
 	fi
+	_dotfiles_prompt_ssh_identity
 	PROMPT=$_dotfiles_prompt_full
 	_dotfiles_prompt_start_git
 }
@@ -251,4 +290,5 @@ RPROMPT=''
 
 add-zsh-hook precmd _dotfiles_prompt_precmd
 add-zle-hook-widget keymap-select _dotfiles_prompt_keymap
+add-zle-hook-widget line-pre-redraw _dotfiles_prompt_columns_redraw
 add-zle-hook-widget line-finish _dotfiles_prompt_finish

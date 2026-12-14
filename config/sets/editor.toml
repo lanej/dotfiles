@@ -2,6 +2,7 @@
 neovim = true
 imagemagick = true
 mermaid = true
+latex-preview = true
 stylua = true
 luacheck = true
 shfmt = true

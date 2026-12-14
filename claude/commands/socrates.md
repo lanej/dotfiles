@@ -1,5 +1,5 @@
 ---
-description: "Interrogate consequential decisions into an evidence-backed specification, then enter plan mode"
+description: "Drive a continuous Socrates interrogation; incorporate each answer and ask what matters next"
 argument-hint: '"Task Title" (init) or empty (continue)'
 allowed-tools:
   - Read

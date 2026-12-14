@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 SOURCE = Path(__file__).resolve().parents[1]
+CHECKOUT = Path(os.environ.get("SOURCE_CODE_ROOT", Path.home() / "src/source-code")).resolve()
 
 
 def run(*args, cwd, expected=0, env):
@@ -30,7 +31,7 @@ with tempfile.TemporaryDirectory(prefix="source-code-hydration-") as temporary:
                    "-c", "user.email=hydration@example.invalid", *args, cwd=cwd, expected=expected, env=env)
 
     def hydrate(path, *args, expected=0):
-        return run(sys.executable, str(SOURCE / "bin/source-code"), "hydrate", "--repo", str(path),
+        return run(sys.executable, str(CHECKOUT / "bin/source-code"), "hydrate", "--repo", str(path),
                    *args, cwd=repo, env=env, expected=expected)
 
     git("init", "-q")
@@ -45,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix="source-code-hydration-") as temporary:
     legacy_config.parent.mkdir(parents=True)
     git("config", "--file", str(legacy_config), "hook.source-code-checkout.enabled", "true")
     run("bash", str(SOURCE / "scripts/make/config.sh"), "source-code-config", str(SOURCE), str(home),
-        "uv", "Darwin", cwd=repo, env=env)
+        "uv", "Darwin", str(CHECKOUT), cwd=repo, env=env)
     assert git("config", "--get", "hook.source-code-checkout.enabled").strip() == "false"
     # An unrelated repository receives no installation.
     hydrate(repo)
@@ -66,7 +67,7 @@ enabled = false
 enabled = false
 '''
     (repo / "source-code.toml").write_text(config)
-    run(sys.executable, str(SOURCE / "bin/source-code"), "setup", "--repo", str(repo),
+    run(sys.executable, str(CHECKOUT / "bin/source-code"), "setup", "--repo", str(repo),
         "--authority", "owned", "--adoption", "hold", cwd=repo, env=env)
     hooks = root / "hooks"
     hooks.mkdir()

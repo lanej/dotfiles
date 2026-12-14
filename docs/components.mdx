@@ -23,7 +23,7 @@ The [terminal design system](./design-system.mdx) catalogs shared foundations, a
 
 `ai/skills` and `ai/agents` hold shared instructions. `make claude-shared` links them for Claude. `make codex-skills` exposes skills through `~/.agents/skills/dotfiles`; `make codex-agents` converts shared Markdown agents into Codex TOML definitions. Local entries are preserved. Source-code skills listed in `ai/skills/project-only.json` are excluded from user-level catalogs and installed explicitly per project.
 
-In Codex, invoke `$socrates Task title` to start a specification dialogue and draft a plan, or `$socrates` to resume a saved session. `$specify` stops at a validated specification, `$critique` reviews it independently, `$verify` evaluates execution evidence, and `$shape` coordinates the complete workflow. Existing `.socrates` sessions and Claude slash commands remain compatible.
+In Codex, invoke `$socrates Task title` to begin interrogation or `$socrates` to continue a saved session; use `/socrates` in Claude Code. Socrates advances the conversation after each answer, with specification, critique, planning, and verification used internally when warranted. Existing `$specify`, `$critique`, `$shape`, and `$verify` invocations remain for compatibility, not as required handoffs. Execution and merging retain their own authority; existing `.socrates` sessions remain compatible.
 
 ### Socrates session flow
 

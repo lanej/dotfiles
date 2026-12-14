@@ -10,6 +10,7 @@ import remarkStringify from 'remark-stringify';
 import { parse, stringify } from 'yaml';
 import { visit } from 'unist-util-visit';
 import { generateRadar } from './generate-radar.mjs';
+import { prepareThemeGallery } from './prepare-theme-gallery.mjs';
 import { base } from '../site.config.mjs';
 import { zellijPages } from '../zellij.config.mjs';
 
@@ -27,13 +28,14 @@ for p in source.glob("themes/*.toml"):
     data = read(p)
     compiled = compile_theme(source, p.stem)
     colors = json.loads(compiled["colors.json"])
+    data["resolved_palette"] = colors["palette"]
     data["resolved_roles"] = colors["roles"]
     data["resolved_ansi"] = colors["ansi"]
     data["resolved_tokens"] = json.loads(compiled["tokens.json"])
     (target / p.relative_to(source).with_suffix(".json")).write_text(json.dumps(data, ensure_ascii=False))
 selection = read(source / "config.toml")
 (target / "selection.json").write_text(json.dumps(selection))
-for name in ("catalog", "integrations", "semantic-states"):
+for name in ("catalog", "integrations", "semantic-states", "semantic-matrix"):
     (target / (name + ".json")).write_text(json.dumps(read(source / (name + ".toml")), ensure_ascii=False))
 `, resolve(repo, 'design-system'), themeInputs]);
 const github = 'https://github.com/lanej/dotfiles';
@@ -46,7 +48,7 @@ const pages = [
   { file: 'docs/design-system.mdx', slug: 'design-system' },
   { file: 'docs/design-system/tokens.mdx', slug: 'design-system/tokens' },
   { file: 'docs/design-system/coding.mdx', slug: 'design-system/coding' },
-  { file: 'docs/design-system/nord.mdx', slug: 'design-system/nord' },
+  { file: 'docs/design-system/gallery.mdx', slug: 'design-system/gallery' },
   { file: 'docs/design-system/sage.mdx', slug: 'design-system/sage' },
   { file: 'docs/terminal-workflows.mdx', slug: 'terminal' },
   { file: 'docs/intent-ssh.md', slug: 'reference/intent-ssh', title: 'Mac approval over SSH' },
@@ -156,4 +158,5 @@ for (const page of pages) {
   await mkdir(dirname(destination), { recursive: true });
   await writeFile(destination, `---\n${stringify(metadata)}---\n\n${presentation}${content}`);
 }
-console.log(`Prepared ${pages.length} pages from shared repository Markdown and MDX.`);
+await prepareThemeGallery({ site, repo });
+console.log(`Prepared ${pages.length} pages from shared repository Markdown and MDX, plus verified native gallery captures.`);

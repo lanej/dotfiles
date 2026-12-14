@@ -611,6 +611,61 @@ load_dotfiles_config() {
 	eval "$resolved"
 }
 
+install_rasterminal() (
+	local version=$1 stage target digest url binary arch
+	if command -v rasterminal >/dev/null && [[ "$(rasterminal --version 2>/dev/null)" == "rasterminal $version"$'\n'* ]]; then
+		return 0
+	fi
+	stage=$(mktemp -d) || exit 1
+	trap 'rm -rf "$stage"' EXIT
+	arch=$(uname -m)
+	case "$os:$arch" in
+		linux:x86_64)
+			target=linux-x86_64
+			digest=7a3ad52a2248e91043b1bcca2430cfadc3b2d92c6718fc330b09478485450fc0
+			;;
+		macos:arm64)
+			target=macos-arm64
+			digest=950d9cbcfcda2e9120dfb12c5d9406efec362066b951b9d0f76f7151ea5d627f
+			;;
+	esac
+	download_rasterminal() {
+		curl -fsSL --retry 3 "$1" -o "$stage/viewer.tar.gz" || return 1
+		printf '%s  %s\n' "$2" "$stage/viewer.tar.gz" >"$stage/checksum"
+		if command -v sha256sum >/dev/null; then
+			sha256sum -c "$stage/checksum" || return 1
+		else
+			shasum -a 256 -c "$stage/checksum" || return 1
+		fi
+		tar -xzf "$stage/viewer.tar.gz" -C "$stage" --strip-components=1
+	}
+	if [ -n "${target:-}" ]; then
+		url="https://github.com/PavolUlicny/rasterminal/releases/download/v$version"
+		download_rasterminal "$url/rasterminal-v$version-$target.tar.gz" "$digest" || exit 1
+		binary=$stage/rasterminal
+	fi
+	# The Linux release needs glibc 2.38. Build locally on older hosts and other CPUs.
+	if [ -z "${binary:-}" ] || ! "$binary" --version >/dev/null 2>&1; then
+		download_rasterminal "https://codeload.github.com/PavolUlicny/rasterminal/tar.gz/refs/tags/v$version" \
+			ee1f8383c03b10e259a418ecdaccdbadd0fe041cc5f26906b1346cd18f82d249 || exit 1
+		local cmake=(cmake) flags=() current
+		current=$(cmake --version 2>/dev/null | parse_semver | head -n1) || current=
+		if [ -z "$current" ] || ! semver_ge "$current" 3.22.0; then
+			cmake=(uvx --from cmake==3.31.6 cmake)
+		fi
+		if [ "$os" = linux ] && [[ "$(c++ -dumpversion)" == 8* ]]; then
+			flags+=("-DCMAKE_CXX_STANDARD_LIBRARIES=-lstdc++fs")
+		fi
+		"${cmake[@]}" -S "$stage" -B "$stage/build" -DRASTERMINAL_BUILD_TESTS=OFF "${flags[@]}" || exit 1
+		"${cmake[@]}" --build "$stage/build" --target rasterminal --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}" || exit 1
+		binary=$stage/build/rasterminal
+	fi
+	[[ "$("$binary" --version)" == "rasterminal $version"$'\n'* ]] || exit 1
+	mkdir -p "$HOME/.local/bin" || exit 1
+	install -m 755 "$binary" "$HOME/.local/bin/rasterminal.new" || exit 1
+	mv -f "$HOME/.local/bin/rasterminal.new" "$HOME/.local/bin/rasterminal"
+)
+
 install_zellij_runtime() {
 	# OSC 7501 is merged on main but absent from stable 0.45.1:
 	# https://github.com/zellij-org/zellij/pull/5734
@@ -649,6 +704,38 @@ install_zellij_from_main() (
 	trap 'rm -f "$zellij_stage"' EXIT
 	install -m 755 "$zellij_prefix/bin/zellij" "$zellij_stage" || exit 1
 	mv -f "$zellij_stage" "$HOME/.local/bin/zellij" || exit 1
+)
+
+install_tectonic() (
+	local version=$1 arch stage digest
+	if command -v tectonic >/dev/null && tectonic --version >/dev/null 2>&1; then
+		exit 0
+	fi
+	if [ "$os" != linux ]; then
+		install_from_package_manager tectonic
+		exit $?
+	fi
+	arch=$(uname -m)
+	case "$arch" in
+		x86_64) digest=8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7 ;;
+		aarch64) digest=b10954a95404f3ab2328d2fa59a5ebab8e657f893fab096f98be8db7c0c979b8 ;;
+		*)
+			echo "Unsupported Tectonic architecture: $arch" >&2
+			exit 1
+			;;
+	esac
+	stage=$(mktemp -d) || exit 1
+	trap 'rm -rf "$stage"' EXIT
+	cd "$stage" || exit 1
+	curl -fsSL "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40$version/tectonic-$version-$arch-unknown-linux-musl.tar.gz" -o tectonic.tar.gz || exit 1
+	printf '%s  tectonic.tar.gz\n' "$digest" | sha256sum --check --status || {
+		echo "Tectonic release checksum failed" >&2
+		exit 1
+	}
+	tar -xzf tectonic.tar.gz tectonic || exit 1
+	./tectonic --version || exit 1
+	mkdir -p "$HOME/.local/bin" || exit 1
+	install -m 755 tectonic "$HOME/.local/bin/tectonic"
 )
 
 install_zellij_from_release() (
@@ -1348,16 +1435,128 @@ install_rust_runtime() {
 	install_package_version cargo "$minimum"
 }
 
+tool_failed() {
+	case " ${failed_tools:-} " in
+		*" $1 "*) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+
+failed_tool_dependency() {
+	local name dependencies dependency
+	while IFS=: read -r name dependencies _; do
+		[ "$name" = "$1" ] || continue
+		for dependency in ${dependencies//,/ }; do
+			if tool_failed "$dependency"; then
+				printf '%s\n' "$dependency"
+				return 0
+			fi
+		done
+		break
+	done <<<"${DOTFILES_INSTALL_STEPS:-}"
+	return 1
+}
+
+install_tool() {
+	local tool=$1 installer=$2 package=$3 version=$4 fallback=$5 fallback_package=$6 dotfiles_root=$7
+	local current_npm_version go_bin
+	case "$installer" in
+		npm)
+			current_npm_version=$(npm list --global --prefix "$HOME/.local" "$package" --depth=0 --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).dependencies?.[process.argv[1]]?.version || ""))' "$package") || current_npm_version=
+			if [ "$current_npm_version" != "$version" ]; then
+				npm install --global --prefix "$HOME/.local" "$package@$version" || return 1
+			fi
+			;;
+		package) install_package_version "$package" "$version" "$version" "$fallback" "$fallback_package" || return 1 ;;
+		system | system-batch)
+			if ! command -v "$package" >/dev/null; then
+				install_from_package_manager "$package" || return 1
+			fi
+			;;
+		config) ;;
+		build) install_build_dependencies || return 1 ;;
+		rust) install_rust_runtime "$version" || return 1 ;;
+		go)
+			install_package_version go "$version" || return 1
+			go_bin=$(go env GOBIN) || return 1
+			if [ -z "$go_bin" ]; then
+				go_bin=$(go env GOPATH) || return 1
+				go_bin="${go_bin%%:*}/bin"
+			fi
+			# Keep the selected Node runtime and dotfiles tools ahead of older Go binaries.
+			export PATH="${NVM_BIN:+$NVM_BIN:}$HOME/.local/bin:$go_bin:$PATH"
+			;;
+		rasterminal) install_rasterminal "$version" || return 1 ;;
+		zellij) install_zellij_runtime || return 1 ;;
+		tectonic) install_tectonic "$version" || return 1 ;;
+		font) install_hack_nerd_font || return 1 ;;
+		worktree-manager)
+			sh "$dotfiles_root/scripts/install-worktree-manager" "$version" || return 1
+			;;
+		worktree-policy)
+			sh "$dotfiles_root/scripts/install-worktree-policy" "$version" || return 1
+			;;
+		git-worktree-hooks)
+			local git_archive_args=()
+			if [ -n "${DOTFILES_GIT_WORKTREE_HOOKS_ARCHIVE:-}" ]; then
+				git_archive_args=(--archive "$DOTFILES_GIT_WORKTREE_HOOKS_ARCHIVE")
+			fi
+			bash "$dotfiles_root/scripts/install-git-worktree-hooks.sh" "${git_archive_args[@]}" || return 1
+			;;
+		approval-cli)
+			python3 "$dotfiles_root/scripts/install-approval-cli.py" "$tool" || return 1
+			;;
+		source-code)
+			python3 "$dotfiles_root/scripts/install-source-code.py" install || return 1
+			;;
+		studio)
+			python3 "$dotfiles_root/scripts/install-studio.py" || return 1
+			;;
+		publisher)
+			python3 "$dotfiles_root/scripts/install-octo-manager.py" || return 1
+			;;
+		treehouse) install_treehouse_tools || return 1 ;;
+		macos-window-tool) install_macos_window_tool "$tool" || return 1 ;;
+		*)
+			echo "Unknown tool installer: $installer" >&2
+			return 1
+			;;
+	esac
+}
+
+flush_system_packages() {
+	[ "${#system_packages[@]}" -gt 0 ] || return 0
+	bootstrap_tool_progress "Install system packages"
+	local index package tool
+	if ! install_system_batch "${system_packages[@]}"; then
+		for index in "${!system_packages[@]}"; do
+			package=${system_packages[index]}
+			tool=${system_tools[index]}
+			if command -v "$package" >/dev/null; then
+				continue
+			fi
+			if ! install_from_package_manager "$package" || ! command -v "$package" >/dev/null; then
+				printf 'Failed to install %s (required command: %s)\n' "$tool" "$package" >&2
+				failed_tools="${failed_tools:-} $tool"
+			fi
+		done
+	fi
+	system_packages=()
+	system_tools=()
+}
+
 install_dependencies() {
-	install_config_runtime || return 1
+	install_plan_ready=0
+	failed_tools=''
+	bootstrap_install_task "Failed to install uv or Python" install_config_runtime || return 1
 	load_dotfiles_config || return 1
-	local tool installer package version fallback fallback_package go_bin dotfiles_root requirements
-	local system_packages=()
+	local tool installer package version fallback fallback_package dotfiles_root requirements dependency preparation_failures
+	local system_packages=() system_tools=()
 	dotfiles_root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
-	if dotfiles_has_tool studio || dotfiles_has_tool octo-manager; then
-		# Read every selected project's minimum before choosing one shared runtime.
+	if dotfiles_has_tool studio || dotfiles_has_tool publisher; then
+		# Read every available selected project's minimum before choosing one shared runtime.
 		requirements=$(mktemp) || return 1
-		if ! python3 "$dotfiles_root/scripts/prepare-project-runtimes.py" --tools "$DOTFILES_TOOLS" --output "$requirements"; then
+		if ! preparation_failures=$(python3 "$dotfiles_root/scripts/prepare-project-runtimes.py" --keep-going --tools "$DOTFILES_TOOLS" --output "$requirements"); then
 			rm -f "$requirements"
 			return 1
 		fi
@@ -1366,84 +1565,35 @@ install_dependencies() {
 			return 1
 		fi
 		rm -f "$requirements"
+		failed_tools="${preparation_failures//$'\n'/ }"
 	fi
-	while IFS=$'\t' read -r tool installer package version fallback fallback_package; do
+	install_plan_ready=1
+	while IFS=$'\t' read -r tool installer package version fallback fallback_package <&8; do
 		[ -n "$tool" ] || continue
-		printf 'Configuring tool: %s\n' "$tool"
+		tool_failed "$tool" && continue
 		if [ "$installer" = system-batch ] && ! declare -f "install_${package}_package" >/dev/null; then
 			if ! command -v "$package" >/dev/null; then
 				system_packages+=("$package")
+				system_tools+=("$tool")
 			fi
 			continue
 		fi
-		if [ "${#system_packages[@]}" -gt 0 ]; then
-			bootstrap_tool_progress "Install system packages"
-			install_system_batch "${system_packages[@]}" || return 1
-			system_packages=()
+		flush_system_packages
+		if dependency=$(failed_tool_dependency "$tool"); then
+			printf 'Skipped %s: prerequisite %s did not install\n' "$tool" "$dependency" >&2
+			failed_tools="${failed_tools:-} $tool"
+			continue
 		fi
 		bootstrap_tool_progress "Install $tool"
-		case "$installer" in
-			npm)
-				current_npm_version=$(npm list --global --prefix "$HOME/.local" "$package" --depth=0 --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).dependencies?.[process.argv[1]]?.version || ""))' "$package") || current_npm_version=
-				if [ "$current_npm_version" != "$version" ]; then
-					npm install --global --prefix "$HOME/.local" "$package@$version" || return 1
-				fi
-				;;
-			package) install_package_version "$package" "$version" "$version" "$fallback" "$fallback_package" || return 1 ;;
-			system | system-batch)
-				if ! command -v "$package" >/dev/null; then
-					install_from_package_manager "$package" || return 1
-				fi
-				;;
-			config) ;;
-			build) install_build_dependencies || return 1 ;;
-			rust) install_rust_runtime "$version" || return 1 ;;
-			go)
-				install_package_version go "$version" || return 1
-				go_bin=$(go env GOBIN)
-				if [ -z "$go_bin" ]; then
-					go_bin=$(go env GOPATH)
-					go_bin="${go_bin%%:*}/bin"
-				fi
-				# Keep the selected Node runtime and dotfiles tools ahead of older Go binaries.
-				export PATH="${NVM_BIN:+$NVM_BIN:}$HOME/.local/bin:$go_bin:$PATH"
-				;;
-			zellij) install_zellij_runtime || return 1 ;;
-			font) install_hack_nerd_font || return 1 ;;
-			worktree-manager)
-				sh "$dotfiles_root/scripts/install-worktree-manager" "$version" || return 1
-				;;
-			worktree-policy)
-				sh "$dotfiles_root/scripts/install-worktree-policy" "$version" || return 1
-				;;
-			git-worktree-hooks)
-				local git_archive_args=()
-				if [ -n "${DOTFILES_GIT_WORKTREE_HOOKS_ARCHIVE:-}" ]; then
-					git_archive_args=(--archive "$DOTFILES_GIT_WORKTREE_HOOKS_ARCHIVE")
-				fi
-				bash "$dotfiles_root/scripts/install-git-worktree-hooks.sh" "${git_archive_args[@]}" || return 1
-				;;
-			approval-cli)
-				python3 "$dotfiles_root/scripts/install-approval-cli.py" "$tool" || return 1
-				;;
-			studio)
-				python3 "$dotfiles_root/scripts/install-studio.py" || return 1
-				;;
-			octo-manager)
-				python3 "$dotfiles_root/scripts/install-octo-manager.py" || return 1
-				;;
-			treehouse) install_treehouse_tools || return 1 ;;
-			macos-window-tool) install_macos_window_tool "$tool" || return 1 ;;
-			*)
-				echo "Unknown tool installer: $installer" >&2
-				return 1
-				;;
-		esac
-	done <<<"$DOTFILES_INSTALL_PLAN"
-	if [ "${#system_packages[@]}" -gt 0 ]; then
-		bootstrap_tool_progress "Install system packages"
-	fi
-	install_system_batch "${system_packages[@]}"
+		if [ "${DOTFILES_BOOTSTRAP_VERBOSE:-0}" = 1 ]; then
+			printf 'Configuring tool: %s\n' "$tool"
+		fi
+		if ! bootstrap_install_task "Failed to install $tool" install_tool "$tool" "$installer" "$package" "$version" "$fallback" "$fallback_package" "$dotfiles_root"; then
+			failed_tools="${failed_tools:-} $tool"
+		fi
+	done 8<<<"$DOTFILES_INSTALL_PLAN"
+	flush_system_packages
+	[ -z "${failed_tools:-}" ]
 }
 
 setup_atuin_sync() {
@@ -1455,7 +1605,7 @@ setup_atuin_sync() {
 	fi
 	local atuin_uv
 	atuin_uv=$(command -v uv) || atuin_uv="$HOME/.local/bin/uv"
-	make -C "$HOME/.files" atuin-sync \
+	make -C "${1:-$HOME/.files}" atuin-sync \
 		ATUIN_SYNC_HOST="${ATUIN_SYNC_HOST:-}" UV="$atuin_uv" || return 1
 }
 
@@ -1465,39 +1615,91 @@ setup_bedrock_credentials() {
 	uv run --no-project python "$root/scripts/setup-bedrock-credentials.py"
 }
 
+run_install_hook() {
+	local hook=$1 configuration_root=$2
+	case "$hook" in
+		directory-picker) make -C "$configuration_root" directory-picker || return 1 ;;
+		github-auth) setup_gh_auth || return 1 ;;
+		bedrock-credentials) setup_bedrock_credentials || return 1 ;;
+		bedrock-router) make -C "$configuration_root" bedrock-router UV="$(command -v uv)" || return 1 ;;
+		agent-status-broker) make -C "$configuration_root" agent-status-broker || return 1 ;;
+		kitty-terminfo) setup_kitty_terminfo || return 1 ;;
+		kitty-native-hints) make -C "$configuration_root" kitty-native-hints || return 1 ;;
+		neovim) setup_neovim || return 1 ;;
+		lumis-queries) python3 "$configuration_root/scripts/lumis-queries.py" --download || return 1 ;;
+		atuin-sync) setup_atuin_sync "$configuration_root" || return 1 ;;
+		zellij-status)
+			if [ "$DOTFILES_ZELLIJ_SOURCE" != release ]; then
+				make -C "$configuration_root" zellij-status || return 1
+				make -C "$configuration_root" zellij-config || return 1
+			fi
+			;;
+		zellij-copy-hop)
+			if [ "$DOTFILES_ZELLIJ_SOURCE" = patched ]; then
+				make -C "$configuration_root" zellij-copy-hop || return 1
+			fi
+			;;
+		sql-formatters) make -C "$configuration_root" sql-formatters UV="$(command -v uv)" || return 1 ;;
+		*)
+			echo "Unknown setup hook: $hook" >&2
+			return 1
+			;;
+	esac
+}
+
 run_configured_hooks() {
-	local configuration_root=${2:-$HOME/.files}
-	local hooks=$1 hook
+	local hooks=$1 configuration_root=${2:-$HOME/.files} hook failed=0
 	for hook in ${hooks//,/ }; do
-		case "$hook" in
-			directory-picker) make -C "$configuration_root" directory-picker || return 1 ;;
-			github-auth) setup_gh_auth || return 1 ;;
-			bedrock-credentials) setup_bedrock_credentials || return 1 ;;
-			bedrock-router) make -C "$configuration_root" bedrock-router UV="$(command -v uv)" || return 1 ;;
-			agent-status-broker) make -C "$HOME/.files" agent-status-broker || return 1 ;;
-			kitty-terminfo) setup_kitty_terminfo || return 1 ;;
-			kitty-native-hints) make -C "$configuration_root" kitty-native-hints || return 1 ;;
-			neovim) setup_neovim || return 1 ;;
-			lumis-queries) python3 "$configuration_root/scripts/lumis-queries.py" --download || return 1 ;;
-			atuin-sync) setup_atuin_sync || return 1 ;;
-			zellij-status)
-				if [ "$DOTFILES_ZELLIJ_SOURCE" != release ]; then
-					make -C "$configuration_root" zellij-status || return 1
-					make -C "$configuration_root" zellij-config || return 1
-				fi
-				;;
-			zellij-copy-hop)
-				if [ "$DOTFILES_ZELLIJ_SOURCE" = patched ]; then
-					make -C "$configuration_root" zellij-copy-hop || return 1
-				fi
-				;;
-			sql-formatters) make -C "$HOME/.files" sql-formatters UV="$(command -v uv)" || return 1 ;;
-			*)
-				echo "Unknown setup hook: $hook" >&2
-				return 1
-				;;
-		esac
+		if ! bootstrap_install_task "Failed setup hook: $hook" run_install_hook "$hook" "$configuration_root"; then
+			failed=1
+		fi
 	done
+	return "$failed"
+}
+
+prepare_install_integrations() {
+	local root=$1 tool dependencies prepare setup post hook dependency
+	local seen=' ' failed_hooks=' '
+	while IFS=: read -r tool dependencies prepare setup post <&8; do
+		[ -n "$tool" ] || continue
+		tool_failed "$tool" && continue
+		if dependency=$(failed_tool_dependency "$tool"); then
+			printf 'Skipped configuration for %s: prerequisite %s is incomplete\n' "$tool" "$dependency" >&2
+			failed_tools="${failed_tools:-} $tool"
+			continue
+		fi
+		for hook in ${prepare//,/ }; do
+			if [[ $seen != *" $hook "* ]]; then
+				seen+="$hook "
+				if ! run_configured_hooks "$hook" "$root"; then
+					failed_hooks+="$hook "
+				fi
+			fi
+			if [[ $failed_hooks == *" $hook "* ]]; then
+				failed_tools="${failed_tools:-} $tool"
+				break
+			fi
+		done
+	done 8<<<"${DOTFILES_INSTALL_STEPS:-}"
+	[ "$failed_hooks" = ' ' ]
+}
+
+available_install_steps() {
+	local phase=$1 tool dependencies prepare setup post target targets seen=' '
+	while IFS=: read -r tool dependencies prepare setup post; do
+		[ -n "$tool" ] || continue
+		tool_failed "$tool" && continue
+		case "$phase" in
+			setup) targets=$setup ;;
+			post) targets=$post ;;
+		esac
+		for target in ${targets//,/ }; do
+			if [[ $seen != *" $target "* ]]; then
+				seen+="$target "
+				printf '%s\n' "$target"
+			fi
+		done
+	done <<<"${DOTFILES_INSTALL_STEPS:-}"
 }
 
 dotfiles_has_tool() {
@@ -1508,12 +1710,9 @@ dotfiles_has_tool() {
 }
 
 post_install_setup() {
-	run_configured_hooks "$DOTFILES_POST_HOOKS" "${1:-$HOME/.files}" || return 1
-
-	# Setup GitHub CLI authentication if not already done
-	if dotfiles_has_tool gh && command -v gh &>/dev/null; then
-		setup_gh_auth || return 1
-	fi
+	local root=$1 hooks
+	hooks=$(available_install_steps post)
+	run_configured_hooks "${hooks//$'\n'/,}" "$root"
 }
 
 bootstrap_clear_progress() {
@@ -1560,6 +1759,36 @@ bootstrap_tool_progress() {
 	fi
 }
 
+# Keep successful siblings out of a failed phase's diagnostics.
+bootstrap_install_task() {
+	local failure=$1 status=0
+	shift
+	if [ "${bootstrap_capturing:-0}" != 1 ]; then
+		"$@" || status=$?
+		if [ "$status" -ne 0 ]; then
+			printf '%s\n' "$failure" >&2
+		fi
+		return "$status"
+	fi
+	bootstrap_task_log=$(mktemp "${TMPDIR:-/tmp}/dotfiles-task.XXXXXX") || return 1
+	"$@" >"$bootstrap_task_log" 2>&1 || status=$?
+	if [ "$status" -ne 0 ]; then
+		printf '%s\n' "$failure" >&2
+		if ! awk 'NR > 20 || length($0) > 500 { exit 1 }' "$bootstrap_task_log"; then
+			tail -n 20 "$bootstrap_task_log" | cut -c 1-500 >&2
+			printf '\nFull log: %s\n' "$bootstrap_task_log" >&2
+			bootstrap_task_log=''
+		else
+			cat "$bootstrap_task_log" >&2
+		fi
+	fi
+	if [ -n "$bootstrap_task_log" ]; then
+		rm -f -- "$bootstrap_task_log"
+		bootstrap_task_log=''
+	fi
+	return "$status"
+}
+
 bootstrap_step() {
 	local label=$1 status=0 bootstrap_capturing=0
 	shift
@@ -1594,7 +1823,7 @@ bootstrap_step() {
 }
 
 bootstrap_run() {
-	local stage=$1 root=$2
+	local stage=$1 root=$2 setup failed=0
 	local bootstrap_done=0 bootstrap_total=5 bootstrap_terminal=0 bootstrap_columns=80
 	local bootstrap_active='>' bootstrap_ok='+' bootstrap_failed='x' bootstrap_full='=' bootstrap_empty='-'
 	if [ -t 9 ] && [ "${TERM:-dumb}" != dumb ]; then
@@ -1622,12 +1851,26 @@ bootstrap_run() {
 			;;
 		install)
 			bootstrap_step "Prepare environment" prepare_bootstrap_environment || return 1
-			bootstrap_step "Install tools" install_dependencies || return 1
-			bootstrap_step "Prepare integrations" run_configured_hooks "$DOTFILES_PREPARE_HOOKS" || return 1
-			bootstrap_step "Apply configuration" make -C "$root" configure || return 1
-			bootstrap_step "Finish setup" post_install_setup "$root" || return 1
+			if ! bootstrap_step "Install tools" install_dependencies; then
+				[ "$install_plan_ready" = 1 ] || return 1
+				failed=1
+			fi
+			bootstrap_step "Prepare integrations" prepare_install_integrations "$root" || failed=1
+			setup=$(available_install_steps setup)
+			if bootstrap_step "Apply configuration" make -C "$root" configure \
+				"SELECTED_TARGETS=${setup//$'\n'/ }" "DOTFILES_FAILED_TOOLS=$failed_tools"; then
+				bootstrap_step "Finish setup" post_install_setup "$root" || failed=1
+			else
+				printf 'Skipped post-install hooks because configuration is incomplete.\n' >&9
+				failed=1
+			fi
 			;;
 	esac
+	if [ "$failed" = 1 ]; then
+		bootstrap_clear_progress
+		printf 'Dotfiles installation incomplete. Review the failed steps above and rerun.\n' >&9
+		return 1
+	fi
 	bootstrap_progress "$bootstrap_ok" "Complete" 32
 	if [ "$bootstrap_terminal" = 1 ]; then
 		printf '\n' >&9
@@ -1640,18 +1883,36 @@ bootstrap_run() {
 }
 
 bootstrap_dotfiles() {
-	local stage=${1:-bootstrap} root
-	if [ "$#" -gt 1 ] || { [ "$stage" != bootstrap ] && [ "$stage" != install ]; }; then
-		printf 'Usage: bash bootstrap.sh [bootstrap|install]\n' >&2
+	local stage=${1:-bootstrap} root status=0 update_status=0 install_plan_ready=0 failed_tools=''
+	if [ "$#" -gt 1 ] || { [ "$stage" != bootstrap ] && [ "$stage" != install ] && [ "$stage" != sync ]; }; then
+		printf 'Usage: bash bootstrap.sh [bootstrap|install|sync]\n' >&2
 		return 2
 	fi
 	root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
 	bootstrap_log=''
-	bootstrap_run "$stage" "$root" 9>&2
+	bootstrap_task_log=''
+	if [ "$stage" != sync ]; then
+		bootstrap_run "$stage" "$root" 9>&2
+		return
+	fi
+	# Keep installer diagnostics separate from the updater report.
+	bootstrap_run install "$root" 9>&2 >&2 || status=$?
+	if [ "$install_plan_ready" != 1 ]; then
+		printf 'Project updates skipped: the shared installation plan could not be prepared.\n' >&2
+		return "$status"
+	fi
+	bash "$root/scripts/make/project-update.sh" "$root" --all || update_status=$?
+	if [ "$status" -ne 0 ]; then
+		return "$status"
+	fi
+	return "$update_status"
 }
 
 bootstrap_exit() {
 	local status=$1
+	if [ -n "$bootstrap_task_log" ]; then
+		printf '\nFull log: %s\n' "$bootstrap_task_log" >&9
+	fi
 	if [ -z "$bootstrap_log" ]; then
 		return
 	fi
@@ -1666,6 +1927,7 @@ bootstrap_exit() {
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
 	set -eo pipefail
 	bootstrap_log=''
+	bootstrap_task_log=''
 	exec 9>&2
 	trap 'bootstrap_exit "$?"' EXIT
 	bootstrap_dotfiles "$@"

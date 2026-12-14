@@ -8,11 +8,11 @@ lsearch() {
 }
 
 phab_diffs() {
-	echo "{\"attachments\":{\"projects\":true},\"constraints\": {\"authorPHIDs\": [\"$1\"]}}" | arc call-conduit -- differential.revision.search | jq -r '.response.data | sort_by(.fields.dateModified)  | .[] | "**" + (.fields.dateModified|todate) + "** [" + .fields.title  + "](" + .fields.uri + ") -> " + .fields.status.name + "\n" + .fields.summary' | dotfiles-view --language markdown
+	echo "{\"attachments\":{\"projects\":true},\"constraints\": {\"authorPHIDs\": [\"$1\"]}}" | arc call-conduit -- differential.revision.search | jq -r '.response.data | sort_by(.fields.dateModified)  | .[] | "**" + (.fields.dateModified|todate) + "** [" + .fields.title  + "](" + .fields.uri + ") -> " + .fields.status.name + "\n" + .fields.summary' | bat -l md
 }
 
 phab_diff() {
-	echo "{\"objectIdentifier\":\"$1\"}" | arc call-conduit -- transaction.search | jq -sr '[ .[] | .response.data | .[] | select(.authorPHID | test("PHID-USER")) ] | reverse | group_by(.groupID) | .[] | .[] | { .comments[].content.raw, fields }' | rg -v '\[\]' | rg --passthru '\{.*\}' -r '' | dotfiles-view --language markdown
+	echo "{\"objectIdentifier\":\"$1\"}" | arc call-conduit -- transaction.search | jq -sr '[ .[] | .response.data | .[] | select(.authorPHID | test("PHID-USER")) ] | reverse | group_by(.groupID) | .[] | .[] | { .comments[].content.raw, fields }' | rg -v '\[\]' | rg --passthru '\{.*\}' -r '' | bat -l md
 }
 
 phab_repo_files() {
@@ -76,37 +76,7 @@ alias p=pulumi
 alias k=kubectl
 
 phab-clone() {
-	local selected
-	# shellcheck disable=SC2016
-	selected=$(phab repository search --output jsonl 2>&1 |
-		grep -v "^Error:" |
-		jq -r 'select(.fields != null) | .fields.shortName' |
-		dotfiles-fzf --height=100% --reverse -m \
-			--preview '
-				readme=$(phab file get -r {} README.md 2>/dev/null || phab file get -r {} readme.md 2>/dev/null)
-				if [ -z "$readme" ]; then
-					printf "%s\n" "No README found"
-				elif command -v glow >/dev/null 2>&1; then
-					printf "%s\n" "$readme" | COLORTERM=truecolor CLICOLOR_FORCE=1 glow --style "${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/glow.json" -
-				elif [ -x "$HOME/.files/bin/dotfiles-preview" ]; then
-					printf "%s\n" "$readme" | "$HOME/.files/bin/dotfiles-preview" source --language markdown
-				else
-					printf "%s\n" "$readme"
-				fi' \
-			--preview-window "$(fzf_preview_window)")
-
-	if [ -z "$selected" ]; then
-		return 0
-	fi
-
-	echo "$selected" | while IFS= read -r repo; do
-		local clone_uri
-		clone_uri=$(phab repository uri "$repo")
-
-		local clone_dir="${HOME}/src/${repo}"
-		echo "Cloning $repo from $clone_uri to $clone_dir..."
-		git clone "$clone_uri" "$clone_dir"
-	done
+	python3 "$HOME/.files/scripts/clone-picker.py" pick phab "$(fzf_preview_window metadata)"
 }
 
 reauth-gcloud() {

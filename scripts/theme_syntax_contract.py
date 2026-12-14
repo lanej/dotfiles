@@ -69,6 +69,11 @@ def load_contract(path, *, root=None):
         if case["id"] in identifiers:
             raise ValueError(f"duplicate syntax case: {case['id']}")
         identifiers[case["id"]] = case
+        scoped = case.get("consumers")
+        if scoped is not None and (not isinstance(scoped, list) or not scoped or
+                                   len(scoped) != len(set(scoped)) or
+                                   any(name not in contract["consumers"] for name in scoped)):
+            raise ValueError(f"{case['id']}: invalid consumer scope")
         examples = case.get("examples")
         if not isinstance(examples, dict) or not examples:
             raise ValueError(f"{case['id']}: examples must be a nonempty mapping")
@@ -185,6 +190,8 @@ def audit(contract, theme, captures):
     for consumer, definition in contract["consumers"].items():
         background_role = definition.get("background_role", "surface")
         for case in contract["cases"]:
+            if case.get("consumers") and consumer not in case["consumers"]:
+                continue
             desired = expected(case["role"], background_role)
             for language, example in case["examples"].items():
                 result = {"consumer": consumer, "language": language, "case": case["id"],

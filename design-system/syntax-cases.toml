@@ -816,12 +816,93 @@ anchor = '"${BASH_SOURCE[0]}"'
 token = "BASH_SOURCE"
 
 [[cases]]
+id = "shell-arithmetic-reference"
+description = "Bare variable names in shell arithmetic read the value of the variable."
+role = "syntax.variable.reference"
+consumers = ["neovim-treesitter"]
+[cases.examples.bash]
+anchor = "(( attempt >= 0"
+token = "attempt"
+[cases.examples.zsh]
+anchor = "(( attempt >= 0"
+token = "attempt"
+
+[[cases]]
+id = "zsh-local-declaration"
+description = "Local declarations use the same keyword role as Bash."
+role = "syntax.keyword"
+consumers = ["neovim-treesitter", "neovim-legacy"]
+[cases.examples.zsh]
+anchor = 'local attempt="${1:-0}"'
+token = "local"
+
+[[cases]]
+id = "zsh-local-binding"
+description = "A declared name is readable without an initializer, including after a flag."
+role = "syntax.variable.reference"
+consumers = ["neovim-treesitter", "neovim-legacy"]
+[cases.examples.zsh]
+anchor = "local -a delays"
+token = "delays"
+
+[[cases]]
+id = "zsh-positional-default-reference"
+description = "A positional parameter retains its reference role before a default."
+role = "syntax.variable.reference"
+consumers = ["neovim-treesitter", "neovim-legacy"]
+[cases.examples.zsh]
+anchor = 'local attempt="${1:-0}"'
+token = "1"
+
+[[cases]]
+id = "zsh-indexed-reference"
+description = "An indexed Zsh parameter uses the reference role on the array name."
+role = "syntax.variable.reference"
+consumers = ["neovim-treesitter", "neovim-legacy"]
+[cases.examples.zsh]
+anchor = '"${delays[attempt+1]}"'
+token = "delays"
+
+[[cases]]
 id = "zsh-flagged-reference"
 description = "A Zsh quoting flag preserves the reference role of the parameter it modifies."
 role = "syntax.variable.reference"
 [cases.examples.zsh]
 anchor = "${(q)label}"
 token = "label"
+
+[[cases]]
+id = "heredoc-quoted-reference"
+description = "A quoted here-document delimiter keeps the dollar sign and name together as literal text."
+role = "syntax.string"
+[cases.examples.bash]
+anchor = "literal: retry in $delay milliseconds"
+token = "$delay"
+[cases.examples.zsh]
+anchor = "literal: retry in $delay milliseconds"
+token = "$delay"
+
+[[cases]]
+id = "heredoc-expanded-reference"
+description = "An unquoted here-document delimiter allows a named parameter to expand."
+role = "syntax.variable.reference"
+[cases.examples.bash]
+anchor = "expanded: retry in $delay milliseconds"
+token = "delay"
+[cases.examples.zsh]
+anchor = "expanded: retry in $delay milliseconds"
+token = "delay"
+
+[[cases]]
+id = "heredoc-expanded-text"
+description = "Prose after a parameter expansion retains the here-document body’s string role."
+role = "syntax.string"
+[cases.examples.bash]
+anchor = "expanded: retry in $delay milliseconds"
+token = "milliseconds"
+[cases.examples.zsh]
+anchor = "expanded: retry in $delay milliseconds"
+token = "milliseconds"
 
 # A limitation is an observed inability of this pinned native grammar or engine,
 # not an exemption for a missing mapping. The expected semantic role stays unchanged.
@@ -832,7 +913,7 @@ languages = ["json"]
 version = "0.26.1"
 reason = "The bundled JSON grammar gives true, false, and null one shared scope."
 native_scope = "constant.language.json"
-fallback_role = "syntax.number"
+fallback_role = "syntax.boolean.false"
 
 [[limitations]]
 consumer = "bat"
@@ -841,7 +922,7 @@ languages = ["toml"]
 version = "0.26.1"
 reason = "The bundled TOML grammar gives true and false one shared scope."
 native_scope = "constant.language.toml"
-fallback_role = "syntax.number"
+fallback_role = "syntax.boolean.false"
 
 [[limitations]]
 consumer = "bat"
@@ -850,7 +931,7 @@ languages = ["yaml"]
 version = "0.26.1"
 reason = "The bundled YAML grammar gives true and false one shared boolean scope."
 native_scope = "constant.language.boolean.yaml"
-fallback_role = "syntax.number"
+fallback_role = "syntax.boolean.false"
 
 [[limitations]]
 consumer = "bat"
@@ -859,7 +940,7 @@ languages = ["json"]
 version = "0.26.1"
 reason = "The bundled JSON grammar cannot separate null from boolean literals."
 native_scope = "constant.language.json"
-fallback_role = "syntax.number"
+fallback_role = "syntax.boolean.false"
 
 [[limitations]]
 consumer = "bat"
@@ -1130,31 +1211,52 @@ reason = "The native grammars leave the member names remaining and delay unclass
 native_scope = "unscoped text"
 fallback_role = "text"
 
-# Neovim 0.12.6 ships the same unclassified region for ordinary command calls
-# and bare arguments. An argument may even begin a continued physical line.
-[[limitations]]
-consumer = "neovim-legacy"
-case = "callable-reference"
-languages = ["bash", "zsh"]
-version = "0.12.6"
-reason = "The Vim runtime assigns no syntax group to retry_delay in either command position or the arguments of printf. Both positions have the same native presentation."
-native_scope = "No syntax group (Normal) in sh.vim and zsh.vim"
-fallback_role = "text"
+# Rust and Go share the same presentation taxonomy. Only renderers with
+# verified Rust/Go native fixtures are asserted in these first cases.
+[languages.rust]
+file = "design-system/fixtures/languages/retry.rs"
+filetype = "rust"
+bat_language = "Rust"
+anchors = ["// Resolve the retry policy without allocating.", "    return retry;"]
 
-[[limitations]]
-consumer = "neovim-legacy"
-case = "return-exit"
-languages = ["bash"]
-version = "0.12.6"
-reason = "The same native builtin group covers return 1 and the final bare argument in printf '%s' return. Applying copper to the group would mark ordinary data as an exit."
-native_scope = "shStatement"
-fallback_role = "syntax.keyword"
+[languages.go]
+file = "design-system/fixtures/languages/retry.go"
+filetype = "go"
+bat_language = "Go"
+anchors = ["package retry", "    return Decision{DelayMS: ms, Retry: true}, nil"]
 
-[[limitations]]
-consumer = "neovim-legacy"
-case = "return-exit"
-languages = ["zsh"]
-version = "0.12.6"
-reason = "The same native builtin group covers return 1 and the final bare argument in printf '%s' return. A continued argument can also start a physical line."
-native_scope = "zshCommands"
-fallback_role = "syntax.keyword"
+[[cases]]
+id = "named-trait-interface"
+description = "Rust traits and Go interfaces share the named type role."
+role = "syntax.type"
+consumers = ["neovim-treesitter", "bat"]
+[cases.examples.rust]
+anchor = "trait Policy {"
+token = "Policy"
+[cases.examples.go]
+anchor = "type Policy interface {"
+token = "Policy"
+
+[[cases]]
+id = "method-call"
+description = "Method invocation names use the callable role in Rust and Go."
+role = "syntax.function"
+consumers = ["neovim-treesitter", "bat"]
+[cases.examples.rust]
+anchor = "    match p.delay(n) {"
+token = "delay"
+[cases.examples.go]
+anchor = "    ms, err := p.Delay(n)"
+token = "Delay"
+
+[[cases]]
+id = "rust-go-string-literal"
+description = "Ordinary text in Rust and Go remains a string."
+role = "syntax.string"
+consumers = ["neovim-treesitter", "bat"]
+[cases.examples.rust]
+anchor = '        _ => Outcome::Stop("budget exhausted"),'
+token = "budget exhausted"
+[cases.examples.go]
+anchor = '        return Decision{Retry: false}, fmt.Errorf("retry: %w", err)'
+token = "retry: %w"

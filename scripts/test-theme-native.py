@@ -158,18 +158,19 @@ class IncompleteCapture(AssertionError):
 
 
 def terminal(command, env, ready, *, columns=76, lines=24, capture_lines=10, raw_path=None,
-             input_when=None, input_bytes=b""):
+             input_when=None, input_bytes=b"", timeout=15):
     pid, fd = pty.fork()
     if pid == 0:
         fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", lines, columns, 0, 0))
         os.chdir(env["HOME"])
         os.execvpe(command[0], command, env)
     screen = NativeScreen(columns, lines)
+    screen.write_process_input = lambda data: os.write(fd, data.encode())
     stream = (ReviewStream if raw_path else NativeStream)(screen)
     decoder = codecs.getincrementaldecoder("utf-8")("replace")
     raw = bytearray()
     queries = TerminalColorQueries(json.loads((GENERATED / "colors.json").read_text())) if raw_path or command[0] == "nvim" else None
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + timeout
     ready_since = None
     pending_input = input_when is not None
     try:
@@ -439,6 +440,7 @@ if vim.env.THEME_TREESITTER_SITE then
     vim.opt.runtimepath:prepend(vim.env.THEME_TREESITTER_SITE)
     vim.treesitter.language.register("bash", "sh")
     local language = vim.treesitter.language.get_lang(vim.bo.filetype)
+    if language == "rust" then require("rust-return-position") end
     assert(language and vim.treesitter.query.get(language, "highlights"), "missing highlight query")
     vim.treesitter.start(0, language)
   end)
@@ -446,6 +448,17 @@ if vim.env.THEME_TREESITTER_SITE then
     io.stderr:write("Tree-sitter fixture setup failed: " .. tostring(err) .. "\\n")
     vim.cmd.cquit()
   end
+end
+if vim.env.THEME_SHELL_READY then
+  local ready = vim.wait(5000, function()
+    return vim.b.dotfiles_shell_commands_ready == vim.api.nvim_buf_get_changedtick(0)
+  end)
+  if not ready then
+    io.stderr:write("Legacy shell command highlighting did not finish for the current buffer\\n")
+    vim.cmd.cquit()
+  end
+  vim.cmd('redraw!')
+  vim.fn.writefile({}, vim.env.THEME_SHELL_READY)
 end
 vim.opt.number = true
 vim.opt.cursorline = true
@@ -483,14 +496,19 @@ end
             columns, lines = (88, 30) if language == "markdown" else (112, 24)
             if language_fixture:
                 lines = max(lines, len(source.read_text().splitlines()) + 4)
-            markview_ready = None
+            capture_ready = None
+            if language in {"bash", "zsh"} and treesitter_site is None:
+                capture_ready = work / f"{surface}-commands-ready"
+                capture_ready.unlink(missing_ok=True)
+                env = {**env, "THEME_SHELL_READY": str(capture_ready)}
+
             if surface == "neovim-markview":
-                markview_ready = work / "markview-ready"
+                capture_ready = work / "markview-ready"
                 env = {**env, "THEME_MARKVIEW_PLUGIN": str(markview_plugin),
-                       "THEME_MARKVIEW_READY": str(markview_ready)}
+                       "THEME_MARKVIEW_READY": str(capture_ready)}
                 command += ["-c", "luafile " + str(ROOT / "scripts/theme-markview-review.lua")]
                 lines = 32
-            return terminal(command, env, lambda screen: (markview_ready is None or markview_ready.is_file()) and all(
+            return terminal(command, env, lambda screen: (capture_ready is None or capture_ready.is_file()) and all(
                 anchor in "\n".join(screen.display) for anchor in anchors),
                 columns=columns, lines=lines, capture_lines=lines, raw_path=raw_path)
         if app == "bat":
@@ -765,7 +783,7 @@ def native_environment(work, surfaces):
     (home / ".gitconfig").write_text('[include]\npath = ' + str(GENERATED / 'delta.gitconfig') + '\n[delta]\nfeatures = dotfiles\n')
     locale = "C.UTF-8" if sys.platform.startswith("linux") else "en_US.UTF-8"
     env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"), "XDG_CACHE_HOME": str(home / ".cache"), "XDG_DATA_HOME": str(home / ".local/share"), "XDG_STATE_HOME": str(home / ".local/state"), "XDG_RUNTIME_DIR": str(runtime), "BAT_CONFIG_DIR": str(home / ".config/bat"), "BAT_CACHE_PATH": str(home / ".cache/bat"), "TERM": "xterm-256color", "COLORTERM": "truecolor", "CLICOLOR_FORCE": "1", "DOTFILES_THEME_DIR": str(GENERATED), "LANG": locale, "LC_ALL": locale}
-    for name in ("TMUX", "TMUX_PANE", "NVIM", "NVIM_LISTEN_ADDRESS", "NO_COLOR", "FZF_DEFAULT_OPTS", "FZF_DEFAULT_OPTS_FILE", "SKIM_DEFAULT_OPTIONS", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "BAT_THEME", "DELTA_FEATURES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "THEME_TREESITTER_SITE", "THEME_MARKVIEW_PLUGIN", "THEME_MARKVIEW_READY", "THEME_DATA_AUDIT"):
+    for name in ("TMUX", "TMUX_PANE", "NVIM", "NVIM_LISTEN_ADDRESS", "NO_COLOR", "FZF_DEFAULT_OPTS", "FZF_DEFAULT_OPTS_FILE", "SKIM_DEFAULT_OPTIONS", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "BAT_THEME", "DELTA_FEATURES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "THEME_TREESITTER_SITE", "THEME_MARKVIEW_PLUGIN", "THEME_MARKVIEW_READY", "THEME_SHELL_READY", "THEME_DATA_AUDIT"):
         env.pop(name, None)
     # Delta reads Git configuration via Git; isolate it from the checkout and host.
     env["GIT_CONFIG_GLOBAL"] = str(home / ".gitconfig")

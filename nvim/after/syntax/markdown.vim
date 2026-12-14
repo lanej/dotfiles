@@ -4,3 +4,7 @@ syntax match DotfilesMarkdownTableHeader /^\s*\zs.*|.*\ze\n\s*\%([^\n]*|\)\@=|\=
 syntax match DotfilesMarkdownTablePipe /|/ contained
 highlight default link DotfilesMarkdownTableHeader Title
 highlight default link DotfilesMarkdownTablePipe Normal
+
+if &l:filetype ==# 'markdown'
+  lua require('shell-command-position').attach()
+endif

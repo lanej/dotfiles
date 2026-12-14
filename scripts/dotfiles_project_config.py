@@ -11,6 +11,12 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 SETS_DIR = ROOT / "config/sets"
 BASE_CONFIG = SETS_DIR / "base.toml"
+STUDIO_REPOSITORY_URLS = frozenset({
+    "https://github.com/lanej/studio.git",
+    "https://github.com/lanej/studio",
+    "git@github.com:lanej/studio.git",
+    "ssh://git@github.com/lanej/studio.git",
+})
 SET_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./-]*")
 LIFECYCLES = ("service", "consumer", "terminal", "stateless")
@@ -146,12 +152,19 @@ def resolve_machine_projects(sets, machine):
     enabled = options.get("paseo", legacy)
     if type(enabled) is not bool:
         raise ValueError(f"{path}: project_updates.paseo must be true or false")
-    if enabled:
-        return resolve_projects(*sets, (path, {"projects": {"paseo": PASEO_PROJECT}}), machine), True
     entries = document.get("projects")
-    if isinstance(entries, dict) and "paseo" in entries:
+    if enabled:
+        sets = [*sets, (path, {"projects": {"paseo": PASEO_PROJECT}})]
+    elif isinstance(entries, dict) and "paseo" in entries:
         machine = (path, {**document, "projects": {name: entry for name, entry in entries.items() if name != "paseo"}})
-    return resolve_projects(*sets, machine), False
+    projects = resolve_projects(*sets, machine)
+    for _, settings in reversed([*sets, machine]):
+        tools = settings.get("tools")
+        if isinstance(tools, dict) and "source-code" in tools:
+            if tools["source-code"] is False:
+                projects.pop("source-code", None)
+            break
+    return projects, enabled
 
 
 def validate_projects(projects):

@@ -23,9 +23,18 @@ Terminal = module.Terminal
 
 
 def exercise(work, binary):
-    home, runtime, source = work / "home", work / "run", work / "worktree"
-    for directory in (home, runtime, source, work / "bin"):
+    home, runtime, primary = work / "home", work / "run", work / "primary"
+    worktree = primary / "Codex worktree"
+    source = worktree / "nested project"
+    for directory in (home, runtime, primary, work / "bin"):
         directory.mkdir()
+    (primary / "Codex").mkdir()
+    subprocess.run(["git", "-C", str(primary), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(primary), "-c", "user.name=Test", "-c",
+                    "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+                    "commit", "-qm", "fixture", "--allow-empty"], check=True)
+    subprocess.run(["git", "-C", str(primary), "worktree", "add", "-q", "--detach", str(worktree)], check=True)
+    source.mkdir()
     for alias in ("zellij-helper", "zellij-image-hints"):
         (work / "bin" / alias).symlink_to(binary)
     env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"),
@@ -60,13 +69,24 @@ def exercise(work, binary):
     target = source / "src/source file.rs"
     target.parent.mkdir()
     target.write_text("fn reference_line() {}\n" * 60)
-    fixture = work / "agent.py"
-    fixture.write_text("import signal\nprint('src/source file.rs:42:7', flush=True)\nsignal.pause()\n")
+    fixture = work / "bin/codex"
+    # Keep the fixture's OS cwd in the primary checkout, as Codex does with --cd.
+    subprocess.run(["cc", "-x", "c", "-o", str(fixture), "-"], check=True, text=True, input="""
+#include <stdio.h>
+#include <unistd.h>
+
+int main(void) {
+    puts("src/source file.rs:42:7");
+    fflush(stdout);
+    pause();
+    return 0;
+}
+""")
     socket = work / "nvim.sock"
     layout = work / "layout.kdl"
     layout.write_text('layout {\n pane split_direction="vertical" {\n'
-                      'pane command="' + sys.executable + '" cwd=' + json.dumps(str(source)) +
-                      ' { args ' + json.dumps(str(fixture)) + '; }\n'
+                      'pane command=' + json.dumps(str(fixture)) + ' cwd=' + json.dumps(str(primary)) +
+                      ' { args "--cd" ' + json.dumps(str(source)) + ' "review the diff"; }\n'
                       'pane command="nvim" close_on_exit=true cwd=' + json.dumps(str(source)) +
                       ' { args "-u" ' + json.dumps(str(init)) + ' "--listen" ' + json.dumps(str(socket)) +
                       ' ' + json.dumps(str(scratch)) + '; }\n}\n}\n')
@@ -86,7 +106,10 @@ def exercise(work, binary):
     def focused(identifier):
         return any(p["id"] == identifier and p["is_focused"] for p in terminal.terminals())
 
-    def start_hint(selection):
+    def encode(value):
+        return base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b"=")
+
+    def start_hint(selection, validation=(), recovery=()):
         if not focused(agent_id):
             terminal.action("focus-pane-id", str(agent_id))
         output_start = len(terminal.output)
@@ -95,9 +118,26 @@ def exercise(work, binary):
             (p for p in terminal.terminals() if p["is_floating"] and "Kitty hints" in p["title"]), None))
         receiver_id = receiver["id"]
         marker = terminal.until("file-hint ticket", lambda: re.search(
-            rb"dotfiles-hints-v2://([0-9a-f]{32})/", terminal.output[output_start:]))
-        payload = base64.urlsafe_b64encode(json.dumps(selection).encode()).rstrip(b"=") if selection else b""
-        terminal.send(b"!" + marker[1] + payload + b".")
+            rb"dotfiles-hints-v4://([0-9a-f]{32})/", terminal.output[output_start:]))
+        ticket = marker[1]
+        terminal.send(b"!")
+        for sequence, (candidates, expected) in enumerate(recovery, 1):
+            terminal.send(ticket + b"~" + encode(candidates) + b".")
+            result = terminal.until("recovery results", lambda: re.search(
+                rb"dotfiles-hints-v4://" + ticket + rb"(?:/[0-9]+){6}/" +
+                str(sequence).encode() + rb"/r([A-Za-z0-9_-]+)", terminal.output[output_start:]))
+            actual = json.loads(base64.urlsafe_b64decode(result[1] + b"=" * (-len(result[1]) % 4)))
+            if actual != expected:
+                raise AssertionError(f"Wrong recovered files: expected {expected}, got {actual}")
+        for sequence, (targets, expected) in enumerate(validation, len(recovery) + 1):
+            terminal.send(ticket + b"?" + encode(targets) + b".")
+            result = terminal.until("validation results", lambda: re.search(
+                rb"dotfiles-hints-v4://" + ticket + rb"(?:/[0-9]+){6}/" +
+                str(sequence).encode() + rb"/([01]+)", terminal.output[output_start:]))
+            if result[1].decode() != expected:
+                raise AssertionError(f"Wrong file validation results: {result[1].decode()} for {targets}")
+        payload = encode(selection) if selection else b""
+        terminal.send(ticket + payload + b".")
         return receiver_id
 
     def closed(identifier):
@@ -105,12 +145,44 @@ def exercise(work, binary):
 
     try:
         terminal.until("agent and editor", lambda: len(terminal.terminals()) == 2 and socket.exists())
-        agent_id = next(p["id"] for p in terminal.terminals() if str(fixture) in (p.get("terminal_command") or ""))
+        agent = terminal.until("Codex foreground command", lambda: next(
+            (p for p in terminal.terminals() if "codex --cd " + str(source) in (p.get("pane_command") or "")), None))
+        if agent["pane_cwd"] != str(primary):
+            raise AssertionError(f"Expected the pane cwd to be {primary}, got {agent['pane_cwd']}")
+        agent_id = agent["id"]
         editor_id = next(p["id"] for p in terminal.terminals() if p["id"] != agent_id)
         registry = runtime / f"lane-zellij-editors-{os.getuid()}"
         terminal.until("editor registration", lambda: registry.exists() and list(registry.glob("*.json")))
         lua("vim.api.nvim_buf_set_lines(0, 0, -1, false, {'unsaved work'}) or true")
-        receiver = start_hint({"path": "src/source file.rs", "line": 42, "column": 7})
+        (source / "valid-link.rs").symlink_to(target)
+        (source / "broken-link.rs").symlink_to(source / "missing.rs")
+        (home / "home.rs").touch()
+        identity = "019a1234-abcd-7000-aaaa-bbbbbbbbbbbb"
+        title = "codex | " + identity + " | Ready | project"
+        terminal.action("rename-pane", "--pane-id", str(agent_id), title)
+        records = home / ".local/state/codex-zellij-titles"
+        records.mkdir(parents=True)
+        (records / (identity + ".json")).write_text(json.dumps({"session":session, "pane":agent_id, "title":title,"ended":False}))
+        sessions = home / ".codex/sessions/2026/12/11"
+        sessions.mkdir(parents=True)
+        transcript = sessions / ("rollout-example-" + identity + ".jsonl")
+        transcript.write_text(json.dumps({"type":"session_meta","payload":{"id":identity,"cwd":str(source)}}) + "\n" +
+                              json.dumps({"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Open [gift comparison](<" + str(target) + ">) now."}]}}) + "\n")
+        recovered = {"path":str(target),"host":""}
+        candidates = [{"label":"gift comparison","context":"Open gift comparison now."},
+                      {"label":"missing label","context":"missing label"}]
+        closed(start_hint(None, recovery=[(candidates,[recovered,None])]))
+        closed(start_hint(recovered, validation=[([recovered],"1")], recovery=[(candidates,[recovered,None])]))
+        transcript.unlink()
+        closed(start_hint(None, recovery=[(candidates,[None,None])]))
+        selection = {"path": "src/source file.rs", "line": 42, "column": 7}
+        receiver = start_hint(selection, [
+            ([{"path": "src"}, {"path": "missing.rs"}, {"path": "broken-link.rs"},
+              selection, {"path": str(target)}, {"path": "~/home.rs"},
+              {"path": "valid-link.rs"}, {"path": "/dev/null"}], "00011110"),
+            ([{"path": str(target), "host": "localhost"},
+              {"path": str(target), "host": "different.invalid"}], "10"),
+        ])
         closed(receiver)
         terminal.until("editor focus", lambda: focused(editor_id))
         if lua("{vim.api.nvim_buf_get_name(0), vim.api.nvim_win_get_cursor(0)}") != [str(target), [42, 6]]:

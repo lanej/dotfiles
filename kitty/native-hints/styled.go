@@ -23,6 +23,8 @@ type StyledRequest struct {
 	Cols, Rows int
 	Type string
 	Pane *FilePane
+	RecoverFiles func([]recoveryCandidate) []Mark
+	ValidateFiles func([]fileTarget) ([]bool, error)
 	URLPrefixes, URLExcludedCharacters string
 	Foreground, Background, Target, KeyBG, KeyFG, Accent uint32
 	Colors [256]uint32
@@ -217,22 +219,65 @@ func newStyledFrame(req *StyledRequest) (*styledFrame,error) {
 	frame:=&styledFrame{req:req,text:styled,cache:make(colorPolicy)}
 	plain, links := process_escape_codes(input)
 	if plain!=styled.plain {return nil,fmt.Errorf("ANSI and native matcher offsets diverged")}
-	var marks []Mark
-	if req.Type=="hyperlink" {
-		marks=links
-		if req.Pane!=nil {
-			marks=fileMarks(plain,links,*req.Pane)
+	// Explicit OSC 8 links and pane-scoped files take precedence. Add URLs
+	// printed in the terminal independently of their escape-sequence source,
+	// so both picker shortcuts work for mixed agent output.
+	marks:=links
+	if req.Type=="hyperlink" && req.Pane!=nil {
+		marks=fileMarks(plain,links,*req.Pane)
+		if req.RecoverFiles != nil {
+			recovered := req.RecoverFiles(recoveryCandidates(styled, links, *req.Pane))
+			for _, mark := range recovered {
+				overlap := false
+				for _, link := range links { if mark.Start < link.End && link.Start < mark.End { overlap = true; break } }
+				if !overlap { marks = append(marks, mark) }
+			}
 		}
-	} else {
-		prefixes,excluded:=req.URLPrefixes,req.URLExcludedCharacters
-		if prefixes=="" {prefixes="default"}
-		if excluded=="" {excluded="default"}
-		opts:=&Options{Type:req.Type,Alphabet:styledAlphabet,Ascending:true,PrefixFree:true,
-			MinimumMatchLength:3,UrlPrefixes:prefixes,UrlExcludedCharacters:excluded}
-		_,marks,_,err=find_marks(input,opts)
-		var none *ErrNoMatches
-		if errors.As(err,&none) {return frame,nil}
-		if err!=nil{return nil,err}
+	}
+	prefixes,excluded:=req.URLPrefixes,req.URLExcludedCharacters
+	if prefixes=="" {prefixes="default"}
+	if excluded=="" {excluded="default"}
+	opts:=&Options{Type:"url",Alphabet:styledAlphabet,Ascending:true,PrefixFree:true,
+		MinimumMatchLength:3,UrlPrefixes:prefixes,UrlExcludedCharacters:excluded}
+	_,urls,_,err:=find_marks(input,opts)
+	var none *ErrNoMatches
+	if err!=nil && !errors.As(err,&none) {return nil,err}
+	for _,u:=range urls {
+		overlap:=false
+		for _,m:=range marks {
+			if u.Start<m.End && m.Start<u.End {overlap=true;break}
+		}
+		if !overlap {marks=append(marks,u)}
+	}
+	if req.ValidateFiles != nil {
+		var targets []fileTarget
+		for _, mark := range marks {
+			if target, ok := mark.Groupdict["file"].(fileTarget); ok {
+				targets = append(targets, target)
+			}
+		}
+		valid, err := req.ValidateFiles(targets)
+		if err != nil {
+			return nil, err
+		}
+		if len(valid) != len(targets) {
+			return nil, fmt.Errorf("wrong number of file validation results")
+		}
+		filtered := marks[:0]
+		index := 0
+		for _, mark := range marks {
+			if _, ok := mark.Groupdict["file"].(fileTarget); ok {
+				keep := valid[index]
+				index++
+				if !keep {
+					continue
+				}
+			} else if isFileURL(mark.Text) {
+				continue
+			}
+			filtered = append(filtered, mark)
+		}
+		marks = filtered
 	}
 	sort.SliceStable(marks,func(i,j int)bool{return marks[i].Start<marks[j].Start})
 	offset:=hints_to_skip(len(marks),len(styledAlphabet))
@@ -302,11 +347,14 @@ var cleanRows=strings.NewReplacer("\x00"," ","\r","\r\n","\n","\r\n")
 
 // Sweep the two sorted lists of style runs and mark spans. No reconstruction
 // of a cell grid, no per-URL selection bitmap, no repeated whole-screen splice.
-func (f *styledFrame) render(prefix string) string {
+func (f *styledFrame) render(prefix string, showHints bool) string {
 	var b strings.Builder
 	b.Grow(len(f.text.plain)*2)
 	b.WriteString("\x1b[0m")
-	spans:=f.spans(prefix)
+	var spans []span
+	if showHints {
+		spans = f.spans(prefix)
+	}
 	ri,si,pos:=0,0,0
 	var last paint
 	havePaint:=false
@@ -351,8 +399,10 @@ func (f *styledFrame) render(prefix string) string {
 			if p.decoration==0{p.decoration=1}
 			p.underline=f.cache.correct(f.req.Accent,p.bg,3,false)
 		default:
-			p.fg=f.cache.correct(p.fg,p.bg,4.5,true)
-			if p.decoration!=0{p.underline=f.cache.correct(p.underline,p.bg,3,true)}
+			if showHints {
+				p.fg=f.cache.correct(p.fg,p.bg,4.5,true)
+				if p.decoration!=0{p.underline=f.cache.correct(p.underline,p.bg,3,true)}
+			}
 		}
 		put(p,cleanRows.Replace(text))
 		pos=next
@@ -390,7 +440,7 @@ func (f *styledFrame) pick() (*Mark,error) {
 	draw:=func(){
 		lp.StartAtomicUpdate()
 		lp.ClearScreen()
-		lp.QueueWriteString(f.render(prefix))
+		lp.QueueWriteString(f.render(prefix, true))
 		lp.EndAtomicUpdate()
 	}
 	choose:=func(i int){chosen=i;lp.Quit(0)}

@@ -8,6 +8,7 @@
 
 local use_ghlite = require("dotfiles-config").enabled("features.nvim_ghlite")
 require("file-opener").setup()
+require("rust-return-position")
 
 vim.opt.autoread = true
 vim.opt.autoindent = true
@@ -485,17 +486,31 @@ vim.api.nvim_create_autocmd("FileType", {
 vim.g.markdown_fenced_languages = require("markdown-fenced-languages")
 
 vim.api.nvim_create_augroup("filetype_markdown", { clear = true })
-vim.api.nvim_create_autocmd("FileType", {
-	group = "filetype_markdown",
-	pattern = "markdown",
-	command = "setlocal tabstop=2 shiftwidth=2 spell conceallevel=0",
-})
-
 vim.api.nvim_create_autocmd("BufWritePre", {
 	group = "filetype_markdown",
 	pattern = { "*.md", "*.qmd" },
-	callback = function()
-		local ok, parser = pcall(vim.treesitter.get_parser, 0, "markdown")
+	callback = function(ev)
+		-- Only align files with unstaged edits on disk. A write must not
+		-- introduce formatting changes to a clean or fully staged file.
+		local path = vim.api.nvim_buf_get_name(ev.buf)
+		if vim.fn.executable("git") == 0 or vim.fn.filereadable(path) == 0 then
+			return
+		end
+		local diff = vim.system({
+			"git",
+			"-C",
+			vim.fs.dirname(path),
+			"--literal-pathspecs",
+			"diff",
+			"--quiet",
+			"--",
+			vim.fs.basename(path),
+		}):wait(500)
+		if diff.code ~= 1 then
+			return
+		end
+
+		local ok, parser = pcall(vim.treesitter.get_parser, ev.buf, "markdown")
 		if not ok or not parser then
 			return
 		end
@@ -508,7 +523,7 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 			return
 		end
 		local ranges = {}
-		for _, node in query:iter_captures(tree:root(), 0) do
+		for _, node in query:iter_captures(tree:root(), ev.buf) do
 			local sr, _, er, ec = node:range()
 			-- tree-sitter end positions are exclusive; if end_col==0 the last line isn't included
 			if ec == 0 and er > sr then
@@ -521,10 +536,10 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 		end
 		for i = #ranges, 1, -1 do
 			local sr, er = ranges[i][1], ranges[i][2]
-			local lines = vim.api.nvim_buf_get_lines(0, sr, er + 1, false)
+			local lines = vim.api.nvim_buf_get_lines(ev.buf, sr, er + 1, false)
 			local aligned = require("markdown-tables").align(lines)
-			if aligned then
-				vim.api.nvim_buf_set_lines(0, sr, er + 1, false, aligned)
+			if aligned and not vim.deep_equal(lines, aligned) then
+				vim.api.nvim_buf_set_lines(ev.buf, sr, er + 1, false, aligned)
 			end
 		end
 	end,
@@ -1171,6 +1186,10 @@ require("lazy").setup({
 		branch = "main",
 		config = function()
 			require("noice").setup({
+				-- Blink renders signature help; Noice handles hover documentation.
+				lsp = {
+					signature = { enabled = false },
+				},
 				routes = {
 					{
 						filter = {
@@ -1227,8 +1246,15 @@ require("lazy").setup({
 					enabled = true,
 					timeout_ms = 500,
 				},
-				presets = { inc_rename = true },
+				presets = { inc_rename = true, lsp_doc_border = true },
 				views = {
+					-- Keep LSP documentation visually separate from code without changing its content.
+					hover = {
+						border = { style = "rounded", padding = { 1, 2 } },
+						win_options = {
+							winhighlight = "NormalFloat:NormalFloat,FloatBorder:FloatBorder",
+						},
+					},
 					cmdline_popup = {
 						border = {
 							style = "none",
@@ -1271,7 +1297,7 @@ require("lazy").setup({
 	{
 		"williamboman/mason.nvim",
 		config = function()
-			require("mason").setup()
+			require("mason").setup({ PATH = "append" })
 		end,
 	},
 	{
@@ -1284,12 +1310,11 @@ require("lazy").setup({
 				-- vim.lsp.config()/vim.lsp.enable() API instead, so it never fires there.
 				-- List servers explicitly to keep them installed by Mason.
 				ensure_installed = {
+					"marksman",
 					"lua_ls",
-					-- "csharp_ls",
 					"ts_ls",
 					"gopls",
 					"bqls",
-					-- "ruby_lsp",
 					"jsonls",
 					"taplo",
 					"pylsp",
@@ -1671,22 +1696,7 @@ require("lazy").setup({
 			require("pr-reviews").setup()
 		end,
 	},
-	{
-		"OXY2DEV/markview.nvim",
-		lazy = true, -- Recommended
-		enabled = true,
-		ft = "markdown", -- If you decide to lazy-load anyway
-		dependencies = {
-			-- You will not need this if you installed the
-			-- parsers manually
-			-- Or if the parsers are in your $RUNTIMEPATH
-			"nvim-treesitter/nvim-treesitter",
-			"nvim-tree/nvim-web-devicons",
-		},
-		opts = function()
-			return require("markview-config")
-		end,
-	},
+	require("markview-spec"),
 	{
 		"stevearc/conform.nvim",
 		config = function()
@@ -1855,11 +1865,16 @@ require("lazy").setup({
 			require("mermaid").setup()
 		end,
 		opts = function(_, opts)
+			require("zellij-snacks-image").setup()
 			opts.image = vim.tbl_deep_extend(
 				"force",
 				opts.image or {},
 				require("mermaid").image_options(opts.image and opts.image.cache)
 			)
+		end,
+		config = function(_, opts)
+			require("snacks").setup(opts)
+			require("mermaid-sizing").setup()
 		end,
 	},
 	{

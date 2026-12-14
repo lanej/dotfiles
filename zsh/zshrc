@@ -41,6 +41,7 @@ fi
 
 # Set the search path before compinit, then register commands that share a completer.
 fpath=(
+	# zsh-lint disable=plugin/fpath-hygiene -- recomp installs user completions here.
 	~/.zsh/completions
 	${ZSH_COMPLETIONS:-$HOME/.local/share/zsh/site-functions}
 	/opt/homebrew/share/zsh/site-functions
@@ -48,7 +49,12 @@ fpath=(
 	$fpath
 )
 autoload -Uz compinit
-compinit -C -u
+if [[ -n ${ZDOTDIR:-$HOME}/.zcompdump(#qN.mh-24) ]]; then
+	compinit -C
+else
+	# Rescan even when the file count is unchanged, then publish the new dump.
+	compinit -i -D && compdump
+fi
 (( $+functions[compdef] )) && compdef _just just-hack
 (( $+functions[compdef] )) && compdef _just just
 

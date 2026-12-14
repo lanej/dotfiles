@@ -16,11 +16,70 @@ from unittest.mock import patch
 import zipfile
 
 import bun_runtime
+from installer_errors import describe_error
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("octo_install", ROOT / "scripts/install-octo-manager.py")
 installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
+
+
+NATIVE_INSTALL_FIXTURE = r'''import json, os, pathlib, shutil, sys
+args = sys.argv[1:]
+home = pathlib.Path(os.environ["HOME"])
+if args == ["--version"]:
+    print("1.10.0")
+    sys.exit(0)
+with open(os.environ["TEST_OCTO_LOG"], "a") as out:
+    out.write(json.dumps({"args": args, "cwd": os.getcwd(), "operation": os.environ.get("PROJECT_UPDATE_OPERATION_DIR")}) + "\n")
+if args[0] == "install":
+    sys.exit(0)
+state = home / "native-state.json"
+target = json.loads(state.read_text())
+if args[0] == "scripts/install-local.ts":
+    revision = pathlib.Path.cwd().name
+    release = home / ".local/share/octo-manager/releases" / revision
+    (release / "dist").mkdir(parents=True, exist_ok=True)
+    (release / "dist/cli.js").write_text("fixture")
+    (release / "release.json").write_text(json.dumps({"revision": revision}))
+    shutil.copyfile("package.json", release / "package.json")
+    receipt = {"schema_version": 1, "staged": True, "promoted": False,
+        "promotion_state": "not-attempted", "release_path": str(release), "revision": revision,
+        "expected_identity": "e" * 64, "incomplete_activation": True,
+        "reason": "native-service-checkpoint-binding-required"}
+    if not os.environ.get("PROJECT_UPDATE_OPERATION_DIR"):
+        print(json.dumps(receipt))
+        sys.exit(3)
+    assert target["checkpoint"] == {"state": "confirmed", "run_id": os.environ["PROJECT_UPDATE_RUN_ID"]}, target
+    current = home / ".local/share/octo-manager/current"
+    current.unlink()
+    current.symlink_to(release)
+    if "--codex" in args:
+        (home / ".codex/hooks.json").write_text("configured hooks")
+    target.update(running_identity="e" * 64, ready=True,
+        process={"pid": 456, "owner_verified": True, "start_identity": "new-start", "native_id": "new"})
+    state.write_text(json.dumps(target))
+    print(json.dumps({"started": True}))
+elif "lifecycle" in args:
+    action = args[-1]
+    if action == "artifact":
+        print(json.dumps({"expected_identity": "e" * 64}))
+        sys.exit(0)
+    if action == "checkpoint":
+        refused = os.environ.get("TEST_REFUSE_CHECKPOINT") == "1"
+        target["checkpoint"] = {"state": "refused" if refused else "confirmed", "run_id": os.environ["PROJECT_UPDATE_RUN_ID"]}
+        if refused:
+            target["reason"] = "fixture-checkpoint-refused"
+        state.write_text(json.dumps(target))
+    elif action == "restore":
+        target.pop("checkpoint", None)
+        state.write_text(json.dumps(target))
+    print(json.dumps({"schema_version": 1, "targets": [target]}))
+    if action == "checkpoint" and refused:
+        sys.exit(3)
+else:
+    sys.exit("Unexpected command: " + repr(args))
+'''
 
 
 class Installation(unittest.TestCase):
@@ -44,12 +103,17 @@ class Installation(unittest.TestCase):
         source = cache / revision
         repository.rename(source)
         (catalog / "bootstrap").mkdir(parents=True)
-        (catalog / "bootstrap/tools.toml").write_text(f'[tools.octo-manager]\nrevision = "{revision}"\n')
+        (catalog / "bootstrap/tools.toml").write_text(f'[tools.publisher]\nrevision = "{revision}"\n')
         log = root / "calls.jsonl"
         binary = home / ".local/bin/bun"
         binary.parent.mkdir(parents=True)
         binary.write_text(f'#!{sys.executable}\n' + '''import json, os, sys
 from pathlib import Path
+if os.environ.get("TEST_FAIL_COMMAND") == sys.argv[1]:
+    print('{"incomplete_activation":true,"reason":"native-service-checkpoint-binding-required"}')
+    if os.environ.get("TEST_CHILD_STDERR") != "0":
+        print("controlled child stderr", file=sys.stderr)
+    sys.exit(3)
 if sys.argv[1:] == ["--version"]:
     print(os.environ.get("TEST_BUN_VERSION", "1.10.0"))
 else:
@@ -83,6 +147,104 @@ else:
             self.assertEqual(json.loads(declaration.read_text())["engines"], {"bun": ">=1.4.4"})
             self.assertFalse((source.parent / ".install-lock").exists())
 
+    def test_error_formatting_preserves_captured_binary_streams(self):
+        error = subprocess.CalledProcessError(
+            7, ["/path with spaces/installer", "--check"],
+            output=b"release staged\xff\n", stderr=b"permission denied: service definition\n",
+        )
+        message = describe_error(error)
+        self.assertIn("exit 7", message)
+        self.assertIn("'/path with spaces/installer' --check", message)
+        self.assertIn("stdout:\nrelease staged", message)
+        self.assertIn("stderr:\npermission denied: service definition", message)
+
+    def test_cli_preserves_child_diagnostics_and_releases_install_lock(self):
+        for command, stderr in (("--version", True), ("install", True), ("scripts/install-local.ts", True), ("scripts/install-local.ts", False)):
+            with self.subTest(command=command, stderr=stderr), tempfile.TemporaryDirectory(prefix="installer error ") as temporary:
+                home, source, catalog, log, env = self.fixture(temporary)
+                (catalog / "scripts").mkdir()
+                for name in ("install-octo-manager.py", "bun_runtime.py", "runtime_requirements.py", "installer_errors.py"):
+                    shutil.copyfile(ROOT / "scripts" / name, catalog / "scripts" / name)
+                result = subprocess.run(
+                    [sys.executable, str(catalog / "scripts/install-octo-manager.py"), "--home", str(home)],
+                    env={**os.environ, **env, "TEST_FAIL_COMMAND": command, "TEST_CHILD_STDERR": str(int(stderr))}, capture_output=True, text=True, timeout=10,
+                )
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("install-publisher:", result.stderr)
+                self.assertIn("exit 3", result.stderr)
+                self.assertIn(command, result.stderr)
+                self.assertIn("native-service-checkpoint-binding-required", result.stderr)
+                if stderr:
+                    self.assertIn("controlled child stderr", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse((source.parent / ".install-lock").exists())
+                self.assertFalse((home / ".config/dotfiles/runtime-requirements.d/octo-manager.json").exists())
+                self.assertFalse((home / ".local/share/octo-manager/current").exists())
+
+    def test_checkpointed_install_activates_exact_release_or_preserves_refused_owner(self):
+        for refuse, same_revision in ((False, False), (True, False), (False, True)):
+            with self.subTest(refuse=refuse, same_revision=same_revision), tempfile.TemporaryDirectory() as temporary:
+                home, source, catalog, log, env = self.fixture(temporary)
+                base = home / ".local/share/octo-manager"
+                previous = base / "releases" / source.name if same_revision else base / "previous"
+                previous.mkdir(parents=True)
+                (previous / "release.json").write_text(json.dumps({"revision": source.name}))
+                current = base / "current"
+                current.symlink_to(previous, target_is_directory=True)
+                hooks = home / ".codex/hooks.json"
+                hooks.parent.mkdir()
+                hooks.write_text("preserved hooks")
+                state = home / "native-state.json"
+                state.write_text(json.dumps({"target": "local", "expected_identity": "e" * 64,
+                    "running_identity": ("e" if same_revision else "a") * 64, "ready": True, "sessions": [],
+                    "process": {"pid": 123, "owner_verified": True, "start_identity": "old-start", "native_id": "old"}}))
+                binary = home / ".local/bin/bun"
+                binary.write_text(f"#!{sys.executable}\n" + NATIVE_INSTALL_FIXTURE)
+                result = subprocess.run([sys.executable, str(ROOT / "scripts/install-octo-manager.py"),
+                                         "reinstall", "--home", str(home)],
+                    env={**os.environ, **env, "TEST_REFUSE_CHECKPOINT": str(int(refuse))},
+                    capture_output=True, text=True, timeout=20)
+                calls = [json.loads(line) for line in log.read_text().splitlines()]
+                activation = [call for call in calls if call["args"][0] == "scripts/install-local.ts" and call["operation"]]
+                if refuse:
+                    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(current.resolve(), previous)
+                    self.assertEqual(hooks.read_text(), "preserved hooks")
+                    self.assertEqual(activation, [])
+                    self.assertIn("fixture-checkpoint-refused", result.stderr)
+                    self.assertNotIn('"recovery_path"', result.stderr)
+                    self.assertFalse((home / ".config/dotfiles/runtime-requirements.d/octo-manager.json").exists())
+                else:
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(json.loads((current / "release.json").read_text())["revision"], source.name)
+                    self.assertEqual(hooks.read_text(), "configured hooks")
+                    self.assertEqual(len(activation), 1, calls)
+                    self.assertIn("--codex", activation[0]["args"])
+                    self.assertEqual(Path(activation[0]["cwd"]), source)
+                self.assertFalse((source.parent / ".install-lock").exists())
+                selection = json.loads((home / ".local/state/dotfiles/project-update/selected-octo-manager.json").read_text())
+                self.assertEqual(selection["revision"], source.name)
+                operations = home / ".local/state/dotfiles/project-update"
+                if refuse:
+                    report, = operations.glob("*/result.json")
+                    self.assertIn(f"project-update wait {report.parent.name}", result.stderr)
+                    self.assertEqual(json.loads(report.read_text())["exit_code"], 3)
+                attempts = [json.loads(path.read_text()) for path in operations.glob("*/evidence/*.json")]
+                self.assertTrue(attempts, "No activation evidence was retained")
+                self.assertEqual({attempt["project"] for attempt in attempts}, {"octo-manager"})
+
+    def test_clean_cache_with_original_repository_url_survives_cutover(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home, source, catalog, log, env = self.fixture(temporary)
+            with patch.dict(os.environ, env):
+                installer.run(["git", "remote", "set-url", "origin", installer.PREVIOUS_REPOSITORY], cwd=source)
+                self.assertEqual(installer.prepare_source(catalog, home), source)
+                self.assertEqual(installer.run(["git", "remote", "get-url", "origin"], cwd=source),
+                                 installer.PREVIOUS_REPOSITORY)
+                installer.run(["git", "remote", "set-url", "origin", "https://github.com/other/publisher.git"], cwd=source)
+                with self.assertRaisesRegex(ValueError, "modified or unrecognized"):
+                    installer.prepare_source(catalog, home)
+
     def test_runtime_failure_does_not_activate_or_register_project(self):
         with tempfile.TemporaryDirectory() as temporary:
             home, source, catalog, log, env = self.fixture(temporary)
@@ -106,29 +268,29 @@ else:
             self.assertFalse(log.exists())
             failed = subprocess.run([sys.executable, str(ROOT / "scripts/install-octo-manager.py"), "reinstall", "--home", str(home)], text=True, capture_output=True, env={**os.environ, **env})
             self.assertNotEqual(failed.returncode, 0)
-            self.assertIn("Octo is not installed; run make octo-manager-install", failed.stderr)
+            self.assertIn("Publisher is not installed; run make publisher-install", failed.stderr)
             self.assertNotIn("Traceback", failed.stderr)
 
-    def test_real_bootstrap_dispatch_stops_on_installer_failure(self):
+    def test_real_bootstrap_dispatch_continues_after_installer_failure(self):
         with tempfile.TemporaryDirectory() as temporary:
             log = Path(temporary) / "calls"
             script = '''source "$1"
 install_config_runtime() { :; }
-load_dotfiles_config() { DOTFILES_TOOLS=octo-manager; DOTFILES_INSTALL_PLAN=$'octo-manager\\tocto-manager\\tocto-manager\\t-\\nnext\\tpackage\\tnext\\t1'; }
+load_dotfiles_config() { DOTFILES_TOOLS=publisher; DOTFILES_INSTALL_PLAN=$'publisher\\tpublisher\\tpublisher\\t-\\nnext\\tpackage\\tnext\\t1'; }
 python3() { printf '%s\\n' "$*" >> "$TEST_LOG"; case "$1" in *prepare-project-runtimes.py) return 0;; *) return 17;; esac; }
-install_package_version() { printf 'unexpected next tool\\n' >> "$TEST_LOG"; }
+install_package_version() { printf 'installed independent tool\\n' >> "$TEST_LOG"; }
 install_dependencies
 '''
             result = subprocess.run(["bash", "-c", script, "test", str(ROOT / "bootstrap.sh")], env={**os.environ,"TEST_LOG":str(log)}, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
-            self.assertEqual(log.read_text().splitlines()[-1], str(ROOT / "scripts/install-octo-manager.py"))
-            self.assertEqual(len(log.read_text().splitlines()), 2)
+            self.assertEqual(log.read_text().splitlines()[-2:],
+                             [str(ROOT / "scripts/install-octo-manager.py"), "installed independent tool"])
 
     def test_make_install_reinstall_and_latest_select_their_exact_revisions(self):
         with tempfile.TemporaryDirectory(prefix="octo make ") as temporary:
             home, source, catalog, log, env = self.fixture(temporary)
             (catalog / "scripts").mkdir()
-            for name in ("install-octo-manager.py", "bun_runtime.py", "runtime_requirements.py"):
+            for name in ("install-octo-manager.py", "bun_runtime.py", "runtime_requirements.py", "installer_errors.py"):
                 shutil.copyfile(ROOT / "scripts" / name, catalog / "scripts" / name)
             executables = Path(temporary) / "bin"
             executables.mkdir()
@@ -156,9 +318,9 @@ else:
             env = {**os.environ, **env, "PATH": str(executables)+os.pathsep+env["PATH"], "TEST_LATEST_REV":latest_source.name}
             for action, expected in (("install", source.name), ("reinstall", source.name), ("pull-latest", latest_source.name)):
                 if action == "reinstall":
-                    (catalog / "bootstrap/tools.toml").write_text(f'[tools.octo-manager]\nrevision = "{latest_source.name}"\n')
+                    (catalog / "bootstrap/tools.toml").write_text(f'[tools.publisher]\nrevision = "{latest_source.name}"\n')
                 elif action == "pull-latest":
-                    (catalog / "bootstrap/tools.toml").write_text('[tools.octo-manager]\nrevision = "'+"0"*40+'"\n')
+                    (catalog / "bootstrap/tools.toml").write_text('[tools.publisher]\nrevision = "'+"0"*40+'"\n')
                 result = subprocess.run(["make", "--no-print-directory", "-f", str(ROOT / "Makefile"), f"DOTFILES={catalog}", f"HOME={home}", f"octo-manager-{action}"],
                                         cwd=ROOT, env=env, capture_output=True, text=True, timeout=20)
                 self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
@@ -171,7 +333,7 @@ else:
             with self.assertRaisesRegex(ValueError, "exact Octo main revision"):
                 installer.latest_revision()
         with tempfile.TemporaryDirectory() as temporary:
-            with self.assertRaisesRegex(ValueError, "octo-manager-install"):
+            with self.assertRaisesRegex(ValueError, "publisher-install"):
                 installer.installed_revision(Path(temporary))
 
 
@@ -201,8 +363,28 @@ class SharedBun(unittest.TestCase):
                 return namespace
 
             with patch.object(runpy, "run_path", side_effect=adapter):
-                prepared = preparation["prepare"](set(sources))
+                prepared = preparation["prepare"]({"studio", "publisher"})
             self.assertEqual(prepared, expected)
+            unavailable = OSError("fixture source unavailable")
+
+            def publisher_unavailable(path):
+                if Path(path).name == "install-octo-manager.py":
+                    raise unavailable
+                return adapter(path)
+
+            with patch.object(runpy, "run_path", side_effect=publisher_unavailable):
+                failures = []
+                partial = preparation["prepare"]({"studio", "publisher"},
+                                                 lambda tool, error: failures.append((tool, error)))
+            self.assertEqual(failures, [("publisher", unavailable)])
+            self.assertEqual(partial, {"projects": {"studio": expected["projects"]["studio"]}})
+
+            manifest = sources["octo-manager"] / "package.json"
+            manifest.write_text('{"engines":{"bun":"^1.10.0"}}')
+            with patch.object(runpy, "run_path", side_effect=adapter):
+                with self.assertRaisesRegex(ValueError, "runtime requirement must be a minimum"):
+                    preparation["prepare"]({"publisher"}, lambda *_: self.fail("Invalid manifest was skipped"))
+
             requirements = home / "prepared.json"
             requirements.write_text(json.dumps(prepared))
             config = home / "machine.toml"
@@ -220,7 +402,7 @@ printf '%s\\n' "$DOTFILES_INSTALL_PLAN"
             self.assertEqual([row for row in rows if row[0] == "bun"], [["bun", "package", "bun", "1.10.0"]])
             names = [row[0] for row in rows]
             self.assertLess(names.index("bun"), names.index("studio"))
-            self.assertLess(names.index("bun"), names.index("octo-manager"))
+            self.assertLess(names.index("bun"), names.index("publisher"))
             self.assertFalse((home / ".config/dotfiles/runtime-requirements.d").exists())
 
     def test_fallback_preserves_unrecognized_executables_and_symlinks(self):
@@ -401,7 +583,7 @@ class ServiceManagement(unittest.TestCase):
             definition.unlink()
             result = invoke("start")
             self.assertNotEqual(result.returncode,0)
-            self.assertIn("octo-manager-install",result.stderr)
+            self.assertIn("publisher-install",result.stderr)
             self.assertEqual(json.loads(state.read_text())["calls"],calls)
 
 

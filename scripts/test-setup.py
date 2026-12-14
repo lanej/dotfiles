@@ -122,7 +122,7 @@ def main():
         for name in ("awk", "basename", "bash", "cat", "cmp", "cp", "dirname", "find",
                      "grep", "head", "ln", "make", "mkdir", "mktemp", "mv",
                      "pwd", "readlink", "rm", "sed", "sort", "tail", "touch", "tr",
-                     "uname", "wc"):
+                     "uname", "wc", "install"):
             (executables / name).symlink_to(shutil.which(name))
         git = executables / "git"
         git.write_text('#!/bin/sh\nif [ "$1" = clone ]; then\n'
@@ -175,12 +175,26 @@ def main():
         assert (minimal_home / ".gitattributes").resolve() == repo / "git/gitattributes"
         assert not (minimal_home / ".local/bin/source-code").exists()
         assert not (minimal_home / ".local/bin/repo-bootstrap").exists()
+        (executables / "python3").symlink_to(sys.executable)
+        standalone = minimal_home / "src/source-code"
+        (standalone / "bin").mkdir(parents=True)
+        registry = standalone / "ai/skills/source-code-versions.json"
+        registry.parent.mkdir(parents=True)
+        registry.write_text("{}")
+        for name in ("source-code", "repo-bootstrap"):
+            binary = standalone / "bin" / name
+            binary.write_text("#!/bin/sh\nexit 0\n")
+            binary.chmod(0o755)
+        git_fixture = [str(git), "-C", str(standalone)]
+        subprocess.run([*git_fixture, "init", "-q", "-b", "main"], check=True)
+        subprocess.run([*git_fixture, "remote", "add", "origin", "https://github.com/lanej/source-code.git"], check=True)
         source_setup = subprocess.run([*command, "source-code-config"], cwd=repo, env=minimal_env,
                                       capture_output=True, text=True, timeout=30)
         assert source_setup.returncode == 0, source_setup.stdout + source_setup.stderr
-        assert (minimal_home / ".local/bin/source-code").resolve() == repo / "bin/source-code"
-        assert (minimal_home / ".local/bin/repo-bootstrap").resolve() == repo / "bin/repo-bootstrap"
+        for name in ("source-code", "repo-bootstrap"):
+            assert (minimal_home / ".local/bin" / name).resolve() == standalone / "bin" / name
         assert not (minimal_home / ".agents").exists(), "Workstation command setup must not select a project policy"
+        (executables / "python3").unlink()
         merger = executables / "mergiraf"
         merger.write_text("#!/bin/sh\nprintf '%s\\n' '*.toml merge=mergiraf'\n")
         merger.chmod(0o755)
@@ -241,6 +255,9 @@ def main():
         assert (home / ".gitconfig").resolve() == repo / "git/gitconfig"
         assert (home / ".bashrc").is_symlink()
         assert not (home / ".config/nvim").exists()
+        chrome_manifest = home / ".config/dotfiles/chrome-sage-midnight/manifest.json"
+        source_manifest = repo / "design-system/generated/chrome-sage-midnight/manifest.json"
+        assert chrome_manifest.read_bytes() == source_manifest.read_bytes()
 
         # NOTE: Minimal setup preserves selected sets for the configuration stage.
         machine_config.write_text('# Local preferences\nsets = ["shell"]\n[tools]\nmermaid = false\n')
@@ -275,6 +292,15 @@ def main():
         assert not (home / ".config/nvim").exists()
         assert (home / ".tmux.conf").resolve() == repo / "rc/tmux.conf"
         assert not (home / "broker-installed").exists()
+        policy = home / ".config/dotfiles/worktree-policy.gitconfig"
+        original_policy = policy.read_bytes()
+        machine_config.write_text('[tools]\nworktree-manager = true\n')
+        provider_failed = subprocess.run(
+            [*configure, "SELECTED_TARGETS=git", "DOTFILES_FAILED_TOOLS=worktree-manager"],
+            cwd=repo, env=env, capture_output=True, text=True, timeout=30,
+        )
+        assert provider_failed.returncode == 0, provider_failed.stdout + provider_failed.stderr
+        assert policy.read_bytes() == original_policy, "Partial install changed the active Git worktree provider"
         machine_config.write_text('sets = ["workstation"]\n')
 
         # The default multiplexer can be configured before its binary is

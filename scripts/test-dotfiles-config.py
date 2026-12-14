@@ -90,6 +90,31 @@ def main():
             return subprocess.run(args, cwd=ROOT, env=env, check=check,
                                   capture_output=True, text=True, timeout=30)
 
+        latex_config = home / "latex.toml"
+        latex_config.write_text("[tools]\nlatex-preview = true\n")
+        # The CLI normally reads this information from the running Linux host.
+        release_fixture = """\
+from pathlib import Path
+import platform
+import runpy
+import sys
+sys.platform = "linux"
+release = {"ID": sys.argv.pop(1), "VERSION_ID": sys.argv.pop(1)}
+platform.freedesktop_os_release = lambda: release
+script = sys.argv.pop(1)
+sys.path.insert(0, str(Path(script).parent))
+runpy.run_path(script, run_name="__main__")
+"""
+        for distro, version, compiler in (
+            ("rocky", "8.6", "tectonic"),
+            ("rocky", "9.6", "pdflatex"),
+            ("fedora", "43", "pdflatex"),
+        ):
+            plan = json.loads(run(sys.executable, "-c", release_fixture, distro, version, command[1],
+                                  "--config", str(latex_config), "--platform", "linux", "--format", "plan").stdout)
+            compilers = {tool["name"] for tool in plan["tools"]} & {"tectonic", "pdflatex"}
+            assert compilers == {compiler}, (distro, version, compilers)
+
         baseline = json.loads(run(*command, "--format", "json").stdout)
         schema = json.loads(run(*command, "--format", "schema").stdout)
         assert json.loads((ROOT / "config/schema.json").read_text()) == schema, "Regenerate config/schema.json from the runtime definitions."
@@ -124,12 +149,12 @@ def main():
             assert rejected.returncode != 0 and "invalid apt-get native packages for go" in rejected.stderr, rejected.stderr
             assert not rejected.stdout, rejected.stdout
         platform_set = "macos" if sys.platform == "darwin" else "linux"
-        native_tools = {"git", "git-worktree-hooks", "worktree-policy", "build"} | ({"yabai", "skhd", "borders"} if platform_set == "macos" else {"x11", "polybar", "bspwm", "bsdtar"})
+        native_tools = {"chrome-theme", "git", "git-worktree-hooks", "worktree-policy", "build"} | ({"yabai", "skhd", "borders"} if platform_set == "macos" else {"x11", "polybar", "bspwm", "bsdtar"})
         disabled_native = "yabai" if platform_set == "macos" else "polybar"
         assert baseline["sets"] == ["base", platform_set, "shell", "terminal"]
         assert {tool["name"] for tool in baseline["baseline"]["tools"]} == native_tools
         assert "mergiraf" in {tool["name"] for tool in baseline["tools"]}
-        assert {"git", "zsh", "fzf", "tmux", "zellij", "kitty"} <= {tool["name"] for tool in baseline["tools"]}
+        assert {"git", "zsh", "fzf", "tmux", "zellij", "kitty", "rasterminal"} <= {tool["name"] for tool in baseline["tools"]}
         assert baseline["settings"]["tools.wezterm"] is False
         assert "wezterm" not in baseline["setup"]
         assert "wezterm" not in {tool["name"] for tool in baseline["tools"]}
@@ -138,7 +163,7 @@ def main():
         assert baseline["settings"]["codex.github_enabled"] is False
         assert baseline["settings"]["codex.easypost"] is False
         assert baseline["settings"]["features.nvim_ghlite"] is False
-        assert "octo-manager" not in {tool["name"] for tool in baseline["tools"]}
+        assert "publisher" not in {tool["name"] for tool in baseline["tools"]}
         assert "studio" not in {tool["name"] for tool in baseline["tools"]}
         assert "source-code" not in {tool["name"] for tool in baseline["tools"]}
         config = home / ".config/dotfiles/config.toml"
@@ -167,19 +192,19 @@ def main():
         config.write_text('sets = ["octo-manager"]\n')
         octo = json.loads(run(*command, "--platform", "macos", "--format", "json").stdout)
         octo_names = [tool["name"] for tool in octo["tools"]]
-        assert "octo-manager" in octo_names
-        assert all(octo_names.index(dependency) < octo_names.index("octo-manager") for dependency in ("git", "gh", "go", "bun"))
+        assert "publisher" in octo_names
+        assert all(octo_names.index(dependency) < octo_names.index("publisher") for dependency in ("git", "gh", "go", "bun"))
         assert not any("octo" in target for target in octo["setup"]), "Configuration must not install or start the service"
         linux_octo=json.loads(run(*command,"--platform","linux","--format","json").stdout)
-        assert "octo-manager" in {tool["name"] for tool in linux_octo["tools"]}
+        assert "publisher" in {tool["name"] for tool in linux_octo["tools"]}
         config.write_text('sets = ["octo-manager"]\n[tools]\nocto-manager = false\n')
         disabled = json.loads(run(*command, "--platform", "macos", "--format", "json").stdout)
-        assert "octo-manager" not in {tool["name"] for tool in disabled["tools"]}
+        assert "publisher" not in {tool["name"] for tool in disabled["tools"]}
         config.write_text('[tools]\nsource-code = true\n')
         for host in ("macos", "linux"):
             profile = json.loads(run(*command, "--platform", host, "--format", "json").stdout)
             names = [tool["name"] for tool in profile["tools"]]
-            assert "source-code" in names and "octo-manager" not in names
+            assert "source-code" in names and "publisher" not in names
             assert not any("octo" in target for target in profile["setup"])
         config.write_text('[tools]\nsource-code = true\nocto-manager = false\n')
         without_octo = json.loads(run(*command, "--format", "json").stdout)
@@ -196,8 +221,8 @@ def main():
         for host in ("macos", "linux"):
             direct = json.loads(run(*command, "--platform", host, "--format", "json").stdout)
             studio = next(tool for tool in direct["tools"] if tool["name"] == "studio")
-            assert studio["installer"] == "studio" and studio["requires"] == ["git", "bun"]
-            assert not {"pi", "octo-manager", "beads"} & {tool["name"] for tool in direct["tools"]}
+            assert studio["installer"] == "studio" and studio["requires"] == ["git", "bun", "go", "gh"]
+            assert not {"pi", "publisher", "beads"} & {tool["name"] for tool in direct["tools"]}
             assert not any("studio" in target for target in direct["setup"]), "Configuration must not download or install Studio"
 
         check_runtime_requirements(home, env, run, command, config)
@@ -246,6 +271,9 @@ def main():
         selected = json.loads(run(*command, "--format", "json").stdout)
         assert "source-code" in {tool["name"] for tool in selected["tools"]}
         assert "source-code-config" in selected["setup"]
+        source_code = selected["projects"]["source-code"]
+        assert source_code["repository"] == "https://github.com/lanej/source-code.git"
+        assert source_code["path"] == "~/src/source-code" and source_code["lifecycle"] == "stateless"
         assert selected["sets"] == ["base", platform_set, "shell", "terminal", "editor", "development", "ai", "workstation", "easypost", "my-workstation"]
         assert {tool["name"] for tool in selected["baseline"]["tools"]} == native_tools - {disabled_native, "worktree-policy"}
         assert selected["settings"]["tools.mermaid"] is False
@@ -263,6 +291,10 @@ def main():
         assert plan["tools"] == selected["tools"] and plan["setup"] == selected["setup"]
         assert plan["baseline"] == selected["baseline"]
         previous_config = config.read_text()
+        config.write_text('sets = ["workstation"]\n[tools]\nsource-code = false\n')
+        disabled_source = json.loads(run(*command, "--format", "json").stdout)
+        assert "source-code" not in disabled_source["projects"]
+        assert "source-code-config" not in disabled_source["setup"]
         config.write_text('sets = ["easypost"]\n[tools]\nbedrock = false\n')
         disabled_bedrock = json.loads(run(*command, "--format", "json").stdout)
         assert "bedrock-router" not in disabled_bedrock["post"]

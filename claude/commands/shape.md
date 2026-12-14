@@ -1,5 +1,5 @@
 ---
-description: "Run the semantic alignment workflow from specification through validation-ready execution planning"
+description: "Compatibility: specialist shaping workflow; use /socrates for continuous discovery"
 argument-hint: "task description"
 allowed-tools:
   - Read

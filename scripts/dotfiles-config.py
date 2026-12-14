@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import shlex
 import sys
@@ -47,7 +48,7 @@ SETTINGS = {
 TOOL_FILE = ROOT / "bootstrap/tools.toml"
 TOOLS = tomllib.loads(TOOL_FILE.read_text())["tools"]
 TOOL_SOURCES = {name: TOOL_FILE for name in TOOLS}
-INSTALLERS = {"studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "treehouse", "firstmate", "macos-window-tool", "npm", "octo-manager"}
+INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "rasterminal", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "tectonic", "treehouse", "firstmate", "macos-window-tool", "npm", "publisher"}
 HOOKS = {"directory-picker", "github-auth", "bedrock-credentials", "bedrock-router", "agent-status-broker", "kitty-terminfo", "kitty-native-hints", "neovim", "lumis-queries", "atuin-sync", "sql-formatters", "zellij-status", "zellij-copy-hop"}
 NPM_PACKAGE = r"(?:@[a-z0-9_.-]+/)?[a-z0-9_.-]+"
 NATIVE_MANAGERS = {"apt-get", "brew", "dnf", "pacman", "yay"}
@@ -108,7 +109,14 @@ def native_package_rows():
     return "\n".join(rows)
 
 
-def tool_plan(values, origins, specified, host, requirements=None):
+def tool_dependencies(name, recipe, host, zellij_source, *, rocky8=False):
+    if name == "zellij" and zellij_source == "release":
+        return []
+    platform_requires = "requires_rocky8" if rocky8 and "requires_rocky8" in recipe else f"requires_{host}"
+    return [*recipe.get("requires", []), *recipe.get(platform_requires, [])]
+
+
+def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=False):
     """Resolve a concrete ordered tool plan; explicit disables constrain dependencies."""
     ordered, visiting = [], []
 
@@ -132,7 +140,10 @@ def tool_plan(values, origins, specified, host, requirements=None):
         package_pattern = NPM_PACKAGE if recipe.get("installer") == "npm" else SET_NAME.pattern
         if not isinstance(package, str) or not re.fullmatch(package_pattern, package):
             raise ValueError(f"{TOOL_SOURCES[name]}: invalid package name for {name}")
-        if not isinstance(version, str) or (version != "-" and not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", version)):
+        version_pattern = r"[0-9]+(?:\.[0-9]+){0,2}"
+        if recipe.get("installer") == "rasterminal":
+            version_pattern += r"(?:-alpha\.[0-9]+)?"
+        if not isinstance(version, str) or (version != "-" and not re.fullmatch(version_pattern, version)):
             raise ValueError(f"{TOOL_SOURCES[name]}: invalid version for {name}")
         if recipe.get("installer", "package") in {"package", "rust", "go", "npm"} and version == "-":
             raise ValueError(f"{TOOL_SOURCES[name]}: missing version for {name}")
@@ -144,10 +155,7 @@ def tool_plan(values, origins, specified, host, requirements=None):
             if any(hook not in HOOKS for hook in recipe.get(phase, [])):
                 raise ValueError(f"{TOOL_SOURCES[name]}: unknown {phase} hook for {name}")
         visiting.append(name)
-        dependencies = [*recipe.get("requires", []), *recipe.get(f"requires_{host}", [])]
-        if name == "zellij" and values["zellij.source"] == "release":
-            dependencies = []
-        for dependency in dependencies:
+        for dependency in tool_dependencies(name, recipe, host, values["zellij.source"], rocky8=rocky8):
             enable(dependency, name)
         visiting.pop()
         if not values[key]:
@@ -192,6 +200,10 @@ def validate(document, path):
             key = f"{section}.{name}"
             if key == "tools.paseo":
                 continue  # The project resolver validates this legacy machine option.
+            if key == "tools.octo-manager":
+                if "publisher" in fields and fields["publisher"] != value:
+                    raise ValueError(f"{path}: tools.publisher conflicts with legacy tools.octo-manager")
+                key = "tools.publisher"
             if key not in SETTINGS:
                 raise ValueError(f"{path}: unknown setting {key}")
             expected, choices = SETTINGS[key]["type"], SETTINGS[key].get("enum")
@@ -202,7 +214,7 @@ def validate(document, path):
     return values
 
 
-def resolve(path, environment, explicit=False, host="linux"):
+def resolve(path, environment, explicit=False, host="linux", *, rocky8=False):
     for legacy in ("IS_EASYPOST", "BOOTSTRAP_MERMAID"):
         if legacy in environment:
             raise ValueError(f"{legacy} is retired; select sets or settings in {path}")
@@ -236,10 +248,10 @@ def resolve(path, environment, explicit=False, host="linux"):
                        for key, value in values.items()}
     baseline_specified = {key for key in specified if key in baseline_keys or values[key] is False}
     baseline_plan, baseline_setup, baseline_prepare, baseline_post = tool_plan(
-        baseline_values, origins.copy(), baseline_specified, host)
+        baseline_values, origins.copy(), baseline_specified, host, rocky8=rocky8)
     # Generated native targets never depend on a particular machine's installed projects.
     runtime_requirements = combined_requirements(environment=environment) if path is not None else {}
-    plan, setup, prepare, post = tool_plan(values, origins, specified, host, runtime_requirements)
+    plan, setup, prepare, post = tool_plan(values, origins, specified, host, runtime_requirements, rocky8=rocky8)
     for tool in plan:
         if tool["name"] in RUNTIMES:
             add_requirements(runtime_requirements, {tool["name"]: TOOLS[tool["name"]]["version"]},
@@ -304,6 +316,10 @@ def editor_schema():
         "type": "boolean",
         "description": "Legacy machine alias for project_updates.paseo. Use the project setting for new configurations.",
     }
+    properties["tools"]["properties"]["octo-manager"] = {
+        "type": "boolean",
+        "description": "Legacy alias for tools.publisher.",
+    }
     return {
         "$schema": "http://json-schema.org/draft-04/schema#",
         "title": "Dotfiles configuration",
@@ -341,11 +357,18 @@ def main():
         print(f".PHONY: {' '.join(native['all_setup'])}")
         return
     path = machine_config_path(os.environ, options.config)
-    platform = (options.platform or sys.platform).lower()
-    host = "macos" if platform == "darwin" else platform
+    selected_platform = (options.platform or sys.platform).lower()
+    host = "macos" if selected_platform == "darwin" else selected_platform
     if host not in {"macos", "linux"}:
         raise ValueError(f"unsupported OS {host!r}; expected macos or linux")
-    result = resolve(path, os.environ, explicit=options.config is not None, host=host)
+    rocky8 = False
+    if host == sys.platform == "linux":
+        try:
+            release = platform.freedesktop_os_release()
+        except OSError:
+            release = {}
+        rocky8 = release.get("ID") == "rocky" and release.get("VERSION_ID", "").split(".")[0] == "8"
+    result = resolve(path, os.environ, explicit=options.config is not None, host=host, rocky8=rocky8)
     if options.format == "json":
         print(json.dumps(result, indent=2))
     elif options.format == "plan":
@@ -373,7 +396,7 @@ def main():
             print(f"{variable}={shlex.quote(','.join(values)) if options.format == 'shell' else ','.join(values)}")
         if options.format == "shell":
             print(f"DOTFILES_NATIVE_PACKAGES={shlex.quote(native_packages)}")
-            rows = []
+            rows, steps = [], []
             for tool in result["tools"]:
                 name = tool["name"]
                 installer = tool.get("installer", "package")
@@ -383,7 +406,11 @@ def main():
                     name, installer, tool.get("package", name),
                     tool.get("version", "-"), *package_fallback(name, tool),
                 )))
+                dependencies = tool_dependencies(name, tool, host, result["settings"]["zellij.source"], rocky8=rocky8)
+                steps.append(":".join([name, ",".join(dependencies),
+                                       *(",".join(tool.get(phase, [])) for phase in ("prepare", "setup", "post"))]))
             print(f"DOTFILES_INSTALL_PLAN={shlex.quote(chr(10).join(rows))}")
+            print(f"DOTFILES_INSTALL_STEPS={shlex.quote(chr(10).join(steps))}")
     else:
         print(f"# Machine configuration: {path}")
         print(f"# OS baseline: {', '.join(result['baseline']['sets'])}")

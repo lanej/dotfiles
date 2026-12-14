@@ -18,8 +18,7 @@ func (e *entry) measure() {
 	}
 }
 
-// Set the grid spacing from the current path labels. An annotated worktree or an
-// unusually long path spans extra slots only in its own row.
+// Estimate a readable result-column width from the current path labels.
 func (m *picker) measureSpacing() {
 	if len(m.matches) == 0 {
 		m.spacing = 1
@@ -60,32 +59,11 @@ func (m *picker) grid(width, height int) geometry {
 	if len(m.matches) == 0 {
 		return g
 	}
-	spacing := max(1, m.spacing)
-	total := -gap
-	for _, id := range m.matches {
-		total += m.entries[id].size.width + gap
-		if total > width {
-			break
-		}
-	}
-	if total <= width {
-		spacing = 1 // A single row needs only the gutter between actual labels.
-	}
-
-	x := 0
 	for i, id := range m.matches {
 		w := min(width, m.entries[id].size.width)
-		if i == 0 || x+w > width {
-			g.rows = append(g.rows, resultRow{start: i})
-			x = 0
-		}
-		r := &g.rows[len(g.rows)-1]
-		r.slots = append(r.slots, slot{x, w})
-		if i == m.pos {
-			g.active = len(g.rows) - 1
-		}
-		x += (w + gap + spacing - 1) / spacing * spacing
+		g.rows = append(g.rows, resultRow{start: i, slots: []slot{{0, w}}})
 	}
+	g.active = m.pos
 	g.top = g.active / height * height
 	g.bottom = min(len(g.rows), g.top+height)
 	for _, row := range g.visible() {
@@ -95,24 +73,12 @@ func (m *picker) grid(width, height int) geometry {
 	return g
 }
 
-// Move to the closest horizontal position in the destination row.
+// Move through results independently of terminal width.
 func (g geometry) vertical(pos, delta int) int {
 	if len(g.rows) == 0 {
 		return pos
 	}
-	row := g.rows[g.active]
-	x := row.slots[pos-row.start].x
-	target := g.rows[max(0, min(len(g.rows)-1, g.active+delta))]
-	distance := func(other int) int {
-		return max(other-x, x-other)
-	}
-	best := 0
-	for i, cell := range target.slots {
-		if distance(cell.x) < distance(target.slots[best].x) {
-			best = i
-		}
-	}
-	return target.start + best
+	return max(0, min(len(g.rows)-1, pos+delta))
 }
 
 func (m *picker) arrange() geometry {
@@ -131,11 +97,6 @@ func (m *picker) arrange() geometry {
 			}
 		}
 		side := m.grid(budget, h)
-		// In a long history, spare width can surface more matches while keeping
-		// enough room for a commit subject and its diff statistics.
-		if wider := w - 2*52 - 2*divider; len(side.rows) > h/2 && wider > budget {
-			side = m.grid(wider, h)
-		}
 		side.previewWidth, side.previewHeight = w-side.width-divider, h
 		return side
 	}

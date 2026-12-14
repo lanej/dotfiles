@@ -1,21 +1,25 @@
 #!/bin/bash
 
 f() {
+	local prompt='Print selection > '
+	[ ! -t 0 ] || prompt='Print path > '
 	# shellcheck disable=SC2016
-	dotfiles-fzf --height 62% --reverse --bind alt-j:preview-down,alt-k:preview-up \
+	dotfiles-fzf --fit-preview=detail --reverse --prompt="$prompt" --bind alt-j:preview-down,alt-k:preview-up \
 		--preview-window="$(fzf_preview_window)" \
-		--preview '"$HOME/.files/bin/dotfiles-preview" path -- {}' "$@"
+		--preview '"$HOME/.files/bin/dotfiles-preview" selection -- {}' "$@"
 }
 
 _dotfiles_process_select() {
-	local kind=$1 prompt=$2
+	local kind=$1 prompt=$2 selected
+	local candidates='ps auxww | awk -f "$HOME/.files/scripts/process-candidates.awk"'
 	shift 2
-	# Only the PID field enters the preview command; process arguments stay data.
-	ps auxww | dotfiles-fzf --multi --reverse --height=80% --header-lines=1 --with-nth=2,1,11.. \
-		--prompt="$prompt" \
-		--bind 'ctrl-r:reload(ps auxww),alt-j:preview-down,alt-k:preview-up' \
-		--preview-window="$(fzf_preview_window)" --preview-label=' Process details ' \
-		--preview '"$HOME/.files/bin/dotfiles-preview" process --view '"$kind"' {2}' "$@"
+	# The projection keeps selection and action data independent of column formatting.
+	selected=$(sh -c "$candidates" | dotfiles-fzf --fit-preview=table --multi --reverse --header-lines=1 \
+		--delimiter='\t' --with-nth=1 --prompt="$prompt" \
+		--bind "ctrl-r:reload($candidates),alt-j:preview-down,alt-k:preview-up" \
+		--preview-window="$(fzf_preview_window)" \
+		--preview '"$HOME/.files/bin/dotfiles-preview" process --view '"$kind"' {2}' "$@") || return
+	[ -z "$selected" ] || printf '%s\n' "$selected" | cut -f3-
 }
 
 _dotfiles_process_pids() {
@@ -24,13 +28,20 @@ _dotfiles_process_pids() {
 }
 
 fkill() {
-	local selected pids pid result=0
-	selected=$(_dotfiles_process_select tree "Kill (${1:-KILL}) > ") || return
+	local selected pids pid signal=${1:-KILL} label result=0
+	case "$signal" in
+		*[!0-9]*)
+			label=$(printf '%s' "$signal" | tr '[:lower:]' '[:upper:]')
+			label="SIG${label#SIG}"
+			;;
+		*) label="signal $signal" ;;
+	esac
+	selected=$(_dotfiles_process_select tree "Send $label to selected PIDs > " --info=inline-right) || return
 	pids=$(_dotfiles_process_pids "$selected")
 	[ -n "$pids" ] || return 0
 	while IFS= read -r pid; do
 		pstree "$pid"
-		kill -s "${1:-KILL}" -- "$pid" || result=$?
+		kill -s "$signal" -- "$pid" || result=$?
 	done <<EOF
 $pids
 EOF
@@ -39,7 +50,7 @@ EOF
 
 fpstree() {
 	local selected pids pid result=0
-	selected=$(_dotfiles_process_select tree 'Process tree > ') || return
+	selected=$(_dotfiles_process_select tree 'Show process tree > ') || return
 	pids=$(_dotfiles_process_pids "$selected")
 	[ -n "$pids" ] || return 0
 	while IFS= read -r pid; do
@@ -51,12 +62,12 @@ EOF
 }
 
 fps() {
-	_dotfiles_process_select tree 'Processes > ' --query="$*"
+	_dotfiles_process_select summary 'Print process rows > ' --query="$*"
 }
 
 flsof() {
 	local selected pids
-	selected=$(_dotfiles_process_select files 'Open files > ') || return
+	selected=$(_dotfiles_process_select files 'Show open files > ') || return
 	pids=$(_dotfiles_process_pids "$selected" | paste -sd, -)
 	[ -n "$pids" ] || return 0
 	lsof -p "$pids"
@@ -72,16 +83,20 @@ zz() {
     [ -n "$selected" ] && builtin cd -- "$selected"
 }
 
-zw() {
+gwt() {
     local selected
     selected=$("$HOME/.files/bin/directory-picker" --worktrees "$@") || return
     [ -n "$selected" ] && builtin cd -- "$selected"
 }
 
+zw() {
+    gwt "$@"
+}
+
 op_items() {
-	op item list | tail -n +2 | dotfiles-fzf -m | awk '{ print $1 }' | xargs -L 1 op item get
+	python3 "$HOME/.files/scripts/onepassword-picker.py" items "$(fzf_preview_window metadata)"
 }
 
 op_password() {
-	op item list | tail -n +2 | dotfiles-fzf -m | awk '{ print $1 }' | xargs -L 1 op item get --format json | jq -r '.fields[] | select(.id == "password") | .value'
+	python3 "$HOME/.files/scripts/onepassword-picker.py" password "$(fzf_preview_window metadata)"
 }

@@ -328,7 +328,8 @@ def main():
         binary = work / "binary.py"
         binary.write_bytes(b"before\0\xff\x1b[2Jafter")
         for colors in (env, {**env, "NO_COLOR": "1"}):
-            assert rendered(colors, PREVIEW, "path", "--", str(binary)) == b"Binary file\n"
+            notice = rendered(colors, PREVIEW, "path", "--", str(binary))
+            assert re.fullmatch(rb"Binary file(?:  [^\s]+)?\n", notice), notice
             assert rendered(colors, PREVIEW, "source", data=binary.read_bytes()) == b"Binary file\n"
         assert rendered(env, VIEWER, "--color=always", "-", data=binary.read_bytes()) == b"Binary file\n"
         assert rendered(env, VIEWER, str(binary)) == binary.read_bytes()

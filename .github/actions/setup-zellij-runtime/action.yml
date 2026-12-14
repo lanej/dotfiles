@@ -34,8 +34,8 @@ runs:
           ~/.cargo/registry
           ~/.cargo/git
           ~/.cache/dotfiles/zellij
-        key: zellij-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij', 'scripts/build-zellij-activation.py', 'design-system/generated/zellij-fullscreen.patch') }}
-        restore-keys: zellij-${{ runner.os }}-${{ runner.arch }}-
+        key: zellij-${{ runner.os }}-${{ runner.arch }}-${{ steps.platform.outputs.image }}-${{ hashFiles('scripts/install-zellij', 'scripts/build-zellij-activation.py', 'design-system/generated/zellij-fullscreen.patch') }}
+        restore-keys: zellij-${{ runner.os }}-${{ runner.arch }}-${{ steps.platform.outputs.image }}-
     - name: Install or verify the pinned runtime
       shell: bash
       run: |

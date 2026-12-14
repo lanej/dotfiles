@@ -179,12 +179,9 @@ def audit_capture(surface, rows, theme, policy, *, neovim_syntax="vim"):
     forbidden = [a for a in rules.get("forbidden", []) if any(a in line for line in lines)]
     check("fixture.no-startup-errors", not forbidden, "no forbidden startup/error messages", forbidden)
     if "fuzzy" in rules:
-        # Shared fuzzy semantics apply to both presets. Sage's broader contrast
-        # contract remains separate from this focused cross-tool comparison.
         fuzzy_matches(rules, rows, theme, check)
         return finish()
     visual = theme["theme"] in policy["visual_presets"]
-    # Nord is a legacy reference, not a claim of Sage-level visual compliance.
     if not visual:
         return finish()
     roles = theme["roles"]

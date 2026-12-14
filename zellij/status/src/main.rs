@@ -17,6 +17,7 @@ mod attention_policy;
 mod clients;
 mod notifications;
 mod modules;
+mod resources;
 
 #[derive(Default)]
 struct State {
@@ -24,6 +25,8 @@ struct State {
     tabs: Vec<TabInfo>,
     panes: PaneManifest,
     view: StatusView,
+    resources: resources::Resources,
+    resource_ticks: u8,
     allowed: bool,
     visible: bool,
     busy: bool,
@@ -86,6 +89,12 @@ fn clipped(value: &str, budget: usize) -> String {
 }
 
 impl State {
+    fn reset_view(&mut self) {
+        self.view = StatusView::default();
+        self.resources = Default::default();
+        self.resource_ticks = 0;
+    }
+
     fn poll(&mut self) {
         if self.clipboard_receiver || !self.allowed || self.busy || !self.visible { return; }
         // Rename modes expose editable names. Keep pending title updates until
@@ -95,7 +104,12 @@ impl State {
         // helper supplies host metadata and lifecycle-checked title ownership.
         let Some(session) = self.mode.session_name.as_deref() else { return };
         let command = if std::mem::take(&mut self.title_refresh) { "refresh-view" } else { "view" };
-        run_command(&["zellij-status", command, session], BTreeMap::from([("view".into(), command.into())]));
+        let mut args = vec!["zellij-status", command, session];
+        if command == "view" && resources::ssh(&self.mode) && self.resource_ticks == 0 {
+            args.push("--resources");
+            self.resource_ticks = 2;
+        }
+        run_command(&args, BTreeMap::from([("view".into(), command.into())]));
         self.busy = true;
     }
 }
@@ -150,7 +164,7 @@ impl ZellijPlugin for State {
                 // Session metadata contains the committed name; ModeUpdate
                 // owns this client's editable draft until rename mode exits.
                 if self.mode.mode != InputMode::RenameSession {
-                    if self.mode.session_name != session { self.view = StatusView::default(); }
+                    if self.mode.session_name != session { self.reset_view(); }
                     self.mode.session_name = session;
                 }
                 if !self.allowed {
@@ -162,7 +176,7 @@ impl ZellijPlugin for State {
             Event::ListClients(_) if self.allowed && !self.clipboard_receiver => self.clients.finish(),
             Event::ModeUpdate(mut mode) => {
                 if mode.session_name.is_none() { mode.session_name = self.mode.session_name.clone(); }
-                if self.mode.session_name != mode.session_name { self.view = StatusView::default(); }
+                if self.mode.session_name != mode.session_name { self.reset_view(); }
                 self.mode = mode; self.poll();
             }
             Event::TabUpdate(tabs) => { self.tabs = tabs; }
@@ -183,7 +197,12 @@ impl ZellijPlugin for State {
                 if self.title_refresh { self.poll(); }
             }
             Event::Visible(visible) => { self.visible = visible; if visible { self.poll(); } }
-            Event::Timer(_) => { self.clipboard.tick(); self.poll(); set_timeout(1.0); }
+            Event::Timer(_) => {
+                self.clipboard.tick();
+                self.resource_ticks = self.resource_ticks.saturating_sub(1);
+                self.poll();
+                set_timeout(1.0);
+            }
             Event::RunCommandResult(code, _out, error, context)
                 if context.get("action").map(String::as_str) == Some(notifications::RECORD) => {
                 self.notifications.finish(code, &error, &context);
@@ -218,6 +237,12 @@ impl ZellijPlugin for State {
                     eprintln!("lane-status helper failed: {}", String::from_utf8_lossy(&error));
                     StatusView::default()
                 };
+                if !resources::ssh(&self.mode) || self.view.session.is_none() {
+                    self.resources = Default::default();
+                    self.resource_ticks = 0;
+                } else if let Some(sample) = self.view.sample.take() {
+                    self.resources.update(sample);
+                }
             }
             Event::Mouse(Mouse::LeftClick(_, col)) if self.allowed => {
                 if let Some((_, _, index)) = self.clicks.iter().find(|(start, end, _)| col >= *start && col < *end) {

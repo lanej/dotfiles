@@ -9,10 +9,10 @@ RAW_CREATE = re.compile(
     r"(?:[^\s;&|()]*/)?gh\s+pr\s+(?:create|new)\b(?P<rest>[^;&|\n]*)"
 )
 REASON = (
-    "Publish through `octo-manager submit-pr`; gh-pr-create-from has been retired. "
-    "Octo owns the dedicated writer, publication checks, and tracking. Read "
+    "Publish through `publisher submit-pr`; gh-pr-create-from has been retired. "
+    "Publisher owns the dedicated writer, publication checks, and tracking. Read "
     "~/.files/docs/octo-pr-submission.md. Use the actual calling session identity; "
-    "if Octo does not support this harness, report that limitation rather than "
+    "if Publisher does not support this harness, report that limitation rather than "
     "inventing a Codex identity or falling back to raw publication."
 )
 RETIRED_CREATE = re.compile(

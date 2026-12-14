@@ -1,0 +1,90 @@
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import NativeGalleryCode from './NativeGalleryCode.astro';
+import gallery from '../generated-theme-gallery/gallery.json';
+import sage from '../generated-theme-inputs/themes/sage.json';
+
+const languages = ['Rust', 'Go', 'TypeScript', 'Python', 'Ruby', 'Lua', 'Bash', 'Zsh', 'JSON', 'TOML', 'YAML', 'Markdown'];
+const samples = languages.map(language => {
+  const id = language === 'Rust' ? 'rust-lsp' : language.toLowerCase() + '-sage';
+  const sample = gallery.samples.find(sample => sample.id === id);
+  if (!sample) throw new Error(`Missing verified ${language} gallery capture`);
+  return sample;
+});
+const rustSyntax = gallery.samples.find(sample => sample.id === 'rust-sage');
+const colors: Record<string, string> = sage.resolved_roles;
+const roleLabels: Record<string, string> = {
+  'syntax.type': 'Type',
+  'syntax.variant': 'Variant',
+  'syntax.branch': 'Branch',
+  'syntax.abort': 'Abort',
+  'syntax.number': 'Number',
+};
+---
+
+<div class="native-gallery" data-native-theme-gallery data-source-commit={gallery.source_commit}>
+  <Tabs>
+    {samples.map(sample => (
+      <TabItem label={sample.language}>
+        <figure class="gallery-capture" data-gallery-sample={sample.id} id={sample.id === 'rust-lsp' ? 'gallery-semantic-rust' : undefined}>
+          <div class="capture-heading">
+            <strong>{sample.language}</strong>
+            <span>{sample.engine}</span>
+          </div>
+          <NativeGalleryCode sample={sample} />
+          <figcaption>
+            {sample.roles.length > 0 && (
+              <>
+                <p>{sample.description}</p>
+                <div class="semantic-legend" aria-label="Verified Sage semantic foregrounds">
+                  {sample.roles.map(role => (
+                    <div class="legend-role">
+                      <span class="ink" style={{ backgroundColor: colors[role] }} aria-hidden="true"></span>
+                      <span>{roleLabels[role] ?? role}</span>
+                      <code>{colors[role]}</code>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            <div class="capture-links">
+              <a href={sample.src} target="_blank" rel="noopener noreferrer">Full-resolution capture</a>
+              <a href={sample.source_url}>Source fixture</a>
+              {sample.id === 'rust-lsp' && rustSyntax &&
+                <a href={rustSyntax.src} target="_blank" rel="noopener noreferrer">Rust Tree-sitter capture</a>}
+            </div>
+          </figcaption>
+        </figure>
+      </TabItem>
+    ))}
+  </Tabs>
+  <p class="provenance">Code colors and original captures come from <a href={gallery.ci_run}>the verified Neovim CI run</a>.</p>
+</div>
+
+<style>
+  .native-gallery { --gallery-bg: #0d1513; --gallery-panel: #17231e; --gallery-border: #3c4d44; --gallery-fg: #d7dfd9; --gallery-muted: #a3b1a7; --gallery-accent: #acc8b7; }
+  .native-gallery :global(starlight-tabs) { border: 1px solid var(--gallery-border); border-radius: .5rem; overflow: hidden; background: var(--gallery-bg); color: var(--gallery-fg); }
+  .native-gallery :global(.tablist-wrapper) { background: var(--gallery-panel); border-bottom: 1px solid var(--gallery-border); scrollbar-width: thin; }
+  .native-gallery :global([role="tablist"]) { margin: 0; border: 0; }
+  .native-gallery :global([role="tab"]) { padding: .75rem .85rem; white-space: nowrap; box-shadow: none; color: var(--gallery-muted); font-size: .875rem; }
+  .native-gallery :global([role="tab"][aria-selected="true"]) { color: var(--gallery-accent); background: var(--gallery-bg); box-shadow: inset 0 -2px var(--gallery-accent); }
+  .native-gallery :global([role="tabpanel"]) { margin: 0; }
+  .gallery-capture { margin: 0; }
+  .capture-heading { padding: .6rem .85rem; display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; border-bottom: 1px solid var(--gallery-border); font-size: .82rem; }
+  .capture-heading strong { color: #eef1ee; }
+  .capture-heading span { color: var(--gallery-muted); }
+  .gallery-capture figcaption { padding: .75rem .85rem; border-top: 1px solid var(--gallery-border); }
+  .gallery-capture figcaption p { font-size: .86rem; margin: 0 0 .6rem; color: var(--gallery-muted); }
+  .capture-links { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; font-size: .84rem; }
+  .capture-links a { color: var(--gallery-accent); }
+  .provenance { font-size: .875rem; }
+  .semantic-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .4rem .75rem; margin: .65rem 0 .85rem; }
+  .legend-role { display: flex; align-items: center; gap: .4rem; font-size: .76rem; }
+  .legend-role .ink { width: 1rem; height: 1rem; border-radius: .2rem; border: 1px solid #6b8575; flex-shrink: 0; }
+  .legend-role code { color: var(--gallery-fg); font-size: .75rem; background: none; padding: 0; margin-inline-start: auto; }
+  @media (scripting: none) {
+    .native-gallery :global(.tablist-wrapper) { display: none; }
+    .native-gallery :global([role="tabpanel"][hidden]) { display: block; }
+    .native-gallery :global([role="tabpanel"] + [role="tabpanel"]) { border-top: 1px solid var(--gallery-border); }
+  }
+</style>

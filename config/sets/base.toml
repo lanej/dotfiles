@@ -11,5 +11,6 @@ source = "patched"
 
 [tools]
 git = true
+chrome-theme = true
 worktree-policy = true
 git-worktree-hooks = true

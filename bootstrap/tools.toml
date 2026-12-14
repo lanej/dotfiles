@@ -44,6 +44,11 @@ version = "1.26.2"
 installer = "system"
 setup = ["git"]
 
+[tools.chrome-theme]
+description = "Stage the unpacked Sage Midnight Chrome theme for profile activation."
+installer = "config"
+setup = ["chrome-theme-install"]
+
 [tools.worktree-manager]
 description = "Repository-local agent worktrees with task protection, global tracking and safe pruning."
 installer = "worktree-manager"
@@ -88,6 +93,12 @@ installer = "zellij"
 requires = ["rust", "jq"]
 setup = ["zellij-config"]
 post = ["zellij-status", "zellij-copy-hop"]
+
+[tools.rasterminal]
+description = "Render interactive 3D previews in Kitty and Zellij."
+installer = "rasterminal"
+version = "0.1.0-alpha.2"
+requires = ["build"]
 
 [tools.nerd-font]
 installer = "font"
@@ -146,7 +157,7 @@ version = "0.25.0"
 description = "Tree-sitter source viewer for the interactive shell and file previews."
 setup = ["lumis-queries"]
 post = ["lumis-queries"]
-version = "0.8.10"
+version = "0.8.12"
 
 [tools.fd]
 fallback = { via = "cargo", package = "fd-find" }
@@ -194,6 +205,11 @@ native_packages = { apt-get = ["lua-check"], dnf = ["luarocks", "lua-devel"] }
 [tools.shfmt]
 requires = ["go"]
 version = "3.14.1"
+
+[tools.zsh-lint]
+fallback = { via = "go", package = "github.com/z-shell/zsh-lint/cmd/zsh-lint" }
+requires = ["go"]
+version = "1.6.1"
 
 [tools.bash-language-server]
 fallback = { via = "npm" }
@@ -261,6 +277,27 @@ version = "0.8.3"
 installer = "system"
 native_packages = { dnf = ["ImageMagick"] }
 
+[tools.latex-preview]
+description = "Install the LaTeX and PDF conversion tools for inline Neovim math."
+installer = "config"
+requires = ["imagemagick", "ghostscript"]
+requires_macos = ["tectonic"]
+requires_linux = ["pdflatex"]
+requires_rocky8 = ["tectonic"]
+
+[tools.ghostscript]
+installer = "system"
+package = "gs"
+native_packages = { brew = ["ghostscript"], apt-get = ["ghostscript"], dnf = ["ghostscript"], pacman = ["ghostscript"] }
+
+[tools.tectonic]
+installer = "tectonic"
+version = "0.17.0"
+
+[tools.pdflatex]
+installer = "system"
+native_packages = { apt-get = ["texlive-latex-extra"], dnf = ["texlive-latex", "texlive-standalone", "texlive-mathtools", "texlive-preview", "texlive-varwidth", "texlive-amsfonts"], pacman = ["texlive-latexextra", "texlive-math"] }
+
 [tools.mermaid]
 package = "mmdc"
 requires = ["node"]
@@ -276,7 +313,7 @@ post = ["kitty-terminfo", "kitty-native-hints"]
 
 
 [tools.neovim]
-requires = ["build", "node", "go", "rust", "tree-sitter-cli"]
+requires = ["build", "node", "go", "rust", "tree-sitter-cli", "shfmt"]
 setup = ["vim-config", "sql-formatters", "ui-review"]
 post = ["neovim", "sql-formatters"]
 version = "0.12.5"
@@ -287,8 +324,8 @@ installer = "config"
 setup = ["python"]
 
 [tools.source-code]
-description = "Install project lifecycle, skill validation, and upgrade commands."
-installer = "config"
+description = "Install the standalone Source Code project and link its commands."
+installer = "source-code"
 requires = ["git", "python"]
 setup = ["source-code-config"]
 
@@ -335,15 +372,15 @@ setup = ["codex-config", "codex-skills", "codex-tmux-config", "codex-worktree-ho
 version = "0.164.0"
 
 [tools.studio]
-description = "Install Studio's Pi host and extension using the shared Bun runtime; optional integrations stay separately configured."
+description = "Install Indie, Producer, Publisher, Copydesk, and Stagehand from one Studio checkout."
 installer = "studio"
-requires = ["git", "bun"]
+requires = ["git", "bun", "go", "gh"]
 
-[tools.octo-manager]
-description = "Opt-in Octo service with Codex session, PR tracking and receipt hooks on macOS and Linux."
-installer = "octo-manager"
+[tools.publisher]
+description = "Opt-in Publisher service with Codex session, PR tracking and receipt hooks on macOS and Linux."
+installer = "publisher"
 requires = ["git", "gh", "go", "bun"]
-revision = "122edc74e42ff00a251885fb6f2d8f2706cbde91"
+revision = "9d746dfd8fd0238b2325c68aa78d769e8d876b4c"
 
 [tools.treehouse]
 installer = "treehouse"

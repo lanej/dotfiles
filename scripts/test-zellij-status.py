@@ -15,6 +15,7 @@ import importlib
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -309,18 +310,62 @@ def main():
 
             busy_tab, busy_pane = agent_tab("busy")
             done_tab, done_pane = agent_tab("done")
-            other.send(b"done\r")
-            other.until("completed work is quiet", lambda: state(first, done_pane, "Done"))
             question_tab, question_pane = agent_tab("question")
             other.send(b"blocked:kind=question\r")
             other.until("question needs an answer", lambda: state(first, question_pane, "Blocked"))
             approval_tab, approval_pane = agent_tab("approval")
             other.send(b"blocked:kind=permission\r")
             other.until("approval needs an answer", lambda: state(first, approval_pane, "Blocked"))
+            other.action("paste", "--pane-id", f"terminal_{done_pane}", "done\n")
+            other.until("background work completes", lambda: state(first, done_pane, "Done"))
             other.until("both requests reach the attention bar", lambda:
                         running + "2" in top_line(other) and question_mark in top_line(other))
+
+            origin_position = next(tab["position"] for tab in other.tabs() if tab["tab_id"] == origin)
+            output_badge = re.compile(rf"·\s*{origin_position}(?!\d)")
+            other.action("paste", "--pane-id", f"terminal_{first_pane}", "printf 'new output\\n'\n")
+            other.until("unfocused shell records unread output", lambda:
+                        any(tab["tab_id"] == origin and tab["attention"]["counts"]["new_output"] > 0
+                            for tab in other.tabs()))
+            other.until("unread output marks the unfocused tab number", lambda:
+                        output_badge.search(top_line(other)))
             other.prefix(b"0")
             other.until("triage starts on the original tab", lambda: focused_tab() == origin)
+            other.until("viewing output clears the tab's unread mark", lambda:
+                        not output_badge.search(top_line(other)))
+            positions = {tab["tab_id"]: tab["position"] for tab in other.tabs()}
+            status_labels = {
+                busy_tab: (running, roles["accent"]),
+                done_tab: (states["execution.succeeded"], roles["status.success"]),
+                question_tab: (question_mark, roles["status.attention"]),
+            }
+
+            def numbered_statuses():
+                screen = display(other)
+                row = screen.display[0]
+                for tab, (mark, background) in status_labels.items():
+                    match = re.search(rf"{re.escape(mark)}\s*{positions[tab]}(?!\d)", row)
+                    if not match or screen.buffer[0][match.start()].bg != background:
+                        return False
+                return True
+
+            other.until("unfocused tabs show their status and number", numbered_statuses)
+            resize(other, 28)
+            other.until("compact unfocused tabs keep their status and number", numbered_statuses)
+            if os.environ.get("THEME_CAPTURE_DIR"):
+                capture = Path(os.environ["THEME_CAPTURE_DIR"])
+                screen = display(other)
+                cells = [[screen.buffer[y][x]._asdict() for x in range(screen.columns)]
+                         for y in range(screen.lines)]
+                (capture / "zellij-compact-status.json").write_text(json.dumps(cells, indent=2) + "\n")
+            other.prefix(b"\x12")
+            other.until("crowded compact bar keeps the resize mode and selected tab number", lambda:
+                        "RESIZE" in top_line(other)
+                        and re.search(rf"[>]\s*{positions[origin]}(?!\d)", top_line(other)))
+            other.send(b"\r")
+            other.until("leaving resize brings back the compact tab badges", lambda:
+                        "RESIZE" not in top_line(other) and numbered_statuses())
+            resize(other, 120)
             other.prefix(b"a")
             other.until("direct jump chooses the first request over activity and completed work", lambda:
                         focused_tab() == question_tab)

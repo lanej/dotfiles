@@ -44,11 +44,6 @@
       "ready": "#atomic-catalog"
     },
     {
-      "name": "nord-preset",
-      "path": "/dotfiles/design-system/nord/",
-      "ready": "main h1"
-    },
-    {
       "name": "sage-preset",
       "path": "/dotfiles/design-system/sage/",
       "ready": "main h1"

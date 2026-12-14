@@ -205,12 +205,12 @@ load_dotfiles_config() {
     DOTFILES_INSTALL_PLAN=$'fixture-missing-a\\tsystem-batch\\tfixture-missing-a\\t-\\nfixture-missing-b\\tsystem-batch\\tfixture-missing-b\\t-\\nnext\\tpackage\\tnext\\t1'
 }
 brew() { printf 'brew %s\\n' "$*"; }
-install_package_version() { echo "unexpected next tool"; }
+install_package_version() { echo "installed independent tool"; }
 install_dependencies
 ''', success=False)
         assert "brew install fixture-missing-a fixture-missing-b" in failed_batch.stdout, failed_batch.stdout
         assert "System package installation did not provide fixture-missing-a" in failed_batch.stderr, failed_batch.stderr
-        assert "unexpected next tool" not in failed_batch.stdout, failed_batch.stdout
+        assert "installed independent tool" in failed_batch.stdout, failed_batch.stdout
 
         local_package = run('''
 installed_semver() { test -f "$HOME/local-recipe" && printf '1.2.3\\n'; }
@@ -660,10 +660,10 @@ install_config_runtime() {
 }
 install_dependencies() {
     DOTFILES_TOOLS=gh
+    DOTFILES_INSTALL_STEPS='gh::github-auth::'
     bootstrap_tool_progress 'Install GitHub CLI'
     printf 'fixture installer chatter\n' >&2
 }
-run_configured_hooks() { :; }
 gh() {
     [ "$*" = "auth status" ] && return 1
     printf 'fixture unexpected GitHub action\n' >&2
@@ -781,6 +781,11 @@ def main():
             'pathlib.Path(sys.argv[sys.argv.index("--output")+1]).write_text(json.dumps({"projects": {}}))\n')
         (checkout / "scripts/install-approval-cli.py").write_text("from pathlib import Path\nimport os, sys\nPath(os.environ['HOME'], sys.argv[1] + '-installed').touch()\n")
         (checkout / "scripts/install-studio.py").write_text("from pathlib import Path\nimport os\nhome = Path(os.environ['HOME'])\n(home / 'studio-installed').touch()\nwith (home / 'events').open('a') as log: log.write('studio install\\n')\n")
+        (checkout / "scripts/install-source-code.py").write_text(
+            "from pathlib import Path\nimport sys\n"
+            "assert sys.argv[1:] == ['install'], sys.argv\n"
+            "(Path.home() / 'source-code-installed').touch()\n"
+        )
         shutil.copyfile(root / "scripts/install-treehouse", checkout / "scripts/install-treehouse")
         (checkout / "scripts/install-worktree-policy").write_text('#!/bin/sh\n[ "$1" = 0.1.1 ] || exit 1\ntouch "$HOME/native-policy-installed"\n')
         manager_version = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["worktree-manager"]["version"]
@@ -796,6 +801,9 @@ def main():
         shutil.copytree(root / "scripts/make", checkout / "scripts/make")
         shutil.copyfile(root / "scripts/install-zellij", checkout / "scripts/install-zellij")
         shutil.copyfile(root / "scripts/zellij-artifacts.py", checkout / "scripts/zellij-artifacts.py")
+        chrome_manifest = Path("design-system/generated/chrome-sage-midnight/manifest.json")
+        (checkout / chrome_manifest.parent).mkdir(parents=True)
+        shutil.copyfile(root / chrome_manifest, checkout / chrome_manifest)
         fullscreen_patch = checkout / "design-system/generated/zellij-fullscreen.patch"
         fullscreen_patch.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / fullscreen_patch.relative_to(checkout), fullscreen_patch)
@@ -828,6 +836,7 @@ def main():
             checkout / "scripts/setup-bedrock-credentials.py",
         )
         shutil.copyfile(root / "scripts/install-bedrock-router.py", checkout / "scripts/install-bedrock-router.py")
+        shutil.copyfile(root / "scripts/installer_errors.py", checkout / "scripts/installer_errors.py")
         token = "test-only-'$(touch \"$HOME/token-executed\")`id`"
         source = home / "user (13).json"
         source.write_text(json.dumps({"bearer_token": token, "region": "us-east-1", "expiration": 4102444800}))
@@ -875,6 +884,11 @@ elif name == "sudo":
     if args == ["dnf", "install", "-y", "ImageMagick"]:
         (home / ".local/bin/convert").symlink_to(fixture / "driver")
         record("imagemagick package")
+    elif args[:3] == ["dnf", "install", "-y"] and "ghostscript" in args[3:]:
+        assert {"texlive-latex", "texlive-standalone", "texlive-mathtools"}.issubset(args[3:]), args
+        for executable in ("gs", "pdflatex"):
+            (home / ".local/bin" / executable).symlink_to(fixture / "driver")
+        record("LaTeX preview packages")
     elif args == ["dnf", "install", "-y", "imagemagick"]:
         sys.exit("No match for argument: imagemagick")
     elif args[:3] == ["dnf", "install", "-y"] and {"zsh", "tmux"}.intersection(args[3:]):
@@ -1029,6 +1043,8 @@ elif name == "jq" and args[:1] == ["-r"]:
     print("99.0.0")
 elif name in ("eza", "yq"):
     print(name + " " + {"eza": "0.20.19", "yq": "4.45.4"}[name])
+elif name == "rasterminal":
+    print("rasterminal 0.1.0-alpha.2\nfixture")
 elif name == "btop":
     print("btop version: 1.4.7")
 elif name == "zellij":
@@ -1243,7 +1259,7 @@ else:
             "gh", "git-crypt", "jq", "rg", "stylua", "nvim", "shfmt",
             "bash-language-server", "typescript-language-server",
             "gotestsum", "ctags-lsp", "tree-sitter", "hexyl", "yaml-language-server",
-            "direnv", "just", "loginctl", "zellij", "lsof",
+            "direnv", "just", "loginctl", "zellij", "rasterminal", "lsof",
             "no-mistakes", "gh-axi", "tasks-axi", "quota-axi",
             "chrome-devtools-axi", "lavish-axi",
         ):
@@ -1251,7 +1267,7 @@ else:
         # Keep this fresh-box workflow independent of tools preinstalled on CI.
         system_bin = home / "system-bin"
         system_bin.mkdir()
-        missing_tools = {"python3", "zsh", "tmux", "eza", "yq", "btop", "pi", "zellij", "rustup", "convert", "magick", "imagemagick", "treehouse", "fd", "gopls"}
+        missing_tools = {"python3", "zsh", "tmux", "eza", "yq", "btop", "pi", "zellij", "rustup", "convert", "magick", "imagemagick", "treehouse", "fd", "gopls", "gs", "pdflatex"}
         for system_dir in (Path("/usr/bin"), Path("/bin")):
             for tool in system_dir.iterdir():
                 destination = system_bin / tool.name
@@ -1272,6 +1288,7 @@ else:
         env.pop("GOPATH", None)
         env.pop("GOBIN", None)
         env.pop("DOTFILES_CONFIG", None)
+        env.pop("XDG_CONFIG_HOME", None)
         env.pop("IS_EASYPOST", None)
         env.pop("BOOTSTRAP_MERMAID", None)
         # Stage one provides the native baseline and configuration runtime,
@@ -1283,11 +1300,14 @@ else:
         if result.returncode:
             raise AssertionError(result.stdout + result.stderr)
         assert (home / ".xinitrc").is_symlink()
+        staged_theme = home / ".config/dotfiles/chrome-sage-midnight/manifest.json"
+        assert staged_theme.read_bytes() == (root / chrome_manifest).read_bytes()
         assert (home / ".gitconfig").resolve() == (checkout / "git/gitconfig").resolve()
         assert (home / ".local/bin/uv").is_file()
         assert (home / ".local/bin/python3").is_file()
         assert not (home / "patched-git-installed").exists()
         assert not (home / "studio-installed").exists()
+        assert not (home / "source-code-installed").exists()
         assert not (home / ".nvm").exists()
         assert not (home / ".cargo").exists()
         assert not (home / ".local/bin/codex").exists()
@@ -1325,6 +1345,7 @@ else:
         )
         if result.returncode:
             raise AssertionError(result.stdout + result.stderr)
+        assert (home / "source-code-installed").is_file()
         assert shadow_node.is_symlink() and shadow_node.resolve() == driver.resolve()
         events = (home / "events").read_text().splitlines()
         assert legacy_pi.resolve() == driver.resolve()

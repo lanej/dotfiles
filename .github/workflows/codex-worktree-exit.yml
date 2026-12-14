@@ -4,8 +4,6 @@ on:
   pull_request:
     paths:
       - 'bin/codex-worktree-exit-hook'
-      - 'bin/codex-cleanup'
-      - 'bin/git-worktree-cleanup'
       - 'scripts/test-codex-worktree-exit.py'
       - '.github/workflows/codex-worktree-exit.yml'
   push:
@@ -13,8 +11,6 @@ on:
       - master
     paths:
       - 'bin/codex-worktree-exit-hook'
-      - 'bin/codex-cleanup'
-      - 'bin/git-worktree-cleanup'
       - 'scripts/test-codex-worktree-exit.py'
       - '.github/workflows/codex-worktree-exit.yml'
 permissions:
@@ -25,6 +21,4 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: sudo apt-get update && sudo apt-get install -y lsof
-      - run: make test-codex-worktree-exit
+      - run: python3 scripts/test-codex-worktree-exit.py

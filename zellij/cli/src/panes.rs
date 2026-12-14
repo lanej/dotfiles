@@ -2,7 +2,6 @@ use crate::{context::Session, util::*};
 use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 use std::env;
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
@@ -10,13 +9,14 @@ use std::process::Command;
 const HELP: &str = "\
 Usage: zellij-context inspect [--session NAME] [--json]
        zellij-pane open [--session NAME] [--tab ID] [--name TITLE] [--cwd DIR] -- COMMAND [ARG...]
-       zellij-pane image [--session NAME] [--tab ID] [--name TITLE] [--cwd DIR] IMAGE
+       zellij-pane preview [--session NAME] [--tab ID] [--name TITLE] [--cwd DIR] FILE
        zellij-pane capture [--session NAME] --pane ID [--ansi] [--full]
 
 Session defaults to verified ZELLIJ_SESSION_NAME. Tab defaults to the verified
-calling pane's tab; outside that context, pass --tab. Open/image preserve focus
-and leave an interactive shell after the command. They print the new pane ID.
-Image uses installed kitten icat or kitty +kitten icat; it installs nothing.
+calling pane's tab; outside that context, pass --tab. Open and preview preserve
+focus and print the pane ID. Open leaves an interactive shell after the command.
+Preview (alias image) updates one pane per tab. Press q to close.
+Models (GLB, glTF, STL, OBJ, PLY) use hjkl to orbit, +/- to zoom and r to reset.
 Capture prints pane text, optionally styled or including scrollback, not pixels.";
 
 #[derive(Default)]
@@ -48,7 +48,7 @@ fn options(operation: &str, args: &[String]) -> Result<Options> {
             options.command.extend(rest.cloned());
             break;
         }
-        let creates = matches!(operation, "open" | "image");
+        let creates = matches!(operation, "open" | "preview");
         match arg.as_str() {
             "--session" => {
                 options.session = Some(rest.next().context("--session needs a name")?.clone())
@@ -68,7 +68,9 @@ fn options(operation: &str, args: &[String]) -> Result<Options> {
             "--json" if operation == "inspect" => options.json = true,
             "--ansi" if operation == "capture" => options.ansi = true,
             "--full" if operation == "capture" => options.full = true,
-            _ if operation == "image" && !arg.starts_with('-') => options.command.push(arg.clone()),
+            _ if operation == "preview" && !arg.starts_with('-') => {
+                options.command.push(arg.clone())
+            }
             _ => bail!("Unexpected argument {arg:?}\n{HELP}"),
         }
     }
@@ -85,7 +87,7 @@ fn selected(options: &Options) -> Option<String> {
     options.session.clone().or_else(|| session().ok())
 }
 
-fn query(session: &Session, kind: &str) -> Result<Vec<Value>> {
+pub(crate) fn query(session: &Session, kind: &str) -> Result<Vec<Value>> {
     session.validate(&session.session)?;
     let result: Vec<Value> = serde_json::from_str(&native(
         &session.session,
@@ -249,54 +251,46 @@ fn capture(options: &Options) -> Result<()> {
     Ok(())
 }
 
-fn image_command(options: &Options) -> Result<Vec<String>> {
-    let [image] = options.command.as_slice() else {
-        bail!("Image requires one local image path\n{HELP}");
+fn preview(options: &Options) -> Result<()> {
+    let [file] = options.command.as_slice() else {
+        bail!("Preview requires one local file path\n{HELP}");
     };
     let cwd = options.cwd.clone().unwrap_or(env::current_dir()?);
-    let image = cwd
-        .join(image)
+    let path = cwd
+        .join(file)
         .canonicalize()
-        .context("Cannot read image path")?;
-    if !image.is_file() {
-        bail!("Image path must be a file");
-    }
-    let viewer = ["kitten", "kitty"].into_iter().find_map(|program| {
-        env::split_paths(&env::var_os("PATH").unwrap_or_default()).find_map(|directory| {
-            let path = directory.join(program);
-            std::fs::metadata(&path)
-                .is_ok_and(|metadata| {
-                    metadata.is_file() && metadata.permissions().mode() & 0o111 != 0
-                })
-                .then_some((program, path))
-        })
-    });
-    let (program, viewer) = viewer.context(
-        "Image viewer unavailable: install kitten or kitty through the normal tool setup",
-    )?;
-    // rationale: A new pane inherits the server's PATH, which can differ from the caller's.
-    let viewer = viewer
-        .canonicalize()
-        .context("Cannot resolve image viewer")?;
-    let mut command = vec![viewer
-        .to_str()
-        .context("Viewer path must be UTF-8")?
-        .to_owned()];
-    if program == "kitty" {
-        command.push("+kitten".into());
-    }
-    command.push("icat".into());
-    command.extend([
-        "--stdin=no".into(),
-        "--transfer-mode=stream".into(),
-        "--detection-timeout=3".into(),
-        "--fit=both".into(),
-        image
-            .to_str()
-            .context("Image path must be UTF-8")?
-            .to_owned(),
-    ]);
-    Ok(command)
+        .context("Cannot read preview path")?;
+    let preview = crate::file_routes::preview(&path)?;
+    let (session, tab) = target(options)?;
+    let id = crate::image_hints::show(&session, tab, preview, |slot| {
+        let tab_arg = tab.to_string();
+        let executable = executable()?;
+        let args = [
+            "action",
+            "new-pane",
+            "--tab-id",
+            &tab_arg,
+            "--no-focus",
+            "--close-on-exit",
+            "--name",
+            options.name.as_deref().unwrap_or("Preview"),
+            "--",
+            executable.to_str().context("Helper path must be UTF-8")?,
+            "image-view",
+            "--slot",
+            slot,
+        ];
+        let result =
+            native(&session.session, &args).context("Preview pane creation was not confirmed")?;
+        let id = terminal_id(result.trim())?;
+        let panes = query(&session, "panes")?;
+        if terminal(&panes, id)?["tab_id"] != tab {
+            bail!("Preview pane moved before confirmation");
+        }
+        Ok(format!("terminal_{id}"))
+    })?;
+    println!("{id}");
+    Ok(())
 }
 
 fn open(options: &Options, command: &[String]) -> Result<()> {
@@ -374,18 +368,27 @@ pub fn main(args: &[String]) -> Result<()> {
             .exec();
         return Err(error).context("Cannot start persistent view shell");
     }
-    if !matches!(operation.as_str(), "open" | "capture" | "image") {
+    let operation = match operation.as_str() {
+        "image" => "preview",
+        other => other,
+    };
+    if !matches!(operation, "open" | "capture" | "preview") {
         bail!("{HELP}");
     }
     if matches!(args, [arg] if matches!(arg.as_str(), "--help" | "-h")) {
-        println!("{HELP}");
+        let help = if operation == "preview" {
+            crate::image_view::HELP
+        } else {
+            HELP
+        };
+        println!("{help}");
         return Ok(());
     }
     let options = options(operation, args)?;
-    match operation.as_str() {
+    match operation {
         "capture" => capture(&options),
         "open" => open(&options, &options.command),
-        "image" => open(&options, &image_command(&options)?),
+        "preview" => preview(&options),
         _ => unreachable!(),
     }
 }

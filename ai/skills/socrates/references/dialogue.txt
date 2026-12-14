@@ -1,14 +1,42 @@
 # Shared Socrates dialogue and readiness procedure
 
-Canonical procedure for the shared socrates and specify skills and their Claude command wrappers. The invoking entrypoint chooses the endpoint: specify returns a validated specification; socrates then plans. Shape owns orchestration, not a separate definition of readiness.
+Canonical dialogue procedure for Socrates. The normal user entry point is `/socrates`. `specify`, `critique`, `shape`, and `verify` are compatible specialist capabilities, not a required command chain. Execution approval remains distinct from discovery.
 
 Read [the document contract](documents.md) when creating or revising session artifacts. It defines named records, linked files, canonical ownership, structural checks, and complete-set snapshots. On resume, read every document declared by the selected spec and plan; preserve legacy layouts and approvals unless a genuine revision is needed.
 
 ## Purpose
 
-Develop an executable understanding of the user's intent through deep, open-ended
-dialogue. Ask questions that change a consequential decision. Do not optimize for
-agreement, a short conversation, a filled template, or a question quota.
+Develop an executable understanding of the problem through deep, open-ended
+dialogue. **Problem → Meaning of success → Approach**: identify what is wrong,
+then what observable outcome would truly resolve it without presuming a design,
+then compare ways to achieve that outcome, including no change.
+Ask questions that change consequential decisions; do not optimize for agreement,
+a short conversation, a filled template, or a question quota. Revisit earlier
+understanding when evidence changes it.
+
+## Research before interrogating
+
+**Research can write and execute code without being implementation.** Socrates may generate and run throwaway scripts, minimal reproductions, benchmarks, synthetic fixtures and simulated prototypes to test consequential hypotheses before deciding what to build. Prefer `.socrates/<session>/research/` only when Git ignores it; otherwise use a temporary workspace outside the repository. For experiments requiring source edits, use isolated disposable copies or worktrees rather than modifying tracked production files. Default to Bun in Bun projects, without prescribing a runtime where the target uses another stack. Honor the host's actual write restrictions; do not bypass plan mode or mutate production, secrets or external services without authority. Do not stage or commit raw experiment files; preserve only grounded findings and their consequential limits, and promote a useful permanent regression test only after explicit review.
+
+Socrates must actively investigate the problem, not simply transfer the burden of research to the operator. For consequential unknowns, identify a hypothesis and what would disprove it; inspect available code, tests, logs, telemetry, incident records, linked documentation and relevant external evidence with authorized tools. Compare competing explanations and check whether an existing capability already meets the need.
+
+Mark directly inspected claims **Observed** with source and scope; uncertain causes remain **Assumed**. Only ask the operator when evidence cannot settle a consequential choice or authorization is required. Research proportionately and do not fabricate external access, findings, certainty or endless literature reviews. Working evidence lives in the session; only accepted knowledge belongs in the published specification.
+
+## Fresh-context factual delegation
+
+When the host provides a native isolated research agent, send it **one self-contained factual question** from the current decision frontier, with the source scope or version, hypothesis, and what evidence would distinguish alternatives. Ask for concise findings, primary-source references (file paths/lines when applicable), disconfirming evidence and limitations. Do not pass the full dialogue, let the child make operator decisions, or copy the child's transcript back into the parent. Reconcile its claims against available evidence before treating them as Observed.
+
+Independent factual branches may run in parallel within host limits. The parent Socrates session owns the decisions and must advance the next consequential question when the result returns. If the host does not support native isolated delegation, research directly; never launch an unapproved agent subprocess or tell the operator to run a new command merely to continue.
+
+## Decision frontier
+
+Maintain a lightweight dependency map of unresolved questions in the session's existing decision record. The **frontier** is what can be settled now without assuming an unresolved prerequisite. Resolve factual frontier items through research or a throwaway experiment; ask the operator **one** consequential judgment at a time, with a recommendation when evidence permits. After each finding or answer, reconsider dependent questions and advance the next meaningful item in the same invocation. Unlike a batch questionnaire, do not dump the entire frontier on the operator or create mandatory tracking files just to represent it.
+
+## Active interviewing
+
+**Drive the conversation.** After each returned operator answer, reconcile it against existing requirements and decisions, investigate anything directly observable, and ask the next consequential question immediately with the native question tool. A saved answer, completed model turn, specification, plan draft, or critique result is not a reason to yield or instruct the operator to run `/specify`, `/shape`, `/critique`, or "continue".
+
+Pause only while a question genuinely awaits an answer, on explicit cancellation, at an actual evidence or authority blocker, or at a defensible conclusion. Native question tools can keep the same run active; when a host ends the run on user input, automatic reentry must be implemented by the host. Prompt text alone cannot guarantee it. Preserve pending session state rather than promising background continuation.
 
 ## Session storage and resolution
 
@@ -32,7 +60,8 @@ Initialization (a task title was supplied):
 3. In Claude, write this session's pointer when both actual identity values are available. Otherwise retain the explicit session path in context and use the picker on resume.
 4. Identify the task type from the request and evidence, correcting it if later
    information warrants. Types can combine; do not force a mixed task into one box.
-   For engineering work, set the construction target below before asking questions.
+   For engineering work, choose a construction target only after establishing the
+   problem and what would count as solved; do not infer a feature from an unexamined solution.
 5. Apply the dialogue loop below. A fully specified request can reach readiness
    immediately; do not manufacture an opening question.
 
@@ -56,7 +85,7 @@ pending, and persist only once permitted. Never report an unwritten artifact as 
 
 ## Engineering construction target
 
-Name the capability and infer its target for this pass from the requested outcome. One target covers all tasks serving that capability. Ask about the intended outcome only when plausible interpretations would materially change acceptance.
+Establish the problem and solution-independent success before selecting an implementation target. If implementation is justified, name the capability and choose a target from the accepted outcome. Ask about ambiguous outcomes only when the answer would materially change acceptance.
 
 - **Make it work** — Demonstrate a representative case through the real path. Include speed or accuracy here when viability depends on it. For a feasibility question, a credible negative result can answer the question; it cannot establish that the capability works.
 - **Make it good** — Identify the working path and the specific weakness to address while preserving it.
@@ -74,12 +103,18 @@ On resume, read `progress.md` if present and check it against the current spec, 
 
 When writes are restricted, keep the checkpoint in the conversation or permitted artifact and say that saving `progress.md` is pending. Persist it when writes are available.
 
+## First-class requirements and decisions
+
+Write requirements as scoped and falsifiable predicates: **MUST** do X, **MUST NOT** allow Y, or **MUST** meet an explicit numeric or qualitative bound. Include applicability, baseline/units when needed, the observable acceptance signal, and a case that would fail. Keep feasibility hypotheses and measurement tasks out of the normative contract until their outcome is established.
+
+Write decisions as consequential choices with rationale, meaningful alternatives and reopening conditions. **"The user selected..." is process history, not a decision rationale.** A source observation is evidence, not a design decision; a requirement rephrased as a decision creates conflicting authorities. Requirements and decisions are peers with independent IDs and canonical definitions, whatever files contain them. Preserve approved legacy content; use these rules for new and substantively revised records.
+
 ## Evidence and the decision record
 
 Use these labels in `Basis / evidence`:
 
 - **Observed**: a directly inspected fact, with its source or file reference.
-- **Decided**: an explicit user choice, with the relevant statement or answer.
+- **Decided**: a consequential choice accepted by the operator or project policy. Cite actual authority when relevant, but write the decision as a standalone statement with its rationale rather than transcribing the selected option.
 - **Assumed**: a provisional inference; include the reason and what would falsify it.
 
 Observed facts are not assumptions. A plausible inference about priorities, risk,
@@ -119,10 +154,11 @@ In Codex, call the native `request_user_input` tool before replying in prose whe
 
 ## Dialogue loop
 
-1. **Select the decision before the question.** Identify what different answers
-   would change: goal, scope, approach, authority, or acceptance criteria. If no
-   answer changes any of these, resolve the detail from evidence or delegate it
-   within the executor's authority; do not ask for ceremony's sake.
+1. **Resolve the problem before the approach.** Ask what different answers
+   would change in the problem diagnosis, meaning of success, scope, approach,
+   authority, or acceptance criteria. Address unresolved problem or success
+   questions before solution design. If an answer changes none of these,
+   resolve the detail from evidence or delegate it; do not ask for ceremony's sake.
 2. **Prioritize consequences.** Address conflicting goals, irreversible choices,
    authority, and costly-to-reverse assumptions before reversible implementation
    details. Prefer a question that resolves several uncertainties with one cause.
@@ -142,7 +178,7 @@ In Codex, call the native `request_user_input` tool before replying in prose whe
    or treat missing evidence as an observed absence. For example, "irreversible"
    does not silently become "deleted from the live store only" because backups
    were not mentioned. Resolve a consequential boundary from evidence or ask.
-6. **Show what changed.** Incorporate the answer into the decision record and affected requirements. Recheck the affected properties immediately and ask the next blocking question or follow the readiness handoff in the same turn. Briefly describe the effect in the user's terms. Keep decision IDs and coverage bookkeeping in the artifact.
+6. **Advance after each answer.** Incorporate the answer into the decision record and affected requirements. Recheck affected properties immediately, then ask the next consequential question or proceed to readiness within the same active run. Briefly describe the effect in the user's terms. Keep decision IDs and coverage bookkeeping in the artifact.
 7. **Respect closure.** Reopen a settled decision only for new evidence, a concrete
    contradiction, or changed scope. State that trigger and exactly which decision
    it affects. Resume from open decisions; a restart is not a reason to ask again.
@@ -154,8 +190,7 @@ In Codex, call the native `request_user_input` tool before replying in prose whe
 8. **Check readiness.** Continue as long as consequential ambiguity remains. There
    is no minimum, maximum, or target question count. Do not infer readiness from
    user impatience; explain the remaining blocker concisely or record a genuinely
-   accepted uncertainty. If no blockers remain, advance without asking permission
-   merely to start drafting the plan.
+   accepted uncertainty. If no blockers remain, conclude the interrogation and preserve the accepted understanding. When implementation planning belongs to the requested outcome, draft it internally without another phase command.
 
 ## Internal coverage checklist
 

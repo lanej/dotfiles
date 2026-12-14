@@ -1,6 +1,6 @@
 # Dotfiles logo
 
-[dotfiles-logo.png](dotfiles-logo.png) is the project's Nord terminal/mountain mark: a dark
+[dotfiles-logo.png](dotfiles-logo.png) is the project's terminal/mountain mark: a dark
 Polar Night terminal tile with a pale prompt and overlapping blue mountain peaks.
 
 The 512 × 512 PNG has a transparent background outside the mark and clear space

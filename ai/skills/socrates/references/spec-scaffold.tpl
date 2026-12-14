@@ -17,15 +17,20 @@ Put starting evidence or its prerequisite check in the existing Validation Contr
 
 ## Requirements
 
-<!-- Link each requirements/Rn-short-title.md using its exact Rn - Title heading.
-Keep its observable acceptance criteria and rationale in that canonical file.
+<!-- Requirements and decisions are peer accepted records. Link each
+requirements/Rn-short-title.md using its exact Rn - Title heading. Each Rn is a
+scoped obligation: MUST do X / MUST NOT permit Y / MUST stay <= X units.
+The canonical requirement names an observable pass/fail check and at least one
+counterexample. Never invent thresholds or assume an untested improvement.
 When only one artifact is permitted, use named requirement sections here. -->
 
 ## Decision Record
 
-<!-- Add only real decisions as ### Dn - Descriptive title sections.
-State the decision, Observed/Decided/Assumed basis, disposition, and any remaining
-uncertainty, consequence, and check. References use named links, never bare IDs. -->
+<!-- Add only consequential decisions as ### Dn - Descriptive title sections.
+State the chosen approach, rationale/tradeoff, and evidence or condition that
+could reverse it. Keep basis and disposition separate. Never write "the user
+selected..." as a decision, duplicate an Rn obligation, or promote an observation
+or research task into a design choice. Requirements and decisions are peers. -->
 
 ## Decision History
 

@@ -1,5 +1,5 @@
 ---
-description: "Run adversarial critique passes against a Socrates specification"
+description: "Compatibility: critique an existing spec; /socrates invokes critique when warranted"
 argument-hint: "spec path or empty for active Socrates session"
 allowed-tools:
   - Read

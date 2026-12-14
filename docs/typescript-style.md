@@ -1,6 +1,6 @@
 # TypeScript style guide
 
-Project lifecycle stages select engineering effort and the generated CI gate. Use `python3 scripts/check-source-code.py typescript` for the selected stage; beta and production run the full profile described below. Research and alpha defer some added checks while retaining inherited repository gates. See [source-code setup](repository-bootstrap.md#lifecycle-stages).
+Project lifecycle stages select engineering effort and the generated CI gate. Use `python3 scripts/check-source-code.py typescript` for the selected stage; beta and production run the full profile described below. Research and alpha defer some added checks while retaining inherited repository gates. See [source-code setup](https://github.com/lanej/source-code/blob/main/docs/repository-bootstrap.md#lifecycle-stages).
 
 Prefer explicit state, visible failures, and validated boundaries over a long list of stylistic preferences. The profile combines the TypeScript compiler, typed ESLint, separate formatting, and a shrinking diagnostic budget for existing code. Passing these checks does not establish business correctness.
 

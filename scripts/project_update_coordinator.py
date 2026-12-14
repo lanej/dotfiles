@@ -110,7 +110,7 @@ def activate_targets(names, projects, rows, directory, save, ordering, failure):
             row["targets"] = values
             row["target_results"] = [
                 {"target": value["target"], "outcome": "ok", "completed": [],
-                  "replacement_needed": not verified([value])[0]}
+                  "replacement_needed": projects[name].get("force_restart", False) or not verified([value])[0]}
                 for value in values]
             blockers = row.get("previous_target_blockers", {})
             for target in row["target_results"]:
@@ -179,7 +179,8 @@ def activate_targets(names, projects, rows, directory, save, ordering, failure):
             if result["outcome"] != "ok":
                 continue
             target = inventory[name][result["target"]]
-            if verified([target])[0] and not disrupted(name) and not terminal_disrupted(target):
+            if (verified([target])[0] and not projects[name].get("force_restart")
+                    and not disrupted(name) and not terminal_disrupted(target)):
                 result["activation"] = "already-current"
                 continue
             try:

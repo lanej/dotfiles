@@ -28,6 +28,7 @@ pub struct Target {
 enum Handler {
     Neovim,
     Image,
+    Model,
     System,
     Command,
 }
@@ -145,7 +146,14 @@ impl Table {
     }
 }
 
-pub fn resolve(target: &Target, cwd: &Path) -> Result<PathBuf> {
+pub fn preview(path: &Path) -> Result<crate::image_hints::Preview> {
+    let model = Table::load()?
+        .route(path)
+        .is_some_and(|route| route.handler == Handler::Model);
+    crate::image_hints::Preview::new(path, model)
+}
+
+pub fn resolve(target: &Target, cwd: Option<&Path>) -> Result<PathBuf> {
     ensure!(
         !target.path.chars().any(char::is_control),
         "Invalid filename"
@@ -167,9 +175,13 @@ pub fn resolve(target: &Target, cwd: &Path) -> Result<PathBuf> {
             target.host
         );
     }
+    let path = Path::new(&target.path);
     let path = match target.path.strip_prefix("~/") {
         Some(rest) => home()?.join(rest),
-        None => cwd.join(&target.path),
+        None if path.is_absolute() => path.to_owned(),
+        None => cwd
+            .context("The Codex working directory could not be established")?
+            .join(path),
     };
     ensure!(
         path.is_file(),
@@ -260,6 +272,18 @@ pub fn new_pane(
     args: &[String],
     name: &str,
 ) -> Result<()> {
+    let id = create_pane(session, origin, pane, cwd, args, name)?;
+    focus_pane(session, &id)
+}
+
+fn create_pane(
+    session: &str,
+    origin: u64,
+    pane: &Value,
+    cwd: &Path,
+    args: &[String],
+    name: &str,
+) -> Result<String> {
     let current = source_pane(session, origin, pane)?;
     let mut command = Command::new("zellij");
     command
@@ -293,8 +317,7 @@ pub fn new_pane(
         String::from_utf8_lossy(&result.stderr).trim()
     );
     let id = std::str::from_utf8(&result.stdout)?.trim();
-    focus_pane(session, id)?;
-    Ok(())
+    Ok(id.to_owned())
 }
 
 pub fn focus_pane(session: &str, id: &str) -> Result<()> {
@@ -313,7 +336,85 @@ pub fn focus_pane(session: &str, id: &str) -> Result<()> {
     result.map(|_| ())
 }
 
-fn source_pane(session: &str, origin: u64, expected: &Value) -> Result<Value> {
+fn codex_directory_argument(pane: &Value) -> Option<&str> {
+    let (program, args) = pane["pane_command"].as_str()?.split_once(' ')?;
+    if Path::new(program).file_name()?.to_str()? != "codex" {
+        return None;
+    }
+    args.strip_prefix("--cd ")
+        .or_else(|| args.strip_prefix("--cd="))
+        .or_else(|| args.strip_prefix("-C ").or_else(|| args.strip_prefix("-C")))
+}
+
+fn registered_codex_directory(cwd: &str, argument: &str) -> Option<PathBuf> {
+    let worktrees = run(
+        "git",
+        &["-C", cwd, "worktree", "list", "--porcelain", "-z"],
+        Instant::now() + Duration::from_secs(1),
+    )
+    .ok()?;
+    let linked: Vec<_> = worktrees
+        .split('\0')
+        .filter_map(|record| record.strip_prefix("worktree "))
+        .skip(1)
+        .map(Path::new)
+        .collect();
+    let mut matches = argument
+        .match_indices(' ')
+        .map(|(index, _)| Path::new(&argument[..index]))
+        .filter_map(|candidate| {
+            let root = linked.iter().find(|root| candidate.starts_with(root))?;
+            let directory = candidate.canonicalize().ok()?;
+            let root = root.canonicalize().ok()?;
+            (directory.starts_with(root) && directory.is_dir()).then_some(directory)
+        });
+    let directory = matches.next()?;
+    if matches.next().is_some() {
+        return None;
+    }
+    Some(directory)
+}
+
+pub(crate) fn source_directory(pane: &Value) -> Result<Option<PathBuf>> {
+    let pane_cwd = text(pane, "pane_cwd")?;
+    let cwd = Path::new(pane_cwd);
+    ensure!(
+        cwd.is_absolute(),
+        "The source pane has no absolute working directory"
+    );
+    let Some(argument) = codex_directory_argument(pane) else {
+        return Ok(Some(cwd.to_owned()));
+    };
+    // Zellij flattens argv. A following option can delimit the --cd directory.
+    // A startup prompt has no option delimiter, so check Git's registered roots.
+    let mut directories = argument
+        .match_indices(' ')
+        .filter_map(|(index, _)| {
+            let option = argument[index + 1..].split([' ', '=']).next()?;
+            let is_option = if let Some(long) = option.strip_prefix("--") {
+                long.starts_with(|ch: char| ch.is_ascii_alphabetic())
+                    && long
+                        .chars()
+                        .all(|ch| ch.is_ascii_alphanumeric() || ch == '-')
+            } else {
+                option.len() == 2
+                    && option.starts_with('-')
+                    && option.as_bytes()[1].is_ascii_alphabetic()
+            };
+            is_option.then_some(&argument[..index])
+        })
+        .chain(std::iter::once(argument))
+        .filter(|candidate| !candidate.is_empty())
+        .map(|candidate| cwd.join(candidate))
+        .filter(|path| path.is_dir());
+    let directory = directories.next();
+    if directories.next().is_some() {
+        return Ok(None);
+    }
+    Ok(directory.or_else(|| registered_codex_directory(pane_cwd, argument)))
+}
+
+pub(crate) fn source_pane(session: &str, origin: u64, expected: &Value) -> Result<Value> {
     let panes = snapshot(session, "panes")?;
     let current = panes
         .iter()
@@ -322,7 +423,8 @@ fn source_pane(session: &str, origin: u64, expected: &Value) -> Result<Value> {
     ensure!(
         current["tab_id"] == expected["tab_id"]
             && current["pane_cwd"] == expected["pane_cwd"]
-            && current["terminal_command"] == expected["terminal_command"],
+            && current["terminal_command"] == expected["terminal_command"]
+            && codex_directory_argument(current) == codex_directory_argument(expected),
         "The source pane moved or changed; select the file again"
     );
     Ok(current.clone())
@@ -335,9 +437,16 @@ pub fn run_program(args: &[String]) -> Result<()> {
     Ok(())
 }
 
-pub fn open(session: &str, origin: u64, pane: &Value, cwd: &Path, target: Target) -> Result<()> {
+pub fn open(
+    session: &str,
+    origin: u64,
+    pane: &Value,
+    cwd: Option<&Path>,
+    target: Target,
+) -> Result<()> {
     let server = crate::context::Session::resolve(session)?;
     let path = resolve(&target, cwd)?;
+    let cwd = cwd.unwrap_or(Path::new(text(pane, "pane_cwd")?));
     let table = Table::load()?;
     let route = table.route(&path);
     let handler = match route {
@@ -365,19 +474,24 @@ pub fn open(session: &str, origin: u64, pane: &Value, cwd: &Path, target: Target
     source_pane(session, origin, pane)?;
     match handler {
         Handler::Neovim => crate::editor::open(session, origin, pane, cwd, &target),
-        Handler::Image => {
-            ensure!(
-                exists("kitten"),
-                "Install kitten on the host running this Zellij session"
-            );
-            new_pane(
-                session,
-                origin,
-                pane,
-                cwd,
-                &["zellij-helper".into(), "image-view".into(), target.path],
-                name,
-            )
+        Handler::Image | Handler::Model => {
+            let preview = crate::image_hints::Preview::new(&path, handler == Handler::Model)?;
+            let id = crate::image_hints::show(&server, number(pane, "tab_id")?, preview, |slot| {
+                create_pane(
+                    session,
+                    origin,
+                    pane,
+                    cwd,
+                    &[
+                        "zellij-helper".into(),
+                        "image-view".into(),
+                        "--slot".into(),
+                        slot.into(),
+                    ],
+                    "Preview",
+                )
+            })?;
+            focus_pane(session, &id)
         }
         Handler::System => {
             let program = if cfg!(target_os = "macos") {
@@ -446,6 +560,13 @@ launch = "pane"
             table.route(Path::new("file.SVG")).unwrap().handler,
             Handler::Image
         );
+        for name in ["item.GLB", "item.gltf", "box.stl", "box.obj", "scan.ply"] {
+            assert_eq!(
+                table.route(Path::new(name)).unwrap().handler,
+                Handler::Model,
+                "{name}"
+            );
+        }
         let work = tempfile::tempdir().unwrap();
         fs::write(work.path().join("hello world"), "text").unwrap();
         let target = Target {
@@ -453,7 +574,7 @@ launch = "pane"
             ..Default::default()
         };
         assert_eq!(
-            resolve(&target, work.path()).unwrap(),
+            resolve(&target, Some(work.path())).unwrap(),
             work.path().canonicalize().unwrap().join("hello world")
         );
         assert!(resolve(
@@ -461,8 +582,36 @@ launch = "pane"
                 path: "missing".into(),
                 ..target
             },
-            work.path()
+            Some(work.path())
         )
         .is_err());
+    }
+
+    #[test]
+    fn unavailable_codex_directory_does_not_fall_back_for_relative_paths() {
+        let work = tempfile::tempdir().unwrap();
+        let prefix = work.path().join("project");
+        fs::create_dir(&prefix).unwrap();
+        let existing = prefix.join("report.html");
+        fs::write(&existing, "text").unwrap();
+        let pane = serde_json::json!({
+            "pane_cwd": prefix,
+            "pane_command": format!("codex --cd {} archive/worktree --no-alt-screen", prefix.display()),
+        });
+        let cwd = source_directory(&pane).unwrap();
+        assert_eq!(cwd, None);
+        let relative = Target {
+            path: "report.html".into(),
+            ..Default::default()
+        };
+        assert!(resolve(&relative, cwd.as_deref()).is_err());
+        let absolute = Target {
+            path: existing.display().to_string(),
+            ..Default::default()
+        };
+        assert_eq!(
+            resolve(&absolute, cwd.as_deref()).unwrap(),
+            existing.canonicalize().unwrap()
+        );
     }
 }

@@ -19,4 +19,15 @@ retry_delay() {
   fi
 }
 
+if [[ ${1-} == --help ]]; then
+  delay=100
+  cat <<'TEMPLATE'
+literal: retry in $delay milliseconds
+TEMPLATE
+  cat <<EXAMPLE
+expanded: retry in $delay milliseconds
+EXAMPLE
+  exit 0
+fi
+
 retry_delay "$@"

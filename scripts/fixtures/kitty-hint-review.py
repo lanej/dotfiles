@@ -17,7 +17,7 @@ def fixture():
         c("32", "$") + " " + c("1;37", "gh pr view 429 --comments"),
         "",
         c("1;37", "fix(kitty): preserve semantic colors in URL and file hints"),
-        c("33", "DRAFT") + "  " + c("36", "lanej/dotfiles") + " #429  " + c("90", "fix/kitty-nord-hint-contrast"),
+        c("33", "DRAFT") + "  " + c("36", "lanej/dotfiles") + " #429  " + c("90", "fix/kitty-hint-contrast"),
         "",
         "  Pull request  " + url("github.com", "lanej/dotfiles/pull/", "429"),
         "",
@@ -42,6 +42,21 @@ def fixture():
     ])
 
 
+
+def mixed_fixture():
+    """Regression: one OSC 8 hyperlink alongside two plain URLs in agent output."""
+    github = "https://github.com/example-org/preview-app/blob/main/docs/README.md#run-locally"
+    return "\n".join([
+        "> what's the url?",
+        "",
+        "• The Preview App " +
+        "\x1b]8;;" + github + "\x1b\\README\x1b]8;;\x1b\\" +
+        " (" + github + ") lists http://127.0.0.1:5173 after running just preview-app.",
+        "",
+        "Worked for 3s • 15:40",
+    ])
+
+
 if __name__ == "__main__":
-    print(fixture(), flush=True)
+    print(mixed_fixture() if "--mixed" in sys.argv else fixture(), flush=True)
     signal.pause()

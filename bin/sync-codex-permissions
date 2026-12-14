@@ -86,7 +86,8 @@ def octo_rules(root):
         ["repair", "list"],
         ["conflict", ["list", "show"]],
     ]
-    launchers = ["octo-manager", str(Path.home() / ".local/bin/octo-manager")]
+    launchers = ["publisher", str(Path.home() / ".local/bin/publisher"),
+                 "octo-manager", str(Path.home() / ".local/bin/octo-manager")]
     block = OCTO_START + (
         "# Inspection, delivery receipts, acknowledgments, and caller activity reports only.\n"
         "# Publication, merge authority, repairs, and service controls are not allowed here.\n"
