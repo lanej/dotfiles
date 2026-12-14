@@ -9,21 +9,24 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-HOOK = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "bin/codex-octo-submit"
+HOOK = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "bin/codex-publisher-submit"
 
 
 def main():
     with tempfile.TemporaryDirectory(prefix="octo-hook-") as folder:
         home = Path(folder)
         (home / ".codex").mkdir()
-        binary = home / ".local/bin/octo-manager"
+        binary = home / ".local/bin/publisher"
         binary.parent.mkdir(parents=True)
         binary.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n")
         binary.chmod(0o755)
         env = {**os.environ, "HOME": str(home), "CODEX_HOME": str(home / ".codex")}
         hooks = home / ".codex/hooks.json"
         existing = {"matcher": "Bash", "hooks": [{"type": "command", "command": "my-hook", "timeout": 3}], "custom": True}
-        hooks.write_text(json.dumps({"hooks": {"PreToolUse": [existing]}, "custom": {"preserve": True}}))
+        peer = {"type": "command", "command": "other-hook"}
+        legacy = {"matcher": "Bash", "hooks": [{"type": "command", "command": '\"$HOME/.files/bin/codex-octo-submit\"'}, peer], "custom": "retained"}
+        survivor = {**legacy, "hooks": [peer]}
+        hooks.write_text(json.dumps({"hooks": {"PreToolUse": [existing, legacy]}, "custom": {"preserve": True}}))
         def run(args, data=None):
             result = subprocess.run(["python3", str(HOOK), *args], input=None if data is None else json.dumps(data), text=True, capture_output=True, env=env, timeout=10)
             assert result.returncode == 0, result.stderr
@@ -34,6 +37,8 @@ def main():
         assert hooks.read_bytes() == installed
         document = json.loads(installed)
         assert document["hooks"]["PreToolUse"][0] == existing
+        assert document["hooks"]["PreToolUse"][1] == survivor
+        assert "codex-octo-submit" not in hooks.read_text(), hooks.read_text()
         assert document["custom"] == {"preserve": True}
         event = {"hook_event_name": "PreToolUse", "session_id": "session-123", "cwd": str(home), "tool_use_id": "call-456", "tool_input": {"command": "gh pr create --title 'fix: preserve spaces' --body 'Observed outcome.' --draft", "timeout_ms": 1000}}
         # Global hooks leave unconfigured repositories alone, including malformed publication commands.
@@ -49,6 +54,9 @@ def main():
         command = shlex.split(changed["command"])
         received = subprocess.check_output(command, text=True).splitlines()
         assert received == ["pr", "publish", "--title", "fix: preserve spaces", "--body", "Observed outcome.", "--draft", "--thread-id", "session-123", "--cwd", str(home), "--endpoint", "local", "--request-id", "session-123:call-456"]
+        # Canonical Publisher contracts enroll the same hook after legacy migration.
+        (home / ".octo").rename(home / ".publisher")
+        assert json.loads(run([], event))["hookSpecificOutput"] == output
         def response(command):
             event["tool_input"]["command"] = command
             text = run([],event)
@@ -64,18 +72,14 @@ def main():
         assert response("gh pr create --fill")["permissionDecision"] == "deny"
         assert response("cd repo && gh pr create --title a --body b")["permissionDecision"] == "deny"
         assert response("gh pr create --title '$TITLE' --body body")["permissionDecision"] == "deny"
-        assert response("octo-manager submit-pr --intent-file intent.json --thread-id stale --cwd /stale")["permissionDecision"] == "deny"
-        assert response("octo-manager submit-pr --title done --body body --thread-id stale --cwd /stale")["permissionDecision"] == "allow"
-        grouped = response("octo-manager pr publish --title done --body body --track --thread-id stale --cwd /stale")
+        assert response("publisher submit-pr --intent-file intent.json --thread-id stale --cwd /stale")["permissionDecision"] == "deny"
+        assert response("publisher submit-pr --title done --body body --thread-id stale --cwd /stale")["permissionDecision"] == "allow"
+        grouped = response("publisher pr publish --title done --body body --track --thread-id stale --cwd /stale")
         forwarded = shlex.split(grouped["updatedInput"]["command"])
         assert forwarded[1:3] == ["pr", "publish"]
         assert "--track" in forwarded and "stale" not in forwarded and "/stale" not in forwarded
-        canonical = binary.with_name("publisher")
-        canonical.write_text("#!/bin/sh\nexit 99\n")
-        canonical.chmod(0o755)
         selected = response("publisher pr publish --title done --body body")
         assert shlex.split(selected["updatedInput"]["command"])[0] == str(binary)
-        canonical.unlink()
         retired = response("gh-pr-create-from description.md --base main")
         assert retired["permissionDecision"] == "deny"
         assert "publisher pr publish" in retired["permissionDecisionReason"]
@@ -86,11 +90,11 @@ def main():
         run(["--uninstall"])
         assert hooks.read_bytes() == removed
         document = json.loads(removed)
-        assert document["hooks"]["PreToolUse"] == [existing]
+        assert document["hooks"]["PreToolUse"] == [existing, survivor]
         assert document["custom"] == {"preserve": True}
         binary.unlink()
         assert response("gh pr create --title a --body b")["permissionDecision"] == "deny"
-    print("Codex Octo submission hook: passed")
+    print("Codex Publisher submission hook: passed")
 
 
 if __name__ == "__main__":

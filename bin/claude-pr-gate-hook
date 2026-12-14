@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Direct PR publication to Octo's recorded writer and publication checks."""
+"""Direct PR publication through Publisher's validation and submission workflow."""
 import json
 import re
 import sys
@@ -9,9 +9,9 @@ RAW_CREATE = re.compile(
     r"(?:[^\s;&|()]*/)?gh\s+pr\s+(?:create|new)\b(?P<rest>[^;&|\n]*)"
 )
 REASON = (
-    "Publish through `publisher submit-pr`; gh-pr-create-from has been retired. "
-    "Publisher owns the dedicated writer, publication checks, and tracking. Read "
-    "~/.files/docs/octo-pr-submission.md. Use the actual calling session identity; "
+    "Publish through `publisher pr publish`; gh-pr-create-from has been retired. "
+    "The calling agent writes the description; Publisher validates and publishes it. Read "
+    "~/.files/docs/publisher-pr-submission.md. Use the actual calling session identity; "
     "if Publisher does not support this harness, report that limitation rather than "
     "inventing a Codex identity or falling back to raw publication."
 )

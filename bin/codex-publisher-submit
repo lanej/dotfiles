@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Route standalone Codex PR publication through Octo's durable submission service."""
+"""Route standalone Codex PR publication through Publisher's durable submission service."""
 import fcntl
 import json
 import os
@@ -9,7 +9,8 @@ import subprocess
 import sys
 import tempfile
 
-HOOK_COMMAND = '"$HOME/.files/bin/codex-octo-submit"'
+HOOK_COMMAND = '"$HOME/.files/bin/codex-publisher-submit"'
+LEGACY_COMMAND = '"$HOME/.files/bin/codex-octo-submit"'
 GROUP = {"matcher": "Bash", "hooks": [{"type": "command", "command": HOOK_COMMAND, "timeout": 10}]}
 
 
@@ -25,11 +26,28 @@ def install(enabled=True):
             raise ValueError("refusing to replace symlinked hooks.json")
         original = path.read_bytes() if path.exists() else None
         document = json.loads(original) if original is not None else {}
+        if not enabled and not any(
+            handler.get("command") in {HOOK_COMMAND, LEGACY_COMMAND}
+            for group in document.get("hooks", {}).get("PreToolUse", [])
+            for handler in group.get("hooks", [])
+        ):
+            return
         groups = document.setdefault("hooks", {}).setdefault("PreToolUse", [])
+        migrated = []
+        for group in groups:
+            handlers = group.get("hooks", [])
+            remaining = [handler for handler in handlers if handler.get("command") != LEGACY_COMMAND]
+            if remaining == handlers:
+                migrated.append(group)
+            elif remaining:
+                migrated.append({**group, "hooks": remaining})
+        document["hooks"]["PreToolUse"] = groups = migrated
         if enabled:
             if any(handler.get("command") == HOOK_COMMAND for group in groups for handler in group.get("hooks", [])):
-                return
-            groups.append(GROUP)
+                if json.loads(original or b"{}") == document:
+                    return
+            else:
+                groups.append(GROUP)
         else:
             preserved = []
             for group in groups:
@@ -39,7 +57,7 @@ def install(enabled=True):
                     preserved.append(group)
                 elif remaining:
                     preserved.append({**group, "hooks": remaining})
-            if preserved == groups:
+            if preserved == groups and json.loads(original or b"{}") == document:
                 return
             document["hooks"]["PreToolUse"] = preserved
         with tempfile.NamedTemporaryFile(dir=directory, delete=False) as output:
@@ -53,7 +71,7 @@ def install(enabled=True):
         if temporary is not None:
             temporary.unlink(missing_ok=True)
         os.close(descriptor)
-    print("Codex Octo submission hook installed; review it in Codex Hooks." if enabled else "Codex Octo submission hook removed; explicit Octo commands remain available.")
+    print("Codex Publisher submission hook installed; review it in Codex Hooks." if enabled else "Codex Publisher submission hook removed; explicit Publisher commands remain available.")
 
 
 def publication(tokens):
@@ -65,9 +83,9 @@ def publication(tokens):
             return index, "retired"
         if name == "gh" and tokens[index + 1:index + 3] == ["pr", "create"]:
             return index, "gh"
-        if name in {"publisher", "octo-manager"} and tokens[index + 1:index + 3] == ["pr", "publish"]:
+        if name == "publisher" and tokens[index + 1:index + 3] == ["pr", "publish"]:
             return index, "octo-grouped"
-        if name in {"publisher", "octo-manager"} and tokens[index + 1:index + 2] == ["submit-pr"]:
+        if name == "publisher" and tokens[index + 1:index + 2] == ["submit-pr"]:
             return index, "octo"
     return None
 
@@ -82,7 +100,8 @@ def translate(event):
         repository = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
     except OSError:
         return None
-    if repository.returncode or not (Path(repository.stdout.strip()) / ".octo/pr-contract.json").is_file():
+    if repository.returncode or not any((Path(repository.stdout.strip()) / name / "pr-contract.json").is_file()
+                                        for name in (".publisher", ".octo")):
         return None
     tool = event.get("tool_input", {})
     command = tool.get("command")
@@ -108,12 +127,12 @@ def translate(event):
         raise ValueError("Run PR submission as a standalone publisher pr publish command; shell composition and expansion are not translated.")
     session, cwd = event.get("session_id"), event.get("cwd")
     if not isinstance(session, str) or not session or not isinstance(cwd, str) or not Path(cwd).is_absolute():
-        raise ValueError("Octo requires the calling session ID and absolute working directory.")
+        raise ValueError("Publisher requires the calling session ID and absolute working directory.")
     args = tokens[2:] if kind == "octo" else tokens[3:]
     converted = []
     if kind in {"octo", "octo-grouped"}:
         if any(arg.split("=", 1)[0] in {"--purpose", "--intent-file"} for arg in args):
-            raise ValueError("Octo no longer generates PR content. Read the local pr-description skill and use pr validate, then pr publish --title TITLE --body-file FILE.")
+            raise ValueError("Publisher requires caller-written PR content. Read the local pr-description skill and use pr validate, then pr publish --title TITLE --body-file FILE.")
         # rationale: Caller identity comes from the hook event, never stale command flags.
         index = 0
         while index < len(args):
@@ -145,7 +164,7 @@ def translate(event):
         tool_id = event.get("tool_use_id")
         if isinstance(tool_id, str) and tool_id:
             converted += ["--request-id", f"{session}:{tool_id}"]
-    executable = str(Path.home() / ".local/bin/octo-manager")
+    executable = str(Path.home() / ".local/bin/publisher")
     if not Path(executable).is_file():
         raise ValueError("Install Publisher before submitting; the PR has not been published.")
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": {**tool, "command": shlex.join([executable, "pr", "publish", *converted])}}}

@@ -33,14 +33,15 @@ on:
       - 'scripts/install-agent-status-broker'
       - 'scripts/install-zellij'
       - 'scripts/install-treehouse'
-      - 'scripts/install-octo-manager.py'
+      - 'scripts/install-publisher.py'
+      - 'scripts/publisher_installation.py'
       - 'scripts/install-studio.py'
       - 'scripts/installer_errors.py'
       - 'scripts/publisher_activation.py'
       - 'scripts/bun_runtime.py'
       - 'scripts/runtime_requirements.py'
       - 'scripts/prepare-project-runtimes.py'
-      - 'scripts/test-octo-manager-install.py'
+      - 'scripts/test-publisher-install.py'
       - 'scripts/install-bedrock-router.py'
       - 'scripts/setup-bedrock-credentials.py'
       - 'bin/project-update'
@@ -107,14 +108,15 @@ on:
       - 'scripts/install-agent-status-broker'
       - 'scripts/install-zellij'
       - 'scripts/install-treehouse'
-      - 'scripts/install-octo-manager.py'
+      - 'scripts/install-publisher.py'
+      - 'scripts/publisher_installation.py'
       - 'scripts/install-studio.py'
       - 'scripts/installer_errors.py'
       - 'scripts/publisher_activation.py'
       - 'scripts/bun_runtime.py'
       - 'scripts/runtime_requirements.py'
       - 'scripts/prepare-project-runtimes.py'
-      - 'scripts/test-octo-manager-install.py'
+      - 'scripts/test-publisher-install.py'
       - 'scripts/install-bedrock-router.py'
       - 'scripts/setup-bedrock-credentials.py'
       - 'bin/project-update'
@@ -185,7 +187,7 @@ jobs:
       - run: make test-dotfiles-config
       - run: make test-dotfiles-config-editor
       - run: make test-install-entrypoint
-      - run: make test-octo-manager-install
+      - run: make test-publisher-install
       - run: python3 scripts/test-bootstrap.py
       - run: make test-setup
       - run: node --test scripts/test-retire-firstmate.mjs

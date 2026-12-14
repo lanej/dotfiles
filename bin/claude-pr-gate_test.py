@@ -13,7 +13,7 @@ def hook_response(command):
     return json.loads(result.stdout)["hookSpecificOutput"] if result.stdout else None
 
 
-def test_publication_requires_octo():
+def test_publication_requires_publisher():
     for command in (
         "cd ~/src/shop && gh pr create --fill",
         "/opt/bin/gh pr create --title example",
@@ -23,12 +23,12 @@ def test_publication_requires_octo():
     ):
         response = hook_response(command)
         assert response["permissionDecision"] == "deny"
-        assert "publisher submit-pr" in response["permissionDecisionReason"]
+        assert "publisher pr publish" in response["permissionDecisionReason"]
         assert "actual calling session identity" in response["permissionDecisionReason"]
     for command in (
         "gh pr create --help",
         "gh pr view 123",
         "echo gh-pr-create-from",
-        "publisher submit-pr --intent-file intent.json --thread-id actual-session",
+        "publisher pr publish --title done --body-file description.md --thread-id actual-session",
     ):
         assert hook_response(command) is None

@@ -611,6 +611,20 @@ load_dotfiles_config() {
 	eval "$resolved"
 }
 
+rasterminal_gcc_toolset() {
+	local candidate selected='' version latest=8
+	for candidate in /opt/rh/gcc-toolset-*/root/usr/bin/g++; do
+		[ -x "$candidate" ] || continue
+		version=$("$candidate" -dumpversion) || continue
+		if [[ "$version" =~ ^[0-9]+$ ]] && [ "$version" -gt "$latest" ]; then
+			selected=$candidate
+			latest=$version
+		fi
+	done
+	[ -n "$selected" ] || return 1
+	printf '%s\n' "$selected"
+}
+
 install_rasterminal() (
 	local version=$1 stage target digest url binary arch
 	if command -v rasterminal >/dev/null && [[ "$(rasterminal --version 2>/dev/null)" == "rasterminal $version"$'\n'* ]]; then
@@ -648,13 +662,22 @@ install_rasterminal() (
 	if [ -z "${binary:-}" ] || ! "$binary" --version >/dev/null 2>&1; then
 		download_rasterminal "https://codeload.github.com/PavolUlicny/rasterminal/tar.gz/refs/tags/v$version" \
 			ee1f8383c03b10e259a418ecdaccdbadd0fe041cc5f26906b1346cd18f82d249 || exit 1
-		local cmake=(cmake) flags=() current
+		local cmake=(cmake) flags=() current compiler
 		current=$(cmake --version 2>/dev/null | parse_semver | head -n1) || current=
 		if [ -z "$current" ] || ! semver_ge "$current" 3.22.0; then
 			cmake=(uvx --from cmake==3.31.6 cmake)
 		fi
 		if [ "$os" = linux ] && [[ "$(c++ -dumpversion)" == 8* ]]; then
-			flags+=("-DCMAKE_CXX_STANDARD_LIBRARIES=-lstdc++fs")
+			if [ -z "${CXX:-}" ]; then
+				compiler=$(rasterminal_gcc_toolset) || {
+					echo 'Rasterminal requires a newer C++ compiler: install a GCC toolset or select one with CXX.' >&2
+					exit 1
+				}
+				# Use the toolset driver so its headers and C++ libraries stay paired.
+				flags+=("-DCMAKE_CXX_COMPILER=$compiler")
+			else
+				flags+=("-DCMAKE_CXX_STANDARD_LIBRARIES=-lstdc++fs")
+			fi
 		fi
 		"${cmake[@]}" -S "$stage" -B "$stage/build" -DRASTERMINAL_BUILD_TESTS=OFF "${flags[@]}" || exit 1
 		"${cmake[@]}" --build "$stage/build" --target rasterminal --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}" || exit 1
@@ -1513,7 +1536,7 @@ install_tool() {
 			python3 "$dotfiles_root/scripts/install-studio.py" || return 1
 			;;
 		publisher)
-			python3 "$dotfiles_root/scripts/install-octo-manager.py" || return 1
+			python3 "$dotfiles_root/scripts/install-publisher.py" || return 1
 			;;
 		treehouse) install_treehouse_tools || return 1 ;;
 		macos-window-tool) install_macos_window_tool "$tool" || return 1 ;;

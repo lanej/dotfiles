@@ -189,7 +189,7 @@ runpy.run_path(script, run_name="__main__")
         config.write_text('[features]\nnvim_ghlite = "true"\n')
         invalid_feature = run(*command, "--format", "json", check=False)
         assert invalid_feature.returncode != 0 and "features.nvim_ghlite must be true or false" in invalid_feature.stderr
-        config.write_text('sets = ["octo-manager"]\n')
+        config.write_text('sets = ["publisher"]\n')
         octo = json.loads(run(*command, "--platform", "macos", "--format", "json").stdout)
         octo_names = [tool["name"] for tool in octo["tools"]]
         assert "publisher" in octo_names
@@ -197,16 +197,22 @@ runpy.run_path(script, run_name="__main__")
         assert not any("octo" in target for target in octo["setup"]), "Configuration must not install or start the service"
         linux_octo=json.loads(run(*command,"--platform","linux","--format","json").stdout)
         assert "publisher" in {tool["name"] for tool in linux_octo["tools"]}
-        config.write_text('sets = ["octo-manager"]\n[tools]\nocto-manager = false\n')
+        config.write_text('sets = ["publisher"]\n[tools]\npublisher = false\n')
         disabled = json.loads(run(*command, "--platform", "macos", "--format", "json").stdout)
         assert "publisher" not in {tool["name"] for tool in disabled["tools"]}
+        config.write_text('sets = ["octo-manager"]\n')
+        retired_set = run(*command, "--format", "json", check=False)
+        assert retired_set.returncode != 0 and "octo-manager" in retired_set.stderr, retired_set.stderr
+        config.write_text('[tools]\nocto-manager = true\n')
+        retired_setting = run(*command, "--format", "json", check=False)
+        assert retired_setting.returncode != 0 and "unknown setting tools.octo-manager" in retired_setting.stderr, retired_setting.stderr
         config.write_text('[tools]\nsource-code = true\n')
         for host in ("macos", "linux"):
             profile = json.loads(run(*command, "--platform", host, "--format", "json").stdout)
             names = [tool["name"] for tool in profile["tools"]]
             assert "source-code" in names and "publisher" not in names
             assert not any("octo" in target for target in profile["setup"])
-        config.write_text('[tools]\nsource-code = true\nocto-manager = false\n')
+        config.write_text('[tools]\nsource-code = true\npublisher = false\n')
         without_octo = json.loads(run(*command, "--format", "json").stdout)
         assert "source-code" in {tool["name"] for tool in without_octo["tools"]}
         config.write_text('sets = ["workstation"]\n')

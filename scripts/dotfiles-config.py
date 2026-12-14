@@ -200,10 +200,6 @@ def validate(document, path):
             key = f"{section}.{name}"
             if key == "tools.paseo":
                 continue  # The project resolver validates this legacy machine option.
-            if key == "tools.octo-manager":
-                if "publisher" in fields and fields["publisher"] != value:
-                    raise ValueError(f"{path}: tools.publisher conflicts with legacy tools.octo-manager")
-                key = "tools.publisher"
             if key not in SETTINGS:
                 raise ValueError(f"{path}: unknown setting {key}")
             expected, choices = SETTINGS[key]["type"], SETTINGS[key].get("enum")
@@ -315,10 +311,6 @@ def editor_schema():
     properties["tools"]["properties"]["paseo"] = {
         "type": "boolean",
         "description": "Legacy machine alias for project_updates.paseo. Use the project setting for new configurations.",
-    }
-    properties["tools"]["properties"]["octo-manager"] = {
-        "type": "boolean",
-        "description": "Legacy alias for tools.publisher.",
     }
     return {
         "$schema": "http://json-schema.org/draft-04/schema#",

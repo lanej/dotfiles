@@ -1,4 +1,4 @@
-"""Focused checks for Codex defaults and native Octo command policy."""
+"""Focused checks for Codex defaults and native Publisher command policy."""
 import json
 import os
 from pathlib import Path
@@ -11,6 +11,24 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_legacy_rule_is_preserved_when_publisher_only_comments_it(tmp_path):
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    authored = 'prefix_rule(pattern=["authored-tool"], decision="allow")\n'
+    publisher = rules / "publisher.rules"
+    publisher.write_text("# " + authored)
+    legacy = rules / "octo-manager.rules"
+    legacy.write_text(authored)
+    command = [shutil.which("uv"), "run", "--python", sys.executable, "--script",
+               str(ROOT / "bin/sync-codex-permissions"),
+               "--github-enabled", "false", "--easypost", "false"]
+    subprocess.run(command, env=dict(os.environ, CODEX_HOME=str(tmp_path)), check=True,
+                   capture_output=True, text=True, timeout=15)
+    assert authored.rstrip() in publisher.read_text().splitlines(), publisher.read_text()
+    assert publisher.read_text().startswith("# " + authored)
+    assert not legacy.exists()
 
 
 @pytest.mark.parametrize(
@@ -67,7 +85,7 @@ def test_make_codex_permissions_installs_preserves_and_refreshes_rules(tmp_path)
     )
     config.write_text(original)
     config.chmod(0o640)
-    rules = codex_home / "rules/octo-manager.rules"
+    rules = codex_home / "rules/publisher.rules"
     rules.parent.mkdir()
     retained = (
         '# Authored rule stays intact\n'
@@ -75,6 +93,8 @@ def test_make_codex_permissions_installs_preserves_and_refreshes_rules(tmp_path)
     )
     rules.write_text(retained)
     rules.chmod(0o640)
+    legacy = rules.parent / "octo-manager.rules"
+    legacy.write_text('# BEGIN dotfiles Octo Manager rules\nprefix_rule(pattern=["octo-manager", "read"], decision="allow")\n# END dotfiles Octo Manager rules\n')
     other = rules.parent / "default.rules"
     other.write_text('prefix_rule(pattern=["custom-tool"], decision="allow")\n')
     machine = tmp_path / "machine.toml"
@@ -94,6 +114,7 @@ def test_make_codex_permissions_installs_preserves_and_refreshes_rules(tmp_path)
 
     install()
     installed = rules.read_text()
+    assert not legacy.exists(), "retired managed rules must be removed after Publisher rules are installed"
     assert installed != retained, "configuration must install the managed allowances"
     assert installed.startswith(retained)
     assert config.read_text() == original, "rule installation must run even with current config"
@@ -116,7 +137,6 @@ def test_make_codex_permissions_installs_preserves_and_refreshes_rules(tmp_path)
 
         for executable in (
             "publisher", str(home / ".local/bin/publisher"),
-            "octo-manager", str(home / ".local/bin/octo-manager"),
         ):
             assert decision(executable, "inbox", "--agent-id", "owner") == "allow"
             assert decision(executable, "pr", "show", "44") == "allow"
@@ -167,21 +187,21 @@ def test_make_codex_permissions_installs_preserves_and_refreshes_rules(tmp_path)
             ):
                 assert decision(executable, *arguments) != "allow", arguments
         assert decision("octo-manager", "ack", "receipt") == "prompt"
-        assert decision(str(home / ".local/bin/octo-manager"), "ack", "receipt") == "allow"
+        assert decision(str(home / ".local/bin/octo-manager"), "ack", "receipt") != "allow"
         assert decision("another-manager", "inbox") != "allow"
 
     install()
     assert rules.read_text() == installed, "repeated configuration must not duplicate rules"
     # An obsolete managed block is refreshed, while the authored prompt survives.
-    start = installed.index("# BEGIN dotfiles Octo Manager rules\n")
-    end = installed.index("# END dotfiles Octo Manager rules\n")
-    stale = installed[:start] + "# BEGIN dotfiles Octo Manager rules\n" + installed[end:]
+    start = installed.index("# BEGIN dotfiles Publisher rules\n")
+    end = installed.index("# END dotfiles Publisher rules\n")
+    stale = installed[:start] + "# BEGIN dotfiles Publisher rules\n" + installed[end:]
     rules.write_text(stale)
     install()
     assert rules.read_text() == installed
 
-    rules.write_text(installed.replace("# END dotfiles Octo Manager rules\n", ""))
+    rules.write_text(installed.replace("# END dotfiles Publisher rules\n", ""))
     broken = subprocess.run(command, cwd=ROOT, env=env, capture_output=True,
                             text=True, timeout=60)
-    assert broken.returncode != 0 and "malformed managed Octo rules block" in broken.stderr
+    assert broken.returncode != 0 and "malformed managed Publisher rules block" in broken.stderr
     assert config.read_text() == original

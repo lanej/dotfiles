@@ -279,6 +279,56 @@ sudo() { echo "unexpected sudo" >&2; return 1; }
 install_build_dependencies
 ''')
 
+        rasterminal = r'''
+os=linux
+c++() { printf '%s\n' "${TEST_CXX_VERSION:-8}"; }
+rasterminal_gcc_toolset() {
+    [ "${TEST_NO_TOOLSET:-0}" != 1 ] || return 1
+    printf '/fixture/gcc-toolset/bin/g++\n'
+}
+curl() { :; }
+sha256sum() { :; }
+tar() {
+    local destination
+    while [ "$#" -gt 0 ]; do
+        if [ "$1" = -C ]; then destination=$2; break; fi
+        shift
+    done
+    printf '#!/bin/sh\nexit 1\n' > "$destination/rasterminal"
+    chmod +x "$destination/rasterminal"
+}
+cmake() {
+    if [ "$1" = --version ]; then
+        printf 'cmake version 3.31.6\n'
+    elif [ "$1" = --build ]; then
+        mkdir -p "$2"
+        printf '#!/bin/sh\nprintf "rasterminal 0.1.0-alpha.2\\nfixture\\n"\n' > "$2/rasterminal"
+        chmod +x "$2/rasterminal"
+    else
+        printf '%s\n' "$@" > "$HOME/rasterminal-cmake-args"
+    fi
+}
+install_rasterminal 0.1.0-alpha.2
+'''
+        viewer = home / ".local/bin/rasterminal"
+        for extra, expected_compiler in (
+            ({"CXX": "", "TEST_CXX_VERSION": "8"}, "-DCMAKE_CXX_COMPILER=/fixture/gcc-toolset/bin/g++"),
+            ({"CXX": "/custom/c++", "TEST_CXX_VERSION": "8"}, None),
+            ({"CXX": "", "TEST_CXX_VERSION": "15"}, None),
+        ):
+            viewer.unlink(missing_ok=True)
+            run(rasterminal, extra=extra)
+            arguments = (home / "rasterminal-cmake-args").read_text().splitlines()
+            selected = [arg for arg in arguments if arg.startswith("-DCMAKE_CXX_COMPILER=")]
+            assert selected == ([expected_compiler] if expected_compiler else []), arguments
+            result = subprocess.run([str(viewer), "--version"], capture_output=True, text=True, check=True)
+            assert result.stdout.splitlines()[0] == "rasterminal 0.1.0-alpha.2", result.stdout
+        viewer.unlink()
+        missing_compiler = run(rasterminal, extra={"CXX": "", "TEST_CXX_VERSION": "8", "TEST_NO_TOOLSET": "1"}, success=False)
+        assert "Rasterminal requires a newer C++ compiler" in missing_compiler.stderr, missing_compiler.stderr
+        assert not viewer.exists(), "Failed source build installed an unusable viewer"
+        print("PASS Rasterminal source fallback selects a complete GCC toolset and preserves explicit or modern compilers")
+
         window_tools = '''
 os=macos
 command() {

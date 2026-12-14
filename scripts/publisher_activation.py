@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -28,7 +29,8 @@ def main():
         raise ValueError("Publisher staging receipt differs from the selected source revision")
     service = importlib.import_module("service-project-activation")
     service.record_selection(receipt)
-    project = {"name": "octo-manager", "path": source, "lifecycle": "service", "force_restart": True, "command": [
+    project = {"name": "octo-manager", "path": source, "lifecycle": "service",
+               "force_restart": os.environ.get("DOTFILES_PUBLISHER_FORCE_RESTART") == "1", "command": [
         sys.executable, str(Path(__file__).with_name("project-lifecycle.py")), "octo-manager",
     ]}
     result, directory = detached("restart", ["octo-manager"], {"octo-manager": project}, False, 1)

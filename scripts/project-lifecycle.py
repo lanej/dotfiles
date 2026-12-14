@@ -12,6 +12,7 @@ import tempfile
 
 from bun_runtime import ensure_runtime, require_runtime
 from runtime_requirements import project_requirements, register_requirements
+from publisher_installation import retire_legacy_launcher
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -209,13 +210,13 @@ def main():
             staged = json.loads(run([bun, "scripts/install-local.ts", "--stage-only"], capture=True, env=environment, cwd=source))
             service = importlib.import_module("service-project-activation")
             service.record_selection(staged)
-            register_requirements("octo-manager", project_requirements(source), source=str(source / "package.json"))
+            register_requirements("publisher", project_requirements(source), source=str(source / "package.json"))
         elif action == "restart":
             revision = run(["git", "rev-parse", "HEAD"], capture=True)
             service = importlib.import_module("service-project-activation")
             metadata = service.selected_release() / "release.json"
             if not metadata.exists() or json.loads(metadata.read_text())["revision"] != revision:
-                raise ValueError("Build this revision before restarting OctoManager")
+                raise ValueError("Build this revision before restarting Publisher")
             try:
                 service.checkpoint_binding("octo-manager")
             except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -233,9 +234,10 @@ def main():
                 value, _ = service.inspect("octo-manager")
                 value["targets"][0]["reason"] = "native-service-start-unavailable"
                 return service.emit(value, 3)
+            retire_legacy_launcher(Path.home())
             return service.emit(*service.inspect("octo-manager", "verify"))
         else:
-            raise ValueError("OctoManager supports build, restart and status; clean is not configured")
+            raise ValueError("Publisher supports build, restart and status; clean is not configured")
     elif action == "build":
         configuration = json.loads(run([sys.executable, str(ROOT / "scripts/dotfiles-config.py"), "--format", "json"], capture=True))
         source = configuration["settings"]["zellij.source"]
