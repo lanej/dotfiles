@@ -12,6 +12,7 @@ bin/*
 !bin/dotfiles-fzf
 !bin/dotfiles-preview
 !bin/dotfiles-view
+!bin/dotfiles-diff
 !bin/fzf-path-preview
 !bin/directory-picker
 !bin/firstmate

@@ -16,7 +16,7 @@ spec.loader.exec_module(native)
 
 
 def check(work):
-    env = native.native_environment(work, ["delta"])
+    env = native.native_environment(work, [])
     home = Path(env["HOME"])
     (home / ".files").symlink_to(ROOT)
     (home / ".gitconfig").write_text(f'[include]\npath = "{ROOT}/git/gitconfig"\n')
@@ -24,10 +24,9 @@ def check(work):
     env["PICKER_TEST_PATH"] = os.pathsep.join((str(ROOT / "bin"), env["PATH"]))
     (home / ".bash_profile").write_text('export PATH="$PICKER_TEST_PATH"\n'
                                        '. "$HOME/.files/sh/functions"\n. "$HOME/.files/sh/interactive/git.sh"\n')
-    for tool in ("fzf", "delta", "bat"):
+    for tool in ("fzf", "lumis"):
         if not shutil.which(tool, path=env["PATH"]):
             raise RuntimeError(f"{tool} is required for the live picker fixture")
-    subprocess.run(["bat", "cache", "--build"], env=env, capture_output=True, check=True)
     repo = home / "fixture"
     repo.mkdir()
 
@@ -68,6 +67,9 @@ def check(work):
     for token, row_text, attr, role in [
         ("parcel.py", "parcel.py", "fg", "heading"),
         ("scan", "scan-retry", "fg", "match"),
+        ("return", 'return "ready"', "fg", "syntax.exit"),
+        ("ready", 'return "ready"', "bg", "diff.add.emph.bg"),
+        ("waiting", 'return "waiting"', "bg", "diff.delete.emph.bg"),
         ('return', 'return "ready"', "bg", "diff.add.bg"),
         ('return', 'return "waiting"', "bg", "diff.delete.bg"),
     ]:

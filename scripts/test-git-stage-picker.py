@@ -91,7 +91,7 @@ class GitStagePicker(unittest.TestCase):
         self.assertIn('Deleted', rows['removed'])
         self.assertIn(r"quote'\tname\npart", rows["quote'\tname\npart"])
         preview = (self.home / 'preview').read_text()
-        self.assertTrue(preview.startswith(':(glob)*.txt\n'))
+        self.assertTrue(preview.startswith(':(glob)*.txt  L1\n'), preview)
         self.assertIn('+updated :(glob)*.txt', preview)
         self.assertNotIn('other.txt', preview)
         actual = self.git('diff', '--no-renames', '--cached', '--name-only', '-z').split(b'\0')[:-1]

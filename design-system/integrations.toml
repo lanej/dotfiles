@@ -112,18 +112,18 @@ sources = ["design-system/adapters/eza.toml", "sh/interactive/display.sh", "bin/
 
 [[items]]
 id = "lumis"
-owner = "Tree-sitter source viewing in the local shell and file previews"
+owner = "Tree-sitter source viewing in the shell, Git and fzf"
 mechanism = "generated Lumis JSON theme passed by the dotfiles viewer"
 reload = "Regenerate the theme and open a new login shell"
-coverage = "Interactive cat and bat aliases and fzf file previews use Lumis for supported invocations. Direct native Markdown captures check semantic ink and typography; the shell viewer and fzf preview must match direct Lumis output. Table header text uses a separate role from numbered section headings. Nested italic emphasis preserves enclosing heading, strong, or table header colors. Unavailable highlighting falls back to plain text. The system man pager retains native formatting."
-sources = ["design-system/adapters/lumis.toml", "bin/dotfiles-view", "sh/interactive/display.sh"]
+coverage = "Git and fzf share Lumis patch and word backgrounds. Interactive cat and bat aliases and fzf file previews use Lumis for supported invocations. Direct native Markdown captures check semantic ink and typography; the shell viewer and fzf preview must match direct Lumis output. Table header text uses a separate role from numbered section headings. Nested italic emphasis preserves enclosing heading, strong, or table header colors. Unavailable highlighting falls back to plain text. The system man pager retains native formatting."
+sources = ["design-system/adapters/lumis.toml", "bin/dotfiles-view", "bin/dotfiles-diff", "git/gitconfig", "sh/interactive/display.sh"]
 
 [[items]]
 id = "bat-delta"
 owner = "Syntax theme cache and delta diff features"
 mechanism = "generated tmTheme and native gitconfig include"
 reload = "make theme-cache; reopen the pager"
-coverage = "Delta uses the Bat-compiled syntax cache. Native Bat and Delta captures verify the shared assets used in Git diffs."
+coverage = "Delta uses the Bat-compiled syntax cache. Native Bat and Delta captures verify the assets for explicit Delta use."
 sources = ["design-system/adapters/syntax.toml", "design-system/generated/delta.gitconfig"]
 
 [[items]]

@@ -75,7 +75,9 @@ attribute = "syntax.annotation"
 "markup.raw" = "markup.code"
 "markup.list" = "markup.list"
 "markup.quote" = "markup.quote"
-"diff.plus" = "diff.add"
-"diff.minus" = "diff.delete"
+"diff.plus" = { fg = "@diff.add", bg = "@diff.add.bg" }
+"diff.plus.word" = { bg = "@diff.add.emph.bg", bold = true }
+"diff.minus" = { fg = "@diff.delete", bg = "@diff.delete.bg" }
+"diff.minus.word" = { bg = "@diff.delete.emph.bg", bold = true }
 error = "status.error"
 line_number = "gutter.text"

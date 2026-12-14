@@ -93,7 +93,7 @@
 	attributesfile = ~/.gitattributes
 	whitespace = trailing-space,space-before-tab,blank-at-eol
 	editor = $EDITOR
-	pager = delta
+	pager = "if command -v dotfiles-diff >/dev/null; then dotfiles-diff; else cat; fi | less -FRX"
 [apply]
 	whitespace = fix
 [push]
@@ -155,7 +155,7 @@
 	navigate = true
   	true-color = always
 [interactive]
-	diffFilter = delta --color-only
+	diffFilter = "if command -v dotfiles-diff >/dev/null; then dotfiles-diff --color-only; else cat; fi"
 [commit]
 	gpgsign = false
 [log]

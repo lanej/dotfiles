@@ -4,7 +4,6 @@
 import json
 import os
 import re
-import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -111,7 +110,7 @@ class GitPickers(unittest.TestCase):
         self.git("add", ".")
         self.git("commit", "-qm", "Files with different change types")
         key = self.git("rev-parse", "HEAD").strip()
-        for mode in ("plain", "delta") if shutil.which("delta") else ("plain",):
+        for mode in ("plain", "color"):
             with self.subTest(renderer=mode):
                 env = {**self.env, "NO_COLOR": "1" if mode == "plain" else "",
                        "XDG_CACHE_HOME": str(self.home / ".cache"), "FZF_PREVIEW_LINES": "7"}

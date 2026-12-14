@@ -216,10 +216,20 @@
       "fg": "#9CAB9F"
     },
     "diff.plus": {
-      "fg": "#A6CD82"
+      "fg": "#A6CD82",
+      "bg": "#253225"
+    },
+    "diff.plus.word": {
+      "bg": "#2C3A29",
+      "bold": true
     },
     "diff.minus": {
-      "fg": "#F18C96"
+      "fg": "#F18C96",
+      "bg": "#312828"
+    },
+    "diff.minus.word": {
+      "bg": "#3B2D2D",
+      "bold": true
     },
     "error": {
       "fg": "#F18C96"

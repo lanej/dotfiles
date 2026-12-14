@@ -4,11 +4,11 @@ from itertools import chain
 import json
 import os
 import re
-import shutil
+from pathlib import Path
 import subprocess
 import sys
 
-from preview_style import pack_fields, painter, safe, theme_directory
+from preview_style import pack_fields, painter, safe
 
 
 def git_value(*args):
@@ -20,21 +20,6 @@ def git_value(*args):
 def preview_height():
     rows = os.environ.get("FZF_PREVIEW_LINES", "")
     return int(rows) if rows.isdecimal() else 24
-
-
-def delta_command():
-    if os.environ.get("DOTFILES_PREVIEW_COLOR") != "always" or not shutil.which("delta"):
-        return None
-    config = theme_directory() / "delta.gitconfig"
-    if not config.is_file():
-        return None
-    # Old or missing Bat caches otherwise cause Delta to silently use another syntax palette.
-    themes = subprocess.run(["delta", "--list-syntax-themes"], capture_output=True)
-    syntax = "Dotfiles" if b"Dotfiles" in themes.stdout.split() else "none"
-    return ["delta", "--config", str(config), "--features=dotfiles", "--true-color=always",
-            "--paging=never", "--keep-plus-minus-markers", "--syntax-theme=" + syntax,
-            "--file-decoration-style=none", "--hunk-header-decoration-style=none",
-            "--hunk-header-style=raw", "--line-numbers-left-format=", "--line-numbers-right-format="]
 
 
 def render_stats(source, paint, limit):
@@ -82,60 +67,28 @@ def diff(args, paint, paths=(), summary=False):
     if summary:
         command.append("--numstat")
     command.extend(["--", *paths])
-    native = delta_command()
     with subprocess.Popen(command, stdout=subprocess.PIPE) as source:
         patch = source.stdout
         if summary:
             patch = render_stats(patch, paint, 0 if short else min(3, preview_height() // 8))
         first = next(patch, None)
-        if paths and (not native or first is None):
+        if paths and first is None:
             print(paint(paths[0], "heading", bold=True))
         if first is None:
             if paths:
                 print(paint("No unstaged changes.", "text.muted"))
             return source.wait()
         sys.stdout.flush()
-        # Delta inserts empty separator rows before file headings. Retain all actual
-        # diff lines, including added/removed blank lines and blank context with its space.
-        compact = subprocess.Popen(["sed", "/^$/d"], stdin=subprocess.PIPE) if native else None
-        delta = subprocess.Popen(native, stdin=subprocess.PIPE, stdout=compact.stdin) if native else None
-        in_hunk = False
-        try:
+        viewer = Path(__file__).resolve().parents[1] / "bin/dotfiles-diff"
+        with subprocess.Popen([viewer, "--preview"], stdin=subprocess.PIPE) as preview:
             for raw in chain((first,), patch):
                 line = safe(os.fsdecode(raw.removesuffix(b"\n")).expandtabs(4))
-                if line.startswith("diff --"):
-                    in_hunk = False
-                if line.startswith("@@"):
-                    in_hunk = True
-                    # Keep combined-diff ranges intact when a long function signature would wrap.
-                    ranges = re.match(r"^(@@+)( .*? )\1", line) if short else None
-                    rendered = paint(ranges.group() if ranges else line, "text.muted")
-                elif delta:
-                    rendered = line
-                elif not in_hunk and line.startswith("diff --"):
-                    if paths:
-                        continue
-                    rendered = paint(line, "heading", bold=True)
-                elif not in_hunk and line.startswith(("index ", "--- ", "+++ ")):
-                    continue
-                else:
-                    role = {"+": "diff.add", "-": "diff.delete"}.get(line[:1], "text")
-                    rendered = paint(line, role)
-                if delta:
-                    delta.stdin.write((rendered + "\n").encode())
-                else:
-                    print(rendered)
-        finally:
-            source.stdout.close()
-            if delta:
-                delta.stdin.close()
-                delta.wait()
-                compact.stdin.close()
-                compact.wait()
-        status = source.wait()
-        if delta and not status:
-            return delta.returncode or compact.returncode
-        return status
+                if short and line.startswith("@@"):
+                    ranges = re.match(r"^(@@+)( .*? )\1", line)
+                    if ranges:
+                        line = ranges.group()
+                preview.stdin.write((line + "\n").encode())
+        return source.wait() or preview.returncode
 
 
 def commit_details(ref):
