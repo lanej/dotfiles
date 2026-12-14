@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install Octo releases and control their native macOS and Linux services."""
+"""Install Publisher releases and control their native macOS and Linux services."""
 import argparse
 import json
 import os
