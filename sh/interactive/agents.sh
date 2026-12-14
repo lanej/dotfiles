@@ -9,7 +9,7 @@ ask_copilot() {
 }
 
 create_task() {
-	llm -m llama3.1:8b "Create a Phabricator Task Title, Summary, Description and Acceptance Criteria: $*" | bat -l md --plain -u
+	llm -m llama3.1:8b "Create a Phabricator Task Title, Summary, Description and Acceptance Criteria: $*" | dotfiles-view --language markdown --paging=never
 }
 
 alias dcp='claude --dangerously-skip-permissions'

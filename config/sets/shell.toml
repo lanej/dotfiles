@@ -8,7 +8,6 @@ skim = true
 git-delta = true
 mergiraf = true
 glow = true
-bat = true
 lumis = true
 fd = true
 eza = true

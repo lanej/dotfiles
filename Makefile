@@ -129,9 +129,8 @@ CHROME_THEME_DIR := $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/dotfiles/chrome-sag
 chrome-theme-install:
 	@mkdir -p "$(CHROME_THEME_DIR)"
 	@install -m 644 "$(DOTFILES)/design-system/generated/chrome-sage-midnight/manifest.json" "$(CHROME_THEME_DIR)/manifest.json"
-theme-cache:
-	$(call require-command,bat)
-	@bat cache --build
+theme-cache delta-theme:
+	@bash "$(MAKE_SCRIPTS)/config.sh" "$@" "$(DOTFILES)" "$(HOME)" "$(UV)" "$(UNAME_S)"
 .PHONY: lumis-queries
 lumis-queries:
 	@python3 "$(DOTFILES)/scripts/lumis-queries.py"
