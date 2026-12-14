@@ -627,34 +627,28 @@ test-pi-components:
 firstmate-retire:
 	@bash "$(MAKE_SCRIPTS)/config.sh" "$@" "$(DOTFILES)" "$(HOME)" "$(UV)" "$(UNAME_S)"
 
-.PHONY: codex-octo-hook test-codex-octo-hook
-codex-octo-hook:
-	@python3 "$(DOTFILES)/bin/codex-octo-submit" --install
+.PHONY: codex-publisher-hook test-codex-publisher-hook
+codex-publisher-hook:
+	@python3 "$(DOTFILES)/bin/codex-publisher-submit" --install
 
-test-codex-octo-hook: FORCE
-	@python3 "$(DOTFILES)/scripts/test-codex-octo-hook.py"
+test-codex-publisher-hook: FORCE
+	@python3 "$(DOTFILES)/scripts/test-codex-publisher-hook.py"
 
 # Studio's project owns its versioned bundle and Pi resource configuration.
 .PHONY: studio-install
 studio-install:
 	@HOME="$(HOME)" python3 "$(DOTFILES)/scripts/install-studio.py"
 
-.PHONY: test-octo-manager-install
-test-octo-manager-install:
-	@python3 "$(DOTFILES)/scripts/test-octo-manager-install.py"
+.PHONY: test-publisher-install
+test-publisher-install:
+	@python3 "$(DOTFILES)/scripts/test-publisher-install.py"
 
-.PHONY: octo-manager-install octo-manager-reinstall octo-manager-pull-latest octo-manager-pull octo-manager-start octo-manager-restart
 publisher-install publisher-reinstall publisher-pull-latest publisher-start publisher-restart:
-	@python3 "$(DOTFILES)/scripts/install-octo-manager.py" "$(patsubst publisher-%,%,$@)" --home "$(HOME)"
+	@python3 "$(DOTFILES)/scripts/install-publisher.py" "$(patsubst publisher-%,%,$@)" --home "$(HOME)"
 
 .PHONY: publisher-install publisher-reinstall publisher-pull-latest publisher-pull publisher-start publisher-restart
 publisher-pull: publisher-pull-latest
 
-octo-manager-install: publisher-install
-octo-manager-reinstall: publisher-reinstall
-octo-manager-pull-latest octo-manager-pull: publisher-pull-latest
-octo-manager-start: publisher-start
-octo-manager-restart: publisher-restart
 
 # SSH transport activation awaits the stable-socket production integration.
 .PHONY: intent-install keylease-install intent-ssh intent-ssh-remove keylease-ssh-remove test-intent-ssh

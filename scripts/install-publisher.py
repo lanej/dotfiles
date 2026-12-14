@@ -13,6 +13,7 @@ import tempfile
 import tomllib
 from bun_runtime import ensure_runtime, host_target
 from runtime_requirements import project_requirements, register_requirements
+from publisher_installation import retire_legacy_launcher
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "https://github.com/lanej/publisher.git"
@@ -38,7 +39,7 @@ def source_checkout(cache, revision):
     if (run(["git", "rev-parse", "HEAD"], cwd=source) != revision or
             run(["git", "remote", "get-url", "origin"], cwd=source) not in (REPOSITORY, PREVIOUS_REPOSITORY) or
             run(["git", "status", "--porcelain"], cwd=source)):
-        raise ValueError(f"Preserve modified or unrecognized Octo source cache: {source}")
+        raise ValueError(f"Preserve modified or unrecognized Publisher source cache: {source}")
     return source
 
 
@@ -51,7 +52,7 @@ def prepare_source(root=ROOT, home=None, revision=None):
         recipe = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["publisher"]
         revision = recipe["revision"]
     if not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{40}", revision):
-        raise ValueError("Octo Manager requires a full source revision")
+        raise ValueError("Publisher requires a full source revision")
     cache = Path(os.environ.get("XDG_CACHE_HOME", home / ".cache")) / "dotfiles/octo-manager" / target
     if cache.is_symlink():
         raise ValueError(f"Preserve symlinked install cache: {cache}")
@@ -63,7 +64,7 @@ def prepare_source(root=ROOT, home=None, revision=None):
 def latest_revision():
     fields = run(["git", "ls-remote", "--exit-code", REPOSITORY, "refs/heads/main"]).split()
     if len(fields) != 2 or fields[1] != "refs/heads/main" or not re.fullmatch(r"[a-f0-9]{40}", fields[0]):
-        raise ValueError("Could not identify the exact Octo main revision")
+        raise ValueError("Could not identify the exact Publisher main revision")
     return fields[0]
 
 
@@ -74,7 +75,7 @@ def installed_revision(home):
     release = json.loads(metadata.read_text())
     revision = release.get("revision") if isinstance(release, dict) else None
     if not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{40}", revision):
-        raise ValueError(f"Installed Octo revision is invalid: {metadata}")
+        raise ValueError(f"Installed Publisher revision is invalid: {metadata}")
     return revision
 
 
@@ -88,7 +89,7 @@ def manage_service(action, home):
         config = Path(os.environ.get("XDG_CONFIG_HOME", home / ".config"))
         definition = config / "systemd/user" / label
     else:
-        raise ValueError(f"Unsupported Octo service platform: {system}")
+        raise ValueError(f"Unsupported Publisher service platform: {system}")
     if not definition.is_file():
         raise ValueError(f"Missing Publisher service definition: {definition}; run make publisher-install")
     if system == "Darwin":
@@ -103,7 +104,7 @@ def manage_service(action, home):
         run(["systemctl", "--user", "daemon-reload"])
         run(["systemctl", "--user", "enable", str(definition.resolve())])
         run(["systemctl", "--user", action, label])
-    print(f"Octo service {action} requested: {label}")
+    print(f"Publisher service {action} requested: {label}")
 
 
 def checkpointed_install(source, home, receipt, env):
@@ -112,7 +113,7 @@ def checkpointed_install(source, home, receipt, env):
     return activate(source, home, receipt, env)
 
 
-def install(root=ROOT, home=None, revision=None):
+def install(root=ROOT, home=None, revision=None, *, force_restart=False):
     home = home or Path.home()
     source = prepare_source(root, home, revision)
     cache = source.parent
@@ -120,10 +121,11 @@ def install(root=ROOT, home=None, revision=None):
     try:
         lock.mkdir(mode=0o700)
     except FileExistsError:
-        raise ValueError(f"Octo installation already locked: {lock}") from None
+        raise ValueError(f"Publisher installation already locked: {lock}") from None
     try:
         bun = ensure_runtime(source, home)
-        env = {**os.environ, "PATH": str(bun.parent) + os.pathsep + os.environ.get("PATH", "")}
+        env = {**os.environ, "PATH": str(bun.parent) + os.pathsep + os.environ.get("PATH", ""),
+               "DOTFILES_PUBLISHER_FORCE_RESTART": "1" if force_restart else "0"}
         run([str(bun), "install", "--frozen-lockfile", "--ignore-scripts"], cwd=source, env=env)
         arguments = [str(bun), "scripts/install-local.ts", "--home", str(home), "--codex"]
         try:
@@ -140,9 +142,10 @@ def install(root=ROOT, home=None, revision=None):
                     or receipt.get("promotion_state") != "not-attempted"):
                 raise
             result = checkpointed_install(source, home, receipt, env)
-        register_requirements("octo-manager", project_requirements(source), home, source=str(source / "package.json"))
+        retire_legacy_launcher(home)
+        register_requirements("publisher", project_requirements(source), home, source=str(source / "package.json"))
         print(result)
-        print("Octo hooks configured. Review them in Codex /hooks if the host requests trust approval.")
+        print("Publisher installation verified. Review hook definitions in Codex /hooks if the host requests trust approval.")
     finally:
         lock.rmdir()
 
@@ -160,7 +163,7 @@ def main(argv=None):
             revision = latest_revision()
         elif args.action == "reinstall":
             revision = installed_revision(args.home)
-        install(ROOT, args.home, revision)
+        install(ROOT, args.home, revision, force_restart=args.action == "reinstall")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ import tempfile
 
 from bun_runtime import ensure_runtime
 from project_update_operations import read_json, write_json
+from publisher_installation import retire_legacy_launcher
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -127,6 +128,7 @@ def initialize_publisher(source):
     launchers = [home / ".local/bin" / name for name in ("publisher", "octo-manager")]
     current = home / ".local/share/octo-manager/current"
     if any(path.exists() or path.is_symlink() for path in [*launchers, current]):
+        retire_legacy_launcher(home)
         return
     publisher = source / "publisher"
     bun = ensure_runtime(publisher, home)
@@ -135,6 +137,7 @@ def initialize_publisher(source):
                    cwd=publisher, env=env, check=True)
     if not (home / ".local/bin/publisher").is_file():
         raise ValueError("The Publisher installer did not create its launcher")
+    retire_legacy_launcher(home)
 
 
 def invoke(source, component, action, env, target):

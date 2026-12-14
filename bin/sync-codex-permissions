@@ -44,8 +44,10 @@ DISABLED_PLUGINS = (
     "plugin-management@openai-curated-remote",
     "openai-developers@openai-curated-remote",
 )
-OCTO_START = "# BEGIN dotfiles Octo Manager rules\n"
-OCTO_END = "# END dotfiles Octo Manager rules\n"
+PUBLISHER_START = "# BEGIN dotfiles Publisher rules\n"
+PUBLISHER_END = "# END dotfiles Publisher rules\n"
+LEGACY_START = "# BEGIN dotfiles Octo Manager rules\n"
+LEGACY_END = "# END dotfiles Octo Manager rules\n"
 
 
 def supports_default_questions():
@@ -61,11 +63,24 @@ def supports_default_questions():
     )
 
 
-def octo_rules(root):
-    path = root / "rules/octo-manager.rules"
+def publisher_rules(root):
+    path = root / "rules/publisher.rules"
     if path.is_symlink():
         path = path.resolve(strict=True)
     original = path.read_text() if path.exists() else ""
+    legacy = root / "rules/octo-manager.rules"
+    if legacy.is_symlink():
+        raise ValueError(f"preserve symlinked legacy rules: {legacy}")
+    legacy_original = legacy.read_text() if legacy.exists() else ""
+    retained = legacy_original
+    if LEGACY_START in retained or LEGACY_END in retained:
+        if (retained.count(LEGACY_START) != 1 or retained.count(LEGACY_END) != 1
+                or retained.index(LEGACY_START) > retained.index(LEGACY_END)):
+            raise ValueError(f"malformed managed legacy rules block: {legacy}")
+        retained = retained[:retained.index(LEGACY_START)] + retained[retained.index(LEGACY_END) + len(LEGACY_END):]
+    combined = original
+    if retained:
+        combined += ("\n" if combined and not combined.endswith("\n") else "") + retained
     commands = [
         [["actions", "tracked", "tracking", "submission", "submissions",
           "inbox", "message", "chains", "references", "dependencies",
@@ -86,27 +101,35 @@ def octo_rules(root):
         ["repair", "list"],
         ["conflict", ["list", "show"]],
     ]
-    launchers = ["publisher", str(Path.home() / ".local/bin/publisher"),
-                 "octo-manager", str(Path.home() / ".local/bin/octo-manager")]
-    block = OCTO_START + (
+    launchers = ["publisher", str(Path.home() / ".local/bin/publisher")]
+    block = PUBLISHER_START + (
         "# Inspection, delivery receipts, acknowledgments, and caller activity reports only.\n"
         "# Publication, merge authority, repairs, and service controls are not allowed here.\n"
     )
     for command in commands:
         pattern = json.dumps([launchers, *command])
         block += f'prefix_rule(pattern={pattern}, decision="allow")\n'
-    block += OCTO_END
-    if OCTO_START in original or OCTO_END in original:
-        if (original.count(OCTO_START) != 1 or original.count(OCTO_END) != 1
-                or original.index(OCTO_START) > original.index(OCTO_END)):
-            raise ValueError(f"malformed managed Octo rules block: {path}")
-        start = original.index(OCTO_START)
-        end = original.index(OCTO_END) + len(OCTO_END)
-        updated = original[:start] + block + original[end:]
+    block += PUBLISHER_END
+    if PUBLISHER_START in combined or PUBLISHER_END in combined:
+        if (combined.count(PUBLISHER_START) != 1 or combined.count(PUBLISHER_END) != 1
+                or combined.index(PUBLISHER_START) > combined.index(PUBLISHER_END)):
+            raise ValueError(f"malformed managed Publisher rules block: {path}")
+        start = combined.index(PUBLISHER_START)
+        end = combined.index(PUBLISHER_END) + len(PUBLISHER_END)
+        updated = combined[:start] + block + combined[end:]
     else:
-        separator = "\n" if original and not original.endswith("\n") else ""
-        updated = original + separator + block
-    return path, original, updated
+        separator = "\n" if combined and not combined.endswith("\n") else ""
+        updated = combined + separator + block
+    return (path, original, updated), (legacy, legacy_original)
+
+
+def write_rules(rules, legacy):
+    write_if_changed(*rules)
+    path, original = legacy
+    if path.exists() or path.is_symlink():
+        if path.is_symlink() or path.read_text() != original:
+            raise ValueError(f"Legacy rules changed during migration: {path}")
+        path.unlink()
 
 
 def write_if_changed(path, original, updated):
@@ -142,7 +165,7 @@ def main():
         path = path.resolve(strict=True)
     original = path.read_text() if path.exists() else ""
     config = tomllib.loads(original)
-    rules = octo_rules(root)
+    rules, legacy_rules = publisher_rules(root)
     root.mkdir(parents=True, exist_ok=True)
     expected = copy.deepcopy(config)
     expected.update(DEFAULTS)
@@ -166,7 +189,7 @@ def main():
     for plugin, enabled in plugin_access.items():
         expected.setdefault("plugins", {}).setdefault(plugin, {})["enabled"] = enabled
     if config == expected:
-        write_if_changed(*rules)
+        write_rules(rules, legacy_rules)
         return
 
     document = tomlkit.parse(original)
@@ -186,7 +209,7 @@ def main():
         raise ValueError("could not preserve unrelated Codex configuration")
 
     write_if_changed(path, original, updated)
-    write_if_changed(*rules)
+    write_rules(rules, legacy_rules)
 
 
 if __name__ == "__main__":

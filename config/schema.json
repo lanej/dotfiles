@@ -22,7 +22,6 @@
               "firstmate-mobile",
               "linux",
               "macos",
-              "octo-manager",
               "personal",
               "publisher",
               "shell",
@@ -531,10 +530,6 @@
         "paseo": {
           "type": "boolean",
           "description": "Legacy machine alias for project_updates.paseo. Use the project setting for new configurations."
-        },
-        "octo-manager": {
-          "type": "boolean",
-          "description": "Legacy alias for tools.publisher."
         }
       }
     }

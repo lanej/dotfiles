@@ -19,7 +19,7 @@ def prepare(selected, on_error=None):
     projects = {}
     for tool, project, entrypoint in (
         ("studio", "studio", "checkout"),
-        ("publisher", "octo-manager", "prepare_source"),
+        ("publisher", "publisher", "prepare_source"),
     ):
         if tool not in selected:
             continue

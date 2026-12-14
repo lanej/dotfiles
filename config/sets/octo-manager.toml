@@ -1,2 +1,0 @@
-# Legacy selection. New machine configurations use the publisher set.
-sets = ["publisher"]
