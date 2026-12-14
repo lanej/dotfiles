@@ -59,7 +59,7 @@ The prompt names the action, and each selector shows the fields needed to distin
 | `op_items`, `op_password` | Item title, vault, category | Tags, last update, item ID. Item reads only occur after acceptance. |
 | `f` | Input path or piped text | Directory contents, file source, or the literal text being selected |
 
-Git previews use a single file heading and hunk location. Short panes put added and removed line counts directly above the patch. Taller panes also list affected paths. The generated Delta theme supplies file and hunk colors. Source syntax, additions, and deletions retain their own roles. Repository and vault metadata use the full width below the results. Related fields share a line where they fit, and labels wrap with their values.
+Git previews use a single file heading and hunk location. Short panes put added and removed line counts directly above the patch. Taller panes also list affected paths. `dotfiles-diff --preview` uses the generated Lumis theme and hides the line-number gutters. Source syntax, additions, and deletions retain their own roles. Repository and vault metadata use the full width below the results. Related fields share a line where they fit, and labels wrap with their values.
 
 Shell bindings use the same action vocabulary. File and directory insertion, changing directory, recalling a command to edit, and completing an argument each have a distinct prompt. The fzf history preview starts hidden. When Atuin is active, Ctrl-R opens Atuin’s history search. The shared preview window adjusts its placement when the terminal resizes.
 

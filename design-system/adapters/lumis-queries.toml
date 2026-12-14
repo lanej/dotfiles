@@ -1,7 +1,7 @@
 # Lumis 0.8 exposes packaged queries through its native language store, but has
 # no CLI query-directory option. Setup applies these small native refinements.
 # C++/TSX are refined when cached; do not make optional grammars install gates.
-download = ["bash", "c", "go", "javascript", "json", "lua", "markdown", "markdown_inline", "python", "ruby", "rust", "toml", "typescript", "yaml", "zsh"]
+download = ["bash", "c", "diff", "go", "javascript", "json", "lua", "markdown", "markdown_inline", "python", "ruby", "rust", "toml", "typescript", "yaml", "zsh"]
 
 [queries]
 bash = '''

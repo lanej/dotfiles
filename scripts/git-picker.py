@@ -4,11 +4,11 @@ from itertools import chain
 import json
 import os
 import re
-import shutil
+from pathlib import Path
 import subprocess
 import sys
 
-from preview_style import pack_fields, painter, safe, theme_directory
+from preview_style import pack_fields, painter, safe
 
 
 def git_value(*args):
@@ -20,21 +20,6 @@ def git_value(*args):
 def preview_height():
     rows = os.environ.get("FZF_PREVIEW_LINES", "")
     return int(rows) if rows.isdecimal() else 24
-
-
-def delta_command():
-    if os.environ.get("DOTFILES_PREVIEW_COLOR") != "always" or not shutil.which("delta"):
-        return None
-    config = theme_directory() / "delta.gitconfig"
-    if not config.is_file():
-        return None
-    # Old or missing Bat caches otherwise cause Delta to silently use another syntax palette.
-    themes = subprocess.run(["delta", "--list-syntax-themes"], capture_output=True)
-    syntax = "Dotfiles" if b"Dotfiles" in themes.stdout.split() else "none"
-    return ["delta", "--config", str(config), "--features=dotfiles", "--true-color=always",
-            "--paging=never", "--keep-plus-minus-markers", "--syntax-theme=" + syntax,
-            "--file-decoration-style=none", "--hunk-header-decoration-style=none",
-            "--hunk-header-style=raw", "--line-numbers-left-format=", "--line-numbers-right-format="]
 
 
 def render_stats(source, paint, limit):
@@ -82,7 +67,7 @@ def diff(args, paint, paths=(), summary=False):
     if summary:
         command.append("--numstat")
     command.extend(["--", *paths])
-    native = delta_command()
+    native = os.environ.get("DOTFILES_PREVIEW_COLOR") == "always"
     with subprocess.Popen(command, stdout=subprocess.PIPE) as source:
         patch = source.stdout
         if summary:
@@ -95,10 +80,8 @@ def diff(args, paint, paths=(), summary=False):
                 print(paint("No unstaged changes.", "text.muted"))
             return source.wait()
         sys.stdout.flush()
-        # Delta inserts empty separator rows before file headings. Retain all actual
-        # diff lines, including added/removed blank lines and blank context with its space.
-        compact = subprocess.Popen(["sed", "/^$/d"], stdin=subprocess.PIPE) if native else None
-        delta = subprocess.Popen(native, stdin=subprocess.PIPE, stdout=compact.stdin) if native else None
+        viewer = Path(__file__).resolve().parents[1] / "bin/dotfiles-diff"
+        preview = subprocess.Popen([viewer, "--preview"], stdin=subprocess.PIPE) if native else None
         in_hunk = False
         try:
             for raw in chain((first,), patch):
@@ -110,7 +93,7 @@ def diff(args, paint, paths=(), summary=False):
                     # Keep combined-diff ranges intact when a long function signature would wrap.
                     ranges = re.match(r"^(@@+)( .*? )\1", line) if short else None
                     rendered = paint(ranges.group() if ranges else line, "text.muted")
-                elif delta:
+                elif preview:
                     rendered = line
                 elif not in_hunk and line.startswith("diff --"):
                     if paths:
@@ -121,20 +104,18 @@ def diff(args, paint, paths=(), summary=False):
                 else:
                     role = {"+": "diff.add", "-": "diff.delete"}.get(line[:1], "text")
                     rendered = paint(line, role)
-                if delta:
-                    delta.stdin.write((rendered + "\n").encode())
+                if preview:
+                    preview.stdin.write((rendered + "\n").encode())
                 else:
                     print(rendered)
         finally:
             source.stdout.close()
-            if delta:
-                delta.stdin.close()
-                delta.wait()
-                compact.stdin.close()
-                compact.wait()
+            if preview:
+                preview.stdin.close()
+                preview.wait()
         status = source.wait()
-        if delta and not status:
-            return delta.returncode or compact.returncode
+        if preview and not status:
+            return preview.returncode
         return status
 
 

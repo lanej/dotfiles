@@ -41,7 +41,7 @@ Searchable shell history integrated with the interactive shell.
 
 ### Lumis
 
-Tree-sitter syntax highlighting for shell file views and picker previews using the active terminal theme.
+Tree-sitter syntax highlighting for shell file views, Git patches, interactive staging and picker previews using the active terminal theme.
 
 ### fd
 
@@ -61,7 +61,7 @@ Directory-scoped environment loading for project-specific development contexts.
 
 ### delta
 
-Readable Git diffs with syntax highlighting and structured changes in terminal review and previews.
+Delta renders ripgrep JSON for `rgs` and remains available for manual diff review.
 
 ### GitHub CLI
 

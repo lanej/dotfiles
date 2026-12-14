@@ -12,6 +12,10 @@ on:
       - 'bin/dotfiles-fzf'
       - 'bin/dotfiles-preview'
       - 'bin/dotfiles-view'
+      - 'bin/dotfiles-diff'
+      - 'scripts/test-dotfiles-diff.py'
+      - 'design-system/generated/lumis.json'
+      - 'design-system/adapters/lumis-queries.toml'
       - 'scripts/git-picker.py'
       - 'scripts/clone-picker.py'
       - 'scripts/onepassword-picker.py'
@@ -67,7 +71,15 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           python3 -m pip install pyte==0.8.2
-          python3 scripts/theme-ci-tools.py "$RUNNER_TEMP/picker-tools" --tools bat delta fzf
+          python3 scripts/theme-ci-tools.py "$RUNNER_TEMP/picker-tools" --tools fzf
+          source ./bootstrap.sh
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["lumis"]["version"])')
+          install_lumis_from_release "$version" "$RUNNER_TEMP/picker-tools/bin"
+          export PATH="$RUNNER_TEMP/picker-tools/bin:$PATH" LUMIS_DATA_DIR="$RUNNER_TEMP/lumis"
+          lumis languages download diff python
+          python3 scripts/lumis-queries.py
+          echo "LUMIS_DATA_DIR=$LUMIS_DATA_DIR" >> "$GITHUB_ENV"
+          python3 scripts/test-dotfiles-diff.py
           echo "$RUNNER_TEMP/picker-tools/bin" >> "$GITHUB_PATH"
       - name: Verify the first screen of the branch picker
         if: runner.os == 'Linux'

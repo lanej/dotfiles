@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Render Git patches with Lumis, preserving non-patch output and interactive staging."""
+
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from preview_style import read_colors, theme_directory
+
+SGR = re.compile(rb"\x1b\[[0-9;:]*m")
+HUNK = re.compile(rb"^@@ -(\d{1,10})(?:,(\d{1,10}))? \+(\d{1,10})(?:,(\d{1,10}))? @@")
+RESET = b"\033[0m"
+LIMIT = 512 * 1024
+
+
+def palette():
+    colors = {}
+    for name, value in read_colors().items():
+        if isinstance(value, str) and re.fullmatch("#[0-9a-fA-F]{6}", value):
+            channel = 48 if name.endswith(".bg") else 38
+            colors[name] = b"\033[%d;2;%d;%d;%dm" % (channel, *bytes.fromhex(value[1:]))
+    return colors
+
+
+def highlight(data, command):
+    if command and len(data) <= LIMIT and b"\0" not in data:
+        try:
+            result = subprocess.run(command, input=data, stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL, timeout=5)
+            # A parser failure must never drop lines or change Git's staging map.
+            if result.returncode == 0 and SGR.sub(b"", result.stdout) == data:
+                return result.stdout
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return data
+
+
+def render(block, command, colors, mode, output):
+    plain = SGR.sub(b"", block)
+    if not HUNK.match(plain) and b"\n@@ -" not in plain:
+        output.write(block)
+        return
+    rendered = highlight(plain, command)
+    old = new = left = right = 0
+    width = 3
+    lines = plain.split(b"\n")
+    for index, (line, styled) in enumerate(zip(lines, rendered.split(b"\n"))):
+        ending = b"\n" if index < len(lines) - 1 else b""
+        if not ending and not line:
+            break
+        match = HUNK.match(line)
+        prefix = b""
+        if match:
+            old, count_old, new, count_new = match.groups()
+            old, new = int(old), int(new)
+            left, right = int(count_old or 1), int(count_new or 1)
+            width = max(3, len(str(max(old + left - 1, new + right - 1))))
+            styled = colors.get("text.muted", b"") + line + RESET
+        elif (left or right) and line.startswith((b" ", b"+", b"-")):
+            tag = line[:1]
+            before, after = tag != b"+", tag != b"-"
+            role = {b"+": "diff.add", b"-": "diff.delete"}.get(tag, "gutter.text")
+            if mode == "full":
+                numbers = f"{old if before else '':>{width}} {new if after else '':>{width}} │ "
+                prefix = colors.get(role, b"") + numbers.encode() + RESET
+            if tag != b" " and styled == line:
+                styled = colors.get(role + ".bg", b"") + colors.get(role, b"") + line + RESET
+            old += before
+            new += after
+            left -= before
+            right -= after
+        elif line.startswith(b"diff --"):
+            styled = colors.get("heading", b"") + line + RESET
+        elif mode == "preview" and line.startswith((b"index ", b"--- ", b"+++ ")):
+            continue
+        output.write(prefix + styled + ending)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--color-only", dest="mode", action="store_const", const="staging",
+                       help="retain Git's exact line layout for interactive.diffFilter")
+    modes.add_argument("--preview", dest="mode", action="store_const", const="preview",
+                       help="compact file headers and omit gutters for fzf")
+    mode = parser.parse_args().mode or "full"
+    source, output = sys.stdin.buffer, sys.stdout.buffer
+    colors = palette()
+    if os.getenv("NO_COLOR") or not colors:
+        for raw in source:
+            output.write(SGR.sub(b"", raw) if os.getenv("NO_COLOR") else raw)
+        return
+    theme = theme_directory() / "lumis.json"
+    command = None
+    if shutil.which("lumis") and theme.is_file():
+        command = ["lumis", "highlight", "-l", "diff", "--word-diff", "--theme", str(theme)]
+    # Buffer one file at a time. Stream log messages, stats and oversized tails unchanged.
+    block = bytearray()
+    for raw in source:
+        line = SGR.sub(b"", raw)
+        start = line.startswith(b"diff --git ")
+        if block and (start or line.startswith(b"commit ") or len(block) + len(raw) > LIMIT):
+            render(bytes(block), command, colors, mode, output)
+            block.clear()
+            output.flush()
+        if start or block or HUNK.match(line):
+            block.extend(raw)
+        else:
+            output.write(raw)
+    if block:
+        render(bytes(block), command, colors, mode, output)
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    main()
