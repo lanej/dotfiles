@@ -215,16 +215,6 @@ def readme_lines(root, width, available=None):
         # Glow writes into a pipe even when the picker is displaying a true-color terminal.
         highlighted = command(['glow', '--style', str(style) if color else 'notty',
                                '--width', str(width), '-'], data=data, env={'CLICOLOR_FORCE': '1' if color else '0'})
-    if highlighted is None and shutil.which('bat'):
-        args = ['bat', '--color=' + ('never' if os.environ.get('NO_COLOR') else 'always'),
-                '--paging=never', '--style=plain', '--wrap=character', '--terminal-width=' + str(width),
-                '--theme=' + os.environ.get('BAT_THEME', 'Dotfiles'),
-                '--file-name=' + readme.name]
-        if available is not None:
-            args.append('--line-range=:' + str(available))
-        if markdown:
-            args.append('--language=Markdown')
-        highlighted = command(args, data=data)
     if highlighted is not None:
         lines = highlighted.decode(errors='replace').splitlines()
         def blank(value):

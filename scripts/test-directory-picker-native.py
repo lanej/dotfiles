@@ -84,12 +84,6 @@ def main():
         env = {**os.environ, "HOME": str(home), "TERM": "xterm-256color", "COLORTERM": "truecolor", "FZF_DEFAULT_OPTS": "", "FZF_DEFAULT_OPTS_FILE": "", "DOTFILES_THEME_DIR": str(theme_dir), "PATH": str(tools) + os.pathsep + os.environ["PATH"]}
         for key in ("DOTFILES_ZSH_PROMPT", "NO_COLOR", "TMUX", "TMUX_PANE", "ZELLIJ", "ZELLIJ_SESSION_NAME"):
             env.pop(key, None)
-        if shutil.which('bat'):
-            themes = home / '.config/bat/themes'
-            themes.mkdir(parents=True)
-            shutil.copyfile(theme_dir / 'Dotfiles.tmTheme', themes / 'Dotfiles.tmTheme')
-            env.update(BAT_CONFIG_DIR=str(themes.parent), BAT_CACHE_PATH=str(home / '.cache/bat'))
-            subprocess.run(['bat', 'cache', '--build'], env=env, check=True, capture_output=True)
         domains = ("address", "billing", "carrier", "claims", "delivery", "events", "fraud",
                    "insurance", "parcel", "rates", "routing", "tracking", "webhooks")
         projects = [home / "src" / f"{name}-{suffix}" for name in domains

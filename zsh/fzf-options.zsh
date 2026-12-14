@@ -31,7 +31,7 @@ if command -v fzf >/dev/null; then
 	--bind 'ctrl-y:execute-silent(echo -n {2..} | pbcopy)+abort'
 	"
 
-	if command -v lumis >/dev/null || command -v bat >/dev/null; then
+	if command -v lumis >/dev/null; then
 		export FZF_CTRL_R_OPTS=$FZF_CTRL_R_OPTS"--preview='printf \"%s\\n\" {2..} | \"\$HOME/.files/bin/dotfiles-preview\" source --language zsh'"
 	fi
 
@@ -50,7 +50,7 @@ if command -v fzf >/dev/null; then
 		fi
 	fi
 
-	if command -v lumis >/dev/null || command -v bat >/dev/null; then
+	if command -v lumis >/dev/null; then
 		export FZF_CTRL_T_OPTS="$FZF_CTRL_T_OPTS
 		--preview='\"\$HOME/.files/bin/dotfiles-preview\" source -- {}'
 		--preview-window '$_dotfiles_preview_window'"
