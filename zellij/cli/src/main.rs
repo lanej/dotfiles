@@ -21,6 +21,8 @@ mod panes;
 mod picker;
 mod preview;
 mod reload;
+#[cfg(target_os = "linux")]
+mod resources;
 mod session;
 mod status;
 mod titles;
