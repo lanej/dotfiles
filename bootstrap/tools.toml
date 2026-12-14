@@ -94,6 +94,12 @@ requires = ["rust", "jq"]
 setup = ["zellij-config"]
 post = ["zellij-status", "zellij-copy-hop"]
 
+[tools.rasterminal]
+description = "Render interactive 3D previews in Kitty and Zellij."
+installer = "rasterminal"
+version = "0.1.0-alpha.2"
+requires = ["build"]
+
 [tools.nerd-font]
 installer = "font"
 requires = ["unzip"]
@@ -126,7 +132,7 @@ version = "0.16.0"
 
 [tools.git-delta]
 fallback = { via = "cargo" }
-requires = ["rust"]
+requires = ["rust", "bat"]
 version = "0.18.2"
 
 [tools.mergiraf]
@@ -141,15 +147,17 @@ requires = ["go"]
 version = "3.0.0"
 
 [tools.bat]
+description = "Build the syntax theme cache consumed by git-delta. Use Lumis for source viewing."
 fallback = { via = "cargo" }
 requires = ["rust"]
+setup = ["delta-theme"]
 version = "0.25.0"
 
 [tools.lumis]
 description = "Tree-sitter source viewer for the interactive shell and file previews."
 setup = ["lumis-queries"]
 post = ["lumis-queries"]
-version = "0.8.10"
+version = "0.8.12"
 
 [tools.fd]
 fallback = { via = "cargo", package = "fd-find" }

@@ -48,7 +48,7 @@ SETTINGS = {
 TOOL_FILE = ROOT / "bootstrap/tools.toml"
 TOOLS = tomllib.loads(TOOL_FILE.read_text())["tools"]
 TOOL_SOURCES = {name: TOOL_FILE for name in TOOLS}
-INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "tectonic", "treehouse", "firstmate", "macos-window-tool", "npm", "publisher"}
+INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "rasterminal", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "tectonic", "treehouse", "firstmate", "macos-window-tool", "npm", "publisher"}
 HOOKS = {"directory-picker", "github-auth", "bedrock-credentials", "bedrock-router", "agent-status-broker", "kitty-terminfo", "kitty-native-hints", "neovim", "lumis-queries", "atuin-sync", "sql-formatters", "zellij-status", "zellij-copy-hop"}
 NPM_PACKAGE = r"(?:@[a-z0-9_.-]+/)?[a-z0-9_.-]+"
 NATIVE_MANAGERS = {"apt-get", "brew", "dnf", "pacman", "yay"}
@@ -140,7 +140,10 @@ def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=Fal
         package_pattern = NPM_PACKAGE if recipe.get("installer") == "npm" else SET_NAME.pattern
         if not isinstance(package, str) or not re.fullmatch(package_pattern, package):
             raise ValueError(f"{TOOL_SOURCES[name]}: invalid package name for {name}")
-        if not isinstance(version, str) or (version != "-" and not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", version)):
+        version_pattern = r"[0-9]+(?:\.[0-9]+){0,2}"
+        if recipe.get("installer") == "rasterminal":
+            version_pattern += r"(?:-alpha\.[0-9]+)?"
+        if not isinstance(version, str) or (version != "-" and not re.fullmatch(version_pattern, version)):
             raise ValueError(f"{TOOL_SOURCES[name]}: invalid version for {name}")
         if recipe.get("installer", "package") in {"package", "rust", "go", "npm"} and version == "-":
             raise ValueError(f"{TOOL_SOURCES[name]}: missing version for {name}")

@@ -129,9 +129,8 @@ CHROME_THEME_DIR := $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/dotfiles/chrome-sag
 chrome-theme-install:
 	@mkdir -p "$(CHROME_THEME_DIR)"
 	@install -m 644 "$(DOTFILES)/design-system/generated/chrome-sage-midnight/manifest.json" "$(CHROME_THEME_DIR)/manifest.json"
-theme-cache:
-	$(call require-command,bat)
-	@bat cache --build
+theme-cache delta-theme:
+	@bash "$(MAKE_SCRIPTS)/config.sh" "$@" "$(DOTFILES)" "$(HOME)" "$(UV)" "$(UNAME_S)"
 .PHONY: lumis-queries
 lumis-queries:
 	@python3 "$(DOTFILES)/scripts/lumis-queries.py"
@@ -319,10 +318,6 @@ test-dev-cache-prune: FORCE
 	@python3 "$(DOTFILES)/scripts/test-dev-cache-prune.py"
 test-tmp-cleanup: FORCE
 	@python3 "$(DOTFILES)/scripts/test-tmp-cleanup.py"
-test-git-worktree-cleanup: FORCE
-	@python3 "$(DOTFILES)/scripts/test-git-worktree-cleanup.py"
-	@python3 "$(DOTFILES)/scripts/test-git-worktree-size-cache.py"
-	@python3 "$(DOTFILES)/scripts/test-git-worktree-wip-push.py"
 .PHONY: worktree-policy-native test-git-worktree-policy test-treehouse-worktree-policy test-install-git-worktree-hooks
 worktree-policy-native:
 	@sh "$(DOTFILES)/scripts/build-worktree-policy.sh" "$(DOTFILES)/tools/worktree-policy/target"
@@ -414,7 +409,7 @@ codex-worktree-exit-hook: codex-tmux
 
 .PHONY: test-codex-worktree-exit
 test-codex-worktree-exit:
-	@"$(UV)" run --script "$(DOTFILES)/scripts/test-codex-worktree-exit.py"
+	@python3 "$(DOTFILES)/scripts/test-codex-worktree-exit.py"
 
 .PHONY: test-agent-worktree test-agent-treehouse
 test-agent-worktree:

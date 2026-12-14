@@ -23,6 +23,7 @@ type StyledRequest struct {
 	Cols, Rows int
 	Type string
 	Pane *FilePane
+	RecoverFiles func([]recoveryCandidate) []Mark
 	ValidateFiles func([]fileTarget) ([]bool, error)
 	URLPrefixes, URLExcludedCharacters string
 	Foreground, Background, Target, KeyBG, KeyFG, Accent uint32
@@ -224,6 +225,14 @@ func newStyledFrame(req *StyledRequest) (*styledFrame,error) {
 	marks:=links
 	if req.Type=="hyperlink" && req.Pane!=nil {
 		marks=fileMarks(plain,links,*req.Pane)
+		if req.RecoverFiles != nil {
+			recovered := req.RecoverFiles(recoveryCandidates(styled, links, *req.Pane))
+			for _, mark := range recovered {
+				overlap := false
+				for _, link := range links { if mark.Start < link.End && link.Start < mark.End { overlap = true; break } }
+				if !overlap { marks = append(marks, mark) }
+			}
+		}
 	}
 	prefixes,excluded:=req.URLPrefixes,req.URLExcludedCharacters
 	if prefixes=="" {prefixes="default"}

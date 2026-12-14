@@ -99,7 +99,9 @@ jobs:
               *) rustup toolchain uninstall "$toolchain" ;;
             esac
           done < <(rustup toolchain list --quiet)
-          sudo apt-get update && sudo apt-get install -y zsh
+          ubuntu_apt=(sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          "${ubuntu_apt[@]}" update --error-on=any -o Acquire::Retries=3
+          "${ubuntu_apt[@]}" install -y zsh
       - uses: Swatinem/rust-cache@v2
         with:
           key: zellij-shell
@@ -142,8 +144,9 @@ jobs:
         run: |
           tar -C "$HOME" -xf "$RUNNER_TEMP/zellij-runtime.tar"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          sudo apt-get update -qq
-          sudo apt-get install -y xvfb xauth xdotool imagemagick ghostscript texlive-latex-extra libgl1-mesa-dri libxcb-xkb1 libxkbcommon-x11-0 libxcursor1
+          ubuntu_apt=(sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          "${ubuntu_apt[@]}" update --error-on=any -o Acquire::Retries=3
+          "${ubuntu_apt[@]}" install -y xvfb xauth xdotool imagemagick ghostscript texlive-latex-extra libgl1-mesa-dri libxcb-xkb1 libxkbcommon-x11-0 libxcursor1
           # The isolated test runner only rasterizes the PDF generated from the checked-in fixture.
           sudo sed -i '/pattern="PDF"/s/rights="none"/rights="read"/' /etc/ImageMagick-6/policy.xml
           python -m pip install Pillow pynvim
@@ -240,7 +243,9 @@ jobs:
             esac
           done < <(rustup toolchain list --quiet)
           python3 -m pip install pyte==0.8.2
-          sudo apt-get update && sudo apt-get install -y fzf jq zsh tmux
+          ubuntu_apt=(sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          "${ubuntu_apt[@]}" update --error-on=any -o Acquire::Retries=3
+          "${ubuntu_apt[@]}" install -y fzf jq zsh tmux
       - uses: Swatinem/rust-cache@v2
         with:
           # OpenSSL and object files are runner-ABI dependent. Never reuse 26.04

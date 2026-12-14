@@ -1043,6 +1043,8 @@ elif name == "jq" and args[:1] == ["-r"]:
     print("99.0.0")
 elif name in ("eza", "yq"):
     print(name + " " + {"eza": "0.20.19", "yq": "4.45.4"}[name])
+elif name == "rasterminal":
+    print("rasterminal 0.1.0-alpha.2\nfixture")
 elif name == "btop":
     print("btop version: 1.4.7")
 elif name == "zellij":
@@ -1257,7 +1259,7 @@ else:
             "gh", "git-crypt", "jq", "rg", "stylua", "nvim", "shfmt",
             "bash-language-server", "typescript-language-server",
             "gotestsum", "ctags-lsp", "tree-sitter", "hexyl", "yaml-language-server",
-            "direnv", "just", "loginctl", "zellij", "lsof",
+            "direnv", "just", "loginctl", "zellij", "rasterminal", "lsof",
             "no-mistakes", "gh-axi", "tasks-axi", "quota-axi",
             "chrome-devtools-axi", "lavish-axi",
         ):

@@ -11,7 +11,7 @@ import tempfile
 import time
 import zlib
 
-from PIL import ImageGrab
+from PIL import ImageChops, ImageGrab
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = Path("docs/screenshots/plan-viewer/fixture-running-overview.png")
@@ -25,6 +25,33 @@ def png(path, color, width=120, height=96):
     pixels = (b"\0" + bytes(color) * width) * height
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
                      + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
+
+def pallet_stl():
+    """An asymmetric stack with visible gaps. The exact ASCII mesh also renders in GitHub Markdown."""
+    boxes = [
+        # Three runners and a deck, then cartons at different heights.
+        (2, 0, 0, 8, 80, 6), (47, 0, 0, 53, 80, 6), (92, 0, 0, 98, 80, 6),
+        (0, 0, 6, 100, 80, 9),
+        (2, 2, 9, 37, 37, 37), (39, 2, 9, 70, 37, 27), (72, 2, 9, 98, 37, 52),
+        (2, 39, 9, 61, 78, 44), (63, 39, 9, 98, 78, 35),
+        (4, 41, 44, 30, 76, 72), (32, 41, 44, 59, 76, 62),
+        (65, 41, 35, 96, 76, 64),
+    ]
+    lines = ["solid pallet"]
+    for x, y, z, X, Y, Z in boxes:
+        corners = [(x, y, z), (X, y, z), (X, Y, z), (x, Y, z),
+                   (x, y, Z), (X, y, Z), (X, Y, Z), (x, Y, Z)]
+        for normal, (a, b, c, d) in [
+            ("0 0 -1", (0, 3, 2, 1)), ("0 0 1", (4, 5, 6, 7)),
+            ("0 -1 0", (0, 1, 5, 4)), ("0 1 0", (3, 7, 6, 2)),
+            ("-1 0 0", (0, 4, 7, 3)), ("1 0 0", (1, 2, 6, 5)),
+        ]:
+            for triangle in ((a, b, c), (a, c, d)):
+                lines.extend([f"  facet normal {normal}", "    outer loop"])
+                lines.extend("      vertex %d %d %d" % corners[i] for i in triangle)
+                lines.extend(["    endloop", "  endfacet"])
+    return "\n".join([*lines, "endsolid pallet", ""])
 
 
 def until(label, predicate, seconds=15):
@@ -110,10 +137,34 @@ print("\\033]8;;''' + URL + '''\\033\\\\release notes\\033]8;;\\033\\\\", flush=
 print("\\033]8;;https://sw.kovidgoyal.net/kitty/\\033\\\\Kitty documentation\\033]8;;\\033\\\\", flush=True)
 print("src/reference.rs:42:7", flush=True)
 print("\\033[33mwarning\\033[0m  \\033[36mhttps://example.invalid/\\033[32mreference\\033[0m", flush=True)
+# Keep the hint targets intact underneath the review notes.
+while not os.path.exists("pallet.stl"):
+    time.sleep(.05)
+print("\\033[?1049h\\033[2J\\033[H")
+print("  \\033[1;32mPallet review\\033[0m")
+print("  8 cartons on 2 layers")
+print()
+print("  \\033[36mzellij-pane preview pallet.stl\\033[0m")
+print()
+print("  \\033[1;32mCamera\\033[0m")
+print("  h / l     Orbit left / right")
+print("  j / k     Orbit down / up")
+print("  + / -     Zoom in / out")
+print("  r         Reset view")
+print()
+print("  \\033[1;32mDisplay\\033[0m")
+print("  1         Wireframe")
+print("  2         Flat")
+print("  3         Phong")
+print("  Space     Toggle spin")
+print("  q         Quit", flush=True)
+while os.path.exists("pallet.stl"):
+    time.sleep(.05)
+print("\\033[?1049l", end="", flush=True)
 signal.pause()
 ''')
     layout = work / "layout.kdl"
-    layout.write_text('layout {\n    pane command="python3" cwd=' + json.dumps(str(source)) +
+    layout.write_text('layout {\n    pane name="Workspace" command="python3" cwd=' + json.dumps(str(source)) +
                       ' { args ' + json.dumps(str(fixture)) + '; }\n}\n')
     opener = work / "bin/open-hint"
     opener.write_text('#!/bin/sh\nprintf "%s" "$1" > "$HOME/opened-url"\n')
@@ -256,8 +307,8 @@ signal.pause()
             preview = next(p for p in initial if "image-view --slot" in (p.get("terminal_command") or ""))
             command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{original['id']}")
 
-            def update_preview(path):
-                result = command("zellij-helper", "pane", "image", "--session", session,
+            def update_preview(path, operation="image"):
+                result = command("zellij-helper", "pane", operation, "--session", session,
                                  "--tab", str(original["tab_id"]), str(path)).strip()
                 if result != f"terminal_{preview['id']}":
                     raise AssertionError(f"CLI returned {result} instead of reusing pane {preview['id']}")
@@ -292,9 +343,52 @@ signal.pause()
                 frames[0].save(Path(artifacts) / "preview-reuse.gif", save_all=True,
                                append_images=frames[1:], duration=1500, loop=0)
 
+            model = source / "pallet.stl"
+            model.write_text(pallet_stl(), encoding="ascii")
+            update_preview(model, "preview")
+            command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{preview['id']}")
+            until("the model viewer", lambda: "phong" in remote("get-text"))
+            geometry = dict(line.split("=", 1) for line in
+                            command("xdotool", "getwindowgeometry", "--shell", xid).splitlines())
+            x, y, width, height = (int(geometry[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
+            # Exclude pane borders, status, and FPS. Only compare the model itself.
+            body = (x + width * 55 // 100, y + height // 5, x + width * 95 // 100, y + height * 4 // 5)
+            def model_frame():
+                frame = screenshot().crop(body).convert("L")
+                return frame if frame.getextrema()[1] > 80 else None
+
+            start = until("visible model pixels", model_frame)
+            def rotated_frame():
+                frame = model_frame()
+                if frame and sum(ImageChops.difference(start, frame).histogram()[32:]) > 300:
+                    return frame
+                return None
+
+            for movement in "hjkl":
+                key(movement)
+                rotated = until(f"model movement from {movement}", rotated_frame)
+                if artifacts:
+                    rotated.save(Path(artifacts) / f"orbit-{movement}.png")
+                key("r")
+                until("the original camera angle", lambda: model_frame() and not rotated_frame())
+
+            if artifacts:
+                # Keep both render modes at the same camera angle for visual comparison.
+                output = Path(artifacts)
+                (output / model.name).write_bytes(model.read_bytes())
+                for stroke in ("minus", "h", "h", "h", "j"):
+                    key(stroke)
+                    time.sleep(.25)
+                screenshot().crop(bounds).save(output / "pallet-shaded.png")
+                key("1")
+                time.sleep(.35)
+                screenshot().crop(bounds).save(output / "pallet-wireframe.png")
+            command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{original['id']}")
+
             tiny = source / "tiny-4px.png"
             png(tiny, green, width=4, height=4)
             update_preview(tiny)
+            model.unlink()
             until("the tiny image viewer", lambda:
                   "tiny-4px.png" in remote("get-text")
                   and "4×4 px" in remote("get-text"))

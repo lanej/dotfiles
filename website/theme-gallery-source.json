@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "source_commit": "5dae908003e51b870bc55c96c30174c0eeff3dca",
-  "ci_run": "https://github.com/lanej/dotfiles/actions/runs/48463401241",
+  "source_commit": "10727179331f7a38ed6cdf4bdf5fd8d72707c9f6",
+  "ci_run": "https://github.com/lanej/dotfiles/actions/runs/48939677795",
   "captures": [
     {
       "id": "rust-lsp",
@@ -115,12 +115,12 @@
       "title": "Zsh \u00b7 Sage Midnight",
       "language": "Zsh",
       "preset": "sage",
-      "engine": "Neovim + Vim syntax",
+      "engine": "Neovim + Tree-sitter",
       "image": "neovim-code-zsh-sage.png",
       "fixture": "design-system/fixtures/languages/retry.zsh",
       "description": "Native Zsh highlighting recorded from the Sage Midnight terminal grid.",
       "roles": [],
-      "syntax_consumer": "neovim-legacy"
+      "syntax_consumer": "neovim-treesitter"
     },
     {
       "id": "toml-sage",

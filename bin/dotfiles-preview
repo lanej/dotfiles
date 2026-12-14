@@ -90,9 +90,9 @@ PY
         printf 'Binary file%s\n' "${mime:+  $mime}"
     elif [ "$kind" = source ]; then
         "$bin/dotfiles-view" "$@"
-    elif command -v lumis >/dev/null 2>&1 || command -v bat >/dev/null 2>&1; then
-        "$bin/dotfiles-view" --theme="${BAT_THEME:-Dotfiles}" --color="$color" \
-            --style=numbers --paging=never --line-range=:200 -- "$sample"
+    elif [ "$color" = always ] && command -v lumis >/dev/null 2>&1; then
+        "$bin/dotfiles-view" --preview \
+            --line-numbers --line-range=:200 -- "$sample"
     else
         head -n 200 -- "$sample"
     fi
@@ -114,7 +114,7 @@ source_preview() {
     if [ -n "$language" ]; then
         set -- --language "$language" "$@"
     fi
-    set -- --plain --theme="${BAT_THEME:-Dotfiles}" --color="$color" --paging=never "$@"
+    set -- --preview "$@"
     if [ -f "$target" ]; then
         file_preview "$@"
     else

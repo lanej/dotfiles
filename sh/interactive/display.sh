@@ -4,7 +4,7 @@
 os_type=$(uname)
 if [ "$os_type" = "Linux" ]; then
 	alias ls='ls -p --color=auto'
-elif [[ "$os_type" =~ 'darwin' ]]; then
+elif [ "$os_type" = "Darwin" ]; then
 	alias ls='ls -Gp'
 fi
 
@@ -18,27 +18,29 @@ if [ "$os_type" = "Linux" ]; then
 	fi
 fi
 
-if command -v bat >/dev/null 2>&1; then
-	export BAT_THEME=Dotfiles
-
-	if [[ "$os_type" == 'darwin' ]]; then
-		export MANPAGER="sh -c 'col -b | bat -l man --plain' --pager=always"
-	else
-		# shellcheck disable=SC2068
-		man() { command man $@ | col -b | command bat -l man --plain --color=always | less -C; }
+# Keep the shell help topics in Bash and page external commands' own help.
+help() {
+	if [ -n "${BASH_VERSION:-}" ]; then
+		case $(type -t -- "${1:-}") in
+			builtin|keyword|'') builtin help "$@"; return ;;
+		esac
 	fi
+	if [ "$#" -eq 0 ]; then
+		printf '%s\n' 'usage: help COMMAND [ARG ...]' >&2
+		return 2
+	fi
+	if [ -t 1 ] && command -v less >/dev/null 2>&1; then
+		"$@" --help | less -FRX
+	else
+		"$@" --help
+	fi
+}
 
-	# shellcheck disable=SC2068
-	help() { $@ --help | command bat -l help --plain --no-pager -f | less -R; }
-fi
-
-# Scripts and noninteractive shells use the system cat and bat commands.
+# Keep the old bat spelling for ordinary file views in interactive login shells.
 if [[ $- == *i* ]] && { shopt -q login_shell 2>/dev/null || [[ -o login ]] 2>/dev/null; }; then
 	if command -v dotfiles-view >/dev/null 2>&1 && command -v lumis >/dev/null 2>&1; then
 		alias cat='dotfiles-view'
 		alias bat='dotfiles-view'
-	elif command -v bat >/dev/null 2>&1; then
-		alias cat='bat'
 	fi
 fi
 

@@ -15,6 +15,10 @@ Tool and technology decisions, organized by ring.
 
 ## Adopt
 
+### pulldown-cmark
+
+The Zellij file-hint receiver uses pulldown-cmark to recover local file destinations from the active Codex conversation's assistant Markdown, excluding code examples and rejecting ambiguous destinations. Parsing stays on the source host; the Kitty picker exchanges only visible candidates and resolved targets.
+
 ### Neovim
 
 [Neovim](neovim-pr-reviews.md): my editor for code navigation, editing, diagnostics, and pull request review. FzfLua provides fuzzy finding inside the editor; Octo is the default review UI, with ghlite available through a machine feature for review threads and pending feedback in ordinary source buffers. [Mermaid](neovim-mermaid.md) uses Tree-sitter for source highlighting and Snacks with the generated Sage Midnight diagram theme, with an image-pane fallback in Zellij.
@@ -35,9 +39,9 @@ Shared shell prompt showing directory, repository, runtime, and command context.
 
 Searchable shell history integrated with the interactive shell.
 
-### bat
+### Lumis
 
-Syntax-highlighted file viewing, manual pages, help output, and picker previews.
+Tree-sitter syntax highlighting for shell file views and picker previews using the active terminal theme.
 
 ### fd
 
@@ -147,6 +151,10 @@ Strict Protobuf compilation, lint, formatting, and compatibility checks through 
 
 [Beads](beads.md) provides a shared local work graph through one managed HTTP endpoint backed by a private Dolt SQL server. macOS uses preinstalled Homebrew Beads and Dolt with version and CLI capability preflights; Linux retains pinned, checksum-verified private binaries. Pi's local task workflow reads and claims native beads over HTTP. The [Neovim explorer](neovim-beads.md) edits task documents through generated native Lua bindings. Octo owns GitHub delivery. Issue synchronization requires separate integration.
 
+### Rasterminal
+
+[Rasterminal](https://github.com/PavolUlicny/rasterminal) renders interactive 3D models in the [Kitty and Zellij preview](keybindings.md#open-a-file-from-a-zellij-pane). The viewer runs on the same host as the file and accepts Vim movement keys through the preview helper.
+
 ### Mergiraf
 
 [Mergiraf](mergiraf.md): selected by the `shell` set, with a machine-level `tools.mergiraf = false` opt-out. Installation activates syntax-aware Git merging for its supported file types. Runnable TOML, Lua, and JSON examples demonstrate combined independent edits and retained disagreements. Revisit the trial after reviewing resolutions during normal branch integration; Zsh remains outside the installed binary's advertised language coverage.
@@ -223,3 +231,7 @@ A Claude Code plugin packaging four behavioral principles (think before coding, 
 Rust compiler cache. Grows unboundedly on disk — even with `max_cache_size` set, the cache frequently bloats to tens of gigabytes across multiple projects and toolchain versions. The disk pressure outweighs the incremental build-time savings for typical dotfiles/personal project usage.
 
 Revisit if Mozilla ships more aggressive eviction or if a per-project cache isolation story emerges.
+
+### bat
+
+Lumis handles interactive source viewing. Delta still uses Bat to compile custom syntax themes and grammars for Git diffs.

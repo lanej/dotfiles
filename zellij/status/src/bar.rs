@@ -355,7 +355,7 @@ impl State {
             + all_tabs.iter().map(|t| t.width().min(32)).sum::<usize>();
         let compact_left = heading_text.width().min(14) + active_width + 12;
         let right = right_side(
-            &self.view,
+            (&self.view, &self.resources),
             &self.mode,
             &counts,
             self.bar_notice(),

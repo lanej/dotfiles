@@ -14,3 +14,8 @@ func Decide(p Policy, n int) (Decision, error) {
     }
     return Decision{DelayMS: ms, Retry: true}, nil
 }
+
+func (d Decision) Schedule(service string) map[string]int {
+    if !d.Retry { return nil }
+    return map[string]int{service: d.DelayMS}
+}

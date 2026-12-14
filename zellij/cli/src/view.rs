@@ -14,6 +14,7 @@ pub fn view(session: Option<&str>) -> StatusView {
         clock: clock(),
         battery: power.map(|b| format!("{}%", b.percent)).unwrap_or_default(),
         power,
+        sample: None,
     }
 }
 

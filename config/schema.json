@@ -232,6 +232,10 @@
           "type": "boolean",
           "description": "Install the selected Zellij runtime; patched uses the lanej/zellij fork with native fixes."
         },
+        "rasterminal": {
+          "type": "boolean",
+          "description": "Render interactive 3D previews in Kitty and Zellij."
+        },
         "nerd-font": {
           "type": "boolean",
           "description": "Enable the nerd-font bootstrap recipe."
@@ -274,7 +278,7 @@
         },
         "bat": {
           "type": "boolean",
-          "description": "Enable the bat bootstrap recipe."
+          "description": "Build the syntax theme cache consumed by git-delta. Use Lumis for source viewing."
         },
         "lumis": {
           "type": "boolean",

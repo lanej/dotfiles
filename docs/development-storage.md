@@ -6,24 +6,9 @@ The same job budgets 4 GiB for cached Zellij build revisions (`zellij_builds_gib
 
 Run `make dev-cache-clean-preview` to preview these two limits and `make dev-cache-clean` to apply them immediately. Both use the installed budget file when present and the repository defaults otherwise.
 
-Preview worktree cleanup across all projects with `git-worktree-cleanup ~/src`,
-or run it from `~/src` without an argument. Inside a repository, the command
-checks only that repository unless you pass a directory to sweep. Discovery
-includes grouped projects, stops descending at the first repository in each
-directory branch, deduplicates linked checkouts, and checks
-each repository's registered worktrees even when they live outside `~/src`.
-One table lists repositories, base refs, worktree disk usage, and retention
-reasons, sorted by disk usage from smallest to largest, with unknown sizes last.
-A combined estimate follows for eligible checkouts. Terminal
-progress covers discovery and scanning, including when stdout is redirected.
-Disk sizes are cached for 15 minutes in
-`${XDG_CACHE_HOME:-~/.cache}/git-worktree-cleanup`; the `SIZE AGE` column marks
-cached estimates. Use `--refresh` to remeasure sizes. Missing or replaced
-directories invalidate their entries. Git state and activity checks run fresh,
-including immediately before removal. If the cache is unavailable, sizes are
-measured directly.
+Preview worktree cleanup across all projects with `worktree prune ~/src`, or run it from `~/src` without an argument. Inside a repository, the command checks only that repository unless you pass a directory to sweep. Discovery includes grouped projects, stops descending at the first repository in each directory branch, deduplicates linked checkouts, and checks each repository's registered worktrees even when they live outside `~/src`. One table lists repositories, base refs, worktree disk usage, and retention reasons, sorted by disk usage from smallest to largest, with unknown sizes last. A combined estimate follows for eligible checkouts. Terminal progress covers discovery and scanning, including when stdout is redirected. Disk sizes are cached for 15 minutes in `${XDG_CACHE_HOME:-~/.cache}/git-worktree-cleanup`; the `SIZE AGE` column marks cached estimates. Use `--refresh` to remeasure sizes. Missing or replaced directories invalidate their entries. Git state and activity checks run fresh, including immediately before removal. If the cache is unavailable, sizes are measured directly.
 
-Prune only large checkouts with `git-worktree-cleanup --min-size 1GiB ~/src`; add `-y` to apply. `--min-size` also works with `--worktree`, `--json`, the acceptance flags, and `--wip-push`. It compares allocated disk usage, retaining checkouts below the threshold and reporting the reason in the table. Filtering always measures eligible checkouts fresh and remeasures before removal, so a cached estimate cannot qualify a checkout that has shrunk. Unknown sizes remain registered. K/M/G/T and KiB/MiB/GiB/TiB use binary units; KB/MB/GB/TB use decimal units. Bare values and B mean bytes, and fractions such as `0.5GiB` are accepted.
+Prune only large checkouts with `worktree prune --min-size 1GiB ~/src`; add `-y` to apply. `--min-size` also works with `--worktree`, `--json`, the acceptance flags, and `--wip-push`. It compares allocated disk usage, retaining checkouts below the threshold and reporting the reason in the table. Filtering always measures eligible checkouts fresh and remeasures before removal, so a cached estimate cannot qualify a checkout that has shrunk. Unknown sizes remain registered. K/M/G/T and KiB/MiB/GiB/TiB use binary units; KB/MB/GB/TB use decimal units. Bare values and B mean bytes, and fractions such as `0.5GiB` are accepted.
 
 Add `-y` to remove eligible worktrees. The tool retains primary, locked, active,
 dirty, and unmerged checkouts, plus those with recent HEAD commits, and checks
@@ -39,24 +24,15 @@ without stopping the remaining sweep, and branches are retained.
 Tracked files marked assume-unchanged or skip-worktree retain their checkout,
 because Git status can hide edits to those files.
 
-Use explicit exceptions to relax individual eligibility checks. `--accept-dirty` permits discarding tracked edits, untracked files, and edits hidden by assume-unchanged or skip-worktree flags. `--accept-ignored` permits discarding ignored artifacts beyond the usual disposable build caches. `--accept-unmerged` permits removing a checkout whose named local branch retains its unmerged HEAD. `--accept-recent` bypasses the age threshold. Each flag leaves the other checks in place. Preview one dirty checkout with `git-worktree-cleanup --accept-dirty --worktree /path/to/checkout`, then apply with `git-worktree-cleanup --accept-dirty -y --worktree /path/to/checkout`. Combine flags as needed for one checkout or a project sweep, such as `git-worktree-cleanup --accept-unmerged --accept-recent ~/src`.
+Use explicit exceptions to relax individual eligibility checks. `--accept-dirty` permits discarding tracked edits, untracked files, and edits hidden by assume-unchanged or skip-worktree flags. `--accept-ignored` permits discarding ignored artifacts beyond the usual disposable build caches. `--accept-unmerged` permits removing a checkout whose named local branch retains its unmerged HEAD. `--accept-recent` bypasses the age threshold. Each flag leaves the other checks in place. Preview one dirty checkout with `worktree prune --accept-dirty --worktree /path/to/checkout`, then apply with `worktree prune --accept-dirty -y --worktree /path/to/checkout`. Combine flags as needed for one checkout or a project sweep, such as `worktree prune --accept-unmerged --accept-recent ~/src`.
 
-`--force` is shorthand for all four exceptions. Preview with `git-worktree-cleanup --force ~/src` and apply with `git-worktree-cleanup --force -y ~/src`. Flags apply to all eligible worktrees in the requested scan; local-file exceptions explicitly report that accepted files will be discarded. The table starts with one preview/apply line. Its `STATUS` column shows the action followed by accepted conditions observed for that checkout, such as `force-remove (dirty,unmerged,recent)`; unused exceptions are omitted. JSON exposes the same `status` and per-row `accepted_conditions` while preserving the machine-readable `action`. `--json` previews and `--integrated` are supported. `--accept-recent` also works with `--wip-push`; the other exceptions and `--force` exclude that preservation mode.
+`--force` is shorthand for all four exceptions. Preview with `worktree prune --force ~/src` and apply with `worktree prune --force -y ~/src`. Flags apply to all eligible worktrees in the requested scan; local-file exceptions explicitly report that accepted files will be discarded. The table starts with one preview/apply line. Its `STATUS` column shows the action followed by accepted conditions observed for that checkout, such as `force-remove (dirty,unmerged,recent)`; unused exceptions are omitted. JSON exposes the same `status` and per-row `accepted_conditions` while preserving the machine-readable `action`. `--json` provides structured preview or apply output, and `--integrated` accepts a checkout with the same tree as its base. `--accept-recent` also works with `--wip-push`; the other exceptions and `--force` exclude that preservation mode.
 
 Branches and their commits remain accessible after removal. Detached HEAD still requires the usual merge eligibility. Primary checkouts, Treehouse pool slots, locked or active worktrees, unresolved index conflicts, and unfinished Git operations remain protected. A valid base ref and successful safety checks are still required, and eligibility is rechecked immediately before removal. Unaccepted ignored artifacts and hidden index flags are checked again after the activity check, followed by Git-operation and commit-retention checks.
 
-Preview preservation of dirty or unmerged work with
-`git-worktree-cleanup --wip-push ~/src`. This mode accepts only effective GitHub
-push URLs owned by `easypost-sandbox`, preferring `origin` or another approved
-remote. The table shows each proposed recovery branch. Add `-y` to create a
-unique `wip/cleanup/...` branch, commit tracked changes and untracked source,
-push that snapshot, verify its remote ref, and remove the checkout. Original
-branches are retained; detached work gets a named recovery branch too.
-The age threshold applies before the snapshot commit. A base ref is unnecessary
-in this mode, and the usual activity, lock, and ignored-artifact checks still
-apply. Unfinished Git operations are retained. Commit or push failures, remote
-verification failures, and changes made during publication leave the checkout
-in place, with any completed WIP commit retained on its local recovery branch.
+Preview preservation of dirty or unmerged work with `worktree prune --wip-push ~/src`. Configure `recovery_allowed_github_owners` in the Worktree Manager settings to enable WIP recovery. Prune accepts GitHub push URLs only for the configured owners and prefers `origin` when eligible. The table shows each proposed recovery branch. Add `-y` to create a unique `wip/cleanup/...` branch, commit tracked changes and untracked source, push that snapshot, verify its remote ref, and remove the checkout. Original branches are retained; detached work gets a named recovery branch too. The age threshold applies before the snapshot commit. A base ref is unnecessary in this mode, and the usual activity, lock, and ignored-artifact checks still apply. Unfinished Git operations are retained. Commit or push failures, remote verification failures, and changes made during publication leave the checkout in place, with any completed WIP commit retained on its local recovery branch.
+
+The Codex `SessionEnd` hook records the ending session for existing Treehouse leases. Stagehand’s separate archive hook schedules targeted `worktree prune` from confirmed Codex archive state when installed and enabled.
 
 These are periodic size budgets. Go build cache entries are trimmed oldest first,
 retaining entries whose mtimes are within the last 25 hours, open, or referenced by an

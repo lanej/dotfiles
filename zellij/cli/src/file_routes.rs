@@ -28,6 +28,7 @@ pub struct Target {
 enum Handler {
     Neovim,
     Image,
+    Model,
     System,
     Command,
 }
@@ -143,6 +144,13 @@ impl Table {
             .max_by_key(|(length, _)| *length)
             .map(|(_, route)| route)
     }
+}
+
+pub fn preview(path: &Path) -> Result<crate::image_hints::Preview> {
+    let model = Table::load()?
+        .route(path)
+        .is_some_and(|route| route.handler == Handler::Model);
+    crate::image_hints::Preview::new(path, model)
 }
 
 pub fn resolve(target: &Target, cwd: Option<&Path>) -> Result<PathBuf> {
@@ -466,9 +474,9 @@ pub fn open(
     source_pane(session, origin, pane)?;
     match handler {
         Handler::Neovim => crate::editor::open(session, origin, pane, cwd, &target),
-        Handler::Image => {
-            let image = crate::image_hints::Image::new(&path)?;
-            let id = crate::image_hints::show(&server, number(pane, "tab_id")?, image, |slot| {
+        Handler::Image | Handler::Model => {
+            let preview = crate::image_hints::Preview::new(&path, handler == Handler::Model)?;
+            let id = crate::image_hints::show(&server, number(pane, "tab_id")?, preview, |slot| {
                 create_pane(
                     session,
                     origin,
@@ -480,7 +488,7 @@ pub fn open(
                         "--slot".into(),
                         slot.into(),
                     ],
-                    "Image preview",
+                    "Preview",
                 )
             })?;
             focus_pane(session, &id)
@@ -552,6 +560,13 @@ launch = "pane"
             table.route(Path::new("file.SVG")).unwrap().handler,
             Handler::Image
         );
+        for name in ["item.GLB", "item.gltf", "box.stl", "box.obj", "scan.ply"] {
+            assert_eq!(
+                table.route(Path::new(name)).unwrap().handler,
+                Handler::Model,
+                "{name}"
+            );
+        }
         let work = tempfile::tempdir().unwrap();
         fs::write(work.path().join("hello world"), "text").unwrap();
         let target = Target {

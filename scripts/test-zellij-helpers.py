@@ -89,6 +89,45 @@ print(json.dumps({"args": sys.argv[1:], "stdin": sys.stdin.read(),
         self.assertIn("make zellij-helpers", result.stderr)
         self.assertFalse((self.work_path / "builds").exists())
 
+    def test_make_install_builds_helper_when_zellij_is_selected(self):
+        make = self.bin / "make"
+        make.write_text(f"#!{sys.executable}\n" + '''
+import json, os, sys
+from pathlib import Path
+with (Path(os.environ["FIXTURE"]) / "install-calls").open("a") as log:
+    log.write(json.dumps(sys.argv[1:]) + "\\n")
+if sys.argv[-1:] == ["zellij-helpers"]:
+    sys.exit(int(os.environ["HELPER_BUILD_STATUS"]))
+''')
+        make.chmod(0o755)
+        script = r'''
+source "$1/bootstrap.sh"
+prepare_bootstrap_environment() { :; }
+install_config_runtime() { :; }
+load_dotfiles_config() {
+    DOTFILES_TOOLS=$SELECTED_TOOLS
+    DOTFILES_ZELLIJ_SOURCE=release
+    DOTFILES_INSTALL_PLAN=''
+    if [ "$DOTFILES_TOOLS" = zellij ]; then
+        DOTFILES_INSTALL_PLAN=$'zellij\tzellij\tzellij\t0.46.0\t-\t-'
+    fi
+}
+install_zellij_from_release() { :; }
+python3() { :; }
+bootstrap_dotfiles install
+'''
+        calls = self.work_path / "install-calls"
+        for selected, status in (("zellij", 0), ("", 0), ("zellij", 99)):
+            with self.subTest(selected=selected, build_status=status):
+                calls.unlink(missing_ok=True)
+                env = {**self.env, "SELECTED_TOOLS": selected,
+                       "HELPER_BUILD_STATUS": str(status), "HOME": str(self.work_path)}
+                result = subprocess.run(["bash", "-c", script, "fixture", str(ROOT)],
+                                        env=env, capture_output=True, text=True, timeout=10)
+                commands = [json.loads(line) for line in calls.read_text().splitlines()]
+                build = ["-C", str(ROOT), "zellij-helpers"]
+                self.assertEqual(build in commands, selected == "zellij", commands)
+                self.assertEqual(result.returncode == 0, status == 0, result.stderr)
 
 
 class Helpers(unittest.TestCase):
@@ -219,6 +258,18 @@ print(reply if isinstance(reply, str) else json.dumps(reply), end="")''',
             self.assertEqual(result.stdout, b"")
             self.assertIn(b"changed during capture", result.stderr)
 
+    def test_preview_help_works_without_a_viewer_or_session(self):
+        self.env["PATH"] = str(self.bin)
+        self.env.pop("ZELLIJ_SESSION_NAME")
+        for command in ("zellij-helper", "zellij-pane"):
+            for flag in ("--help", "-h"):
+                with self.subTest(command=command, flag=flag):
+                    result = self.run_helper(command, "preview", flag, check=False)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(f"{command} preview".encode(), result.stdout)
+                    self.assertIn(b"hjkl", result.stdout)
+        self.assertEqual(self.calls(), [])
+
     def test_pane_image_uses_installed_viewer_and_reports_its_absence_before_creation(self):
         image = self.home / "image 'quoted'.png"
         image.write_bytes(b"fixture")
@@ -227,6 +278,12 @@ print(reply if isinstance(reply, str) else json.dumps(reply), end="")''',
         result = self.run_helper("zellij-pane", "image", str(image), check=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"Image viewer unavailable", result.stderr)
+        self.assertEqual(self.calls(), [])
+        model = self.home / "layout 'trial'.GLB"
+        model.write_bytes(b"fixture")
+        result = self.run_helper("zellij-pane", "preview", str(model), check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"install rasterminal", result.stderr)
         self.assertEqual(self.calls(), [])
         kitten = self.bin / "kitten"
         kitten.write_text("#!/bin/sh\nexit 0\n")
@@ -247,6 +304,17 @@ print(reply if isinstance(reply, str) else json.dumps(reply), end="")''',
             self.assertEqual(update.stdout, first.stdout)
             self.assertFalse(any("new-pane" in call for call in self.calls()))
             self.assertNotEqual(json.loads(slot.read_text())["revision"], original["revision"])
+
+            viewer_path = self.bin / "rasterminal"
+            viewer_path.write_text("#!/bin/sh\nexit 0\n")
+            viewer_path.chmod(0o755)
+            self.plan([[pane(7), viewer], [{"tab_id": 4}], [pane(7), viewer]])
+            update = self.run_helper("zellij-pane", "preview", "--cwd", str(self.home), model.name)
+            self.assertEqual(update.stdout, first.stdout)
+            self.assertFalse(any("new-pane" in call for call in self.calls()))
+            selected = json.loads(slot.read_text())
+            self.assertEqual(selected["path"], str(model.resolve()))
+            self.assertEqual(selected["viewer"], str(viewer_path.resolve()))
 
     def test_popup_alias_and_dispatcher_preserve_prompt_environment(self):
         layouts = self.home / ".config/zellij/layouts"

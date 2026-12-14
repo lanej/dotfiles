@@ -8,6 +8,10 @@ extensions = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff", "avif",
 handler = "image"
 
 [[routes]]
+extensions = ["glb", "gltf", "stl", "obj", "ply"]
+handler = "model"
+
+[[routes]]
 extensions = ["pdf"]
 handler = "system"
 

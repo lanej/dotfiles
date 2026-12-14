@@ -212,7 +212,7 @@ else:
                     self.assertEqual(hooks.read_text(), "preserved hooks")
                     self.assertEqual(activation, [])
                     self.assertIn("fixture-checkpoint-refused", result.stderr)
-                    self.assertIn("recovery_path", result.stderr)
+                    self.assertNotIn('"recovery_path"', result.stderr)
                     self.assertFalse((home / ".config/dotfiles/runtime-requirements.d/octo-manager.json").exists())
                 else:
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -225,6 +225,10 @@ else:
                 selection = json.loads((home / ".local/state/dotfiles/project-update/selected-octo-manager.json").read_text())
                 self.assertEqual(selection["revision"], source.name)
                 operations = home / ".local/state/dotfiles/project-update"
+                if refuse:
+                    report, = operations.glob("*/result.json")
+                    self.assertIn(f"project-update wait {report.parent.name}", result.stderr)
+                    self.assertEqual(json.loads(report.read_text())["exit_code"], 3)
                 attempts = [json.loads(path.read_text()) for path in operations.glob("*/evidence/*.json")]
                 self.assertTrue(attempts, "No activation evidence was retained")
                 self.assertEqual({attempt["project"] for attempt in attempts}, {"octo-manager"})

@@ -154,7 +154,7 @@ runpy.run_path(script, run_name="__main__")
         assert baseline["sets"] == ["base", platform_set, "shell", "terminal"]
         assert {tool["name"] for tool in baseline["baseline"]["tools"]} == native_tools
         assert "mergiraf" in {tool["name"] for tool in baseline["tools"]}
-        assert {"git", "zsh", "fzf", "tmux", "zellij", "kitty"} <= {tool["name"] for tool in baseline["tools"]}
+        assert {"git", "zsh", "fzf", "tmux", "zellij", "kitty", "rasterminal"} <= {tool["name"] for tool in baseline["tools"]}
         assert baseline["settings"]["tools.wezterm"] is False
         assert "wezterm" not in baseline["setup"]
         assert "wezterm" not in {tool["name"] for tool in baseline["tools"]}
@@ -168,6 +168,11 @@ runpy.run_path(script, run_name="__main__")
         assert "source-code" not in {tool["name"] for tool in baseline["tools"]}
         config = home / ".config/dotfiles/config.toml"
         config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text('[tools]\ngit-delta = false\n')
+        view_plan = json.loads(run(*command, "--format", "plan").stdout)
+        viewers = {tool["name"] for tool in view_plan["tools"]}
+        assert "lumis" in viewers and "bat" not in viewers
+        assert "delta-theme" not in view_plan["setup"]
         config.write_text('[tools]\nwezterm = true\n')
         for host in ("macos", "linux"):
             wezterm = json.loads(run(*command, "--platform", host, "--format", "json").stdout)

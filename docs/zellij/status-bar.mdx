@@ -38,4 +38,12 @@ The curated Zellij runtime uses the same zoom glyph in its built-in tab labels. 
 
 The right side shows nonzero counts, battery, time, and the short hostname. An SSH attachment adds a lock beside the hostname for that client. Battery percentage and the available time estimate come from the machine running Zellij. Charging is green. Discharging turns orange below 20% and red below 10%. A full or idle battery takes no space. As the row fills, the estimate and clock give way before the compact battery and SSH host. The selected tab gets space for its project name before neighboring tabs share the rest. See [attention and triage](attention.mdx) for moving to work that needs you.
 
+On Linux, an SSH attachment shows resource usage for the machine running Zellij. Local and web clients skip collection and display, even when attached to the same session. Opening an SSH command in a local pane leaves the bar unchanged.
+
+The helper samples about every two seconds. CPU and network rates need two samples. Each bar shows one logical CPU, in numeric order. Gold starts at 80% and orange at 95%. When the cores cannot fit individually, a plus sign beside the CPU icon marks grouped bars. Each group shows its busiest core.
+
+![Example SSH readings for twelve cores, memory, upload, download, disk and GPU](../images/zellij-ssh-resources.png)
+
+The memory and disk icons show used memory based on available RAM and usage of the root filesystem. Lavender ↑ shows upload and green ↓ shows download in bytes per second on the lowest-metric IPv4 default interface. GPU shows the highest driver-reported `gpu_busy_percent` when available. Missing readings disappear. Metrics use spare columns after tab names and yield to notices.
+
 Pressing **Ctrl-f** temporarily highlights the bar while it waits for the next key. **Esc** cancels. Resize, search, and rename modes have their own labels, so you can see when ordinary keys have a different meaning.

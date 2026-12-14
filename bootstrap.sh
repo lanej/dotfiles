@@ -611,6 +611,61 @@ load_dotfiles_config() {
 	eval "$resolved"
 }
 
+install_rasterminal() (
+	local version=$1 stage target digest url binary arch
+	if command -v rasterminal >/dev/null && [[ "$(rasterminal --version 2>/dev/null)" == "rasterminal $version"$'\n'* ]]; then
+		return 0
+	fi
+	stage=$(mktemp -d) || exit 1
+	trap 'rm -rf "$stage"' EXIT
+	arch=$(uname -m)
+	case "$os:$arch" in
+		linux:x86_64)
+			target=linux-x86_64
+			digest=7a3ad52a2248e91043b1bcca2430cfadc3b2d92c6718fc330b09478485450fc0
+			;;
+		macos:arm64)
+			target=macos-arm64
+			digest=950d9cbcfcda2e9120dfb12c5d9406efec362066b951b9d0f76f7151ea5d627f
+			;;
+	esac
+	download_rasterminal() {
+		curl -fsSL --retry 3 "$1" -o "$stage/viewer.tar.gz" || return 1
+		printf '%s  %s\n' "$2" "$stage/viewer.tar.gz" >"$stage/checksum"
+		if command -v sha256sum >/dev/null; then
+			sha256sum -c "$stage/checksum" || return 1
+		else
+			shasum -a 256 -c "$stage/checksum" || return 1
+		fi
+		tar -xzf "$stage/viewer.tar.gz" -C "$stage" --strip-components=1
+	}
+	if [ -n "${target:-}" ]; then
+		url="https://github.com/PavolUlicny/rasterminal/releases/download/v$version"
+		download_rasterminal "$url/rasterminal-v$version-$target.tar.gz" "$digest" || exit 1
+		binary=$stage/rasterminal
+	fi
+	# The Linux release needs glibc 2.38. Build locally on older hosts and other CPUs.
+	if [ -z "${binary:-}" ] || ! "$binary" --version >/dev/null 2>&1; then
+		download_rasterminal "https://codeload.github.com/PavolUlicny/rasterminal/tar.gz/refs/tags/v$version" \
+			ee1f8383c03b10e259a418ecdaccdbadd0fe041cc5f26906b1346cd18f82d249 || exit 1
+		local cmake=(cmake) flags=() current
+		current=$(cmake --version 2>/dev/null | parse_semver | head -n1) || current=
+		if [ -z "$current" ] || ! semver_ge "$current" 3.22.0; then
+			cmake=(uvx --from cmake==3.31.6 cmake)
+		fi
+		if [ "$os" = linux ] && [[ "$(c++ -dumpversion)" == 8* ]]; then
+			flags+=("-DCMAKE_CXX_STANDARD_LIBRARIES=-lstdc++fs")
+		fi
+		"${cmake[@]}" -S "$stage" -B "$stage/build" -DRASTERMINAL_BUILD_TESTS=OFF "${flags[@]}" || exit 1
+		"${cmake[@]}" --build "$stage/build" --target rasterminal --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}" || exit 1
+		binary=$stage/build/rasterminal
+	fi
+	[[ "$("$binary" --version)" == "rasterminal $version"$'\n'* ]] || exit 1
+	mkdir -p "$HOME/.local/bin" || exit 1
+	install -m 755 "$binary" "$HOME/.local/bin/rasterminal.new" || exit 1
+	mv -f "$HOME/.local/bin/rasterminal.new" "$HOME/.local/bin/rasterminal"
+)
+
 install_zellij_runtime() {
 	# OSC 7501 is merged on main but absent from stable 0.45.1:
 	# https://github.com/zellij-org/zellij/pull/5734
@@ -1431,6 +1486,7 @@ install_tool() {
 			# Keep the selected Node runtime and dotfiles tools ahead of older Go binaries.
 			export PATH="${NVM_BIN:+$NVM_BIN:}$HOME/.local/bin:$go_bin:$PATH"
 			;;
+		rasterminal) install_rasterminal "$version" || return 1 ;;
 		zellij) install_zellij_runtime || return 1 ;;
 		tectonic) install_tectonic "$version" || return 1 ;;
 		font) install_hack_nerd_font || return 1 ;;
@@ -1492,7 +1548,7 @@ flush_system_packages() {
 install_dependencies() {
 	install_plan_ready=0
 	failed_tools=''
-	install_config_runtime || return 1
+	bootstrap_install_task "Failed to install uv or Python" install_config_runtime || return 1
 	load_dotfiles_config || return 1
 	local tool installer package version fallback fallback_package dotfiles_root requirements dependency preparation_failures
 	local system_packages=() system_tools=()
@@ -1529,9 +1585,10 @@ install_dependencies() {
 			continue
 		fi
 		bootstrap_tool_progress "Install $tool"
-		printf 'Configuring tool: %s\n' "$tool"
-		if ! install_tool "$tool" "$installer" "$package" "$version" "$fallback" "$fallback_package" "$dotfiles_root"; then
-			printf 'Failed to install %s\n' "$tool" >&2
+		if [ "${DOTFILES_BOOTSTRAP_VERBOSE:-0}" = 1 ]; then
+			printf 'Configuring tool: %s\n' "$tool"
+		fi
+		if ! bootstrap_install_task "Failed to install $tool" install_tool "$tool" "$installer" "$package" "$version" "$fallback" "$fallback_package" "$dotfiles_root"; then
 			failed_tools="${failed_tools:-} $tool"
 		fi
 	done 8<<<"$DOTFILES_INSTALL_PLAN"
@@ -1593,8 +1650,7 @@ run_install_hook() {
 run_configured_hooks() {
 	local hooks=$1 configuration_root=${2:-$HOME/.files} hook failed=0
 	for hook in ${hooks//,/ }; do
-		if ! run_install_hook "$hook" "$configuration_root"; then
-			printf 'Failed setup hook: %s\n' "$hook" >&2
+		if ! bootstrap_install_task "Failed setup hook: $hook" run_install_hook "$hook" "$configuration_root"; then
 			failed=1
 		fi
 	done
@@ -1703,6 +1759,36 @@ bootstrap_tool_progress() {
 	fi
 }
 
+# Keep successful siblings out of a failed phase's diagnostics.
+bootstrap_install_task() {
+	local failure=$1 status=0
+	shift
+	if [ "${bootstrap_capturing:-0}" != 1 ]; then
+		"$@" || status=$?
+		if [ "$status" -ne 0 ]; then
+			printf '%s\n' "$failure" >&2
+		fi
+		return "$status"
+	fi
+	bootstrap_task_log=$(mktemp "${TMPDIR:-/tmp}/dotfiles-task.XXXXXX") || return 1
+	"$@" >"$bootstrap_task_log" 2>&1 || status=$?
+	if [ "$status" -ne 0 ]; then
+		printf '%s\n' "$failure" >&2
+		if ! awk 'NR > 20 || length($0) > 500 { exit 1 }' "$bootstrap_task_log"; then
+			tail -n 20 "$bootstrap_task_log" | cut -c 1-500 >&2
+			printf '\nFull log: %s\n' "$bootstrap_task_log" >&2
+			bootstrap_task_log=''
+		else
+			cat "$bootstrap_task_log" >&2
+		fi
+	fi
+	if [ -n "$bootstrap_task_log" ]; then
+		rm -f -- "$bootstrap_task_log"
+		bootstrap_task_log=''
+	fi
+	return "$status"
+}
+
 bootstrap_step() {
 	local label=$1 status=0 bootstrap_capturing=0
 	shift
@@ -1804,11 +1890,12 @@ bootstrap_dotfiles() {
 	fi
 	root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
 	bootstrap_log=''
+	bootstrap_task_log=''
 	if [ "$stage" != sync ]; then
 		bootstrap_run "$stage" "$root" 9>&2
 		return
 	fi
-	# Keep stdout available for the updater's terminal report or JSON result.
+	# Keep installer diagnostics separate from the updater report.
 	bootstrap_run install "$root" 9>&2 >&2 || status=$?
 	if [ "$install_plan_ready" != 1 ]; then
 		printf 'Project updates skipped: the shared installation plan could not be prepared.\n' >&2
@@ -1823,6 +1910,9 @@ bootstrap_dotfiles() {
 
 bootstrap_exit() {
 	local status=$1
+	if [ -n "$bootstrap_task_log" ]; then
+		printf '\nFull log: %s\n' "$bootstrap_task_log" >&9
+	fi
 	if [ -z "$bootstrap_log" ]; then
 		return
 	fi
@@ -1837,6 +1927,7 @@ bootstrap_exit() {
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
 	set -eo pipefail
 	bootstrap_log=''
+	bootstrap_task_log=''
 	exec 9>&2
 	trap 'bootstrap_exit "$?"' EXIT
 	bootstrap_dotfiles "$@"
