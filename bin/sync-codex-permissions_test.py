@@ -2,7 +2,6 @@
 import json
 import os
 from pathlib import Path
-import runpy
 import shutil
 import subprocess
 import sys
@@ -22,9 +21,11 @@ def test_legacy_rule_is_preserved_when_publisher_only_comments_it(tmp_path):
     publisher.write_text("# " + authored)
     legacy = rules / "octo-manager.rules"
     legacy.write_text(authored)
-    namespace = runpy.run_path(str(ROOT / "bin/sync-codex-permissions"))
-    canonical, previous = namespace["publisher_rules"](tmp_path)
-    namespace["write_rules"](canonical, previous)
+    command = [shutil.which("uv"), "run", "--python", sys.executable, "--script",
+               str(ROOT / "bin/sync-codex-permissions"),
+               "--github-enabled", "false", "--easypost", "false"]
+    subprocess.run(command, env=dict(os.environ, CODEX_HOME=str(tmp_path)), check=True,
+                   capture_output=True, text=True, timeout=15)
     assert authored.rstrip() in publisher.read_text().splitlines(), publisher.read_text()
     assert publisher.read_text().startswith("# " + authored)
     assert not legacy.exists()
