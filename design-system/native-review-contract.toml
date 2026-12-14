@@ -333,7 +333,7 @@ primitives = [
   { kind = "syntax-roles", name = "template-boundaries", anchor = "#{@delays.size}", tokens = { "#{" = "syntax.interpolation", "@delays" = "syntax.member", "}" = "syntax.interpolation" } },
   { kind = "text-style", name = "keyword-normal", anchor = "class RetryPolicy", token = "class", fg = "syntax.keyword", bold = false, italic = false, underline = false },
   { kind = "text-style", name = "type-normal", anchor = "class RetryPolicy", token = "RetryPolicy", fg = "syntax.type", bold = false, italic = false, underline = false },
-  { kind = "text-style", name = "comment-normal", anchor = "# Keep policy values immutable.", token = "Keep policy values immutable.", fg = "syntax.comment", bold = false, italic = false, underline = false },
+  { kind = "text-style", name = "documentation-normal", anchor = "# Keep policy values immutable.", token = "Keep policy values immutable.", fg = "comment.prose", bold = false, italic = false, underline = false },
   { kind = "syntax-roles", name = "return-exit", anchor = "return nil unless enabled", tokens = { "return" = "syntax.exit", "unless" = "syntax.keyword" } },
 
   { kind = "syntax-roles", name = "true-literal", anchor = 'next_delay(attempt, enabled: true)', tokens = { true = "syntax.boolean.true" }, treesitter_only = true },

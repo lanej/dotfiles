@@ -576,6 +576,9 @@ def ancestor_navigation_workflow(binary):
                        nested_name(host) == names[1]
                        and log.exists()
                        and 'ancestry ["fixture-host"]' in log.read_text(errors="replace"))
+            # Registration can precede the first shell render in the nested client.
+            host.until("guest shell is ready", lambda:
+                       "fixture-ready>" in host.action("dump-screen", session=names[1]))
             host.send(b"navigation_token=preserved; printf '%s|%s\\n' \"$$\" \"$navigation_token\" > \"$HOME/before\"\r")
             host.until("guest shell state is captured", lambda: (home / "before").exists())
             expected = (home / "before").read_text()

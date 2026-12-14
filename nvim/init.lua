@@ -9,6 +9,7 @@
 local use_ghlite = require("dotfiles-config").enabled("features.nvim_ghlite")
 require("file-opener").setup()
 require("rust-return-position")
+require("documentation").setup()
 
 vim.opt.autoread = true
 vim.opt.autoindent = true

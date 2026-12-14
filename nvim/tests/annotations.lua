@@ -39,6 +39,7 @@ local function workflow()
 		{ "TODO:compact legacy annotation", "TODO" },
 		{ "NOTE:  Legacy annotations can use extra spaces.", "NOTE" },
 		{ "TODO:", "TODO" },
+		{ "SAFETY: The pointer remains valid for the duration of the call.", "SAFETY" },
 	}
 	local lines = {}
 	for _, annotation in ipairs(annotations) do
@@ -60,10 +61,11 @@ local function workflow()
 	end
 	vim.fn.writefile(lines, source)
 	vim.cmd.cd(vim.fn.fnameescape(temp))
+	vim.o.lines = 60
+	vim.api.nvim_win_set_height(0, 50)
 	vim.cmd.edit(vim.fn.fnameescape(source))
 	vim.bo.filetype = "lua"
 	vim.treesitter.start(0, "lua")
-	vim.o.lines = 60
 	vim.cmd.redraw()
 	local buf = vim.api.nvim_get_current_buf()
 	local ns = vim.api.nvim_get_namespaces()["todo-comments"]
@@ -79,7 +81,7 @@ local function workflow()
 	wait(function()
 		missing = {}
 		for index, annotation in ipairs(annotations) do
-			if not highlighted((index - 1) * 2, "TodoBg" .. annotation[2]) then
+			if not highlighted((index - 1) * 2, "TodoFg" .. annotation[2]) then
 				table.insert(missing, annotation[2])
 			end
 		end
@@ -98,7 +100,7 @@ local function workflow()
 		)
 	end
 	assert(
-		vim.api.nvim_get_hl(0, { name = "TodoFgrationale" }).fg == vim.api.nvim_get_hl(0, { name = "TodoFgNOTE" }).fg,
+		vim.api.nvim_get_hl(0, { name = "TodoFgrationale" }).fg == vim.api.nvim_get_hl(0, { name = "TodoFgWHY" }).fg,
 		"Rationale comments lost hint styling"
 	)
 
