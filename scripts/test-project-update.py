@@ -21,6 +21,7 @@ import sys
 import tempfile
 import termios
 import time
+import tomllib
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
@@ -1280,7 +1281,7 @@ command = {json.dumps([sys.executable, str(adapter)])}
         env = {**self.env, "DOTFILES_CONFIG": str(machine)}
         workstation = {"zellij", "intent", "keylease", "studio", "source-code"}
         easypost = {"bedrock-router"}
-        for sets, expected in (([], set()), (["workstation"], workstation), (["easypost"], easypost),
+        for sets, expected in (([], set()), (["studio"], {"studio"}), (["workstation"], workstation), (["easypost"], easypost),
                                (["workstation", "easypost"], workstation | easypost)):
             with self.subTest(sets=sets):
                 machine.write_text(f"sets = {json.dumps(sets)}\n")
@@ -1422,7 +1423,8 @@ command = {json.dumps([sys.executable, str(adapter)])}
                            f"command = {json.dumps([sys.executable, str(ROOT / 'scripts/project_update_copydesk.py')])}\n")
         data = self.base / "editor-data"
         env = {**self.env, "DOTFILES_CONFIG": str(machine), "XDG_DATA_HOME": str(data)}
-        source = self.base / "src/studio"
+        source = self.base / "src/custom-studio"
+        machine.write_text(machine.read_text().replace("~/src/studio", "~/src/custom-studio"))
         source.parent.mkdir()
         self.checkout.rename(source)
         runtime = source / "copydesk"
@@ -1435,10 +1437,11 @@ command = {json.dumps([sys.executable, str(adapter)])}
         for origin in ("https://github.com/lanej/studio.git", "git@github.com:lanej/studio.git"):
             with self.subTest(origin=origin):
                 self.git(source, "remote", "set-url", "origin", origin)
-                build = subprocess.run([sys.executable, str(COMMAND), "build", "copydesk"],
-                                       env=env, text=True, capture_output=True)
-                self.assertEqual(build.returncode, 0, build.stderr + build.stdout)
-                self.assertEqual(json.loads(build.stdout)[0]["outcome"], "ok")
+                for action in ("build", "verify"):
+                    result = subprocess.run([sys.executable, str(COMMAND), action, "copydesk"],
+                                            env=env, text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                self.assertEqual((data / "dotfiles/copydesk").resolve(), runtime.resolve())
                 result = subprocess.run([sys.executable, str(COMMAND), "status", "copydesk"],
                                         env=env, text=True, capture_output=True)
                 self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
@@ -1446,7 +1449,6 @@ command = {json.dumps([sys.executable, str(adapter)])}
                 self.assertEqual(status["selected_revision"], selected)
                 self.assertEqual(status["installed_revision"], selected)
                 self.assertEqual(Path(status["runtime"]).resolve(), runtime.resolve())
-                self.assertFalse(data.exists(), "Using the Studio runtime created editor data")
 
     def test_studio_pulls_registered_ssh_origin(self):
         self.git(self.checkout, "remote", "set-url", "origin", "git@github.com:lanej/studio.git")
@@ -1540,7 +1542,7 @@ command = {json.dumps([sys.executable, str(adapter)])}
 
     def test_studio_collection_routes_component_targets_through_one_project(self):
         adapter = importlib.import_module("studio-collection-update")
-        registry = ROOT / "config/sets/workstation.toml"
+        registry = ROOT / "config/sets/studio.toml"
         from dotfiles_project_config import load_projects
 
         projects = load_projects(registry)
@@ -1602,6 +1604,62 @@ command = {json.dumps([sys.executable, str(adapter)])}
         self.assertEqual(code, 0)
         self.assertEqual(evidence["targets"][0]["process"], observed["process"])
 
+    def test_studio_collection_build_installs_full_selection_and_seeds_indie(self):
+        adapter = importlib.import_module("studio-collection-update")
+        config = self.base / ".config/studio/config.toml"
+        machine = self.base / "machine.toml"
+        machine.write_text('sets = ["studio"]\n')
+        for component in (*adapter.INSTALL_COMPONENTS, "one-sheet"):
+            (self.checkout / component).mkdir()
+        stagehand = self.checkout / "stagehand/VERSION"
+        stagehand.write_text("0.1.0\n")
+        (self.checkout / "one-sheet/Cargo.toml").touch()
+        (self.checkout / "indie/config.example.toml").write_text("[integrations.publisher]\n[ integrations.oneSheet ]\n")
+        components = []
+
+        def install(_, component, action, env, target):
+            self.assertEqual((action, target), ("build", None))
+            if component == "indie" and not config.exists():
+                self.assertEqual(env["STUDIO_CONFIG"], str(config))
+            components.append(component)
+            return 0, None
+
+        expected_config = {"integrations": {
+            name: {"enabled": True} for name in ("neovim", "zellij", "publisher", "worktrees", "oneSheet")
+        }}
+        env = {**self.env, "DOTFILES_CONFIG": str(machine)}
+        env.pop("STUDIO_CONFIG", None)
+        env.pop("PROJECT_UPDATE_TARGET", None)
+        command = ["cargo", "install", "--locked", "--path", str(self.checkout / "one-sheet"),
+                   "--root", str(self.base / ".local")]
+        real_run = subprocess.run
+        fail_cargo = True
+
+        def run(args, **kwargs):
+            if args != command:
+                return real_run(args, **kwargs)
+            if fail_cargo:
+                raise subprocess.CalledProcessError(1, command)
+
+        with patch.dict(os.environ, env, clear=True), patch.object(adapter.Path, "cwd", return_value=self.checkout), \
+             patch.object(adapter, "invoke", side_effect=install), patch.object(adapter.subprocess, "run", side_effect=run):
+            with self.assertRaisesRegex(ValueError, "project-update pull studio"):
+                adapter.main("build")
+            self.assertEqual(components, [])
+            version = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())["tools"]["worktree-manager"]["version"]
+            stagehand.write_text(version + "\n")
+            with self.assertRaises(subprocess.CalledProcessError):
+                adapter.main("build")
+            self.assertFalse(config.exists())
+            fail_cargo = False
+            components.clear()
+            self.assertEqual(adapter.main("build"), 0)
+            self.assertEqual(components, ["stagehand", "publisher", "indie", "producer", "copydesk"])
+            self.assertEqual(tomllib.loads(config.read_text()), expected_config)
+            config.write_text("[integrations.publisher]\nenabled = false\n")
+            self.assertEqual(adapter.main("build"), 0)
+            self.assertEqual(config.read_text(), "[integrations.publisher]\nenabled = false\n")
+
     def test_studio_collection_initializes_only_a_fresh_publisher(self):
         adapter = importlib.import_module("studio-collection-update")
         binary = self.base / ".local/bin/publisher"
@@ -1619,6 +1677,26 @@ command = {json.dumps([sys.executable, str(adapter)])}
             adapter.initialize_publisher(self.checkout)
             adapter.initialize_publisher(self.checkout)
         self.assertEqual(run_install.call_count, 1)
+
+    def test_publisher_staging_accepts_current_and_existing_release_stores(self):
+        activation = importlib.import_module("service-project-activation")
+        os.makedirs(self.base / ".local/share")
+        with patch.object(activation.Path, "home", return_value=self.base):
+            for name in ("octo-manager", "publisher"):
+                store = self.base / ".local/share" / name
+                release = store / "releases" / "fixture"
+                release.mkdir(parents=True)
+                (release / "release.json").write_text('{"revision": "fixture"}')
+                receipt = {"schema_version": 1, "staged": True, "promoted": False,
+                           "release_path": str(release), "revision": "fixture", "expected_identity": "fixture"}
+                self.assertEqual(activation.validate_selection(receipt)["release_path"], str(release.resolve()))
+                self.assertEqual(activation.publisher_store(self.base), store)
+                current = store / "current"
+                current.symlink_to(release)
+                observed = subprocess.check_output(
+                    [sys.executable, str(ADAPTER), "octo-manager", "status"], env=self.env, text=True,
+                )
+                self.assertEqual(json.loads(observed)["installed"], {"revision": "fixture"})
 
     def test_studio_bootstrap_installs_selected_source_with_shared_runtime(self):
         self.git(self.source, "switch", "-c", "main")

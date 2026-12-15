@@ -1,7 +1,6 @@
-sets = ["editor", "development", "ai"]
+sets = ["editor", "development", "ai", "studio"]
 
 [tools]
-studio = true
 source-code = true
 mail = true
 quarto = true
@@ -29,7 +28,8 @@ path = "{dotfiles}"
 command = ["{python}", "{dotfiles}/scripts/project-lifecycle.py", "zellij"]
 lifecycle = "terminal"
 automatic_restart = false
-depends_on = ["studio", "keylease"]
+depends_on = ["keylease"]
+depends_on_if_present = ["studio"]
 
 [projects.intent]
 parallel_build = true
@@ -47,14 +47,3 @@ command = ["{python}", "{dotfiles}/scripts/project-lifecycle.py", "keylease"]
 lifecycle = "consumer"
 depends_on = ["intent"]
 depends_on_if_present = ["bedrock-router"]
-
-[projects.studio]
-parallel_build = true
-repository = "https://github.com/lanej/studio.git"
-branch = "main"
-path = "~/src/studio"
-command = ["{python}", "{dotfiles}/scripts/studio-collection-update.py"]
-pull_sources = true
-verify_remote = true
-lifecycle = "consumer"
-depends_on = ["intent"]

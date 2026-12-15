@@ -34,6 +34,14 @@ make
 
 Open a new shell after setup to load the linked shell configuration.
 
+### Studio
+
+`workstation` already includes `studio`. Select `sets = ["studio"]` for the collection and its dependencies, including Neovim. `make install` installs Indie, Producer, Publisher, Copydesk, Stagehand, and OneSheet from the configured checkout, which defaults to `~/src/studio`. `make` also runs the selected project updates. For Studio alone, use `project-update update studio`.
+
+If the installer reports that the checkout's Stagehand is too old for the dotfiles worktree hooks, run `project-update pull studio` to advance the configured checkout before retrying.
+
+A fresh Indie config enables Publisher, Stagehand, OneSheet, and the selected Neovim and Zellij integrations. Existing TOML and JSON settings take precedence. A fresh Publisher install registers its service and Codex hooks and starts the service when a user service manager is available. Use Codex `/hooks` to review new hooks if prompted.
+
 Run `make` from your normal account. The installer reuses suitable tools and prefers user-level installers. It reports when a missing system dependency needs `sudo` and installs the system package separately from the tools and configuration in your home directory.
 
 Atuin sync tries to enable systemd linger as the target user before falling back to `sudo` on the Linux host. This also applies when a Mac configures the Linux host over SSH.

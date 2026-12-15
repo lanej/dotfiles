@@ -220,19 +220,36 @@ runpy.run_path(script, run_name="__main__")
         names = [tool["name"] for tool in workstation["tools"]]
         assert {"intent", "keylease", "studio"} <= set(names)
         assert names.index("git") < names.index("studio")
+        assert names.index("go") < names.index("intent") and names.index("go") < names.index("keylease")
+        assert "studio" in workstation["sets"]
+        assert "worktree-manager" not in names
+        for host in ("macos", "linux"):
+            config.write_text('sets = ["studio", "publisher", "worktrees"]\n')
+            standalone = json.loads(run(*command, "--platform", host, "--format", "json").stdout)
+            names = [tool["name"] for tool in standalone["tools"]]
+            assert {"studio", "neovim", "rust", "git-worktree-hooks", "lsof"} <= set(names)
+            assert not {"publisher", "worktree-manager", "codex", "intent"} & set(names)
+            assert set(standalone["projects"]) == {"studio"}
+        config.write_text('sets = ["ai"]\n')
+        ai = json.loads(run(*command, "--format", "json").stdout)
+        assert "studio" not in {tool["name"] for tool in ai["tools"]}
+        assert "studio" not in ai["projects"]
         config.write_text('sets = ["workstation"]\n[tools]\nstudio = false\n')
         without_studio = json.loads(run(*command, "--format", "json").stdout)
         assert "studio" not in {tool["name"] for tool in without_studio["tools"]}
+        assert "studio" not in without_studio["projects"]
         config.write_text('[tools]\nstudio = true\n')
         for host in ("macos", "linux"):
             direct = json.loads(run(*command, "--platform", host, "--format", "json").stdout)
             studio = next(tool for tool in direct["tools"] if tool["name"] == "studio")
-            assert studio["installer"] == "studio" and studio["requires"] == ["git", "bun", "go", "gh"]
+            assert studio["installer"] == "studio"
+            direct_names = [tool["name"] for tool in direct["tools"]]
+            assert all(direct_names.index(dependency) < direct_names.index("studio")
+                       for dependency in ("git", "bun", "go", "gh", "lsof", "rust"))
             assert not {"pi", "publisher", "beads"} & {tool["name"] for tool in direct["tools"]}
             assert not any("studio" in target for target in direct["setup"]), "Configuration must not download or install Studio"
 
         check_runtime_requirements(home, env, run, command, config)
-        assert names.index("go") < names.index("intent") and names.index("go") < names.index("keylease")
         config.write_text('sets = ["workstation"]\n[tools]\nkeylease = false\n')
         selected = json.loads(run(*command, "--format", "json").stdout)
         assert "keylease" not in {tool["name"] for tool in selected["tools"]}
@@ -280,7 +297,7 @@ runpy.run_path(script, run_name="__main__")
         source_code = selected["projects"]["source-code"]
         assert source_code["repository"] == "https://github.com/lanej/source-code.git"
         assert source_code["path"] == "~/src/source-code" and source_code["lifecycle"] == "stateless"
-        assert selected["sets"] == ["base", platform_set, "shell", "terminal", "editor", "development", "ai", "workstation", "easypost", "my-workstation"]
+        assert selected["sets"] == ["base", platform_set, "shell", "terminal", "editor", "development", "ai", "studio", "workstation", "easypost", "my-workstation"]
         assert {tool["name"] for tool in selected["baseline"]["tools"]} == native_tools - {disabled_native, "worktree-policy"}
         assert selected["settings"]["tools.mermaid"] is False
         assert selected["settings"]["codex.easypost"] is True

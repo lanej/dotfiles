@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bootstrap the Studio checkout and run the Indie lifecycle with shared Bun."""
+"""Install the Studio collection or run the Indie lifecycle with shared Bun."""
 import argparse
 import os
 from pathlib import Path
@@ -19,7 +19,7 @@ def run(argv, **kwargs):
 
 def checkout(project=None):
     if project is None:
-        project, _ = project_installation("studio", "workstation")
+        project, _ = project_installation("studio", "studio")
     source = project["path"]
     if not source.exists():
         source.parent.mkdir(parents=True, exist_ok=True)
@@ -42,7 +42,7 @@ def main():
     parser.add_argument("action", nargs="?", default="install", choices=("install", "build", "status", "inventory", "checkpoint", "restart", "restore", "verify"))
     args = parser.parse_args()
     if args.action == "install":
-        project, build = project_installation("studio", "workstation")
+        project, build = project_installation("studio", "studio")
         source = checkout(project)
         if str(Path(__file__).with_name("studio-collection-update.py")) in project["command"]:
             subprocess.run([*project["command"], "pull"], cwd=source, check=True)

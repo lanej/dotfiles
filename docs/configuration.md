@@ -35,13 +35,16 @@ source = "release"
 | `ai` | Claude, Codex, worktree manager, and agent status |
 | `publisher` | Opt-in Publisher service with Codex tracking and receipt hooks |
 | `worktrees` | Standalone worktree manager with task protection, tracking, optional limits, and explicit safe pruning |
-| `workstation` | Adds editor, development, AI tools, source-code project setup, Studio, mail, and Quarto configuration |
+| `studio` | Installs Indie, Producer, Publisher, Copydesk with Neovim, Stagehand, and OneSheet from one checkout |
+| `workstation` | Includes the editor, development, AI, and Studio sets, plus source-code project setup, mail, and Quarto configuration |
 | `macos` | Yabai/skhd installation and their configuration |
 | `linux` | X11, Polybar, and bspwm configuration for separately installed desktop tools |
 | `easypost` | GitHub app access off, EasyPost direnv integration, and Bedrock setup |
 | `personal` | GitHub app access on, EasyPost direnv and Bedrock setup off |
 
-Git and the native platform baseline apply first, followed by the default `shell` and `terminal` bundles, then additional selected sets. The `ai` bundle selects the [worktree manager](worktree-manager.md); Treehouse is disabled by default and can be selected separately with `tools.treehouse = true`. Set `tools.git-worktree-hooks = false` to keep standard Git. Set `tools.wezterm = true` to link the WezTerm configuration for a separately installed copy. A headless host can disable terminal and desktop recipes individually. On Linux, set `tools.x11`, `tools.polybar`, and `tools.bspwm` to `false`, or maintain a private `linux` set. Work context and additional tool bundles are never inferred from the hostname.
+Git and the native platform baseline apply first, followed by the default `shell` and `terminal` bundles, then additional selected sets. The `ai` bundle selects the [worktree manager](worktree-manager.md). Treehouse is disabled by default and can be selected separately with `tools.treehouse = true`. Set `tools.git-worktree-hooks = false` to keep standard Git on machines without Studio. Set `tools.wezterm = true` to link the WezTerm configuration for a separately installed copy. A headless host can disable terminal and desktop recipes individually. On Linux, set `tools.x11`, `tools.polybar`, and `tools.bspwm` to `false`, or maintain a private `linux` set. Work context and additional tool bundles are never inferred from the hostname.
+
+When Studio is selected, the collection supplies Publisher and Stagehand and takes precedence over their standalone installers. Use `tools.studio = false` to skip installation and project updates for the collection.
 
 The repository maintains sets in [`config/sets`](../config/sets). Add private sets under `~/.config/dotfiles/sets/`; local files take precedence over repository sets of the same name, except `base`. A set can include other sets with its own `sets = [...]` list. Dependencies apply before the including set, each named set applies once, and later sets override earlier properties. Machine properties apply last, including overrides to native platform tools. The always-applied `base` supplies Git and shared property defaults, followed by the native OS set and the default `shell` and `terminal` sets. An unconfigured `make install` selects those tools; machine properties can disable individual tools.
 

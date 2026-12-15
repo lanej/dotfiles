@@ -1396,6 +1396,7 @@ else:
         if result.returncode:
             raise AssertionError(result.stdout + result.stderr)
         assert (home / "source-code-installed").is_file()
+        assert not (home / "worktree-manager-installed").exists(), "Studio owns Stagehand installation"
         assert shadow_node.is_symlink() and shadow_node.resolve() == driver.resolve()
         events = (home / "events").read_text().splitlines()
         assert legacy_pi.resolve() == driver.resolve()

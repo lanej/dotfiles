@@ -37,7 +37,7 @@ case ${1:-} in
 			package=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-stagehand.XXXXXX")
 			trap 'rm -rf "$package"' EXIT
 			binary=$(sh "$stagehand/scripts/build-release.sh" "$package")
-			WORKTREE_INSTALL_BINARY="$binary" sh "$root/scripts/install-worktree-manager" "$version"
+			WORKTREE_INSTALL_BINARY="$binary" sh "$stagehand/scripts/install-worktree" "$version"
 		else
 			sh "$root/scripts/install-worktree-manager" "$version"
 		fi
