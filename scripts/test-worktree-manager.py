@@ -29,7 +29,7 @@ def main():
         git = args.git.resolve()
         machine = home/'machine.toml'
         machine.write_text('[tools]\nworktree-manager = true\nworktree-policy = true\n')
-        env = {k:v for k,v in os.environ.items() if not k.startswith(('GIT_','XDG_','WORKTREE_','DOTFILES_'))}
+        env = {k:v for k,v in os.environ.items() if not k.startswith(('GIT_','XDG_','WORKTREE_','DOTFILES_','STUDIO_'))}
         env.update(HOME=str(home), PATH=str(git.parent)+os.pathsep+env['PATH'],
                    DOTFILES_CONFIG=str(machine), GIT_CONFIG_GLOBAL=str(home/'.gitconfig'), GIT_CONFIG_NOSYSTEM='1',
                    XDG_CONFIG_HOME=str(home/"custom-config with 'quotes"), XDG_STATE_HOME=str(home/'state[1]'))
@@ -38,6 +38,14 @@ def main():
             assert (result.returncode==0)==ok, (argv,result.returncode,result.stdout,result.stderr)
             return result
         run(git,'init','-q',fixture)
+        if args.source:
+            stale = home/'src/studio/stagehand'
+            (stale/'scripts').mkdir(parents=True)
+            (stale/'VERSION').write_text('0.2.0\n')
+            (stale/'scripts/build-release.sh').write_text('exit 99\n')
+            run('/bin/sh',ROOT/'scripts/install-worktree-manager',version)
+            assert run(home/'.local/bin/worktree','--version').stdout.strip() == f'worktree {version}'
+            (home/'.local/bin/worktree').unlink()
         install_env = ({'STUDIO_COLLECTION_DIR': str(args.source.resolve())} if args.source else
                        {'WORKTREE_INSTALL_BINARY': str(args.binary.resolve())})
         run('/bin/sh',ROOT/'scripts/install-worktree-manager',version,extra=install_env)

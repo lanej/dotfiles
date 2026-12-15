@@ -63,12 +63,8 @@ if [ -z "${WORKTREE_INSTALL_BINARY:-}${STUDIO_RELEASE_TAG:-}" ]; then
     case "$version" in
         0.0.*|0.1.*|0.2.*) ;;
         *)
-            source_root=${STUDIO_COLLECTION_DIR:-"$HOME/src/studio"}
-            if [ ! -f "$source_root/stagehand/scripts/build-release.sh" ]; then
-                if [ -n "${STUDIO_COLLECTION_DIR:-}" ]; then
-                    printf 'Stagehand source is missing from %s\n' "$source_root" >&2
-                    exit 1
-                fi
+            source_root=${STUDIO_COLLECTION_DIR:-}
+            if [ -z "$source_root" ]; then
                 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
                 revision=$(python3 - "$root/bootstrap/tools.toml" <<'PYTHON'
 import sys, tomllib
@@ -82,6 +78,9 @@ PYTHON
                 git init -q "$source_root"
                 git -C "$source_root" fetch -q --depth=1 https://github.com/lanej/studio.git "$revision"
                 git -C "$source_root" checkout -q --detach FETCH_HEAD
+            elif [ ! -f "$source_root/stagehand/scripts/build-release.sh" ]; then
+                printf 'Stagehand source is missing from %s\n' "$source_root" >&2
+                exit 1
             fi
             if [ "$(cat "$source_root/stagehand/VERSION")" != "$version" ]; then
                 printf 'Stagehand source version differs from %s; update the selected Studio checkout first.\n' "$version" >&2
