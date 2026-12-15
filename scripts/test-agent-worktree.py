@@ -244,7 +244,7 @@ def codex_workflow():
         assert records(env)[-1]["action"] == "finished", records(env)
         branch = git("for-each-ref", "--format=%(refname)", "refs/heads/worktree/")
         assert git("rev-parse", branch) == observed["head"]
-        assert root.is_dir(), "finished checkout was deleted"
+        assert not root.exists(), "finished checkout remains"
 
         env["AGENT_TEST_MODE"] = "failure"
         result = launch("codex", project, env, args)
@@ -266,7 +266,9 @@ def codex_workflow():
         assert records(env)[-1]["action"] == "finished", records(env)
 
         env["AGENT_TEST_MODE"] = "assigned"
-        assigned = Path(retained["path"])
+        assert not Path(retained["path"]).exists()
+        assigned = folder / "assigned"
+        git("worktree", "add", "--detach", str(assigned))
         result = launch("codex", project, env, ["--worktree", "--cd", str(assigned), "reuse assigned"])
         assert result.returncode == 7, result
         observed = json.loads((folder / "agent.json").read_text())
@@ -329,7 +331,7 @@ def claude_workflow():
         assert records(env)[-1]["action"] == "finished", records(env)
         branch = git("for-each-ref", "--format=%(refname)", "refs/heads/worktree/")
         assert git("rev-parse", branch) == observed["head"]
-        assert root.is_dir()
+        assert not root.exists()
 
         env["AGENT_TEST_MODE"] = "busy"
         result = launch("claude", project, env, args)
@@ -377,7 +379,7 @@ def incompatible_manager_workflow():
     for client in ("codex", "claude"):
         with fixture(client) as (folder, project, env, git, _sessions):
             manager = folder / "bin/worktree"
-            for version, status in (("worktree 0.1.0", 0), ("unrecognized build", 0), ("worktree 0.2.0", 1)):
+            for version, status in (("worktree 0.1.0", 0), ("unrecognized build", 0), ("worktree 0.2.1", 0), ("worktree 0.3.0", 1)):
                 manager.write_text("#!/bin/sh\n"
                                    'if [ "$1" = --version ]; then\n'
                                    f"  printf '%s\\n' '{version}'\n  exit {status}\nfi\n"
@@ -386,7 +388,7 @@ def incompatible_manager_workflow():
                 assert result.returncode == 1, result
                 assert "incompatible worktree manager" in result.stderr, result.stderr
                 assert str(manager) in result.stderr and "make install" in result.stderr, result.stderr
-                assert "0.2.0 or newer" in result.stderr and "PATH" in result.stderr, result.stderr
+                assert "0.3.0 or newer" in result.stderr and "PATH" in result.stderr, result.stderr
                 assert not (folder / "home/allocation-attempted").exists()
                 assert not (Path(env["XDG_STATE_HOME"]) / "agent-treehouse").exists()
                 assert not (folder / "agent.json").exists()
