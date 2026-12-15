@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: lanej/studio
-          ref: d69f9fd2e49365dce2ed293a639962a6bb09dd5d
+          ref: d744f537457799025c2951d01677544a2962a91a
           path: .stagehand-source
       - uses: actions/setup-go@v5
         with:

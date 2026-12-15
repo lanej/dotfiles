@@ -52,9 +52,10 @@ setup = ["chrome-theme-install"]
 [tools.worktree-manager]
 description = "Repository-local agent worktrees with task protection, global tracking and safe pruning."
 installer = "worktree-manager"
-requires = ["git", "lsof"]
+requires = ["git", "lsof", "go"]
 setup = ["git"]
 version = "0.3.0"
+revision = "d744f537457799025c2951d01677544a2962a91a"
 
 [tools.lsof]
 installer = "system"

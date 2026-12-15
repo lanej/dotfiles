@@ -59,20 +59,43 @@ mkdir -p "$HOME/.local/bin" "${receipt%/*}"
 stage=$(mktemp -d "$HOME/.local/bin/.worktree.XXXXXX")
 trap 'rm -rf "$stage"' EXIT HUP INT TERM
 name="worktree-$system-$architecture"
+if [ -z "${WORKTREE_INSTALL_BINARY:-}${STUDIO_RELEASE_TAG:-}" ]; then
+    case "$version" in
+        0.0.*|0.1.*|0.2.*) ;;
+        *)
+            source_root=${STUDIO_COLLECTION_DIR:-"$HOME/src/studio"}
+            if [ ! -f "$source_root/stagehand/scripts/build-release.sh" ]; then
+                if [ -n "${STUDIO_COLLECTION_DIR:-}" ]; then
+                    printf 'Stagehand source is missing from %s\n' "$source_root" >&2
+                    exit 1
+                fi
+                root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
+                revision=$(python3 - "$root/bootstrap/tools.toml" <<'PYTHON'
+import sys, tomllib
+with open(sys.argv[1], "rb") as stream:
+    print(tomllib.load(stream)["tools"]["worktree-manager"]["revision"])
+PYTHON
+                )
+                case "$revision" in ''|*[!a-f0-9]*) printf '%s\n' 'Invalid Studio source revision' >&2; exit 1 ;; esac
+                [ "${#revision}" -eq 40 ] || exit 1
+                source_root="$stage/source"
+                git init -q "$source_root"
+                git -C "$source_root" fetch -q --depth=1 https://github.com/lanej/studio.git "$revision"
+                git -C "$source_root" checkout -q --detach FETCH_HEAD
+            fi
+            if [ "$(cat "$source_root/stagehand/VERSION")" != "$version" ]; then
+                printf 'Stagehand source version differs from %s; update the selected Studio checkout first.\n' "$version" >&2
+                exit 1
+            fi
+            WORKTREE_INSTALL_BINARY=$(sh "$source_root/stagehand/scripts/build-release.sh" "$stage/package")
+            ;;
+    esac
+fi
 if [ -n "${WORKTREE_INSTALL_BINARY:-}" ]; then
     cp "$WORKTREE_INSTALL_BINARY" "$stage/$name"
     cp "$WORKTREE_INSTALL_BINARY.sha256" "$stage/checksum"
     expected_name=$(basename "$WORKTREE_INSTALL_BINARY")
 else
-    case "$version" in
-        0.0.*|0.1.*|0.2.*) ;;
-        *)
-            if [ -z "${STUDIO_RELEASE_TAG:-}" ]; then
-                printf '%s\n' 'Stagehand 0.3+ is distributed through Studio. Set STUDIO_RELEASE_TAG or WORKTREE_INSTALL_BINARY, or run project-update update studio from a source checkout.' >&2
-                exit 1
-            fi
-            ;;
-    esac
     curl -fLsS "$release/$name" -o "$stage/$name"
     curl -fLsS "$release/$name.sha256" -o "$stage/checksum"
     expected_name=$name

@@ -15,6 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', type=Path, required=True)
     parser.add_argument('--git', type=Path, required=True)
+    parser.add_argument('--source', type=Path, help='Studio source checkout for normal source installation')
     args = parser.parse_args()
     version = tomllib.loads((ROOT/'bootstrap/tools.toml').read_text())['tools']['worktree-manager']['version']
     with tempfile.TemporaryDirectory(prefix='dotfiles-worktree-manager-') as temporary:
@@ -37,7 +38,22 @@ def main():
             assert (result.returncode==0)==ok, (argv,result.returncode,result.stdout,result.stderr)
             return result
         run(git,'init','-q',fixture)
-        run('/bin/sh',ROOT/'scripts/install-worktree-manager',version,extra={'WORKTREE_INSTALL_BINARY':str(args.binary.resolve())})
+        install_env = ({'STUDIO_COLLECTION_DIR': str(args.source.resolve())} if args.source else
+                       {'WORKTREE_INSTALL_BINARY': str(args.binary.resolve())})
+        run('/bin/sh',ROOT/'scripts/install-worktree-manager',version,extra=install_env)
+        installed = home/'.local/bin/worktree'
+        original = installed.read_bytes()
+        mismatch = root/'mismatched-source/stagehand'
+        (mismatch/'scripts').mkdir(parents=True)
+        (mismatch/'VERSION').write_text('0.2.0\n')
+        (mismatch/'scripts/build-release.sh').write_text('#!/bin/sh\nexit 99\n')
+        installed.rename(root/'temporarily-saved')
+        rejected = run('/bin/sh',ROOT/'scripts/install-worktree-manager',version,ok=False,
+                       extra={'STUDIO_COLLECTION_DIR': str(mismatch.parent)})
+        assert 'source version differs' in rejected.stderr and not installed.exists()
+        (root/'temporarily-saved').rename(installed)
+        run('/bin/sh',ROOT/'scripts/install-worktree-manager',version,extra=install_env)
+        assert installed.read_bytes() == original
         run('make','--no-print-directory','configure','SELECTED_TARGETS=git')
         legacy = home/'.local/bin/git-worktree-policy'
         assert run(legacy,'--version').stdout.strip()==f'git-worktree-policy {version}'

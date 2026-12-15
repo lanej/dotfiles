@@ -168,7 +168,7 @@ sys.exit(7)
         git("commit", "-qm", "Initialize fixture")
         stale = folder / "stale-repository"
         git("clone", "-q", str(project), str(stale))
-        subprocess.run([manager, "backfill", str(stale), "--json"], env=env,
+        subprocess.run([manager, "policy", "refresh"], cwd=stale, env=env,
                        check=True, capture_output=True, text=True)
         shutil.rmtree(stale)
         socket = home / ".codex/app-server-control/app-server-control.sock"
