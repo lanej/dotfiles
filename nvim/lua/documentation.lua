@@ -85,7 +85,7 @@ local headings = {
 	Errors = true,
 	Usage = true,
 }
--- Only parse explicitly introduced, single-line examples. Bound the cache so
+-- Only parse explicitly introduced examples. Bound the cache so
 -- scrolling through generated API docs cannot retain arbitrary source text.
 local examples, count = {}, 0
 local function example(lang, source)
@@ -94,15 +94,23 @@ local function example(lang, source)
 		return examples[key]
 	end
 	local spans = {}
+	local lines = vim.split(source, "\n", { plain = true })
 	local query = vim.treesitter.query.get(lang, "highlights")
 	if query then
 		local parser = vim.treesitter.get_string_parser(source, lang, { injections = { [lang] = "" } })
 		local tree = parser:parse()[1]
 		for id, node in query:iter_captures(tree:root(), source) do
 			local name = query.captures[id]
-			local _, a, _, b = node:range()
-			if not name:match("^_") and name ~= "spell" and name ~= "nospell" and b > a then
-				table.insert(spans, { a, b, "@" .. name .. "." .. lang })
+			local sr, a, er, b = node:range()
+			if not name:match("^_") and name ~= "spell" and name ~= "nospell" then
+				for row = sr, math.min(er, #lines - 1) do
+					local left = row == sr and a or 0
+					local right = row == er and b or #lines[row + 1]
+					if right > left then
+						spans[row] = spans[row] or {}
+						table.insert(spans[row], { left, right, "@" .. name .. "." .. lang })
+					end
+				end
 			end
 		end
 	end
@@ -111,6 +119,52 @@ local function example(lang, source)
 	end
 	examples[key], count = spans, count + 1
 	return spans
+end
+
+-- A redraw may begin halfway through a YARD example. Recover the surrounding
+-- comment run once, keeping indentation and blank lines for the Ruby parser.
+local function yard_examples(node, buf, rows)
+	local first = node:start()
+	if rows[first] ~= nil then
+		return
+	end
+	local prev = node:prev_named_sibling()
+	while prev and prev:type() == "comment" and prev:end_() == first - 1 do
+		node, first = prev, prev:start()
+		prev = node:prev_named_sibling()
+	end
+	local header, indent, lines, has_code
+	local function flush()
+		if has_code and #lines <= 128 then
+			rows[header] = true
+			local source = table.concat(lines, "\n")
+			if #source <= 8192 then
+				local spans = example("ruby", source)
+				for i in ipairs(lines) do
+					rows[header + i] = spans[i - 1] or {}
+				end
+			end
+		end
+		lines, has_code = nil, false
+	end
+	while node and node:type() == "comment" and node:start() == first do
+		local text = vim.treesitter.get_node_text(node, buf):match("^#+(.*)$") or ""
+		local spaces = #text:match("^%s*")
+		rows[first] = false
+		if lines and (spaces == #text or spaces > indent) then
+			has_code = has_code or spaces < #text
+			if #lines <= 128 then
+				table.insert(lines, text)
+			end
+		else
+			flush()
+			if text:match("^%s*@example%s") or text:match("^%s*@example$") then
+				header, indent, lines = first, spaces, {}
+			end
+		end
+		first, node = first + 1, node:next_named_sibling()
+	end
+	flush()
 end
 
 local function decorate(text, lang, emit)
@@ -129,7 +183,7 @@ local function decorate(text, lang, emit)
 	local code = text:match("^@example%s+()") or (lang == "python" and text:match("^>>>%s+()"))
 	if code and code <= #text and #text < 512 then
 		emit(0, code - 2, "tag")
-		for _, token in ipairs(example(lang, text:sub(code))) do
+		for _, token in ipairs(example(lang, text:sub(code))[0] or {}) do
 			emit(code - 1 + token[1], code - 1 + token[2], token[3])
 		end
 		return
@@ -179,7 +233,7 @@ local function draw(_, _, buf, first, _, last, col)
 		return
 	end
 	queries[lang] = queries[lang] or vim.treesitter.query.parse(lang, patterns[lang])
-	local cache = {}
+	local cache, yard = {}, {}
 	local stop = last + (col > 0 and 1 or 0)
 	for _, tree in pairs(parser:trees()) do
 		for _, node in queries[lang]:iter_captures(tree:root(), buf, first, stop) do
@@ -219,9 +273,22 @@ local function draw(_, _, buf, first, _, last, col)
 					if lang ~= "rust" then
 						mark(#prefix, #prefix + #body, "prose", 115)
 					end
-					decorate(body, lang, function(a, b, role)
-						mark(#prefix + a, #prefix + b, role, 135)
-					end)
+					if lang == "ruby" then
+						yard_examples(node, buf, yard)
+					end
+					if yard[row] == true then
+						-- A YARD block can have a prose title after the tag.
+						mark(#prefix, #prefix + #"@example", "tag", 135)
+					elseif yard[row] then
+						local base = #line:match("^#+")
+						for _, token in ipairs(yard[row]) do
+							mark(base + token[1], base + token[2], token[3], 135)
+						end
+					else
+						decorate(body, lang, function(a, b, role)
+							mark(#prefix + a, #prefix + b, role, 135)
+						end)
+					end
 				end
 			end
 		end
