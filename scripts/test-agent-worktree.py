@@ -170,7 +170,8 @@ sys.exit(7)
         git("clone", "-q", str(project), str(stale))
         subprocess.run([manager, "policy", "refresh"], cwd=stale, env=env,
                        check=True, capture_output=True, text=True)
-        shutil.rmtree(stale)
+        # Preserve checkout files while its Git metadata is unavailable. Fully absent repositories are now archived.
+        shutil.rmtree(stale / ".git")
         socket = home / ".codex/app-server-control/app-server-control.sock"
         socket.parent.mkdir(parents=True)
         sessions = {}
