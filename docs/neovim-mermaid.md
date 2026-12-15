@@ -59,7 +59,9 @@ Mermaid uses `mmdc` and its Chromium runtime; Snacks also uses ImageMagick to in
 
 ## Command-line defaults
 
-With `tools.mermaid = true`, run `make install` to install Mermaid CLI and make Sage Midnight the default. If Mermaid CLI is already installed, `make mermaid-config` applies just the launcher and theme. It links the generated theme to `${XDG_CONFIG_HOME:-$HOME/.config}/mermaid/config.json` and preserves an existing config there.
+With `tools.mermaid = true`, `make install` ensures `~/.local/share/mermaid-cli/bin/mmdc` meets the catalog minimum even if another `mmdc` is on `PATH`. The launcher prefers this managed CLI and defaults to Sage Midnight.
+
+If Mermaid CLI is already installed, `make mermaid-config` applies just the launcher and theme. It links the generated theme to `${XDG_CONFIG_HOME:-$HOME/.config}/mermaid/config.json` and preserves an existing config there.
 
 ```sh
 mmdc -i diagram.mmd -o diagram.png
