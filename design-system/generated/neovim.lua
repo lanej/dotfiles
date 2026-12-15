@@ -749,6 +749,9 @@ return {
 ["@variable.builtin.python"] = {
 ["fg"] = "#ACC8B7",
 },
+["@variable.builtin.ruby"] = {
+["fg"] = "#ACC8B7",
+},
 ["@variable.builtin.rust"] = {
 ["fg"] = "#ACC8B7",
 },
