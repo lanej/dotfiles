@@ -770,6 +770,12 @@ return {
 ["@variable.member.go"] = {
 ["fg"] = "#8FB9A8",
 },
+["@variable.member.javascript"] = {
+["fg"] = "#8FB9A8",
+},
+["@variable.member.tsx"] = {
+["fg"] = "#8FB9A8",
+},
 ["@lsp.type.property.rust"] = {
 ["fg"] = "#8FB9A8",
 },
@@ -1203,6 +1209,18 @@ return {
 ["link"] = "@variable.member",
 },
 ["@lsp.type.property.go"] = {
+["fg"] = "#8FB9A8",
+},
+["@lsp.type.property.typescript"] = {
+["fg"] = "#8FB9A8",
+},
+["@lsp.type.property.typescriptreact"] = {
+["fg"] = "#8FB9A8",
+},
+["@lsp.type.property.javascript"] = {
+["fg"] = "#8FB9A8",
+},
+["@lsp.type.property.javascriptreact"] = {
 ["fg"] = "#8FB9A8",
 },
 ["@lsp.type.enumMember"] = {

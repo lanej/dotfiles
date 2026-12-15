@@ -12,3 +12,12 @@
 (template_substitution
   ["${" "}"] @punctuation.interpolation
   (#set! priority 130))
+
+; Object shorthand is also a variable reference to the language server.
+; Keep destructuring bindings and computed key expressions separate.
+((shorthand_property_identifier) @variable.member
+  (#set! priority 130))
+
+(pair
+  key: (string) @variable.member
+  (#set! priority 130))

@@ -7,3 +7,7 @@
 (type_annotation ":" @operator)
 
 (union_type "|" @operator)
+
+(property_signature
+  name: (string) @variable.member
+  (#set! priority 130))

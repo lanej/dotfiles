@@ -773,6 +773,12 @@ fg = "@syntax.member"
 ["@variable.member.go"]
 fg = "@syntax.member"
 
+["@variable.member.javascript"]
+fg = "@syntax.member"
+
+["@variable.member.tsx"]
+fg = "@syntax.member"
+
 ["@lsp.type.property.rust"]
 fg = "@syntax.member"
 
@@ -1219,6 +1225,18 @@ fg = "@syntax.variant"
 link = "@variable.member"
 
 ["@lsp.type.property.go"]
+fg = "@syntax.member"
+
+["@lsp.type.property.typescript"]
+fg = "@syntax.member"
+
+["@lsp.type.property.typescriptreact"]
+fg = "@syntax.member"
+
+["@lsp.type.property.javascript"]
+fg = "@syntax.member"
+
+["@lsp.type.property.javascriptreact"]
 fg = "@syntax.member"
 
 ["@lsp.type.enumMember"]

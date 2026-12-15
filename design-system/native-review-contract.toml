@@ -221,6 +221,7 @@ bat_language = "TypeScript"
 anchors = ["retry.ts","type Result<T>","interface Policy","async function decide","await p.delay(n)","Review retry policy"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "object-keys", anchor = '{ delay, "retry-ms":', tokens = { delay = "syntax.member", "retry-ms" = "syntax.member" }, treesitter_only = true },
   { kind = "syntax-roles", name = "type-annotations", anchor = "delay(attempt: number): Promise", tokens = { number = "syntax.type", Promise = "syntax.type" }, treesitter_only = true },
   { kind = "syntax-roles", name = "template-boundaries", anchor = "retry in ${ms}", tokens = { "retry in" = "syntax.string", "${" = "syntax.interpolation", ms = "syntax.variable", "}" = "syntax.interpolation" } },
   { kind = "syntax-roles", name = "literal-escape", anchor = 'const note = "retry\n";', tokens = { retry = "syntax.string", '\n' = "syntax.escape" } },
