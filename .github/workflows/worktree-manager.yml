@@ -62,8 +62,19 @@ jobs:
       - name: Install Linux build and activity dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y lsof build-essential libcurl4-openssl-dev libexpat1-dev zlib1g-dev libarchive-tools
-      - name: Download pinned worktree package
+      - uses: actions/checkout@v4
+        with:
+          repository: lanej/studio
+          ref: d69f9fd2e49365dce2ed293a639962a6bb09dd5d
+          path: .stagehand-source
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .stagehand-source/stagehand/go.mod
+          cache-dependency-path: .stagehand-source/stagehand/go.sum
+      - name: Build and install pinned Stagehand
         run: |
+          binary=$(sh .stagehand-source/stagehand/scripts/build-release.sh "$RUNNER_TEMP/stagehand")
+          export WORKTREE_INSTALL_BINARY="$binary"
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml","rb"))["tools"]["worktree-manager"]["version"])')
           HOME="$RUNNER_TEMP/manager" sh scripts/install-worktree-manager "$version"
           python3 - "$RUNNER_TEMP/manager/.local/bin/worktree" <<'PY'
