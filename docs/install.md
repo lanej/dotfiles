@@ -180,9 +180,8 @@ Interactive Zsh sessions in a terminal use the native transient prompt by defaul
 
 ## Worktree tracking and resource limits
 
-The [agent worktree launchers](treehouse-launchers.md) use the [worktree manager](worktree-manager.md) for fresh task checkouts with automatic cleanup on clean session exit. The `ai` set selects the manager; the optional `worktrees` bundle installs it for standalone use. Existing Treehouse allocations retain their ownership records and guarded recovery path, and pool directories remain protected.
+The [agent worktree launchers](treehouse-launchers.md) use the [Stagehand](stagehand.md) for fresh task checkouts with automatic cleanup on clean session exit. The `ai` set selects the manager; the optional `worktrees` bundle installs it for standalone use. Existing Treehouse allocations retain their ownership records and guarded recovery path, and pool directories remain protected.
 
-The optional [worktree policy](git-worktree-policy.md) tracks linked worktrees across registered repositories, including worktrees created outside the agent launchers, and supports independent per-repository and global count and disk budgets. Limits are disabled by default.
 
 The base set installs the [patched Git runtime](git-worktree-hooks.md#install-through-dotfiles) from a pinned platform package. Shared Git configuration enables global tracking and admission hooks without per-repository installation; budgets remain disabled until configured. Stock Git keeps inventory refreshed through `post-checkout`; callers need explicit preflight checks to block creation. Legacy Treehouse leases remain independent of this machine-wide inventory.
 

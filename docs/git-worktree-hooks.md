@@ -28,7 +28,7 @@ git-worktree-hooks = false
 
 Disabling the tool stops future installation and does not uninstall an active runtime. To return to system Git, remove `~/.local/bin/git` only after confirming it is the installer-owned symlink into `~/.local/opt/git-worktree-hooks/`, then refresh the shell's command cache.
 
-`make base` links configuration without installing or downloading Git. `make install` performs the runtime installation. The independent `worktree-policy` base tool installs a prebuilt native executable without a Python or Go runtime requirement. Shared Git configuration enables [global worktree tracking](git-worktree-policy.md#global-tracking) through named hooks; no repository hook installation is needed. Existing untouched repositories require an explicit `git-worktree-policy refresh` to seed the registry. Limits remain optional and disabled by default.
+Install the patched runtime through `make install`. Select `stagehand` to enable the configured hooks for checkout inventory and admission budgets.
 
 For an offline or custom package, keep the `.tar.gz` archive and adjacent `.tar.gz.sha256` file together and supply the archive explicitly:
 
@@ -76,11 +76,11 @@ Events are `add`, `move`, and `remove`. Inapplicable paths are empty arguments. 
 
 `pre-worktree` runs before mutation. A nonzero result rejects the operation even with `--force`. Its `add` identifier is empty because Git has not allocated the administrative entry. Rejected creation does not create or reset a branch, including with `add -B`. Rejected move or removal retains the existing checkout and registration; rejected prune entries are retained while pruning continues for other entries. Acceptance does not guarantee eventual success and does not reserve capacity.
 
-`post-worktree` runs after successful mutation, including creation with `--no-checkout` or `--orphan`. It runs after `post-checkout` even if that hook fails. A nonzero result reports failure but leaves the completed operation in place; callers must reconcile actual state rather than assume rollback. A failing `post-checkout` takes precedence over the post-worktree status.
+`post-worktree` runs after successful mutation, including creation with `--no-checkout` or `--orphan`. It runs after `post-checkout` even if that hook fails. A nonzero result reports failure but leaves the completed operation in place; callers must reconcile actual state rather than assume rollback. A failing `post-checkout` takes precedence over the post-stagehand status.
 
 Hooks do not serialize concurrent commands. Two requests can both pass a capacity check before either creates a checkout. A sequential request sees updated usage, but a small simultaneous overshoot remains possible and is accepted for this policy. Hook configuration can also disable these checks.
 
-See [worktree policy](git-worktree-policy.md) for global inventory, optional per-repository and global count/disk budgets, Treehouse integration, and the stock Git `post-checkout` fallback. That fallback misses `--no-checkout` creation and removal/move/prune events and cannot veto creation; explicit reconciliation keeps those worktrees discoverable.
+See [Stagehand](stagehand.md) for global inventory, optional per-repository and global count/disk budgets, Treehouse integration, and the stock Git `post-checkout` fallback. That fallback misses `--no-checkout` creation and removal/move/prune events and cannot veto creation; explicit reconciliation keeps those worktrees discoverable.
 
 ## Source-code guidance
 

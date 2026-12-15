@@ -190,6 +190,19 @@
 [include]
 	path = ~/.config/dotfiles/theme/delta.gitconfig
 
+[hook "stagehand-pre"]
+	enabled = false
+	event = pre-worktree
+	command = ~/.local/libexec/stagehand-git-hook pre-worktree
+[hook "stagehand-post"]
+	enabled = false
+	event = post-worktree
+	command = ~/.local/libexec/stagehand-git-hook post-worktree
+[hook "stagehand-checkout"]
+	enabled = false
+	event = post-checkout
+	command = ~/.local/libexec/stagehand-git-hook post-checkout
+
 [hook "worktree-policy-pre"]
 	enabled = false
 	event = pre-worktree
@@ -204,6 +217,8 @@
 	command = ~/.local/bin/git-worktree-policy-hook post-checkout
 [include]
 	path = ~/.config/dotfiles/worktree-policy.gitconfig
+[include]
+	path = ~/.config/dotfiles/stagehand.gitconfig
 
 [hook "source-code-worktree"]
 	enabled = false

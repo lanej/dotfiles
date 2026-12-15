@@ -845,9 +845,8 @@ def main():
             "(Path.home() / 'source-code-installed').touch()\n"
         )
         shutil.copyfile(root / "scripts/install-treehouse", checkout / "scripts/install-treehouse")
-        (checkout / "scripts/install-worktree-policy").write_text('#!/bin/sh\n[ "$1" = 0.1.1 ] || exit 1\ntouch "$HOME/native-policy-installed"\n')
-        manager_version = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["worktree-manager"]["version"]
-        (checkout / "scripts/install-worktree-manager").write_text('#!/bin/sh\n[ "$1" = ' + manager_version + ' ] || exit 1\ntouch "$HOME/worktree-manager-installed"\n')
+        manager_version = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["stagehand"]["version"]
+        (checkout / "scripts/install-stagehand").write_text('#!/bin/sh\n[ "$1" = ' + manager_version + ' ] || exit 1\ntouch "$HOME/stagehand-installed"\n')
         (checkout / "scripts/install-git-worktree-hooks.sh").write_text(
             '#!/bin/sh\ntouch "$HOME/patched-git-installed"\n')
         shutil.copyfile(root / "scripts/setup-checklist.sh", checkout / "scripts/setup-checklist.sh")
@@ -1379,7 +1378,7 @@ else:
 
         # Stage two installs the configured workstation on ARM Linux, including
         # an older Neovim that needs a source build and missing eza/yq/btop.
-        machine_config.write_text('sets = ["workstation", "easypost"]\n[tools]\nmermaid = false\npi = true\nworktree-manager = true\nworktree-policy = true\ntreehouse = true\n')
+        machine_config.write_text('sets = ["workstation", "easypost"]\n[tools]\nmermaid = false\npi = true\nstagehand = true\ntreehouse = true\n')
         plan = subprocess.run(
             ["/usr/bin/make", "--no-print-directory", "plan"],
             cwd=checkout, env=env, capture_output=True, text=True,
@@ -1404,7 +1403,7 @@ else:
         if result.returncode:
             raise AssertionError(result.stdout + result.stderr)
         assert (home / "source-code-installed").is_file()
-        assert not (home / "worktree-manager-installed").exists(), "Studio owns Stagehand installation"
+        assert not (home / "stagehand-installed").exists(), "Studio owns Stagehand installation"
         assert shadow_node.is_symlink() and shadow_node.resolve() == driver.resolve()
         events = (home / "events").read_text().splitlines()
         assert legacy_pi.resolve() == driver.resolve()
@@ -1599,11 +1598,10 @@ else:
         assert "node" not in new_events and "zellij" not in new_events
         assert not (home / ".local/bin/nvim").exists()
         assert (home / "patched-git-installed").is_file()
-        assert (home / "native-policy-installed").is_file()
         assert (home / "intent-installed").is_file()
         assert (home / "studio-installed").is_file()
         assert (home / "keylease-installed").is_file()
-        assert (home / "worktree-manager-installed").is_file()
+        assert (home / "stagehand-installed").is_file()
         print("PASS: minimal bootstrap provides the native baseline and runtime; explicit installation adds selected tools and private Bedrock credentials.")
 
 

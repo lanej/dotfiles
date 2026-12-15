@@ -35,7 +35,7 @@ def wait_for(predicate):
 
 @contextmanager
 def fixture(client):
-    manager = os.environ.get("WORKTREE_MANAGER_BINARY") or shutil.which("worktree")
+    manager = os.environ.get("STAGEHAND_BINARY") or shutil.which("stagehand")
     assert manager, "install the worktree manager before running this detector"
     with tempfile.TemporaryDirectory(prefix="agent-treehouse-", dir="/tmp") as name:
         folder = Path(name).resolve()
@@ -58,7 +58,7 @@ def fixture(client):
             if key.startswith(("TREEHOUSE_", "AGENT_TREEHOUSE_", "CLAUDE_CODE_", "FM_")) and not key.startswith("TREEHOUSE_TEST_"):
                 env.pop(key)
         env["TREEHOUSE_NO_UPDATE_CHECK"] = "1"
-        wrapper = bins / "worktree"
+        wrapper = bins / "stagehand"
         wrapper.write_text("#!" + sys.executable + "\n" + '''
 import json, os, sys
 with open(os.environ["WORKTREE_TEST_LOG"], "a") as out:
@@ -263,6 +263,19 @@ def codex_workflow():
         retry(env)
         assert records(env)[-1]["reason"] == "Codex session references checkout", records(env)
         sessions.clear()
+        install_bin = Path(env["HOME"]) / ".local/bin"
+        install_bin.mkdir(parents=True)
+        (install_bin / "stagehand").symlink_to(folder / "bin/stagehand")
+        registrations = Path(env["XDG_STATE_HOME"]) / "agent-treehouse"
+        migrated_lease = False
+        for path in registrations.glob("*.json"):
+            record = json.loads(path.read_text())
+            for lease in record["leases"]:
+                if lease["path"] == retained["path"]:
+                    lease["manager"] = str(install_bin / "worktree")
+                    path.write_text(json.dumps(record))
+                    migrated_lease = True
+        assert migrated_lease, "expected a saved lease with a retired manager path"
         retry(env)
         assert records(env)[-1]["action"] == "finished", records(env)
 
@@ -296,7 +309,7 @@ def codex_workflow():
                 process.wait(timeout=5)
 
         env["AGENT_TEST_MODE"] = "assigned"
-        (folder / "bin/worktree").unlink()
+        (folder / "bin/stagehand").unlink()
         native_bins = folder / "native"
         native_bins.mkdir()
         for name in ("python3", "git", "bash", "uname", "dirname"):
@@ -304,7 +317,7 @@ def codex_workflow():
         (native_bins / "codex").symlink_to(folder / "bin/codex")
         env["PATH"] = str(native_bins)
         result = launch("codex", project, env, ["exec", "--worktree", "native fallback"])
-        assert result.returncode == 1 and "manager unavailable" in result.stderr, result
+        assert result.returncode == 1 and "Stagehand unavailable" in result.stderr, result
     print("PASS: Codex shell request uses the worktree manager, preserves arguments/branches, fails closed, and retains shared work.")
 
 
@@ -372,15 +385,15 @@ def claude_workflow():
         (native_bins / "claude").symlink_to(folder / "bin/claude")
         env["PATH"] = str(native_bins)
         result = launch("claude", project, env, ["--worktree", "-p", "native fallback"])
-        assert result.returncode == 1 and "manager unavailable" in result.stderr, result
+        assert result.returncode == 1 and "Stagehand unavailable" in result.stderr, result
     print("PASS: Claude factory hooks preserve settings, finish clean tasks, and retain concurrent work.")
 
 
 def incompatible_manager_workflow():
     for client in ("codex", "claude"):
         with fixture(client) as (folder, project, env, git, _sessions):
-            manager = folder / "bin/worktree"
-            for version, status in (("worktree 0.1.0", 0), ("unrecognized build", 0), ("worktree 0.2.1", 0), ("worktree 0.3.0", 1)):
+            manager = folder / "bin/stagehand"
+            for version, status in (("stagehand 0.1.0", 0), ("unrecognized build", 0), ("stagehand 0.2.1", 0), ("stagehand 0.3.0", 1)):
                 manager.write_text("#!/bin/sh\n"
                                    'if [ "$1" = --version ]; then\n'
                                    f"  printf '%s\\n' '{version}'\n  exit {status}\nfi\n"
@@ -419,7 +432,7 @@ def lost_response_workflow(uncertain=False):
         try:
             os.environ.update({key: env[key] for key in record_env})
             adapter = runpy.run_path(str(ROOT / "bin/agent-worktree"))
-            token = adapter["new_session"]("claude", project, str(folder / "bin/worktree"), str(folder / "bin/claude"))
+            token = adapter["new_session"]("claude", project, str(folder / "bin/stagehand"), str(folder / "bin/claude"))
         finally:
             for key, value in record_env.items():
                 if value is None:

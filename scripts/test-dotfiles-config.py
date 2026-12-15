@@ -149,7 +149,7 @@ runpy.run_path(script, run_name="__main__")
             assert rejected.returncode != 0 and "invalid apt-get native packages for go" in rejected.stderr, rejected.stderr
             assert not rejected.stdout, rejected.stdout
         platform_set = "macos" if sys.platform == "darwin" else "linux"
-        native_tools = {"chrome-theme", "git", "git-worktree-hooks", "worktree-policy", "build"} | ({"yabai", "skhd", "borders"} if platform_set == "macos" else {"x11", "polybar", "bspwm", "bsdtar"})
+        native_tools = {"chrome-theme", "git", "git-worktree-hooks", "build"} | ({"yabai", "skhd", "borders"} if platform_set == "macos" else {"x11", "polybar", "bspwm", "bsdtar"})
         disabled_native = "yabai" if platform_set == "macos" else "polybar"
         assert baseline["sets"] == ["base", platform_set, "shell", "terminal"]
         assert {tool["name"] for tool in baseline["baseline"]["tools"]} == native_tools
@@ -222,13 +222,13 @@ runpy.run_path(script, run_name="__main__")
         assert names.index("git") < names.index("studio")
         assert names.index("go") < names.index("intent") and names.index("go") < names.index("keylease")
         assert "studio" in workstation["sets"]
-        assert "worktree-manager" not in names
+        assert "stagehand" not in names
         for host in ("macos", "linux"):
             config.write_text('sets = ["studio", "publisher", "worktrees"]\n')
             standalone = json.loads(run(*command, "--platform", host, "--format", "json").stdout)
             names = [tool["name"] for tool in standalone["tools"]]
             assert {"studio", "neovim", "rust", "git-worktree-hooks", "lsof"} <= set(names)
-            assert not {"publisher", "worktree-manager", "codex", "intent"} & set(names)
+            assert not {"publisher", "stagehand", "codex", "intent"} & set(names)
             assert set(standalone["projects"]) == {"studio"}
         config.write_text('sets = ["ai"]\n')
         ai = json.loads(run(*command, "--format", "json").stdout)
@@ -262,13 +262,16 @@ runpy.run_path(script, run_name="__main__")
         config.write_text('sets = ["worktrees"]\n')
         worktrees = json.loads(run(*command,"--format","json").stdout)
         selected = {tool["name"] for tool in worktrees["tools"]}
-        assert {"worktree-manager","git","lsof"} <= selected
+        assert {"stagehand","git","lsof"} <= selected
         assert "worktree-policy" not in selected
         assert "treehouse" not in selected
         config.write_text('sets = ["ai"]\n')
         agents = json.loads(run(*command, "--format", "json").stdout)
         selected = {tool["name"] for tool in agents["tools"]}
-        assert "worktree-manager" in selected and "treehouse" not in selected
+        assert "stagehand" in selected and "treehouse" not in selected
+        config.write_text('sets = ["ai"]\n[tools]\nworktree-policy = false\n')
+        legacy = json.loads(run(*command,"--format","json").stdout)
+        assert "stagehand" in {tool["name"] for tool in legacy["tools"]}
         assert "worktree-policy" not in selected
         config.write_text('sets = ["ai"]\n[tools]\ntreehouse = true\n')
         legacy = json.loads(run(*command, "--format", "json").stdout)
@@ -298,7 +301,7 @@ runpy.run_path(script, run_name="__main__")
         assert source_code["repository"] == "https://github.com/lanej/source-code.git"
         assert source_code["path"] == "~/src/source-code" and source_code["lifecycle"] == "stateless"
         assert selected["sets"] == ["base", platform_set, "shell", "terminal", "editor", "development", "ai", "studio", "workstation", "easypost", "my-workstation"]
-        assert {tool["name"] for tool in selected["baseline"]["tools"]} == native_tools - {disabled_native, "worktree-policy"}
+        assert {tool["name"] for tool in selected["baseline"]["tools"]} == native_tools - {disabled_native}
         assert selected["settings"]["tools.mermaid"] is False
         assert selected["settings"]["codex.easypost"] is True
         assert {"neovim", "codex", "zellij", "ep-direnv", "bedrock"} <= {tool["name"] for tool in selected["tools"]}

@@ -250,30 +250,34 @@ case "$target" in
         ln -fs "$attributes_dir/attributes" "$setup_home/.gitattributes"
         ;;
     git)
-        if [[ -n ${DOTFILES_WORKTREE_POLICY_ENABLED:-} || -n ${DOTFILES_WORKTREE_MANAGER_ENABLED:-} ]]; then
-            for selection in "${DOTFILES_WORKTREE_POLICY_ENABLED:-false}" "${DOTFILES_WORKTREE_MANAGER_ENABLED:-false}"; do
-                case "$selection" in true|false) ;; *) exit 1 ;; esac
-            done
-            policy_enabled=false policy_provider=legacy
-            if [[ ${DOTFILES_WORKTREE_MANAGER_ENABLED:-false} == true ]]; then
-                policy_enabled=true policy_provider=worktree-manager
-                manager_config="${XDG_CONFIG_HOME:-$setup_home/.config}/worktree-manager/config.json"
-                if [[ ! -e "$manager_config" && ! -L "$manager_config" ]]; then
-                    mkdir -p "${manager_config%/*}"
-                    cp "$dotfiles/worktree-manager/config.json" "$manager_config"
+        if [[ -n ${DOTFILES_STAGEHAND_ENABLED:-} ]]; then
+            case "$DOTFILES_STAGEHAND_ENABLED" in true|false) ;; *) exit 1 ;; esac
+            if [[ $DOTFILES_STAGEHAND_ENABLED == true ]]; then
+                config_root="${XDG_CONFIG_HOME:-$setup_home/.config}"
+                stagehand_config="$config_root/stagehand/config.json"
+                legacy_config="$config_root/worktree-manager/config.json"
+                if [[ ! -e $stagehand_config && ! -L $stagehand_config && ! -e $legacy_config && ! -L $legacy_config ]]; then
+                    mkdir -p "${stagehand_config%/*}"
+                    (set -o noclobber; cat "$dotfiles/stagehand/config.json" > "$stagehand_config")
                 fi
-            elif [[ ${DOTFILES_WORKTREE_POLICY_ENABLED:-false} == true ]]; then
-                policy_enabled=true
             fi
-            policy_config="$setup_home/.config/dotfiles/worktree-policy.gitconfig"
-            git config --file "$policy_config" worktree.policyProvider "$policy_provider"
+            hook_config="$setup_home/.config/dotfiles/stagehand.gitconfig"
+            mkdir -p "${hook_config%/*}"
             for event in pre post checkout; do
-                git config --file "$policy_config" "hook.worktree-policy-$event.enabled" "$policy_enabled"
+                git config --file "$hook_config" "hook.stagehand-$event.enabled" "$DOTFILES_STAGEHAND_ENABLED"
+                git config --file "$hook_config" "hook.worktree-policy-$event.enabled" false
             done
         fi
-        mkdir -p "${setup_home}/.local/bin"
-        ln -fs "${dotfiles}/bin/git-worktree-policy" "${setup_home}/.local/bin/git-worktree-policy"
-        ln -fs "${dotfiles}/bin/git-worktree-policy-hook" "${setup_home}/.local/bin/git-worktree-policy-hook"
+        mkdir -p "${setup_home}/.local/libexec"
+        ln -fs "${dotfiles}/scripts/stagehand-git-hook" "${setup_home}/.local/libexec/stagehand-git-hook"
+        if [[ -n ${DOTFILES_STAGEHAND_ENABLED:-} ]]; then
+            for old_hook in git-worktree-policy git-worktree-policy-hook worktree-cleanup; do
+                old_path="${setup_home}/.local/bin/$old_hook"
+                if [[ -L $old_path && $(readlink "$old_path") == "${dotfiles}/bin/$old_hook" ]]; then
+                    rm -f "$old_path"
+                fi
+            done
+        fi
         ln -fs "${dotfiles}/git/gitconfig" "${setup_home}/.gitconfig"
         ln -fs "${dotfiles}/git/gitignore" "${setup_home}/.gitignore"
         ln -fs "${dotfiles}/git/gitcommit" "${setup_home}/.gitcommit"

@@ -11,7 +11,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-POLICY = Path(os.environ.get("GIT_WORKTREE_POLICY_BINARY", ROOT / "bin/git-worktree-policy"))
+STAGEHAND = Path(os.environ.get("STAGEHAND_BINARY", Path.home() / ".local/bin/stagehand"))
 
 
 def main():
@@ -36,12 +36,13 @@ def main():
                    GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(ROOT / "git/gitconfig"),
                    GIT_TERMINAL_PROMPT="0", TREEHOUSE_NO_UPDATE_CHECK="1")
 
-        activation = home / ".config/dotfiles/worktree-policy.gitconfig"
+        activation = home / ".config/dotfiles/stagehand.gitconfig"
         activation.parent.mkdir(parents=True)
-        activation.write_text("".join(f'[hook "worktree-policy-{event}"]\n enabled = true\n' for event in ("pre", "post", "checkout")))
+        activation.write_text("".join(f'[hook "stagehand-{event}"]\n enabled = true\n' for event in ("pre", "post", "checkout")))
         (home / ".local/bin").mkdir(parents=True)
-        (home / ".local/bin/git-worktree-policy").symlink_to(POLICY)
-        (home / ".local/bin/git-worktree-policy-hook").symlink_to(ROOT / "bin/git-worktree-policy-hook")
+        (home / ".local/bin/stagehand").symlink_to(STAGEHAND)
+        (home / ".local/libexec").mkdir()
+        (home / ".local/libexec/stagehand-git-hook").symlink_to(ROOT / "scripts/stagehand-git-hook")
 
         def run(*argv, cwd=repo, check=True):
             result = subprocess.run([str(arg) for arg in argv], cwd=cwd, env=env,
@@ -59,7 +60,7 @@ def main():
                        "--lease-holder", "native-policy-detector", check=check)
 
         def status():
-            return json.loads(run(POLICY, "refresh").stdout)
+            return json.loads(run(STAGEHAND, "refresh").stdout)
 
         git("init", "--initial-branch=main")
         git("config", "user.name", "Native Policy Test")
@@ -109,14 +110,14 @@ def main():
         assert denied.returncode != 0 and "repository allocated bytes" in denied.stderr, denied
         assert status()["linked_count"] == 2
         git("config", "--unset", "worktree.maxBytes")
-        run(POLICY, "configure", "--global", "--max-bytes", "1")
+        run(STAGEHAND, "policy", "configure", "--global", "--max-bytes", "1")
         denied = get("feature/global-disk-blocked", check=False)
         assert denied.returncode != 0 and "global allocated bytes" in denied.stderr, denied
         assert status()["linked_count"] == 2
-        inventory = json.loads(run(POLICY, "status", "--all").stdout)
+        inventory = json.loads(run(STAGEHAND, "status", "--all").stdout)
         assert inventory["totals"]["linked_count"] == 2
         assert inventory["totals"]["disk_bytes"] >= 65536
-        run(POLICY, "configure", "--global", "--max-bytes", "off")
+        run(STAGEHAND, "policy", "configure", "--global", "--max-bytes", "off")
         third = json.loads(get("feature/limits-disabled").stdout)
         assert Path(third["path"]) != first_path
         assert status()["linked_count"] == 3
@@ -132,20 +133,20 @@ def main():
             (fixture / name).symlink_to(ROOT / name)
         git("init", "-q", fixture)
         machine = home / "machine.toml"
-        machine.write_text('[tools]\nworktree-policy = false\n')
+        machine.write_text('[tools]\nstagehand = false\n')
         env["DOTFILES_CONFIG"] = str(machine)
         run("make", "--no-print-directory", "configure", "SELECTED_TARGETS=git", cwd=fixture)
-        assert git("config", "--file", activation, "--get", "hook.worktree-policy-pre.enabled").stdout.strip() == "false"
-        installed = home / ".local/bin/git-worktree-policy"
-        assert installed.resolve() == ROOT / "bin/git-worktree-policy"
-        assert not (home / ".local/libexec/git-worktree-policy").exists()
+        assert git("config", "--file", activation, "--get", "hook.stagehand-pre.enabled").stdout.strip() == "false"
+        installed = home / ".local/bin/stagehand"
+        assert installed.resolve() == STAGEHAND.resolve()
         disabled_repo = root / "disabled policy repo"
         git("init", "-q", disabled_repo)
         git("worktree", "add", "--orphan", root / "disabled-policy-linked", cwd=disabled_repo)
-        machine.write_text('[tools]\nworktree-policy = true\n')
+        machine.write_text('[tools]\nstagehand = true\n')
         run("make", "--no-print-directory", "configure", "SELECTED_TARGETS=git", cwd=fixture)
+        installed.unlink()
         missing = git("worktree", "add", "--orphan", root / "missing-policy-linked", cwd=disabled_repo, check=False)
-        assert missing.returncode != 0 and "native policy is unavailable" in missing.stderr
+        assert missing.returncode != 0 and "Stagehand is unavailable" in missing.stderr
     print("Native Treehouse allocation, full-pool reuse, and optional disk gates passed")
 
 

@@ -1505,11 +1505,8 @@ install_tool() {
 		zellij) install_zellij_runtime || return 1 ;;
 		tectonic) install_tectonic "$version" || return 1 ;;
 		font) install_hack_nerd_font || return 1 ;;
-		worktree-manager)
-			sh "$dotfiles_root/scripts/install-worktree-manager" "$version" || return 1
-			;;
-		worktree-policy)
-			sh "$dotfiles_root/scripts/install-worktree-policy" "$version" || return 1
+		stagehand)
+			sh "$dotfiles_root/scripts/install-stagehand" "$version" || return 1
 			;;
 		git-worktree-hooks)
 			local git_archive_args=()

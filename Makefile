@@ -76,9 +76,7 @@ base: config-init
 base: SELECTED_TARGETS = $(BASE_TARGETS)
 configure: SELECTED_TARGETS = $(SETUP_TARGETS)
 # Preserve the current provider when installation of a selected provider failed.
-worktree-provider-ready = $(if $(filter studio worktree-policy worktree-manager,$(DOTFILES_FAILED_TOOLS)),,true)
-configure: export DOTFILES_WORKTREE_POLICY_ENABLED = $(if $(worktree-provider-ready),$(if $(filter worktree-policy,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false))
-configure: export DOTFILES_WORKTREE_MANAGER_ENABLED = $(if $(worktree-provider-ready),$(if $(filter studio worktree-manager,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false))
+configure: export DOTFILES_STAGEHAND_ENABLED = $(if $(filter studio stagehand,$(DOTFILES_FAILED_TOOLS)),,$(if $(filter studio stagehand,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false))
 base configure:
 ifneq ($(findstring n,$(firstword $(filter-out --%,$(MAKEFLAGS)))),)
 	+@$(MAKE) -f "$(firstword $(MAKEFILE_LIST))" --no-print-directory --keep-going $(or $(SELECTED_TARGETS),setup-empty)
@@ -318,17 +316,12 @@ test-dev-cache-prune: FORCE
 	@python3 "$(DOTFILES)/scripts/test-dev-cache-prune.py"
 test-tmp-cleanup: FORCE
 	@python3 "$(DOTFILES)/scripts/test-tmp-cleanup.py"
-.PHONY: worktree-policy-native test-git-worktree-policy test-treehouse-worktree-policy test-install-git-worktree-hooks
-worktree-policy-native:
-	@sh "$(DOTFILES)/scripts/build-worktree-policy.sh" "$(DOTFILES)/tools/worktree-policy/target"
-
-test-git-worktree-policy: worktree-policy-native
-	@GIT_WORKTREE_POLICY_BINARY="$(DOTFILES)/tools/worktree-policy/target/git-worktree-policy" "$(UV)" run --no-project "$(DOTFILES)/scripts/test-git-worktree-policy.py"
-test-treehouse-worktree-policy: worktree-policy-native
-	@GIT_WORKTREE_POLICY_BINARY="$(DOTFILES)/tools/worktree-policy/target/git-worktree-policy" "$(UV)" run --no-project "$(DOTFILES)/scripts/test-treehouse-worktree-policy.py" --git "$(GIT_WORKTREE_HOOKS_GIT)"
-.PHONY: test-worktree-manager
-test-worktree-manager:
-	@"$(UV)" run --no-project "$(DOTFILES)/scripts/test-worktree-manager.py" --binary "$(WORKTREE_MANAGER_BINARY)" --git "$(GIT_WORKTREE_HOOKS_GIT)"
+.PHONY: test-treehouse-worktree-policy test-install-git-worktree-hooks
+test-treehouse-worktree-policy:
+	@STAGEHAND_BINARY="$(STAGEHAND_BINARY)" "$(UV)" run --no-project "$(DOTFILES)/scripts/test-treehouse-worktree-policy.py" --git "$(GIT_WORKTREE_HOOKS_GIT)"
+.PHONY: test-stagehand
+test-stagehand:
+	@"$(UV)" run --no-project "$(DOTFILES)/scripts/test-stagehand.py" --binary "$(STAGEHAND_BINARY)" --git "$(GIT_WORKTREE_HOOKS_GIT)" --source "$${STUDIO_COLLECTION_DIR:-$$HOME/src/studio}"
 test-install-git-worktree-hooks:
 	@"$(UV)" run --no-project --python ">=3.11" bash "$(DOTFILES)/scripts/test-install-git-worktree-hooks.sh" --archive "$(GIT_WORKTREE_HOOKS_ARCHIVE)"
 claude-plugins:

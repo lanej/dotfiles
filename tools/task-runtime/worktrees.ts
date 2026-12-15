@@ -71,9 +71,9 @@ const managedTask = z.object({
 });
 
 export class WorktreeManager implements Worktrees {
-  constructor(readonly executable = "worktree") {}
+  constructor(readonly executable = "stagehand") {}
   async requireAllocation(allocation: Allocation): Promise<void> {
-    const inventory = await inspectTasks(allocation.primary, "worktree");
+    const inventory = await inspectTasks(allocation.primary, this.executable);
     const task = managedTask.parse(inventory.find((entry) => entry["id"] === allocation.task_id));
     if (task.owner_id !== allocation.owner_id || task.agent !== allocation.agent ||
         task.path !== allocation.path || task.branch !== allocation.branch || task.state !== "active")
@@ -171,7 +171,7 @@ export class WorktreeManager implements Worktrees {
     } else {
       if (reservation.attempted)
         throw new Error(
-          "Worktree acquisition outcome remains unknown; inspect worktree status before retrying. No second allocation was requested",
+          "Worktree acquisition outcome remains unknown; inspect stagehand status before retrying. No second allocation was requested",
         );
       await attempting();
       const response = JSON.parse(

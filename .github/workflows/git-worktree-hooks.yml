@@ -13,12 +13,8 @@ on:
       - 'scripts/extract-git-runtime.sh'
       - 'scripts/install-git-worktree-hooks.sh'
       - 'scripts/test-install-git-worktree-hooks.sh'
-      - 'bin/git-worktree-policy'
-      - 'bin/git-worktree-policy-hook'
-      - 'tools/worktree-policy/**'
-      - 'scripts/build-worktree-policy.sh'
+      - 'scripts/stagehand-git-hook'
       - 'git/gitconfig'
-      - 'scripts/test-git-worktree-policy.py'
       - 'scripts/test-treehouse-worktree-policy.py'
       - 'scripts/install-treehouse'
       - 'patches/git-worktree-hooks/**'
@@ -37,12 +33,8 @@ on:
       - 'scripts/extract-git-runtime.sh'
       - 'scripts/install-git-worktree-hooks.sh'
       - 'scripts/test-install-git-worktree-hooks.sh'
-      - 'bin/git-worktree-policy'
-      - 'bin/git-worktree-policy-hook'
-      - 'tools/worktree-policy/**'
-      - 'scripts/build-worktree-policy.sh'
+      - 'scripts/stagehand-git-hook'
       - 'git/gitconfig'
-      - 'scripts/test-git-worktree-policy.py'
       - 'scripts/test-treehouse-worktree-policy.py'
       - 'scripts/install-treehouse'
       - 'patches/git-worktree-hooks/**'
@@ -63,16 +55,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Read the Stagehand source pin
+        id: stagehand
+        run: python3 -c 'import tomllib; print("revision=" + tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["stagehand"]["revision"])' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: lanej/studio
+          ref: ${{ steps.stagehand.outputs.revision }}
+          path: .stagehand-source
       - uses: actions/setup-go@v5
         with:
-          go-version-file: tools/worktree-policy/go.mod
-          cache: false
-      - name: Build native policy
+          go-version-file: .stagehand-source/stagehand/go.mod
+          cache-dependency-path: .stagehand-source/stagehand/go.sum
+      - name: Build Stagehand
         run: |
-          scripts/build-worktree-policy.sh "$RUNNER_TEMP/native-policy"
-          echo "GIT_WORKTREE_POLICY_BINARY=$RUNNER_TEMP/native-policy/git-worktree-policy" >> "$GITHUB_ENV"
-      - name: Check stock Git policy fallback
-        run: python3 scripts/test-git-worktree-policy.py
+          binary=$(sh .stagehand-source/stagehand/scripts/build-release.sh "$RUNNER_TEMP/stagehand")
+          echo "STAGEHAND_BINARY=$binary" >> "$GITHUB_ENV"
       - name: Check runtime installer behavior
         run: bash scripts/test-install-git-worktree-hooks.sh
       - name: Build and install patched Git from source

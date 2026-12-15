@@ -1,4 +1,4 @@
-name: Worktree manager integration
+name: Stagehand integration
 on:
   pull_request:
     paths:
@@ -8,10 +8,10 @@ on:
       - 'scripts/extract-git-runtime.sh'
       - 'scripts/install-git-worktree-hooks.sh'
       - 'patches/git-worktree-hooks/**'
-      - 'scripts/install-worktree-manager'
-      - 'scripts/test-worktree-manager.py'
-      - 'bin/git-worktree-policy'
-      - 'worktree-manager/**'
+      - 'scripts/install-stagehand'
+      - 'scripts/test-stagehand.py'
+      - 'scripts/stagehand-git-hook'
+      - 'stagehand/**'
       - 'config/sets/worktrees.toml'
       - 'bootstrap/tools.toml'
       - 'bootstrap.sh'
@@ -19,7 +19,7 @@ on:
       - 'scripts/dotfiles_project_config.py'
       - 'scripts/make/config.sh'
       - 'Makefile'
-      - '.github/workflows/worktree-manager.yml'
+      - '.github/workflows/stagehand.yml'
   push:
     branches:
       - master
@@ -30,10 +30,10 @@ on:
       - 'scripts/extract-git-runtime.sh'
       - 'scripts/install-git-worktree-hooks.sh'
       - 'patches/git-worktree-hooks/**'
-      - 'scripts/install-worktree-manager'
-      - 'scripts/test-worktree-manager.py'
-      - 'bin/git-worktree-policy'
-      - 'worktree-manager/**'
+      - 'scripts/install-stagehand'
+      - 'scripts/test-stagehand.py'
+      - 'scripts/stagehand-git-hook'
+      - 'stagehand/**'
       - 'config/sets/worktrees.toml'
       - 'bootstrap/tools.toml'
       - 'bootstrap.sh'
@@ -41,7 +41,7 @@ on:
       - 'scripts/dotfiles_project_config.py'
       - 'scripts/make/config.sh'
       - 'Makefile'
-      - '.github/workflows/worktree-manager.yml'
+      - '.github/workflows/stagehand.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -62,10 +62,13 @@ jobs:
       - name: Install Linux build and activity dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y lsof build-essential libcurl4-openssl-dev libexpat1-dev zlib1g-dev libarchive-tools
+      - name: Read the Stagehand source pin
+        id: stagehand
+        run: python3 -c 'import tomllib; print("revision=" + tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["stagehand"]["revision"])' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: lanej/studio
-          ref: d744f537457799025c2951d01677544a2962a91a
+          ref: ${{ steps.stagehand.outputs.revision }}
           path: .stagehand-source
       - uses: actions/setup-go@v5
         with:
@@ -74,10 +77,10 @@ jobs:
       - name: Build and install pinned Stagehand
         run: |
           binary=$(sh .stagehand-source/stagehand/scripts/build-release.sh "$RUNNER_TEMP/stagehand")
-          export WORKTREE_INSTALL_BINARY="$binary"
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml","rb"))["tools"]["worktree-manager"]["version"])')
-          HOME="$RUNNER_TEMP/manager" sh scripts/install-worktree-manager "$version"
-          python3 - "$RUNNER_TEMP/manager/.local/bin/worktree" <<'PY'
+          export STAGEHAND_INSTALL_BINARY="$binary" STUDIO_COLLECTION_DIR="$GITHUB_WORKSPACE/.stagehand-source"
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml","rb"))["tools"]["stagehand"]["version"])')
+          HOME="$RUNNER_TEMP/manager" sh scripts/install-stagehand "$version"
+          python3 - "$RUNNER_TEMP/manager/.local/bin/stagehand" <<'PY'
           import hashlib,sys
           from pathlib import Path
           path=Path(sys.argv[1])
@@ -86,4 +89,4 @@ jobs:
       - name: Compile patched Git from a shallow upstream clone
         run: bash scripts/install-git-worktree-hooks.sh --home "$RUNNER_TEMP/git"
       - name: Verify opt-in behavior
-        run: python3 scripts/test-worktree-manager.py --binary "$RUNNER_TEMP/manager/.local/bin/worktree" --git "$RUNNER_TEMP/git/.local/bin/git" --source "$GITHUB_WORKSPACE/.stagehand-source"
+        run: python3 scripts/test-stagehand.py --binary "$RUNNER_TEMP/manager/.local/bin/stagehand" --git "$RUNNER_TEMP/git/.local/bin/git" --source "$GITHUB_WORKSPACE/.stagehand-source"

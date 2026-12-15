@@ -221,11 +221,12 @@ def main():
 
         linked = temporary / "linked-dotfiles"
         git_command = [shutil.which("git"), "-C", str(repo)]
+        git_environment = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
         subprocess.run([*git_command, "-c", "core.hooksPath=/dev/null", "-c", "user.name=Setup fixture",
                         "-c", "user.email=setup@example.invalid", "commit", "--allow-empty", "-qm", "fixture"],
-                       check=True, capture_output=True)
+                       check=True, capture_output=True, env=git_environment)
         subprocess.run([*git_command, "worktree", "add", "--detach", str(linked)],
-                       check=True, capture_output=True)
+                       check=True, capture_output=True, env=git_environment)
         shutil.copytree(repo, linked, symlinks=True, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns(".git", "__pycache__", "target"))
         linked_home = temporary / "linked-home"
@@ -292,11 +293,11 @@ def main():
         assert not (home / ".config/nvim").exists()
         assert (home / ".tmux.conf").resolve() == repo / "rc/tmux.conf"
         assert not (home / "broker-installed").exists()
-        policy = home / ".config/dotfiles/worktree-policy.gitconfig"
+        policy = home / ".config/dotfiles/stagehand.gitconfig"
         original_policy = policy.read_bytes()
-        machine_config.write_text('[tools]\nworktree-manager = true\n')
+        machine_config.write_text('[tools]\nstagehand = true\n')
         provider_failed = subprocess.run(
-            [*configure, "SELECTED_TARGETS=git", "DOTFILES_FAILED_TOOLS=worktree-manager"],
+            [*configure, "SELECTED_TARGETS=git", "DOTFILES_FAILED_TOOLS=stagehand"],
             cwd=repo, env=env, capture_output=True, text=True, timeout=30,
         )
         assert provider_failed.returncode == 0, provider_failed.stdout + provider_failed.stderr

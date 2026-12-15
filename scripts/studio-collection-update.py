@@ -24,7 +24,7 @@ ACTIONS = ("pull", "build", "status", "inventory", "checkpoint", "restart", "res
 
 def adapter(component):
     programs = {
-        "stagehand": ["bash", str(SCRIPTS / "worktree-manager-update.sh")],
+        "stagehand": ["bash", str(SCRIPTS / "stagehand-update.sh")],
         "publisher": [sys.executable, str(SCRIPTS / "project-lifecycle.py"), "octo-manager"],
         "indie": [sys.executable, str(SCRIPTS / "install-studio.py")],
         "copydesk": [sys.executable, str(SCRIPTS / "project_update_copydesk.py"), "--branch", "main"],
@@ -223,7 +223,7 @@ def main(action):
 
     if action == "build":
         catalog = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())
-        minimum_stagehand = catalog["tools"]["worktree-manager"]["version"]
+        minimum_stagehand = catalog["tools"]["stagehand"]["version"]
         stagehand = (source / "stagehand/VERSION").read_text().strip()
         if version_key(stagehand) < version_key(minimum_stagehand):
             raise ValueError(f"Stagehand {stagehand} is older than {minimum_stagehand}; run project-update pull studio first")

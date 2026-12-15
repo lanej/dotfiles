@@ -5,7 +5,7 @@ description: Use when isolating coding work, creating agent Git worktrees, or re
 
 # Agent worktrees
 
-Use the native `worktree` manager for agent-created checkouts. New allocations live at `<primary-repository>/.worktrees/<agent>-<8-hex>/`, before a task name exists. Never fall back to a temporary directory or another allocator when the manager is missing or fails; report the failure and identify dotfiles `make install` as the supported installer.
+Use the native Stagehand CLI for agent-created checkouts. New allocations live at `<primary-repository>/.worktrees/<agent>-<8-hex>/`, before a task name exists. Never fall back to a temporary directory or another allocator when the manager is missing or fails; report the failure and identify dotfiles `make install` as the supported installer.
 
 ## Reuse assigned checkouts
 
@@ -16,17 +16,17 @@ Keep explicit user-selected, host-managed and preassigned checkouts, including C
 Read repository location constraints. The manager resolves the primary checkout even when invoked from a linked worktree, requires the default destination to be ignored, and rejects symlink redirection. Do not pass `--path` to bypass the agent placement convention.
 
 ```sh
-worktree start --json
+stagehand start --json
 ```
 
-Use `worktree start BRANCH --json` for a fresh descriptive branch. The manager infers the caller and uses local HEAD. For an explicit base or owner, use `worktree create` with the appropriate flags. Work only at the returned `result.path`. If creation is uncertain, inspect `worktree status --json` before retrying.
+Use `stagehand start BRANCH --json` for a fresh descriptive branch. The manager infers the caller and uses local HEAD. For an explicit base or owner, use `stagehand create` with the appropriate flags. Work only at the returned `result.path`. If creation is uncertain, inspect `stagehand status --json` before retrying.
 
 ## Finish
 
 Finish only your own allocation once work is committed on a named branch and no other session needs the checkout. From anywhere inside it, run
 
 ```sh
-worktree finish
+stagehand finish
 ```
 
-From outside, use `worktree finish PATH` with the returned checkout root. Successful completion removes the checkout and keeps the branch. Return to an existing directory if your shell was inside the checkout. If blocked, preserve the checkout and report the reason. Never follow a failed finish with forced pruning. Reserve prune for separate garbage collection.
+From outside, use `stagehand finish PATH` with the returned checkout root. Successful completion removes the checkout and keeps the branch. Return to an existing directory if your shell was inside the checkout. If blocked, preserve the checkout and report the reason. Never follow a failed finish with forced pruning. Reserve prune for separate garbage collection.
