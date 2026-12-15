@@ -2,6 +2,15 @@
 set -eu
 version=${1:?Usage: install-worktree VERSION}
 case "$version" in ''|*[!0-9.]*) printf '%s\n' 'Invalid worktree version' >&2; exit 1 ;; esac
+release="https://github.com/lanej/worktree-manager/releases/download/v$version"
+if [ -n "${STUDIO_RELEASE_TAG:-}" ]; then
+    case "$STUDIO_RELEASE_TAG" in *[!a-z0-9.-]*) printf '%s\n' 'Invalid Studio collection release tag' >&2; exit 1 ;; esac
+    if ! printf '%s\n' "$STUDIO_RELEASE_TAG" | grep -Eq '^studio-v[0-9]+\.[0-9]+\.[0-9]+$'; then
+        printf '%s\n' 'Invalid Studio collection release tag' >&2
+        exit 1
+    fi
+    release="https://github.com/lanej/studio/releases/download/$STUDIO_RELEASE_TAG"
+fi
 case $(uname -s) in Darwin) system=darwin ;; Linux) system=linux ;; *) printf '%s\n' 'Unsupported operating system' >&2; exit 1 ;; esac
 case $(uname -m) in arm64|aarch64) architecture=arm64 ;; x86_64|amd64) architecture=amd64 ;; *) printf '%s\n' 'Unsupported architecture' >&2; exit 1 ;; esac
 checksum() {
@@ -12,6 +21,12 @@ validate() {
     [ "$("$1" --version)" = "worktree $version" ]
 }
 destination="$HOME/.local/bin/worktree"
+alias_path="$HOME/.local/bin/stagehand"
+install_alias() {
+    if [ ! -e "$alias_path" ] && [ ! -L "$alias_path" ]; then
+        ln -s worktree "$alias_path"
+    fi
+}
 receipt="$HOME/.local/share/worktree-manager/install-receipt"
 prior_digest=
 if [ -e "$destination" ] || [ -L "$destination" ]; then
@@ -33,8 +48,9 @@ if [ -L "$receipt" ] || { [ -e "$receipt" ] && [ ! -f "$receipt" ]; }; then
     printf 'Refusing to replace unmanaged worktree binary: %s\n' "$destination" >&2
     exit 1
 fi
-if [ -z "${WORKTREE_INSTALL_BINARY:-}" ] && [ -n "$prior_digest" ] && [ -x "$destination" ]; then
+if [ -z "${WORKTREE_INSTALL_BINARY:-}${STUDIO_RELEASE_TAG:-}" ] && [ -n "$prior_digest" ] && [ -x "$destination" ]; then
     if [ "$installed_version" = "$version" ] && validate "$destination"; then
+        install_alias
         printf 'Using installed worktree %s\n' "$version"
         exit 0
     fi
@@ -43,12 +59,42 @@ mkdir -p "$HOME/.local/bin" "${receipt%/*}"
 stage=$(mktemp -d "$HOME/.local/bin/.worktree.XXXXXX")
 trap 'rm -rf "$stage"' EXIT HUP INT TERM
 name="worktree-$system-$architecture"
+if [ -z "${WORKTREE_INSTALL_BINARY:-}${STUDIO_RELEASE_TAG:-}" ]; then
+    case "$version" in
+        0.0.*|0.1.*|0.2.*) ;;
+        *)
+            source_root=${STUDIO_COLLECTION_DIR:-}
+            if [ -z "$source_root" ]; then
+                root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
+                revision=$(python3 - "$root/bootstrap/tools.toml" <<'PYTHON'
+import sys, tomllib
+with open(sys.argv[1], "rb") as stream:
+    print(tomllib.load(stream)["tools"]["worktree-manager"]["revision"])
+PYTHON
+                )
+                case "$revision" in ''|*[!a-f0-9]*) printf '%s\n' 'Invalid Studio source revision' >&2; exit 1 ;; esac
+                [ "${#revision}" -eq 40 ] || exit 1
+                source_root="$stage/source"
+                git init -q "$source_root"
+                git -C "$source_root" fetch -q --depth=1 https://github.com/lanej/studio.git "$revision"
+                git -C "$source_root" checkout -q --detach FETCH_HEAD
+            elif [ ! -f "$source_root/stagehand/scripts/build-release.sh" ]; then
+                printf 'Stagehand source is missing from %s\n' "$source_root" >&2
+                exit 1
+            fi
+            if [ "$(cat "$source_root/stagehand/VERSION")" != "$version" ]; then
+                printf 'Stagehand source version differs from %s; update the selected Studio checkout first.\n' "$version" >&2
+                exit 1
+            fi
+            WORKTREE_INSTALL_BINARY=$(sh "$source_root/stagehand/scripts/build-release.sh" "$stage/package")
+            ;;
+    esac
+fi
 if [ -n "${WORKTREE_INSTALL_BINARY:-}" ]; then
     cp "$WORKTREE_INSTALL_BINARY" "$stage/$name"
     cp "$WORKTREE_INSTALL_BINARY.sha256" "$stage/checksum"
     expected_name=$(basename "$WORKTREE_INSTALL_BINARY")
 else
-    release="https://github.com/lanej/worktree-manager/releases/download/v$version"
     curl -fLsS "$release/$name" -o "$stage/$name"
     curl -fLsS "$release/$name.sha256" -o "$stage/checksum"
     expected_name=$name
@@ -76,4 +122,5 @@ fi
 printf '%s\n%s\n' "$version" "$expected" > "$stage/receipt"
 mv -f "$stage/$name" "$destination"
 mv -f "$stage/receipt" "$receipt"
+install_alias
 printf 'Installed worktree %s\n' "$version"

@@ -99,6 +99,12 @@ def main():
         assert tomllib.loads((linked / ".codex/config.toml").read_text())["desktop"]["git-worktree-root"] == expected
         (linked / ".codex/config.toml").unlink()
         (linked / ".codex").rmdir()
+        gitdir = Path(subprocess.check_output(
+            ["git", "-C", str(linked), "rev-parse", "--absolute-git-dir"], text=True,
+        ).strip())
+        (gitdir / "worktree-manager-task.json").write_text("{}")
+        assert start(linked) == ""
+        assert not (linked / ".codex").exists()
         run(["git", "-C", str(repo), "worktree", "remove", str(linked)])
         assert start(home) == ""
         assert (codex_home / "config.toml").read_text() == user_config

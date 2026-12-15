@@ -15,6 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', type=Path, required=True)
     parser.add_argument('--git', type=Path, required=True)
+    parser.add_argument('--source', type=Path, help='Studio source checkout for normal source installation')
     args = parser.parse_args()
     version = tomllib.loads((ROOT/'bootstrap/tools.toml').read_text())['tools']['worktree-manager']['version']
     with tempfile.TemporaryDirectory(prefix='dotfiles-worktree-manager-') as temporary:
@@ -28,7 +29,7 @@ def main():
         git = args.git.resolve()
         machine = home/'machine.toml'
         machine.write_text('[tools]\nworktree-manager = true\nworktree-policy = true\n')
-        env = {k:v for k,v in os.environ.items() if not k.startswith(('GIT_','XDG_','WORKTREE_','DOTFILES_'))}
+        env = {k:v for k,v in os.environ.items() if not k.startswith(('GIT_','XDG_','WORKTREE_','DOTFILES_','STUDIO_'))}
         env.update(HOME=str(home), PATH=str(git.parent)+os.pathsep+env['PATH'],
                    DOTFILES_CONFIG=str(machine), GIT_CONFIG_GLOBAL=str(home/'.gitconfig'), GIT_CONFIG_NOSYSTEM='1',
                    XDG_CONFIG_HOME=str(home/"custom-config with 'quotes"), XDG_STATE_HOME=str(home/'state[1]'))
@@ -37,7 +38,30 @@ def main():
             assert (result.returncode==0)==ok, (argv,result.returncode,result.stdout,result.stderr)
             return result
         run(git,'init','-q',fixture)
-        run('/bin/sh',ROOT/'scripts/install-worktree-manager',version,extra={'WORKTREE_INSTALL_BINARY':str(args.binary.resolve())})
+        if args.source:
+            stale = home/'src/studio/stagehand'
+            (stale/'scripts').mkdir(parents=True)
+            (stale/'VERSION').write_text('0.2.0\n')
+            (stale/'scripts/build-release.sh').write_text('exit 99\n')
+            run('/bin/sh',ROOT/'scripts/install-worktree-manager',version)
+            assert run(home/'.local/bin/worktree','--version').stdout.strip() == f'worktree {version}'
+            (home/'.local/bin/worktree').unlink()
+        install_env = ({'STUDIO_COLLECTION_DIR': str(args.source.resolve())} if args.source else
+                       {'WORKTREE_INSTALL_BINARY': str(args.binary.resolve())})
+        run('/bin/sh',ROOT/'scripts/install-worktree-manager',version,extra=install_env)
+        installed = home/'.local/bin/worktree'
+        original = installed.read_bytes()
+        mismatch = root/'mismatched-source/stagehand'
+        (mismatch/'scripts').mkdir(parents=True)
+        (mismatch/'VERSION').write_text('0.2.0\n')
+        (mismatch/'scripts/build-release.sh').write_text('#!/bin/sh\nexit 99\n')
+        installed.rename(root/'temporarily-saved')
+        rejected = run('/bin/sh',ROOT/'scripts/install-worktree-manager',version,ok=False,
+                       extra={'STUDIO_COLLECTION_DIR': str(mismatch.parent)})
+        assert 'source version differs' in rejected.stderr and not installed.exists()
+        (root/'temporarily-saved').rename(installed)
+        run('/bin/sh',ROOT/'scripts/install-worktree-manager',version,extra=install_env)
+        assert installed.read_bytes() == original
         run('make','--no-print-directory','configure','SELECTED_TARGETS=git')
         legacy = home/'.local/bin/git-worktree-policy'
         assert run(legacy,'--version').stdout.strip()==f'git-worktree-policy {version}'

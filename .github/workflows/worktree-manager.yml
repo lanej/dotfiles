@@ -62,8 +62,19 @@ jobs:
       - name: Install Linux build and activity dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y lsof build-essential libcurl4-openssl-dev libexpat1-dev zlib1g-dev libarchive-tools
-      - name: Download pinned worktree package
+      - uses: actions/checkout@v4
+        with:
+          repository: lanej/studio
+          ref: d744f537457799025c2951d01677544a2962a91a
+          path: .stagehand-source
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .stagehand-source/stagehand/go.mod
+          cache-dependency-path: .stagehand-source/stagehand/go.sum
+      - name: Build and install pinned Stagehand
         run: |
+          binary=$(sh .stagehand-source/stagehand/scripts/build-release.sh "$RUNNER_TEMP/stagehand")
+          export WORKTREE_INSTALL_BINARY="$binary"
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml","rb"))["tools"]["worktree-manager"]["version"])')
           HOME="$RUNNER_TEMP/manager" sh scripts/install-worktree-manager "$version"
           python3 - "$RUNNER_TEMP/manager/.local/bin/worktree" <<'PY'
@@ -75,4 +86,4 @@ jobs:
       - name: Compile patched Git from a shallow upstream clone
         run: bash scripts/install-git-worktree-hooks.sh --home "$RUNNER_TEMP/git"
       - name: Verify opt-in behavior
-        run: python3 scripts/test-worktree-manager.py --binary "$RUNNER_TEMP/manager/.local/bin/worktree" --git "$RUNNER_TEMP/git/.local/bin/git"
+        run: python3 scripts/test-worktree-manager.py --binary "$RUNNER_TEMP/manager/.local/bin/worktree" --git "$RUNNER_TEMP/git/.local/bin/git" --source "$GITHUB_WORKSPACE/.stagehand-source"

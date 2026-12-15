@@ -83,6 +83,13 @@ def configure(cwd):
     if root_result.returncode != 0:
         return
     root = Path(os.fsdecode(root_result.stdout).removesuffix("\n"))
+    # A generated ignored file would block safe removal of an agent checkout.
+    if (root / ".git").is_file():
+        gitdir = subprocess.check_output(
+            ["git", "-C", str(root), "rev-parse", "--absolute-git-dir"], timeout=5,
+        )
+        if (Path(os.fsdecode(gitdir).removesuffix("\n")) / "worktree-manager-task.json").is_file():
+            return
     worktrees = subprocess.run(
         ["git", "-C", str(root), "worktree", "list", "--porcelain", "-z"],
         capture_output=True, check=True, timeout=5,

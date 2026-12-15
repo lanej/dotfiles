@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["websockets==15.0.1", "psutil==7.2.2"]
 # ///
-"""Launch agents in owned worktrees; finish protection only after verified session exit."""
+"""Launch agents in owned worktrees; remove clean checkouts only after verified session exit."""
 
 from contextlib import contextmanager
 import fcntl
@@ -29,9 +29,9 @@ SESSION_ENV = "AGENT_TREEHOUSE_SESSION"
 ALLOCATION_EVENTS = ("WorktreeCreate", "WorktreeRemove")
 
 
-def run(args, cwd=None, timeout=15):
+def run(args, cwd=None, timeout=15, **environment):
     return subprocess.run(args, cwd=cwd, capture_output=True, text=True,
-                          timeout=timeout, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})
+                          timeout=timeout, env={**os.environ, **environment, "GIT_OPTIONAL_LOCKS": "0"})
 
 
 def git(cwd, *args):
@@ -65,10 +65,10 @@ def worktree_manager(manager=None):
         raise ValueError("worktree manager unavailable; run make install in ~/.files before allocating")
     result = run([manager, "--version"])
     version = re.fullmatch(r"worktree (\d+)\.(\d+)\.(\d+)", result.stdout.strip())
-    if result.returncode or not version or tuple(map(int, version.groups())) < (0, 2, 0):
+    if result.returncode or not version or tuple(map(int, version.groups())) < (0, 3, 0):
         observed = result.stdout.strip() or result.stderr.strip() or "unknown version"
         raise ValueError(f"incompatible worktree manager at {manager}: {observed}; "
-                         "agent launchers require worktree 0.2.0 or newer. "
+                         "agent launchers require worktree 0.3.0 or newer. "
                          "Run make install in ~/.files with worktree-manager selected, "
                          "then ensure PATH selects the upgraded binary")
     return manager
@@ -200,7 +200,7 @@ def acquire(token, cwd, _name):
     confirmed = False
     try:
         result = run([manager, "create", "--agent", record["client"], "--owner-id", owner,
-                      "--json"], primary, timeout=180)
+                      "--verbose", "--json"], primary, timeout=180)
         try:
             payload = json.loads(result.stdout)
         except (ValueError, TypeError) as error:
@@ -555,13 +555,7 @@ def git_reason(lease):
         return "hidden index flags"
     ignored = git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "-z")
     if ignored:
-        config = root / ".codex/config.toml"
-        expected = "[desktop]\ngit-worktree-root = " + json.dumps(str(primary / ".worktrees"), ensure_ascii=False) + "\n"
-        generated = (ignored == ".codex/config.toml\0" and not config.parent.is_symlink()
-                     and not config.is_symlink() and config.is_file()
-                     and config.stat().st_uid == os.getuid() and config.read_text() == expected)
-        if not generated:
-            return "ignored artifacts"
+        return "ignored artifacts"
     for marker in ("locked", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_START",
                    "rebase-merge", "rebase-apply", "sequencer", "index.lock"):
         marker_path = Path(git(root, "rev-parse", "--path-format=absolute", "--git-path", marker))
@@ -714,19 +708,18 @@ def reap_locked(token):
                     retained_head = git(root, "rev-parse", "--verify", "HEAD")
                     attempted = True
                     if "task_id" in lease:
-                        result = run([lease["manager"], "finish", lease["task_id"], "--json"],
-                                     lease["primary"], timeout=60)
+                        result = run([lease["manager"], "finish", str(root), "--json"],
+                                     lease["primary"], timeout=60, WORKTREE_AGENT=lease["agent"],
+                                     WORKTREE_OWNER_ID=lease["owner_id"])
                         if result.returncode:
                             raise ValueError("worktree finish failed: " + result.stderr.strip())
                         finished = json.loads(result.stdout)["result"]
-                        if finished.get("id") != lease["task_id"] or finished.get("state") != "finished":
-                            raise ValueError("worktree finish unconfirmed")
-                        if manager_task(lease)["state"] != "finished":
-                            raise ValueError("worktree finish reconciliation unconfirmed")
-                        if (not root.is_dir() or git(root, "rev-parse", "HEAD") != retained_head
-                                or git(lease["primary"], "rev-parse", "refs/heads/" + lease["branch"]) != retained_head):
-                            raise ValueError("checkout or branch preservation unconfirmed after finish")
-                        action, reason = "finished", "task protection finished; checkout and branch preserved"
+                        if (finished.get("state") != "removed" or finished.get("path") != str(root)
+                                or finished.get("owner_id") != lease["owner_id"] or os.path.lexists(root)):
+                            raise ValueError("worktree removal unconfirmed")
+                        if git(lease["primary"], "rev-parse", "refs/heads/" + lease["branch"]) != retained_head:
+                            raise ValueError("branch preservation unconfirmed after finish")
+                        action, reason = "finished", "checkout removed and branch preserved"
                     else:
                         result = run([record["treehouse"], "return", str(root),
                                       "--if-lease-id", lease["lease_id"],
