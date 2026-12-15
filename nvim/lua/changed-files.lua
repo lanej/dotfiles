@@ -146,10 +146,23 @@ function M.pick()
 		return
 	end
 	local fzf = require("fzf-lua")
+	-- Entries are built before fzf_exec initializes the icon provider.
+	require("fzf-lua.devicons").load()
+	local theme = require("dotfiles-theme").components()
+	local styles = {
+		A = theme["git.hunk.add"],
+		M = theme["git.file.modified"],
+		D = theme["git.file.deleted"],
+		T = theme["git.file.typechanged"],
+		U = theme["git.file.conflicted"],
+		["??"] = theme["git.file.untracked"],
+	}
 	local entries = {}
 	for _, file in ipairs(files) do
 		local entry = fzf.make_entry.file(file, { file_icons = true, color_icons = true })
-		entries[#entries + 1] = string.format("%-2s", statuses[file]) .. fzf.utils.nbsp .. entry
+		local style = styles[statuses[file]]
+		local icon = style and fzf.utils.ansi_from_rgb(style.fg, style.symbol) or statuses[file]
+		entries[#entries + 1] = icon .. fzf.utils.nbsp .. entry
 	end
 	fzf.fzf_exec(entries, {
 		cwd = root,

@@ -3,6 +3,7 @@ local checkout = vim.fn.getcwd()
 local plugins = vim.env.NVIM_TEST_PLUGIN_ROOT or vim.fn.expand("~/.local/share/nvim/lazy")
 vim.opt.runtimepath:prepend(checkout .. "/nvim")
 vim.opt.runtimepath:append(plugins .. "/fzf-lua")
+vim.opt.runtimepath:append(plugins .. "/nvim-web-devicons")
 vim.opt.runtimepath:append(plugins .. "/gitsigns.nvim")
 vim.opt.runtimepath:append(vim.env.NVIM_TEST_SITE or vim.fn.expand("~/.local/share/nvim/site"))
 vim.g.mapleader = ","
@@ -77,10 +78,17 @@ local function workflow()
 			and table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n"):find("sample.lua", 1, true)
 	end, "Changed-file picker did not open")
 	local listing = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
-	for file, status in pairs({ ["added.lua"] = "A", ["sample.lua"] = "M", ["deleted.lua"] = "D" }) do
-		assert(listing:match(status .. "%s+[^\n]*" .. vim.pesc(file)), "Missing status prefix for " .. file)
+	local theme = require("dotfiles-theme").components()
+	local lua_icon = assert(require("nvim-web-devicons").get_icon("sample.lua", "lua"))
+	for file, component in pairs({
+		["added.lua"] = "git.hunk.add",
+		["sample.lua"] = "git.file.modified",
+		["deleted.lua"] = "git.file.deleted",
+		['new "file".lua'] = "git.file.untracked",
+	}) do
+		local prefix = theme[component].symbol .. "[^\n]*" .. lua_icon
+		assert(listing:match(prefix .. "[^\n]*" .. vim.pesc(file)), "Missing Git or file icon for " .. file)
 	end
-	assert(listing:match('%?%?[^\n]*new "file"%.lua'), "Missing untracked status or literal filename")
 	local function select(file, content, expected, exact)
 		vim.api.nvim_chan_send(vim.bo.channel, "\21" .. file)
 		local buf
