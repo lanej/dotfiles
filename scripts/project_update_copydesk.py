@@ -76,7 +76,8 @@ def main():
         return 0
 
     source = Path.cwd()
-    origin = git(source, "remote", "get-url", "origin")
+    origin = git(source, "config", "--local", "--get", "remote.origin.url")
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
     if origin in STUDIO_REPOSITORY_URLS:
         runtime = source / "copydesk"
         if not (runtime / "lua/copydesk.lua").is_file() or not (runtime / "copydesk_schema.json").is_file():
@@ -84,20 +85,33 @@ def main():
         revision = git(source, "rev-parse", "HEAD")
         if git(source, "status", "--porcelain", "--untracked-files=all", "--", "copydesk"):
             raise ValueError(f"Preserving Copydesk source with local edits: {runtime}")
+        link = data / "dotfiles/copydesk"
+        if action == "build":
+            if link.exists() and not link.is_symlink():
+                raise ValueError(f"Preserving unmanaged Copydesk runtime: {link}")
+            if not link.is_symlink() or link.resolve() != runtime:
+                link.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.TemporaryDirectory(prefix=".copydesk-", dir=link.parent) as scratch:
+                    replacement = Path(scratch) / "copydesk"
+                    replacement.symlink_to(runtime)
+                    replacement.replace(link)
+            return 0
+        selected = link.resolve() if link.is_symlink() else (Path.home() / "src/studio/copydesk").resolve()
+        ready = selected == runtime
         if action == "status":
-            print(json.dumps({"installed_revision": revision, "selected_revision": revision,
+            print(json.dumps({"installed_revision": revision if ready else None, "selected_revision": revision,
                               "running_revision": None, "runtime": str(runtime)}))
-        elif action != "build":
+        else:
             print(json.dumps({"schema_version": 1, "targets": [{
-                "target": "local", "expected_identity": revision, "running_identity": revision,
-                "ready": True, "process": None, "sessions": [],
-                "reason": "Copydesk source is available to new Neovim processes",
+                "target": "local", "expected_identity": revision, "running_identity": revision if ready else None,
+                "ready": ready, "process": None, "sessions": [],
+                "reason": ("Copydesk source is available to new Neovim processes" if ready
+                           else "Build the selected Studio checkout to link its Copydesk runtime"),
             }]}))
-        return 0
+        return 0 if ready or action in ("status", "inventory") else 3
     if origin != REMOTE:
         raise ValueError(f"Expected a Studio collection or Copydesk checkout: {source}")
     expected = git(source, "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}")
-    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
     lazy_root = data / (os.environ.get("NVIM_APPNAME") or "nvim") / "lazy"
     plugin = lazy_root / PLUGIN
     editor_available = shutil.which("nvim") is not None and (lazy_root / "lazy.nvim/lua/lazy/init.lua").is_file()

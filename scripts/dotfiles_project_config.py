@@ -158,12 +158,13 @@ def resolve_machine_projects(sets, machine):
     elif isinstance(entries, dict) and "paseo" in entries:
         machine = (path, {**document, "projects": {name: entry for name, entry in entries.items() if name != "paseo"}})
     projects = resolve_projects(*sets, machine)
-    for _, settings in reversed([*sets, machine]):
-        tools = settings.get("tools")
-        if isinstance(tools, dict) and "source-code" in tools:
-            if tools["source-code"] is False:
-                projects.pop("source-code", None)
-            break
+    for name in ("source-code", "studio"):
+        for _, settings in reversed([*sets, machine]):
+            tools = settings.get("tools")
+            if isinstance(tools, dict) and name in tools:
+                if tools[name] is False:
+                    projects.pop(name, None)
+                break
     return projects, enabled
 
 

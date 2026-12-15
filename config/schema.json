@@ -25,6 +25,7 @@
               "personal",
               "publisher",
               "shell",
+              "studio",
               "terminal",
               "workstation",
               "worktrees"
@@ -457,7 +458,7 @@
         },
         "studio": {
           "type": "boolean",
-          "description": "Install Indie, Producer, Publisher, Copydesk, and Stagehand from one Studio checkout."
+          "description": "Install Indie, Producer, Publisher, Copydesk, Stagehand, and OneSheet from one Studio checkout."
         },
         "publisher": {
           "type": "boolean",

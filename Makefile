@@ -76,9 +76,9 @@ base: config-init
 base: SELECTED_TARGETS = $(BASE_TARGETS)
 configure: SELECTED_TARGETS = $(SETUP_TARGETS)
 # Preserve the current provider when installation of a selected provider failed.
-worktree-provider-ready = $(if $(filter worktree-policy worktree-manager,$(DOTFILES_FAILED_TOOLS)),,true)
+worktree-provider-ready = $(if $(filter studio worktree-policy worktree-manager,$(DOTFILES_FAILED_TOOLS)),,true)
 configure: export DOTFILES_WORKTREE_POLICY_ENABLED = $(if $(worktree-provider-ready),$(if $(filter worktree-policy,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false))
-configure: export DOTFILES_WORKTREE_MANAGER_ENABLED = $(if $(worktree-provider-ready),$(if $(filter worktree-manager,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false))
+configure: export DOTFILES_WORKTREE_MANAGER_ENABLED = $(if $(worktree-provider-ready),$(if $(filter studio worktree-manager,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false))
 base configure:
 ifneq ($(findstring n,$(firstword $(filter-out --%,$(MAKEFLAGS)))),)
 	+@$(MAKE) -f "$(firstword $(MAKEFILE_LIST))" --no-print-directory --keep-going $(or $(SELECTED_TARGETS),setup-empty)

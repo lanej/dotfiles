@@ -301,7 +301,23 @@ def main():
         )
         assert provider_failed.returncode == 0, provider_failed.stdout + provider_failed.stderr
         assert policy.read_bytes() == original_policy, "Partial install changed the active Git worktree provider"
-        machine_config.write_text('sets = ["workstation"]\n')
+        for selection in ("studio", "workstation"):
+            machine_config.write_text(f'sets = ["{selection}"]\n')
+            provider_failed = subprocess.run(
+                [*configure, "SELECTED_TARGETS=git", "DOTFILES_FAILED_TOOLS=studio"], cwd=repo, env=env,
+                capture_output=True, text=True, timeout=30,
+            )
+            assert provider_failed.returncode == 0, provider_failed.stdout + provider_failed.stderr
+            assert policy.read_bytes() == original_policy, "Failed Studio install changed the active Git worktree provider"
+        for selection in ("studio", "workstation"):
+            machine_config.write_text(f'sets = ["{selection}"]\n')
+            selected_provider = subprocess.run(
+                [*configure, "SELECTED_TARGETS=git"], cwd=repo, env=env, capture_output=True, text=True, timeout=30,
+            )
+            assert selected_provider.returncode == 0, selected_provider.stdout + selected_provider.stderr
+            settings = policy.read_text()
+            assert "policyprovider = worktree-manager" in settings.lower(), settings
+            assert settings.count("enabled = true") == 3, settings
 
         # The default multiplexer can be configured before its binary is
         # installed, without pulling in tmux plugins or unrelated integrations.

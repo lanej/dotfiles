@@ -21,6 +21,14 @@ def selection_path():
     return root / "dotfiles/project-update/selected-octo-manager.json"
 
 
+def publisher_store(home):
+    share = home / ".local/share"
+    canonical, legacy = share / "publisher", share / "octo-manager"
+    if not (canonical.exists() or canonical.is_symlink()) and (legacy.exists() or legacy.is_symlink()):
+        return legacy
+    return canonical
+
+
 def validate_selection(value):
     if (not isinstance(value, dict) or value.get("schema_version") != 1
             or value.get("staged") is not True or value.get("promoted") is not False
@@ -30,7 +38,7 @@ def validate_selection(value):
             or not value["expected_identity"]):
         raise ValueError("Native Octo staging receipt is invalid")
     selected = Path(value["release_path"])
-    base = Path.home() / ".local/share/octo-manager/releases"
+    base = publisher_store(Path.home()) / "releases"
     if (not selected.is_absolute() or selected.is_symlink() or not selected.is_dir()
             or not selected.resolve().is_relative_to(base.resolve())
             or selected.resolve() == base.resolve()):
@@ -49,7 +57,7 @@ def staged_selection():
 
 def selected_release():
     staged = staged_selection()
-    return Path(staged["release_path"]) if staged else Path.home() / ".local/share/octo-manager/current"
+    return Path(staged["release_path"]) if staged else publisher_store(Path.home()) / "current"
 
 
 def record_selection(value):
@@ -132,7 +140,7 @@ def inspect(project, action="inventory"):
                 if project == "octo-manager":
                     release = selected.parent.parent
                     target["selected_release"] = str(release)
-                    current = Path.home() / ".local/share/octo-manager/current"
+                    current = publisher_store(Path.home()) / "current"
                     target["selected_cli_ready"] = current.exists() and current.resolve() == release
                     if not target["selected_cli_ready"]:
                         target["reason"] = target.get("reason") or "selected-native-cli-not-promoted"

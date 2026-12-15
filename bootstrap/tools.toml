@@ -373,9 +373,9 @@ setup = ["codex-config", "codex-skills", "codex-tmux-config", "codex-worktree-ho
 version = "0.164.0"
 
 [tools.studio]
-description = "Install Indie, Producer, Publisher, Copydesk, and Stagehand from one Studio checkout."
+description = "Install Indie, Producer, Publisher, Copydesk, Stagehand, and OneSheet from one Studio checkout."
 installer = "studio"
-requires = ["git", "bun", "go", "gh"]
+requires = ["git-worktree-hooks", "bun", "go", "gh", "lsof", "rust"]
 
 [tools.publisher]
 description = "Opt-in Publisher service with Codex session, PR tracking and receipt hooks on macOS and Linux."

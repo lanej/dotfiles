@@ -460,7 +460,7 @@ printf '%s\\n' "$DOTFILES_INSTALL_PLAN"
             self.assertEqual([row for row in rows if row[0] == "bun"], [["bun", "package", "bun", "1.10.0"]])
             names = [row[0] for row in rows]
             self.assertLess(names.index("bun"), names.index("studio"))
-            self.assertLess(names.index("bun"), names.index("publisher"))
+            self.assertNotIn("publisher", names, "Studio supplies Publisher when both tools are selected")
             self.assertFalse((home / ".config/dotfiles/runtime-requirements.d").exists())
 
     def test_fallback_preserves_unrecognized_executables_and_symlinks(self):

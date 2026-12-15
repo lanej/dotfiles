@@ -8,9 +8,11 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 
 from bun_runtime import ensure_runtime
 from project_update_operations import read_json, write_json
+from runtime_requirements import version_key
 from publisher_installation import retire_legacy_launcher
 
 
@@ -97,7 +99,7 @@ def install_producer(source):
         return
     store.mkdir(parents=True, exist_ok=True)
     package = store / revision
-    bun = ensure_runtime(source / "indie")
+    bun = ensure_runtime(source / "producer")
     env = {**os.environ, "PATH": str(bun.parent) + os.pathsep + os.environ.get("PATH", "")}
     with tempfile.TemporaryDirectory(prefix=".producer-", dir=store) as directory:
         stage = Path(directory) / "source"
@@ -126,8 +128,8 @@ def install_producer(source):
 def initialize_publisher(source):
     home = Path.home()
     launchers = [home / ".local/bin" / name for name in ("publisher", "octo-manager")]
-    current = home / ".local/share/octo-manager/current"
-    if any(path.exists() or path.is_symlink() for path in [*launchers, current]):
+    currents = [home / ".local/share" / name / "current" for name in ("publisher", "octo-manager")]
+    if any(path.exists() or path.is_symlink() for path in [*launchers, *currents]):
         retire_legacy_launcher(home)
         return
     publisher = source / "publisher"
@@ -138,6 +140,42 @@ def initialize_publisher(source):
     if not (home / ".local/bin/publisher").is_file():
         raise ValueError("The Publisher installer did not create its launcher")
     retire_legacy_launcher(home)
+
+
+def indie_default_config():
+    if "STUDIO_CONFIG" in os.environ:
+        return None
+    directory = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "studio"
+    if any(path.exists() or path.is_symlink() for path in (directory / "config.toml", directory / "config.json")):
+        return None
+    return directory / "config.toml"
+
+
+def configure_indie(source, config, *, one_sheet):
+    settings = json.loads(subprocess.check_output(
+        [sys.executable, str(SCRIPTS / "dotfiles-config.py"), "--format", "json"], text=True,
+    ))["settings"]
+    example = tomllib.loads((source / "indie/config.example.toml").read_text())["integrations"]
+    publisher = "publisher" if "publisher" in example else "octo"
+    integrations = {
+        "neovim": settings["tools.neovim"],
+        "zellij": settings["tools.zellij"],
+        publisher: True,
+        "worktrees": True,
+    }
+    if one_sheet and "oneSheet" in example:
+        integrations["oneSheet"] = True
+    config.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".studio-config-", dir=config.parent) as scratch:
+        pending = Path(scratch) / "config.toml"
+        pending.write_text("\n".join(f"[integrations.{name}]\nenabled = {str(enabled).lower()}\n"
+                                     for name, enabled in integrations.items()))
+        pending.chmod(0o600)
+        if indie_default_config() == config:
+            try:
+                os.link(pending, config)
+            except FileExistsError:
+                pass
 
 
 def invoke(source, component, action, env, target):
@@ -184,6 +222,11 @@ def main(action):
         raise ValueError("The Studio checkout does not contain the five collection projects")
 
     if action == "build":
+        catalog = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())
+        minimum_stagehand = catalog["tools"]["worktree-manager"]["version"]
+        stagehand = (source / "stagehand/VERSION").read_text().strip()
+        if version_key(stagehand) < version_key(minimum_stagehand):
+            raise ValueError(f"Stagehand {stagehand} is older than {minimum_stagehand}; run project-update pull studio first")
         verify_producer_launcher()
     selection = env.get("PROJECT_UPDATE_TARGET")
     components = INSTALL_COMPONENTS
@@ -196,10 +239,12 @@ def main(action):
             raise ValueError(f"Unknown Studio collection target: {selection}")
         components = (component,)
 
+    config = indie_default_config() if action == "build" and not selection else None
     targets, statuses = [], {}
     outcome = 0
     for component in components:
-        code, value = invoke(source, component, action, env, target)
+        local_env = {**env, "STUDIO_CONFIG": str(config)} if config and component == "indie" else env
+        code, value = invoke(source, component, action, local_env, target)
         if code not in (0, 3) or (code and action == "build"):
             return code
         if action == "build":
@@ -219,6 +264,15 @@ def main(action):
 
     if action == "status":
         print(json.dumps({"components": statuses}))
+    elif action == "build" and not selection:
+        one_sheet = (source / "one-sheet/Cargo.toml").is_file()
+        if one_sheet:
+            subprocess.run([
+                "cargo", "install", "--locked", "--path", str(source / "one-sheet"),
+                "--root", str(Path.home() / ".local"),
+            ], cwd=source, check=True)
+        if config:
+            configure_indie(source, config, one_sheet=one_sheet)
     elif action != "build":
         print(json.dumps({"schema_version": 1, "targets": targets}))
     return outcome

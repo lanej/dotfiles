@@ -188,9 +188,9 @@ def main():
         return router(action)
     if action == "status":
         if project == "octo-manager":
-            metadata = Path.home() / ".local/share/octo-manager/current/release.json"
-            installed = json.loads(metadata.read_text()) if metadata.exists() else None
             service = importlib.import_module("service-project-activation")
+            metadata = service.publisher_store(Path.home()) / "current/release.json"
+            installed = json.loads(metadata.read_text()) if metadata.exists() else None
             print(json.dumps({"installed": installed, "staged": service.staged_selection(), "running_revision": None}))
         else:
             stamp = Path.home() / ".local/.dotfiles-zellij-install"

@@ -238,6 +238,12 @@ def resolve(path, environment, explicit=False, host="linux", *, rocky8=False):
     missing = SETTINGS.keys() - values.keys()
     if missing:
         raise ValueError("missing settings: " + ", ".join(sorted(missing)))
+    if values["tools.studio"]:
+        for bundled in ("publisher", "worktree-manager"):
+            key = f"tools.{bundled}"
+            if values[key]:
+                values[key] = False
+                origins[key] = "installed by tools.studio"
     # Keep the Git/native baseline separate from default shell and terminal tools.
     # The Python-free Make baseline is generated separately from built-in sets.
     baseline_values = {key: value if not key.startswith("tools.") or key in baseline_keys else False
