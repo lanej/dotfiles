@@ -14,7 +14,9 @@ local rows = {}
 local fzf = require("fzf-lua")
 local theme = require("dotfiles-theme")
 local components = theme.components()
-local staged = theme.tokens()["symbol.git.staged_files"] .. "13"
+local tokens = theme.tokens()
+local current_mark = tokens["symbol.ui.selection"]
+local staged = tokens["symbol.git.staged_files"] .. "13"
 local modified = components["git.file.modified"].symbol .. "13"
 local untracked = components["git.file.untracked"].symbol .. "1"
 local counts = table.concat({ staged, modified, untracked }, " ")
@@ -166,7 +168,7 @@ local function workflow()
 	assert(not preview():find("\27", 1, true), "Preview displayed ANSI escapes instead of interpreting them")
 	assert(not vim.uv.fs_stat(linked .. "/escaped"), "Preview executed part of a worktree path")
 	local current_preview = picker()._previewer._last_entry
-	assert(current_preview:find("● feature/work", 1, true), "Current worktree was not first")
+	assert(current_preview:find(current_mark .. " feature/work", 1, true), "Current worktree was not first")
 	local input = table.concat(rows, "\n")
 	for component, label in pairs({
 		["git.file.staged"] = staged,
@@ -229,13 +231,13 @@ local function workflow()
 	wait_for(function()
 		local win = picker()
 		local entry = win and win._previewer and win._previewer._last_entry
-		return entry and entry:find("● detached@", 1, true)
+		return entry and entry:find(current_mark .. " detached@", 1, true)
 	end, "Resumed picker did not open")
 	send("\21")
 	wait_for(function()
 		local win = picker()
 		local entry = win and win._previewer and win._previewer._last_entry
-		return terminal():find(counts, 1, true) and entry and entry:find("● detached@", 1, true)
+		return terminal():find(counts, 1, true) and entry and entry:find(current_mark .. " detached@", 1, true)
 	end, "Resuming lost the worktree list")
 	send("\21feature/work")
 	wait_for(function()

@@ -196,7 +196,10 @@ local function workflow()
 		return vim.bo.buftype == "terminal" and status_rows():find('new "file".lua', 1, true)
 	end, "Root Git status lost the quoted path")
 	local changed = theme["git.file.modified"].symbol
-	assert(status_rows():match(changed .. ".-" .. changed .. "[^\n]*sample%.lua"), "Missing staged and unstaged icons")
+	assert(
+		status_rows():match(changed .. "[^\n]*" .. changed .. "[^\n]*sample%.lua"),
+		"Missing staged and unstaged icons"
+	)
 	assert(status_rows():match(theme["git.file.untracked"].symbol .. '[^\n]*new "file"%.lua'), "Missing untracked icon")
 	vim.api.nvim_chan_send(vim.bo.channel, "newfile")
 	wait(function()

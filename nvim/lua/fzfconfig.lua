@@ -265,17 +265,24 @@ local function git_status(directory, toggle)
 	local icon = require("dotfiles-theme").git_icons()
 	local sep = fzf_lua.utils.nbsp
 	local function transform(line, opts)
-		-- Porcelain -z emits a second record for the old name on rename/copy.
-		if opts.skip_old_path then
-			opts.skip_old_path = false
-			return
-		end
 		local x, y = line:sub(1, 1), line:sub(2, 2)
-		opts.skip_old_path = x == "R" or x == "C" or y == "R" or y == "C"
 		if x == "?" then
 			x = " "
 		end
-		local file = fzf_lua.make_entry.file(line:sub(4), opts)
+		local path = line:sub(4)
+		-- fzf-lua splits Git status on newlines even with --read0. Decode
+		-- Git's quoted filenames without stripping literal quotes.
+		if x == "R" or x == "C" or y == "R" or y == "C" then
+			path = path:match('^".-" %-> (.*)$') or path:match("^%S+ %-> (.*)$") or path
+		end
+		if path:sub(1, 1) == '"' then
+			local ok, decoded = pcall(vim.json.decode, path)
+			if not ok or decoded:find("[%c]") then
+				return
+			end
+			path = decoded
+		end
+		local file = fzf_lua.make_entry.file(path, opts)
 		if not file then
 			return
 		end
@@ -294,13 +301,13 @@ local function git_status(directory, toggle)
 		end
 		fzf_lua.git_status({
 			cwd = root,
-			cmd = "git --no-optional-locks --literal-pathspecs status --porcelain=v1 -zu -- "
+			cmd = "git --no-optional-locks --literal-pathspecs -c core.quotePath=false status --porcelain=v1 -u -- "
 				.. vim.fn.shellescape(scope),
 			prompt = "GitStatus(" .. (scope == "." and "root" or scope) .. ")❯ ",
 			query = query or "",
 			multiprocess = false,
 			fn_transform = transform,
-			fzf_opts = { ["--read0"] = true, ["--delimiter"] = sep, ["--with-nth"] = "3..", ["--nth"] = "-1.." },
+			fzf_opts = { ["--delimiter"] = sep, ["--with-nth"] = "3..", ["--nth"] = "-1.." },
 			actions = bindings,
 		})
 	end
