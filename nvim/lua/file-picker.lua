@@ -2,6 +2,11 @@ local M = {}
 local root = vim.fn.fnamemodify(vim.fn.resolve(debug.getinfo(1, "S").source:sub(2)), ":h:h:h")
 local helper = root .. "/scripts/file-history.py"
 local queued, pending, scheduled = {}, {}, false
+local modes = {
+	files = { prompt = "Files", next = "hidden" },
+	hidden = { prompt = "Files + Hidden", next = "artifacts", hidden = true },
+	artifacts = { prompt = "Workspace Artifacts", next = "files", artifacts = true },
+}
 
 local function report(result)
 	if result.code ~= 0 then
@@ -61,6 +66,47 @@ function M.setup()
 			M.flush(true)
 		end,
 	})
+	-- Keep the browsers' native editing/navigation intact. Their scoped file
+	-- searches use the same modes as the normal editor picker.
+	vim.api.nvim_create_autocmd("FileType", {
+		group = group,
+		pattern = { "oil", "NvimTree" },
+		callback = function(event)
+			local function browse(mode)
+				local cwd
+				if vim.bo[event.buf].filetype == "oil" then
+					cwd = require("oil").get_current_dir(event.buf)
+				else
+					local node = require("nvim-tree.api").tree.get_node_under_cursor()
+					if node then
+						cwd = vim.fn.isdirectory(node.absolute_path) == 1 and node.absolute_path
+							or vim.fs.dirname(node.absolute_path)
+					end
+				end
+				if not cwd then
+					vim.notify("No local directory selected", vim.log.levels.WARN)
+					return
+				end
+				if vim.bo[event.buf].filetype == "NvimTree" then
+					for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+						if vim.api.nvim_win_get_config(win).relative == ""
+							and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ""
+						then
+							vim.api.nvim_set_current_win(win)
+							break
+						end
+					end
+				end
+				M.files({ cwd = cwd, mode = mode })
+			end
+			vim.keymap.set("n", "<leader>ff", function()
+				browse("files")
+			end, { buffer = event.buf, desc = "Find files in browser directory" })
+			vim.keymap.set("n", "<leader>fa", function()
+				browse("artifacts")
+			end, { buffer = event.buf, desc = "Find workspace artifacts in browser directory" })
+		end,
+	})
 	visit()
 end
 
@@ -69,6 +115,22 @@ function M.files(opts)
 	opts = vim.deepcopy(opts or {})
 	if opts.follow == nil then
 		opts.follow = true
+	end
+	local mode = not opts.git and not opts["global"] and assert(modes[opts.mode or "files"])
+	local empty_artifacts = false
+	if mode then
+		opts.cwd = opts.cwd or vim.fn.getcwd()
+		opts.hidden = mode.hidden or false
+		opts.no_ignore = false
+		opts.artifacts = mode.artifacts or false
+		if opts.artifacts then
+			local result = vim.system({ "git", "-C", opts.cwd, "rev-parse", "--is-inside-work-tree" }, { text = true }):wait()
+			if result.code ~= 0 or vim.trim(result.stdout) ~= "true" then
+				vim.notify("Workspace artifacts require a Git worktree", vim.log.levels.WARN)
+				-- Keep the query and the mode cycle usable outside Git.
+				empty_artifacts = true
+			end
+		end
 	end
 	if opts.git then
 		local result = vim.system(
@@ -83,7 +145,7 @@ function M.files(opts)
 		opts.cwd = result.stdout:gsub("\n$", "")
 	end
 	local command = { "python3", helper, "files" }
-	for _, flag in ipairs({ "global", "hidden", "no_ignore", "git" }) do
+	for _, flag in ipairs({ "global", "hidden", "no_ignore", "git", "artifacts" }) do
 		if opts[flag] then
 			command[#command + 1] = "--" .. flag:gsub("_", "-")
 		end
@@ -93,17 +155,24 @@ function M.files(opts)
 	end
 	local source = vim.deepcopy(opts)
 	opts.actions = opts.actions or {}
-	for key, option in pairs({ ["alt-i"] = "no_ignore", ["alt-h"] = "hidden", ["alt-f"] = "follow" }) do
-		opts.actions[key] = function(_, current)
-			local next_opts = vim.deepcopy(source)
-			next_opts[option] = not current[option]
-			next_opts.query = current.last_query or ""
-			vim.schedule(function()
-				M.files(next_opts)
-			end)
+	local function reopen(current, changes)
+		local next_opts = vim.tbl_extend("force", source, changes, { query = current.last_query or "" })
+		vim.schedule(function()
+			M.files(next_opts)
+		end)
+	end
+	-- FzfLua's default visibility toggles would bypass the fixed modes.
+	opts.actions["alt-i"] = false
+	opts.actions["alt-h"] = false
+	opts.actions["alt-f"] = function(_, current)
+		reopen(current, { follow = not source.follow })
+	end
+	if mode then
+		opts.actions["ctrl-g"] = function(_, current)
+			reopen(current, { mode = mode.next })
 		end
 	end
-	opts.cmd = table.concat(vim.tbl_map(vim.fn.shellescape, command), " ")
+	opts.cmd = empty_artifacts and "printf ''" or table.concat(vim.tbl_map(vim.fn.shellescape, command), " ")
 	-- The helper owns fd flags; FzfLua must not insert them before Python's script.
 	opts.raw_cmd = opts.cmd
 	opts.fzf_opts = vim.tbl_extend(
@@ -111,7 +180,7 @@ function M.files(opts)
 		opts.fzf_opts or {},
 		{ ["--tiebreak"] = "index", ["--smart-case"] = true, ["--keep-right"] = true }
 	)
-	opts.prompt = opts["global"] and "Frecent Files❯ " or "Files❯ "
+	opts.prompt = (opts["global"] and "Frecent Files" or mode and mode.prompt or "Files") .. "❯ "
 	return require("fzf-lua").files(opts)
 end
 

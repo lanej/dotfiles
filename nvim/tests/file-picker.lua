@@ -2,7 +2,7 @@
 local checkout = vim.fn.getcwd()
 local plugins = assert(vim.env.NVIM_TEST_PLUGIN_ROOT)
 vim.opt.rtp:prepend(checkout .. "/nvim")
-for _, name in ipairs({ "fzf-lua", "nvim-web-devicons" }) do
+for _, name in ipairs({ "fzf-lua", "nvim-web-devicons", "oil.nvim", "nvim-tree.lua" }) do
 	vim.opt.rtp:append(plugins .. "/" .. name)
 end
 vim.g.mapleader = " "
@@ -25,8 +25,19 @@ write("a/b/Makefile")
 write("makefile.lower")
 write(".hidden/Makefile")
 write("ignored/Makefile")
+write(".scratch/Makefile")
+write(".scratch/notes.txt")
+write("a/local/Makefile")
+write("node_modules/Makefile")
+write(".gitignore", { "ignored/", ".scratch/", "a/local/", "node_modules/" })
+for _, command in ipairs({
+	{ "git", "-C", root, "init", "--quiet" },
+	{ "git", "-C", root, "add", "Makefile", "a/b/Makefile", "long-directory-name/Makefile", "makefile.lower", ".hidden/Makefile", ".gitignore" },
+}) do
+	local result = vim.system(command):wait()
+	assert(result.code == 0, result.stderr)
+end
 write(".git/Makefile")
-write(".ignore", { "ignored/" })
 vim.cmd.cd(root)
 local function window()
 	return require("fzf-lua.utils").fzf_winobj()
@@ -87,17 +98,28 @@ end, "uppercase query must respect case")
 local previous = window()
 send("\7")
 wait(function()
-	return window() ~= previous and terminal():find("ignored/Makefile", 1, true) ~= nil
-end, "Ctrl-G did not include ignored files")
-assert(terminal():find(".hidden/Makefile", 1, true), terminal())
-assert(not terminal():find(".git/Makefile", 1, true), terminal())
+	return window() ~= previous and terminal():find(".hidden/Makefile", 1, true) ~= nil
+end, "Ctrl-G did not include hidden files")
+assert(not terminal():find("ignored/Makefile", 1, true), terminal())
 previous = window()
-send("\27h")
+send("\7")
 wait(function()
-	return window() ~= previous
-		and terminal():find("ignored/Makefile", 1, true)
-		and not terminal():find(".hidden/Makefile", 1, true)
-end, "Alt-H did not preserve ignored-file state while hiding dotfiles")
+	return window() ~= previous and terminal():find(".scratch/Makefile", 1, true) ~= nil
+end, "Ctrl-G did not show workspace artifacts")
+assert(terminal():find("ignored/Makefile", 1, true), terminal())
+assert(not terminal():find(".hidden/Makefile", 1, true), terminal())
+assert(not terminal():find("long-directory-name/Makefile", 1, true), terminal())
+assert(not terminal():find("node_modules/Makefile", 1, true), terminal())
+assert(not terminal():find(".git/Makefile", 1, true), terminal())
+assert(terminal():find("Workspace Artifacts", 1, true), terminal())
+assert(not terminal():find("notes.txt", 1, true), "Ctrl-G lost the query")
+previous = window()
+send("\7")
+wait(function()
+	return window() ~= previous and terminal():find("long-directory-name/Makefile", 1, true) ~= nil
+end, "Ctrl-G did not return to normal files")
+assert(not terminal():find(".hidden/Makefile", 1, true), terminal())
+assert(not terminal():find("ignored/Makefile", 1, true), terminal())
 close()
 for _ = 1, 4 do
 	vim.cmd.edit(root .. "/a/b/Makefile")
@@ -130,13 +152,11 @@ wait(function()
 end, "current-directory picker did not populate")
 assert(not terminal():find("long-directory-name", 1, true), terminal())
 close()
-for _, command in ipairs({
-	{ "git", "-C", root, "init", "--quiet" },
-	{ "git", "-C", root, "add", "Makefile", "a/b/Makefile", "long-directory-name/Makefile" },
-}) do
-	local result = vim.system(command):wait()
-	assert(result.code == 0, result.stderr)
-end
+vim.o.columns = 140
+vim.o.lines = 40
+mapped("fa")
+assert(terminal():find("Workspace Artifacts", 1, true), terminal())
+close()
 vim.cmd.cd(root .. "/a")
 mapped("gf")
 wait(function()
@@ -148,6 +168,28 @@ vim.cmd.cd(checkout)
 mapped("fc")
 assert(terminal():find("Makefile", 1, true), "global history lost the visited file")
 close()
+-- Both installed browsers enter the shared picker with their own directory scope.
+require("oil").setup({})
+require("oil").open(root .. "/a")
+wait(function()
+	return vim.bo.filetype == "oil"
+end, "Oil did not open")
+mapped("fa")
+assert(terminal():find("local/Makefile", 1, true), terminal())
+assert(not terminal():find("ignored/Makefile", 1, true), terminal())
+close()
+vim.cmd.enew()
+require("nvim-tree").setup({})
+require("nvim-tree.api").tree.open({ path = root .. "/a" })
+wait(function()
+	return vim.bo.filetype == "NvimTree"
+end, "nvim-tree did not open")
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+mapped("fa")
+assert(terminal():find("local/Makefile", 1, true), terminal())
+assert(not terminal():find("ignored/Makefile", 1, true), terminal())
+close()
+require("nvim-tree.api").tree.close()
 require("file-picker").flush(true)
 vim.fn.delete(root, "rf")
 print("file picker: FzfLua, smart case, depth, visits, global history, Ctrl-G, confirm and narrow layout passed")

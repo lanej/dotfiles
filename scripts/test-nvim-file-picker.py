@@ -126,6 +126,25 @@ eval "$FZF_CTRL_T_COMMAND" | FZF_DEFAULT_OPTS="--scheme=path $FZF_DEFAULT_OPTS $
         with sqlite3.connect(db) as connection:
             after = connection.execute("SELECT score FROM visits WHERE path = ?", (str(special),)).fetchone()[0]
         assert (after == before) if expected else (after > before + 0.99), (before, after)
+    # Use a real linked worktree, not a .git directory heuristic.
+    subprocess.run(["git", "init", "-q", str(project)], env=env, check=True)
+    subprocess.run(["git", "-C", str(project), "add", "Makefile"], env=env, check=True)
+    subprocess.run(["git", "-C", str(project), "-c", "user.name=Test",
+                    "-c", "user.email=test@example.com", "commit", "-qm", "initial"], env=env, check=True)
+    tree = temporary / "linked worktree"
+    subprocess.run(["git", "-C", str(project), "worktree", "add", "--detach", str(tree)], env=env, check=True)
+    for name in (".gitignore", ".hidden/plan.md", "ignored/report.md", "scratch.txt",
+                 "nested/node_modules/cache.txt", "nested/notes.txt", "nested/.agent/spec.md"):
+        path = tree / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("ignored/\n.hidden/\n" if name == ".gitignore" else name)
+    subprocess.run(["git", "-C", str(tree), "add", ".gitignore"], env=env, check=True)
+    (tree / "Makefile").write_text("modified tracked file")
+    paths = set(run(env, "files", "--artifacts", cwd=tree).stdout.decode().splitlines())
+    assert paths == {".hidden/plan.md", "ignored/report.md", "scratch.txt",
+                     "nested/notes.txt", "nested/.agent/spec.md"}, paths
+    paths = set(run(env, "files", "--artifacts", cwd=tree / "nested").stdout.decode().splitlines())
+    assert paths == {"notes.txt", ".agent/spec.md"}, paths
     print("PASS: standalone history, decay, concurrent writers, global search, real Ctrl-T recording and cancellation")
 
 
@@ -135,7 +154,7 @@ def main():
     args = parser.parse_args()
     plugins = Path(os.environ.get("NVIM_TEST_PLUGIN_ROOT", Path.home() / ".local/share/nvim/lazy"))
     if args.check != "history":
-        for name in ("fzf-lua", "nvim-web-devicons"):
+        for name in ("fzf-lua", "nvim-web-devicons", "oil.nvim", "nvim-tree.lua"):
             if not (plugins / name / "lua").is_dir():
                 raise SystemExit(f"Missing installed plugin: {plugins / name}")
     # Keep Neovim's Unix socket paths below macOS's short sockaddr_un limit.
