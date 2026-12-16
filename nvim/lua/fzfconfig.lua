@@ -8,13 +8,7 @@ require("fzf-lua").setup({
 	ui_select = {},
 	-- NOTE: Forcing fzf instead of sk to avoid NVIM_LISTEN_ADDRESS issue (ibhagwan/fzf-lua#1812)
 	fzf_bin = "fzf",
-	fzf_colors = {
-		true,
-		-- The pointer indicates the current row; preserve file/status colors.
-		["bg+"] = { "bg", "FzfLuaFzfNormal" },
-		["fg+"] = { "fg", "FzfLuaFzfNormal", "regular" },
-		["hl+"] = { "fg", "FzfLuaFzfMatch", "regular" },
-	},
+	fzf_colors = true,
 	-- Keep plain matches themed; syntax providers add underline emphasis below.
 	highlights = { fzf_colors = true },
 	command_history = {
@@ -31,6 +25,13 @@ require("fzf-lua").setup({
 	},
 	search_history = { fzf_colors = true },
 	files = {
+		fzf_colors = {
+			true,
+			-- The pointer indicates the current row; preserve file/status colors.
+			["bg+"] = { "bg", "FzfLuaFzfNormal" },
+			["fg+"] = { "fg", "FzfLuaFzfNormal", "regular" },
+			["hl+"] = { "fg", "FzfLuaFzfMatch", "regular" },
+		},
 		cmd = "fd --type f --follow --hidden --exclude .git",
 		file_icons = true,
 		color_icons = true,
