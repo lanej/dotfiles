@@ -29,6 +29,7 @@ write(".scratch/Makefile")
 write(".scratch/notes.txt")
 write("a/local/Makefile")
 write("node_modules/Makefile")
+write("vendor/Makefile")
 write(".gitignore", { "ignored/", ".scratch/", "a/local/", "node_modules/" })
 for _, command in ipairs({
 	{ "git", "-C", root, "init", "--quiet" },
@@ -41,6 +42,7 @@ for _, command in ipairs({
 		"a/b/Makefile",
 		"long-directory-name/Makefile",
 		"makefile.lower",
+		"vendor/Makefile",
 		".hidden/Makefile",
 		".gitignore",
 	},
@@ -107,18 +109,30 @@ wait(function()
 	return not terminal():find("makefile.lower", 1, true)
 end, "uppercase query must respect case")
 assert(terminal():find("Workspace❯", 1, true), terminal())
-assert(terminal():find(".hidden/Makefile", 1, true), terminal())
+assert(not terminal():find(".hidden/Makefile", 1, true), terminal())
 assert(terminal():find(".scratch/Makefile", 1, true), terminal())
 assert(terminal():find("ignored/Makefile", 1, true), terminal())
 assert(not terminal():find("node_modules/Makefile", 1, true), terminal())
+assert(not terminal():find("vendor/Makefile", 1, true), terminal())
 assert(not terminal():find(".git/Makefile", 1, true), terminal())
 assert(not terminal():find("notes.txt", 1, true), terminal())
+-- A tracked dotfile is discoverable only after switching to Files + Hidden.
+send("\21.hidden/Makefile")
+wait(function()
+	return terminal():find("0/8", 1, true) ~= nil
+end, "tracked hidden file unexpectedly appeared in Workspace")
 local previous = window()
 send("\7")
 wait(function()
-	return window() ~= previous and terminal():find(".hidden/Makefile", 1, true) ~= nil
-end, "Ctrl-G did not narrow to files and hidden")
+	return window() ~= previous and terminal():find("1/7", 1, true) ~= nil
+end, "Ctrl-G did not recover the tracked hidden file")
+assert(terminal():find(".hidden/Makefile", 1, true), terminal())
+send("\21Makefile")
+wait(function()
+	return terminal():find("vendor/Makefile", 1, true) ~= nil
+end, "hidden scope did not include ordinary dependency files")
 assert(terminal():find("Files + Hidden❯", 1, true), terminal())
+assert(terminal():find("vendor/Makefile", 1, true), terminal())
 assert(not terminal():find("ignored/Makefile", 1, true), terminal())
 assert(not terminal():find(".scratch/Makefile", 1, true), terminal())
 previous = window()
@@ -132,12 +146,12 @@ assert(not terminal():find("ignored/Makefile", 1, true), terminal())
 -- A query with no matches should recover immediately when the scope expands.
 send("\21.scratch/notes.txt")
 wait(function()
-	return terminal():find("0/4", 1, true) ~= nil
+	return terminal():find("0/5", 1, true) ~= nil
 end, "artifact unexpectedly appears in normal files")
 previous = window()
 send("\7")
 wait(function()
-	return window() ~= previous and terminal():find("1/10", 1, true) ~= nil
+	return window() ~= previous and terminal():find("1/8", 1, true) ~= nil
 end, "Ctrl-G did not recover the existing query in Workspace")
 assert(terminal():find("Workspace❯", 1, true), terminal())
 assert(terminal():find(".scratch/notes.txt", 1, true), terminal())
@@ -159,7 +173,7 @@ wait(function()
 end, "file visits did not improve rank")
 send("\21a/b/Makefile")
 wait(function()
-	return terminal():find("1/10", 1, true)
+	return terminal():find("1/8", 1, true)
 end, "exact path did not narrow to one file")
 send("\r")
 wait(function()

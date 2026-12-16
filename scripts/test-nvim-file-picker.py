@@ -145,23 +145,32 @@ eval "$FZF_CTRL_T_COMMAND" | FZF_DEFAULT_OPTS="--scheme=path $FZF_DEFAULT_OPTS $
                      "nested/notes.txt", "nested/.agent/spec.md"}, paths
     paths = set(run(env, "files", "--artifacts", cwd=tree / "nested").stdout.decode().splitlines())
     assert paths == {"notes.txt", ".agent/spec.md"}, paths
-    # The default Workspace scope is the deduplicated union, including tracked
-    # hidden files and files omitted by .ignore, with the same ranking.
+    # Workspace combines ordinary files with artifacts, but excludes tracked
+    # hidden files and dependency trees even when not ignored by the project.
     (tree / ".ignore").write_text("scratch.txt\n")
     (tree / ".tracked").write_text("tracked hidden")
-    subprocess.run(["git", "-C", str(tree), "add", ".tracked"], env=env, check=True)
+    (tree / "vendor").mkdir()
+    (tree / "vendor/dependency.txt").write_text("tracked dependency")
+    (tree / "vendor/untracked.txt").write_text("untracked dependency")
+    subprocess.run(["git", "-C", str(tree), "add", ".tracked", "vendor/dependency.txt"], env=env, check=True)
     normal = run(env, "files", cwd=tree).stdout.decode().splitlines()
     hidden = run(env, "files", "--hidden", cwd=tree).stdout.decode().splitlines()
     artifacts = run(env, "files", "--artifacts", cwd=tree).stdout.decode().splitlines()
     workspace = run(env, "files", "--workspace", cwd=tree).stdout.decode().splitlines()
-    assert set(normal) < set(hidden) < set(workspace), (normal, hidden, workspace)
-    assert set(workspace) == set(hidden) | set(artifacts), workspace
+    assert set(normal) < set(hidden), (normal, hidden)
+    expected = {path for path in normal if not path.startswith("vendor/")} | set(artifacts)
+    assert set(workspace) == expected, (expected, workspace)
     assert len(workspace) == len(set(workspace)), workspace
-    assert ".tracked" in workspace and "scratch.txt" in workspace, workspace
-    assert "nested/node_modules/cache.txt" not in artifacts, artifacts
+    assert ".tracked" in hidden and ".tracked" not in workspace, workspace
+    assert "scratch.txt" in workspace and ".hidden/plan.md" in workspace, workspace
+    assert "vendor/dependency.txt" in normal and "vendor/untracked.txt" in normal, normal
+    assert not any(path.startswith("vendor/") for path in workspace), workspace
+    assert "nested/node_modules/cache.txt" not in workspace, workspace
     (elsewhere / ".local-note").write_text("hidden outside Git")
-    assert run(env, "files", "--workspace", cwd=elsewhere).stdout == run(env, "files", "--hidden", cwd=elsewhere).stdout
-    assert ".local-note" in run(env, "files", "--workspace", cwd=elsewhere).stdout.decode().splitlines()
+    (elsewhere / "node_modules").mkdir()
+    (elsewhere / "node_modules/dependency").write_text("outside Git")
+    (elsewhere / "ordinary").write_text("ordinary file outside Git")
+    assert run(env, "files", "--workspace", cwd=elsewhere).stdout.decode().splitlines() == ["ordinary"]
     print("PASS: standalone history, decay, concurrent writers, global search, real Ctrl-T recording and cancellation")
 
 
