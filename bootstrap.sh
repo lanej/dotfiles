@@ -529,6 +529,13 @@ installed_semver() {
 		bun_current_semver
 		return
 	fi
+	if [ "$1" = mmdc ]; then
+		# Bootstrap and the launcher can see different Node installations on PATH.
+		local managed="$HOME/.local/share/mermaid-cli/bin/mmdc"
+		[ -x "$managed" ] || return 1
+		current_heuristic_semver "$managed"
+		return
+	fi
 	if [ "$1" = pi ]; then
 		# Only a launcher installed from the standalone release satisfies bootstrap.
 		local launcher="$HOME/.local/bin/pi" target
@@ -1015,21 +1022,6 @@ install_luacheck_package() {
 		luarocks install --tree "$HOME/.local" luacheck || return 1
 		"$HOME/.local/bin/luacheck" --version
 	fi
-}
-
-mmdc_current_semver() {
-	# Match the launcher's precedence before configure has installed it on PATH.
-	local managed="$HOME/.local/share/mermaid-cli/bin/mmdc" launcher="$HOME/.local/bin/mmdc"
-	local legacy="$HOME/.local/lib/node_modules/@mermaid-js/mermaid-cli/src/cli.js"
-	if [ -x "$managed" ]; then
-		current_heuristic_semver "$managed"
-		return
-	fi
-	if [ -L "$launcher" ] && [ "$launcher" -ef "$legacy" ] && [ -x "$launcher" ]; then
-		current_heuristic_semver "$launcher"
-		return
-	fi
-	return 1
 }
 
 install_mmdc_from_release() (

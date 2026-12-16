@@ -441,7 +441,6 @@ install_stylua_from_release 2.6.0
 
         mermaid_install = r'''
 package_semver() { return 1; }
-mmdc() { [ -n "${PATH_MMDC_VERSION:-}" ] && echo "$PATH_MMDC_VERSION"; }
 node() {
     if [ "$1" = --version ]; then echo v24.1.0; return; fi
     [ "$1" = install.mjs ] && [ -f install.mjs ] && [ -z "${FAIL_BROWSER:-}" ]
@@ -470,19 +469,28 @@ install_package_version mmdc "$VERSION"
         run(mermaid_install, extra={"VERSION": "12.1.0"})
         assert subprocess.check_output([managed_cli, "--version"], text=True).strip() == "12.1.0"
         assert (home / "mermaid-installs").read_text().splitlines() == ["12.0.0", "12.1.0", "12.1.0"]
+        # Bootstrap can see a newer Node installation than the launcher's shell.
         mixed = home / "mixed"
-        legacy = mixed / ".local/lib/node_modules/@mermaid-js/mermaid-cli/src/cli.js"
-        legacy.parent.mkdir(parents=True)
-        legacy.write_text("#!/bin/sh\necho 11.0.0\n")
-        legacy.chmod(0o755)
-        mixed_env = {"HOME": str(mixed), "VERSION": "12.0.0", "PATH_MMDC_VERSION": "13.0.0"}
+        external = mixed / "node/bin/mmdc"
+        external.parent.mkdir(parents=True)
+        external.write_text("#!/bin/sh\necho 13.0.0\n")
+        external.chmod(0o755)
+        mixed_env = {"HOME": str(mixed), "VERSION": "12.0.0", "PATH": f"{external.parent}:{env['PATH']}"}
         run(mermaid_install, extra=mixed_env)
-        assert not (mixed / "mermaid-installs").exists(), "An unlinked npm package shadowed the CLI on PATH"
-        launcher = mixed / ".local/bin/mmdc"
+        managed = mixed / ".local/share/mermaid-cli/bin/mmdc"
+        assert managed.is_file(), "The mmdc on PATH bypassed the managed install"
+        assert subprocess.check_output([managed, "--version"], text=True).strip() == "12.0.0"
+
+        previous = home / "previous"
+        legacy = previous / ".local/lib/node_modules/@mermaid-js/mermaid-cli/src/cli.js"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("#!/bin/sh\necho 12.0.0\n")
+        legacy.chmod(0o755)
+        launcher = previous / ".local/bin/mmdc"
         launcher.parent.mkdir(parents=True)
         launcher.symlink_to(legacy)
-        run(mermaid_install, extra=mixed_env)
-        assert (mixed / "mermaid-installs").read_text().strip() == "12.0.0"
+        run(mermaid_install, extra={"HOME": str(previous), "VERSION": "12.0.0"})
+        assert (previous / ".local/share/mermaid-cli/bin/mmdc").is_file()
         print("PASS managed Mermaid installs before configure and preserves the working CLI on failed upgrades")
 
         luacheck_fixtures = '''
