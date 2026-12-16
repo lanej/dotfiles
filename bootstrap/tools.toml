@@ -55,7 +55,7 @@ installer = "stagehand"
 requires = ["git", "lsof", "go"]
 setup = ["git"]
 version = "0.4.0"
-revision = "2562784f9271c75bb7e3ec7c7c2379ee6f31363c"
+revision = "e94362319df327ae97291cb24af2c30132f9c95d"
 
 [tools.lsof]
 installer = "system"
