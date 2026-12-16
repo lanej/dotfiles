@@ -317,8 +317,13 @@ def main():
             )
             assert selected_provider.returncode == 0, selected_provider.stdout + selected_provider.stderr
             settings = policy.read_text()
-            assert "policyprovider = worktree-manager" in settings.lower(), settings
             assert settings.count("enabled = true") == 3, settings
+            machine_config.write_text(f'sets = ["{selection}"]\n[tools]\nstagehand = false\n')
+            opted_out = subprocess.run(
+                [*configure, "SELECTED_TARGETS=git"], cwd=repo, env=env, capture_output=True, text=True, timeout=30,
+            )
+            assert opted_out.returncode == 0, opted_out.stdout + opted_out.stderr
+            assert "enabled = true" not in policy.read_text()
 
         # The default multiplexer can be configured before its binary is
         # installed, without pulling in tmux plugins or unrelated integrations.

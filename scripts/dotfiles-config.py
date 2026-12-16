@@ -247,6 +247,7 @@ def resolve(path, environment, explicit=False, host="linux", *, rocky8=False):
     missing = SETTINGS.keys() - values.keys()
     if missing:
         raise ValueError("missing settings: " + ", ".join(sorted(missing)))
+    stagehand_hooks = values["tools.stagehand"] if "tools.stagehand" in specified else values["tools.studio"]
     if values["tools.studio"]:
         for bundled in ("publisher", "stagehand"):
             key = f"tools.{bundled}"
@@ -271,7 +272,7 @@ def resolve(path, environment, explicit=False, host="linux", *, rocky8=False):
     if any(not isinstance(target, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", target) for target in all_setup):
         raise ValueError(f"{TOOL_FILE}: invalid setup target")
     return {"sets": list(applied), "settings": values, "sources": origins, "config": str(path) if path is not None else None,
-            "tools": plan, "setup": setup, "prepare": prepare, "post": post,
+            "tools": plan, "stagehand_hooks": stagehand_hooks, "setup": setup, "prepare": prepare, "post": post,
             "runtime_requirements": runtime_requirements, "projects": projects,
             "all_setup": all_setup,
             "baseline": {"sets": list(baseline), "tools": baseline_plan, "setup": baseline_setup,
@@ -392,6 +393,7 @@ def main():
             value = result["settings"][key]
             text = str(value).lower() if isinstance(value, bool) else value
             print(f"{variable}={shlex.quote(text) if options.format == 'shell' else text}")
+        print(f"DOTFILES_CONFIG_STAGEHAND_HOOKS={str(result['stagehand_hooks']).lower()}")
         for variable, values in (
             ("DOTFILES_TOOLS", [tool["name"] for tool in result["tools"]]),
             ("DOTFILES_SETUP_TARGETS", result["setup"]),

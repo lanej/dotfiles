@@ -76,7 +76,7 @@ base: config-init
 base: SELECTED_TARGETS = $(BASE_TARGETS)
 configure: SELECTED_TARGETS = $(SETUP_TARGETS)
 # Preserve the current provider when installation of a selected provider failed.
-configure: export DOTFILES_STAGEHAND_ENABLED = $(if $(filter studio stagehand,$(DOTFILES_FAILED_TOOLS)),,$(if $(filter studio stagehand,$(subst $(comma), ,$(call config-value,DOTFILES_TOOLS))),true,false))
+configure: export DOTFILES_STAGEHAND_ENABLED = $(if $(filter studio stagehand,$(DOTFILES_FAILED_TOOLS)),,$(call config-value,DOTFILES_CONFIG_STAGEHAND_HOOKS))
 base configure:
 ifneq ($(findstring n,$(firstword $(filter-out --%,$(MAKEFLAGS)))),)
 	+@$(MAKE) -f "$(firstword $(MAKEFILE_LIST))" --no-print-directory --keep-going $(or $(SELECTED_TARGETS),setup-empty)

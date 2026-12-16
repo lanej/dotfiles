@@ -60,7 +60,7 @@ def main():
                        "--lease-holder", "native-policy-detector", check=check)
 
         def status():
-            return json.loads(run(STAGEHAND, "refresh").stdout)
+            return json.loads(run(STAGEHAND, "policy", "refresh").stdout)
 
         git("init", "--initial-branch=main")
         git("config", "user.name", "Native Policy Test")
@@ -114,7 +114,7 @@ def main():
         denied = get("feature/global-disk-blocked", check=False)
         assert denied.returncode != 0 and "global allocated bytes" in denied.stderr, denied
         assert status()["linked_count"] == 2
-        inventory = json.loads(run(STAGEHAND, "status", "--all").stdout)
+        inventory = json.loads(run(STAGEHAND, "policy", "status", "--all").stdout)
         assert inventory["totals"]["linked_count"] == 2
         assert inventory["totals"]["disk_bytes"] >= 65536
         run(STAGEHAND, "policy", "configure", "--global", "--max-bytes", "off")
@@ -129,7 +129,7 @@ def main():
         assert (repo / "tracked.txt").read_text() == "preserved checkout data\n"
         fixture = root / "dotfiles"
         fixture.mkdir()
-        for name in ("Makefile", "scripts", "config", "bootstrap", "git", "bin", "design-system"):
+        for name in ("Makefile", "scripts", "config", "bootstrap", "git", "bin", "design-system", "stagehand"):
             (fixture / name).symlink_to(ROOT / name)
         git("init", "-q", fixture)
         machine = home / "machine.toml"
