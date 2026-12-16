@@ -30,10 +30,19 @@ end
 
 M.clip = clip
 
-local function numstat(diff)
+local function numstat(diff, statuses)
 	local changes = {}
 	local records = vim.split(diff or "", "\0", { plain = true })
 	local index = 1
+	-- With --raw --numstat -z --no-renames Git emits status/path pairs
+	-- before the numeric records. The cumulative status takes precedence.
+	while statuses and records[index] and records[index]:sub(1, 1) == ":" do
+		local file = records[index + 1]
+		if statuses[file] ~= "?" then
+			statuses[file] = records[index]:sub(-1)
+		end
+		index = index + 2
+	end
 	while index <= #records do
 		local added, removed, path = records[index]:match("^([^\t]+)\t([^\t]+)\t(.*)$")
 		local step = 1
@@ -128,7 +137,7 @@ local function abbreviated(number, compact)
 end
 
 -- Keep the two numeric columns aligned without including ANSI codes in their widths.
-function M.line_counts(root, base, scope)
+function M.line_counts(root, diff, statuses)
 	local colors = require("dotfiles-theme").components()
 	local rgb = require("fzf-lua.utils").ansi_from_rgb
 	local function column(number, sign, color)
@@ -138,23 +147,7 @@ function M.line_counts(root, base, scope)
 		local label = abbreviated(number, true)
 		return string.rep(" ", math.max(0, 4 - #label)) .. rgb(color, sign .. label)
 	end
-	-- ChangedFiles lists renames as separate paths. Git status shows the destination.
-	local result = vim.system({
-		"git",
-		"--literal-pathspecs",
-		"-C",
-		root,
-		"diff",
-		"--numstat",
-		"-z",
-		scope and "--find-renames" or "--no-renames",
-		"--no-ext-diff",
-		"--no-textconv",
-		base,
-		"--",
-		scope or ".",
-	}):wait(1000)
-	local changes = numstat(result.code == 0 and result.stdout or "")
+	local changes = numstat(diff, statuses)
 	-- Bound extra disk reads for untracked files independently of Git latency.
 	local remaining = 100000000
 	return function(path, is_new)

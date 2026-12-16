@@ -255,44 +255,31 @@ vim.keymap.set("n", "<leader>gf", function()
 end, { noremap = true, silent = true })
 
 local function git_status(directory, toggle)
-	local result = vim.system({ "git", "-C", directory, "rev-parse", "--show-toplevel" }):wait()
-	if result.code ~= 0 then
+	local root = vim.fs.root(directory, ".git")
+	if not root then
 		vim.notify("Not in a git repository", vim.log.levels.ERROR)
 		return
 	end
-	local root = result.stdout:gsub("\n$", "")
+	root = vim.uv.fs_realpath(root) or root
 	local relative = vim.fs.relpath(root, vim.uv.fs_realpath(directory) or directory) or "."
 	local changed = require("changed-files")
-	local function rows(cb, scope)
-		local status = vim.system({
-			"git",
-			"--no-optional-locks",
-			"--literal-pathspecs",
-			"-C",
-			root,
-			"status",
-			"--porcelain=v1",
-			"-zu",
-			"--",
-			scope,
-		}):wait()
-		if status.code ~= 0 then
-			vim.notify(status.stderr, vim.log.levels.ERROR)
-			cb()
-			return
-		end
-		local records = vim.split(status.stdout, "\0", { plain = true, trimempty = true })
-		local statuses, i = {}, 1
-		while i <= #records do
-			local xy = records[i]:sub(1, 2)
-			statuses[records[i]:sub(4)] = xy == "??" and " ?" or xy
-			-- Renames and copies include a second record for the old path.
-			i = i + (xy:find("[RC]") and 2 or 1)
-		end
-		changed.rows(cb, root, statuses, "HEAD", scope)
-	end
 	local function pick(scope, query)
-		local bindings = { default = actions.file_edit }
+		local snapshot
+		local function refresh(action, desc)
+			return {
+				reload = true,
+				desc = desc,
+				fn = function(selected, opts)
+					snapshot = nil
+					action(selected, opts)
+				end,
+			}
+		end
+		local bindings = {
+			default = actions.file_edit,
+			["ctrl-s"] = refresh(actions.git_stage_unstage, "[un-]stage"),
+			["ctrl-x"] = refresh(actions.git_reset, "reset"),
+		}
 		if toggle then
 			bindings["ctrl-g"] = function(_, opts)
 				vim.schedule(function()
@@ -303,7 +290,18 @@ local function git_status(directory, toggle)
 		fzf_lua.git_status({
 			cwd = root,
 			cmd = function(cb)
-				rows(cb, scope)
+				if snapshot then
+					return changed.rows(cb, snapshot)
+				end
+				local win = fzf_lua.utils.fzf_winobj()
+				require("picker-git").status(root, scope, function(data)
+					if not data or win ~= fzf_lua.utils.fzf_winobj() or not win:validate() then
+						cb()
+						return
+					end
+					snapshot = data
+					changed.rows(cb, snapshot)
+				end)
 			end,
 			prompt = "GitStatus(" .. (scope == "." and "root" or scope) .. ")❯ ",
 			query = query or "",
