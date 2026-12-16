@@ -89,7 +89,8 @@ function M.setup()
 				end
 				if vim.bo[event.buf].filetype == "NvimTree" then
 					for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-						if vim.api.nvim_win_get_config(win).relative == ""
+						if
+							vim.api.nvim_win_get_config(win).relative == ""
 							and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ""
 						then
 							vim.api.nvim_set_current_win(win)
@@ -124,7 +125,8 @@ function M.files(opts)
 		opts.no_ignore = false
 		opts.artifacts = mode.artifacts or false
 		if opts.artifacts then
-			local result = vim.system({ "git", "-C", opts.cwd, "rev-parse", "--is-inside-work-tree" }, { text = true }):wait()
+			local result = vim.system({ "git", "-C", opts.cwd, "rev-parse", "--is-inside-work-tree" }, { text = true })
+				:wait()
 			if result.code ~= 0 or vim.trim(result.stdout) ~= "true" then
 				vim.notify("Workspace artifacts require a Git worktree", vim.log.levels.WARN)
 				-- Keep the query and the mode cycle usable outside Git.
@@ -180,6 +182,9 @@ function M.files(opts)
 		opts.fzf_opts or {},
 		{ ["--tiebreak"] = "index", ["--smart-case"] = true, ["--keep-right"] = true }
 	)
+	-- FzfLua normally replaces the prompt with cwd; show scope separately.
+	opts.cwd_prompt = false
+	opts.cwd_header = true
 	opts.prompt = (opts["global"] and "Frecent Files" or mode and mode.prompt or "Files") .. "❯ "
 	return require("fzf-lua").files(opts)
 end

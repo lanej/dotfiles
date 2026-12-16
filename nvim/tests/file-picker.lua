@@ -32,7 +32,18 @@ write("node_modules/Makefile")
 write(".gitignore", { "ignored/", ".scratch/", "a/local/", "node_modules/" })
 for _, command in ipairs({
 	{ "git", "-C", root, "init", "--quiet" },
-	{ "git", "-C", root, "add", "Makefile", "a/b/Makefile", "long-directory-name/Makefile", "makefile.lower", ".hidden/Makefile", ".gitignore" },
+	{
+		"git",
+		"-C",
+		root,
+		"add",
+		"Makefile",
+		"a/b/Makefile",
+		"long-directory-name/Makefile",
+		"makefile.lower",
+		".hidden/Makefile",
+		".gitignore",
+	},
 }) do
 	local result = vim.system(command):wait()
 	assert(result.code == 0, result.stderr)
