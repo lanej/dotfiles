@@ -11,6 +11,7 @@ structural_modifiers = ["controlFlow.rust"]
 
 # The same LSP base category can have a more precise modifier-scoped role.
 [modifier_roles]
+"variable.readonly.go" = "syntax.constant"
 "namespace.attribute.rust" = "syntax.annotation"
 "generic.attribute.rust" = "syntax.annotation"
 
@@ -24,6 +25,7 @@ enum = "syntax.type"
 interface = "syntax.type"
 struct = "syntax.type"
 typeParameter = "syntax.type"
+constant = "syntax.constant"
 const = "syntax.variable" # rust-analyzer immutable binding; self needs structural styling
 parameter = "syntax.variable"
 variable = "syntax.variable"

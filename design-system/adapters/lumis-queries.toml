@@ -25,9 +25,11 @@ cpp = '''
 ["return" "throw"] @keyword.return
 '''
 go = '''
+(const_spec name: (identifier) @constant)
 "return" @keyword.return
 '''
 javascript = '''
+((identifier) @constant (#match? @constant "^[A-Z][A-Z0-9_]+$"))
 ["return" "throw"] @keyword.return
 "yield" @keyword.coroutine
 (true) @boolean.true
@@ -38,9 +40,11 @@ json = '''
 (false) @boolean.false
 '''
 lua = '''
+((identifier) @constant (#match? @constant "^[A-Z][A-Z0-9_]+$"))
 "return" @keyword.return
 '''
 python = '''
+((identifier) @constant (#match? @constant "^[A-Z][A-Z0-9_]+$"))
 ["return" "raise"] @keyword.return
 "yield" @keyword.coroutine
 (escape_sequence) @string.escape
@@ -62,11 +66,22 @@ ruby = '''
 "yield" @keyword.coroutine
 ((call !receiver method: (identifier) @keyword.return)
   (#any-of? @keyword.return "raise" "throw"))
+((constant) @type (#match? @type "[a-z]"))
+((constant) @constant (#match? @constant "^[A-Z][A-Z0-9_]*$"))
+(class name: (constant) @type)
+(module name: (constant) @type)
+[(self) (super)] @variable.builtin
+[(instance_variable) (class_variable)] @variable.member
+(true) @boolean.true
+(false) @boolean.false
+(nil) @constant.null
 '''
 rust = '''
 "return" @keyword.return
 "yield" @keyword.coroutine
 (lifetime) @attribute
+(const_item name: (identifier) @constant)
+(enum_variant name: (identifier) @constructor)
 '''
 toml = '''
 ((boolean) @boolean.true (#eq? @boolean.true "true"))
@@ -79,6 +94,7 @@ toml = '''
 (table_array_element [(bare_key) (quoted_key) (dotted_key)] @label)
 '''
 typescript = '''
+((identifier) @constant (#match? @constant "^[A-Z][A-Z0-9_]+$"))
 ["return" "throw"] @keyword.return
 "yield" @keyword.coroutine
 ["?" "!" ":"] @operator
@@ -86,6 +102,7 @@ typescript = '''
 (false) @boolean.false
 '''
 tsx = '''
+((identifier) @constant (#match? @constant "^[A-Z][A-Z0-9_]+$"))
 ["return" "throw"] @keyword.return
 "yield" @keyword.coroutine
 ["?" "!" ":"] @operator

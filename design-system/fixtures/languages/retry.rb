@@ -1,7 +1,10 @@
 # Keep policy values immutable.
 class RetryPolicy
-  def initialize(delays: [100, 200, 400])
+  DEFAULT_DELAYS = [100, 200, 400].freeze
+
+  def initialize(delays: DEFAULT_DELAYS)
     @delays = delays.freeze
+    @label = ENV.fetch("RETRY_LABEL", "retry")
   end
 
   def remaining(attempt)
@@ -17,6 +20,6 @@ class RetryPolicy
   end
 
   def describe
-    "retry budget: #{@delays.size}"
+    "#{@label}: retry budget: #{@delays.size}"
   end
 end

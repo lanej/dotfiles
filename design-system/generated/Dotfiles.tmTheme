@@ -103,7 +103,7 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>constant.language.boolean.true.json, constant.language.boolean.true.ts, constant.language.boolean.true.rust, constant.language.boolean.true.python</string>
+        <string>constant.language.boolean.true.ruby, constant.language.boolean.true.go, constant.language.boolean.true.json, constant.language.boolean.true.ts, constant.language.boolean.true.rust, constant.language.boolean.true.python</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
@@ -112,7 +112,7 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>constant.language.boolean.false.json, constant.language.boolean.false.ts, constant.language.boolean.false.rust, constant.language.boolean.false.python</string>
+        <string>constant.language.boolean.false.ruby, constant.language.boolean.false.go, constant.language.boolean.false.json, constant.language.boolean.false.ts, constant.language.boolean.false.rust, constant.language.boolean.false.python</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
@@ -121,7 +121,7 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>constant.language.null.json, constant.language.null.lua, constant.language.null.ts, constant.language.null.yaml, constant.language.null.python</string>
+        <string>constant.language.null.ruby, constant.language.null.go, constant.language.null.json, constant.language.null.lua, constant.language.null.ts, constant.language.null.yaml, constant.language.null.python</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
@@ -269,11 +269,29 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>constant.language.lua</string>
+        <string>entity.name.constant.ruby, variable.other.constant.ruby, variable.other.constant.declaration.go</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>
-          <string>#D7DFD9</string>
+          <string>#6FA3DC</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>variable.other.constant.python, variable.other.constant.rust, constant.other.rust, variable.other.constant.ts</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#6FA3DC</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>variable.language.self.ruby, support.function.builtin.super.ruby</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#ACC8B7</string>
         </dict>
       </dict>
       <dict>
