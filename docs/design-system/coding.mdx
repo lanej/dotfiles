@@ -32,6 +32,7 @@ The native Rust fixture verifies all of these on terminal cells.
 | Find callable names and annotations | `syntax.function`, `syntax.annotation` | Cyan `#8CC5CC` |
 | Read types and lifetime relationships | `syntax.type`, `syntax.lifetime` | Periwinkle `#B7BDE3` |
 | Identify named alternatives belonging to a type | `symbol.variant` → `syntax.variant` | Violet-periwinkle `#A4A5EB`; distinct from types, strings and diagnostics |
+| Find named constants among ordinary bindings | `syntax.constant` | Blue `#6FA3DC`. A local TypeScript `const ms` stays neutral. |
 | Separate literal text and symbols from executable syntax | `syntax.string`, `syntax.symbol` | Lichen `#B7CB91` |
 | Read numeric values and distinguish boolean/null values | `syntax.number`, `syntax.boolean.*`, `syntax.null` | Cool teal `#52B096` numbers, lavender false, blue true, neutral gray-green null |
 | Follow members and variable references | `syntax.member`, `syntax.variable.reference` | Teal `#8FB9A8`; receiver names use sage |
@@ -41,6 +42,17 @@ The native Rust fixture verifies all of these on terminal cells.
 Copper means a native `return`, `throw`, or `raise` construct. It does not mean every control-flow transfer: `break`, `continue`, and `yield` remain structural. Locally handled `throw`/`raise` need not leave the current function; Ruby's [`throw`](https://docs.ruby-lang.org/en/master/Kernel.html#method-i-throw) targets an active `catch` rather than raising an exception. The words inside a string, comment, property key, or method name do not acquire the statement's role.
 
 Amber is reserved within code for escapes and precise embedded-expression delimiters. It does not spread across the interpolated expression, a whole string, or a statement. Named shell expansions such as `$name` and `${name}` use the reference role. Decorators, Rust lifetimes, and Ruby symbols have their own roles instead of inheriting an amber catch-all. Unclassified `syntax.special` content is neutral. Markdown list markers, table headers, diagnostics, and status indicators have separate namespaces and meanings.
+
+## When two tokens share a foreground
+
+The [semantic matrix](../../design-system/semantic-matrix.toml) records two decisions separately.
+
+* **One role, several uses.** Parameters, local bindings, reads and writes share the variable foreground. Callable declarations and calls share the function foreground. Explicit returns, throws and raises share the exit foreground. Loop control, handlers, `await` and `yield` keep the structural keyword foreground in the listed examples. The `shared_treatments` table points to independent [native cases](../../design-system/syntax-cases.toml) so a change in classification is visible in review.
+* **Different roles, one foreground.** A lifetime and a type retain separate identities. The lifetime marker carries the distinction. Each such alias needs a reason. Equality is transitive within syntax, so two links suffice for three roles.
+
+The compiler rejects undeclared foreground collisions among syntax roles. Status, selection and prose have separate contexts. A shared color across surfaces requires a rule only where the matrix explicitly links them. For example, the abort rule connects a terminating macro to the error foreground.
+
+Use the [syntax audit](syntax-conformance.md) to check what each renderer actually draws. A passing color comparison does not establish that the renderer classified the token correctly. Inspect grammar captures or language-server evidence when identity matters.
 
 ## Semantic identity and presentation
 

@@ -278,7 +278,16 @@
       </dict>
       <dict>
         <key>scope</key>
-        <string>variable.other.constant.python, variable.other.constant.rust, constant.other.rust, variable.other.constant.ts</string>
+        <string>variable.other.constant.python, variable.other.constant.rust, constant.other.rust, entity.name.constant.ts</string>
+        <key>settings</key>
+        <dict>
+          <key>foreground</key>
+          <string>#6FA3DC</string>
+        </dict>
+      </dict>
+      <dict>
+        <key>scope</key>
+        <string>variable.other.constant.ts - meta.definition.variable.ts</string>
         <key>settings</key>
         <dict>
           <key>foreground</key>

@@ -7,6 +7,7 @@ The documented precedence is a policy for host adapters, not invented runtime
 support in renderers that do not expose independent layers.
 """
 import math
+from itertools import combinations
 
 from theme_palette_variants import oklch, contrast, luminance
 
@@ -63,6 +64,10 @@ def validate_matrix(matrix, roles, palette, preset):
         raise ValueError(f"semantic matrix: missing={sorted(expected-set(coverage))}, "
                          f"unexpected={sorted(set(coverage)-expected)}")
 
+    # Only syntax roles compete in the same code span. Palette reuse across
+    # unrelated surfaces (for example, selection and prose) is independent.
+    syntax = {role for role in coverage if role.startswith("syntax.")}
+    groups = {role: {role} for role in syntax}
     seen_relations = set()
     resolved = []
     for relation in relations:
@@ -77,6 +82,14 @@ def validate_matrix(matrix, roles, palette, preset):
         seen_relations.add(name)
         minimum = relation.get("minimum_oklab")
         if kind == "alias":
+            reason = relation.get("reason")
+            if not isinstance(reason, str) or not reason.strip():
+                raise ValueError(f"semantic matrix: alias {name} needs a reason")
+            if left in syntax and right in syntax:
+                # Equality is transitive. Two edges suffice for a group of three.
+                group = groups[left] | groups[right]
+                for role in group:
+                    groups[role] = group
             if minimum is not None:
                 raise ValueError(f"semantic matrix: alias {name} may not demand color separation")
         elif type(minimum) not in (float, int) or not 0.03 <= minimum <= 0.30:
@@ -114,6 +127,11 @@ def validate_matrix(matrix, roles, palette, preset):
         resolved.append({"id": name, "axis": axis, "kind": kind,
                          "from": left, "to": right, "from_color": a, "to_color": b,
                          "oklab_distance": round(span, 4), "supported": supported})
+
+    if preset == "sage":
+        for left, right in combinations(sorted(syntax), 2):
+            if roles[left].upper() == roles[right].upper() and right not in groups[left]:
+                raise ValueError(f"semantic matrix: undeclared syntax alias {left} and {right}")
 
     slots = matrix.get("sage", {}).get("role_slots")
     if (not isinstance(slots, dict) or set(slots) != set(coverage)

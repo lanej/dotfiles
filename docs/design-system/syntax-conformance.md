@@ -33,6 +33,7 @@ visible.
 | Find explicit return, raise, and throw sites | `syntax.exit` | An exit's exception value also becomes copper. |
 | Trace declarations, branches, loops, and handlers | `syntax.keyword` | A broad native scope gives `try`, `await`, `yield`, `break`, or `continue` the exit accent. |
 | Read builtin and user-defined types | `syntax.type` | TypeScript `number` receives numeric-literal color, or a named type is treated as a callable. |
+| Follow parameters, local bindings, reads and writes | `syntax.variable` | An ordinary `const ms` acquires the named-constant foreground or a parameter inherits the keyword foreground. |
 | Find callable declarations and calls | `syntax.function` | A callable member loses its role at a call site. |
 | Separate interpolation boundaries from their contents | `syntax.interpolation`, `syntax.variable`, `syntax.string` | The boundary accent spreads to the embedded variable or the following literal text. |
 | Read comments and annotations | `syntax.comment`, `syntax.annotation` | Exit words in a comment acquire a statement role, or a decorator accent spreads to its arguments. |

@@ -3311,7 +3311,7 @@ contexts:
         - include: var-single-variable-type-annotation
     - match: "([[:upper:]][_$[:digit:][:upper:]]*)(?![_$[:alnum:]])|([_$[:alpha:]][_$[:alnum:]]*)"
       captures:
-        1: meta.definition.variable.ts variable.other.constant.ts
+        1: meta.definition.variable.ts entity.name.constant.ts
         2: meta.definition.variable.ts variable.other.readwrite.ts
       push:
         - meta_scope: meta.var-single-variable.expr.ts
@@ -3400,7 +3400,7 @@ contexts:
         - include: var-single-variable-type-annotation
     - match: '([[:upper:]][_$[:digit:][:upper:]]*)(?![_$[:alnum:]])(\!)?'
       captures:
-        1: meta.definition.variable.ts variable.other.constant.ts
+        1: meta.definition.variable.ts entity.name.constant.ts
         2: keyword.operator.definiteassignment.ts
       push:
         - meta_scope: meta.var-single-variable.expr.ts

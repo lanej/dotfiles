@@ -258,6 +258,9 @@ return {
 ["javaScriptSpecial"] = {
 ["link"] = "SpecialChar",
 },
+["typescriptCall"] = {
+["link"] = "Identifier",
+},
 ["typescriptSpecial"] = {
 ["link"] = "SpecialChar",
 },

@@ -258,6 +258,10 @@ link = "DotfilesSyntaxSymbol"
 [javaScriptSpecial]
 link = "SpecialChar"
 
+# Legacy Vim syntax uses this region for a signature's parameter list.
+[typescriptCall]
+link = "Identifier"
+
 [typescriptSpecial]
 link = "SpecialChar"
 
