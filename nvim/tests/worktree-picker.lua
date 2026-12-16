@@ -12,6 +12,14 @@ require("fzfconfig")
 -- Observe the real fzf input; selected entries have their ANSI codes stripped.
 local rows = {}
 local fzf = require("fzf-lua")
+local theme = require("dotfiles-theme")
+local components = theme.components()
+local tokens = theme.tokens()
+local current_mark = tokens["symbol.ui.selection"]
+local staged = tokens["symbol.git.staged_files"] .. "13"
+local modified = components["git.file.modified"].symbol .. "13"
+local untracked = components["git.file.untracked"].symbol .. "1"
+local counts = table.concat({ staged, modified, untracked }, " ")
 local execute = fzf.fzf_exec
 fzf.fzf_exec = function(contents, opts)
 	return execute(function(cb)
@@ -126,7 +134,7 @@ local function workflow()
 	picker():hide()
 	require("fzf-lua").resume()
 	wait_for(function()
-		return terminal():find("S13 M13 ?1", 1, true)
+		return terminal():find(counts, 1, true)
 			and preview():find("branch change", 1, true)
 			and picker()._previewer.loaded_entry
 			and preview():find("Branch diff vs primary", 1, true)
@@ -138,7 +146,10 @@ local function workflow()
 	assert(text:find("primary", 1, true), text)
 	assert(text:find("GIT AGE", 1, true), text)
 	assert(text:find(math.floor((os.time() - 978307200) / (365 * 86400)) .. "y", 1, true), text)
-	assert(text:find("↑1 ↓0", 1, true), text)
+	assert(
+		text:find(components["git.file.ahead"].symbol .. "1 " .. components["git.file.behind"].symbol .. "0", 1, true),
+		text
+	)
 	assert(not text:find(temporary, 1, true), "Repeated absolute base path in rows")
 	assert(text:find("detached@", 1, true) < text:find("main  ", 1, true), "Other checkouts are not newest first")
 	assert(preview():find("bulk/change01.txt", 1, true), preview())
@@ -157,12 +168,19 @@ local function workflow()
 	assert(not preview():find("\27", 1, true), "Preview displayed ANSI escapes instead of interpreting them")
 	assert(not vim.uv.fs_stat(linked .. "/escaped"), "Preview executed part of a worktree path")
 	local current_preview = picker()._previewer._last_entry
-	assert(current_preview:find("● feature/work", 1, true), "Current worktree was not first")
+	assert(current_preview:find(current_mark .. " feature/work", 1, true), "Current worktree was not first")
 	local input = table.concat(rows, "\n")
-	assert(input:find("\27[32mS13\27[0m", 1, true), "Staged count lost its green color")
-	assert(input:find("\27[33mM13\27[0m", 1, true), "Unstaged count lost its yellow color")
-	assert(input:find("\27[36m?1\27[0m", 1, true), "Untracked count lost its cyan color")
-	assert(input:find("\27[32mclean\27[0m", 1, true), "Clean checkout lost its green color")
+	for component, label in pairs({
+		["git.file.staged"] = staged,
+		["git.file.modified"] = modified,
+		["git.file.untracked"] = untracked,
+		["status.success"] = "clean",
+	}) do
+		assert(
+			input:find(fzf.utils.ansi_from_rgb(components[component].fg, label), 1, true),
+			"Missing color for " .. label
+		)
+	end
 	assert(not text:find("\27", 1, true), "Results displayed ANSI escapes instead of interpreting them")
 	local function layout()
 		local win = picker()
@@ -213,13 +231,13 @@ local function workflow()
 	wait_for(function()
 		local win = picker()
 		local entry = win and win._previewer and win._previewer._last_entry
-		return entry and entry:find("● detached@", 1, true)
+		return entry and entry:find(current_mark .. " detached@", 1, true)
 	end, "Resumed picker did not open")
 	send("\21")
 	wait_for(function()
 		local win = picker()
 		local entry = win and win._previewer and win._previewer._last_entry
-		return terminal():find("S13 M13 ?1", 1, true) and entry and entry:find("● detached@", 1, true)
+		return terminal():find(counts, 1, true) and entry and entry:find(current_mark .. " detached@", 1, true)
 	end, "Resuming lost the worktree list")
 	send("\21feature/work")
 	wait_for(function()
@@ -262,7 +280,7 @@ local function workflow()
 	end, "Picker did not reopen after cancel")
 	send("\21")
 	wait_for(function()
-		return terminal():find("S13 M13 ?1", 1, true)
+		return terminal():find(counts, 1, true)
 	end, "Cancel then resume left the picker empty")
 	print("Worktree picker: previews, session switching, restored layouts and unsaved edit protection passed")
 end

@@ -3,6 +3,7 @@ local checkout = vim.fn.getcwd()
 local plugins = vim.env.NVIM_TEST_PLUGIN_ROOT or vim.fn.expand("~/.local/share/nvim/lazy")
 vim.opt.runtimepath:prepend(checkout .. "/nvim")
 vim.opt.runtimepath:append(plugins .. "/fzf-lua")
+vim.opt.runtimepath:append(plugins .. "/nvim-web-devicons")
 vim.opt.runtimepath:append(plugins .. "/gitsigns.nvim")
 vim.opt.runtimepath:append(vim.env.NVIM_TEST_SITE or vim.fn.expand("~/.local/share/nvim/site"))
 vim.g.mapleader = ","
@@ -64,6 +65,12 @@ local function workflow()
 	vim.fn.writefile({ long_line .. "\r", "local value = 2" }, repo .. "/crlf.lua", "b")
 	write("added.lua", { "local added_file = 'edited again'", "return added_file" })
 	git("rm", "-q", "deleted.lua")
+	vim.fn.mkdir(repo .. "/nested/one", "p")
+	vim.fn.mkdir(repo .. "/nested/two", "p")
+	write("nested/one/shared.lua", { "return 1" })
+	write("nested/two/shared.lua", { "return 2" })
+	write("nested/unique.lua", { "return 3" })
+	write("large.lua", vim.split(string.rep("return true\n", 1234), "\n", { trimempty = true }))
 	write('new "file".lua', { "local new_file = true", "return new_file" })
 	vim.cmd.cd(vim.fn.fnameescape(repo))
 	vim.cmd.edit("sample.lua")
@@ -77,10 +84,43 @@ local function workflow()
 			and table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n"):find("sample.lua", 1, true)
 	end, "Changed-file picker did not open")
 	local listing = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
-	for file, status in pairs({ ["added.lua"] = "A", ["sample.lua"] = "M", ["deleted.lua"] = "D" }) do
-		assert(listing:match(status .. "%s+[^\n]*" .. vim.pesc(file)), "Missing status prefix for " .. file)
+	assert(
+		listing:match("sample%.lua[^\n]*%+3 +−3"),
+		"Branch, staged and working counts must agree with the preview base"
+	)
+	assert(listing:match("large%.lua[^\n]*%+1%.2k"), "Large additions were not abbreviated")
+	assert(listing:match("deleted%.lua[^\n]*−1"), "Missing deleted line count")
+	assert(
+		listing:find("one/shared.lua", 1, true) and listing:find("two/shared.lua", 1, true),
+		"Duplicate names need parent context"
+	)
+	assert(listing:find("unique.lua", 1, true) and not listing:find("nested/", 1, true), "Unnecessary path prefix")
+	local function count_edge()
+		for _, row in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+			local prefix = row:match("^(.-sample%.lua.-−3)")
+			if prefix then
+				return vim.fn.strdisplaywidth(prefix)
+			end
+		end
 	end
-	assert(listing:match('%?%?[^\n]*new "file"%.lua'), "Missing untracked status or literal filename")
+	local initial = assert(count_edge())
+	assert(initial >= vim.api.nvim_win_get_width(0) - 4, "Counts are not aligned to the results edge")
+	fzf.utils.fzf_winobj():toggle_fullscreen()
+	wait(function()
+		local edge = count_edge()
+		return edge and edge > initial and edge >= vim.api.nvim_win_get_width(0) - 4
+	end, "Counts did not follow the results edge after resizing")
+	local theme = require("dotfiles-theme").components()
+	local lua_icon = assert(require("nvim-web-devicons").get_icon("sample.lua", "lua"))
+	for file, component in pairs({
+		["added.lua"] = "git.hunk.add",
+		["sample.lua"] = "git.file.modified",
+		["deleted.lua"] = "git.file.deleted",
+		['new "file".lua'] = "git.file.untracked",
+	}) do
+		local prefix = theme[component].symbol .. "[^\n]*" .. lua_icon
+		assert(listing:match(prefix .. "[^\n]*" .. vim.pesc(file)), "Missing Git or file icon for " .. file)
+	end
 	local function select(file, content, expected, exact)
 		vim.api.nvim_chan_send(vim.bo.channel, "\21" .. file)
 		local buf
@@ -180,6 +220,46 @@ local function workflow()
 	wait(function()
 		return vim.api.nvim_get_current_buf() == source and not fzf.utils.fzf_winobj()
 	end, "Cleanup picker did not close")
+	local function status_rows()
+		return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+	end
+	keys(",sr")
+	wait(function()
+		return vim.bo.buftype == "terminal" and status_rows():find('new "file".lua', 1, true)
+	end, "Root Git status lost the quoted path")
+	assert(status_rows():match("sample%.lua[^\n]*%+2 +−2"), "Status counts should compare against HEAD")
+	local changed = theme["git.file.modified"].symbol
+	assert(
+		status_rows():match(changed .. "[^\n]*" .. changed .. "[^\n]*sample%.lua"),
+		"Missing staged and unstaged icons"
+	)
+	assert(status_rows():match(theme["git.file.untracked"].symbol .. '[^\n]*new "file"%.lua'), "Missing untracked icon")
+	vim.api.nvim_chan_send(vim.bo.channel, "newfile")
+	wait(function()
+		return not status_rows():find("sample.lua", 1, true)
+	end, "Git status filter did not narrow the list")
+	vim.api.nvim_chan_send(vim.bo.channel, "\r")
+	wait(function()
+		return vim.api.nvim_buf_get_name(0) == repo .. '/new "file".lua'
+	end, "Git status opened the wrong file")
+
+	vim.fn.mkdir(repo .. "/sub [dir]")
+	write("sub [dir]/inside.lua", { "return true" })
+	vim.cmd.cd(vim.fn.fnameescape(repo .. "/sub [dir]"))
+	keys(",sf")
+	wait(function()
+		return vim.bo.buftype == "terminal" and status_rows():find("inside.lua", 1, true)
+	end, "Nested Git status did not open")
+	assert(not status_rows():find("sample.lua", 1, true), "Nested status escaped its directory")
+	vim.api.nvim_chan_send(vim.bo.channel, "\19")
+	wait(function()
+		return status_rows():find(theme["git.hunk.add"].symbol .. "[^\n]*inside%.lua")
+	end, "Staging did not refresh the status icon")
+	git("ls-files", "--error-unmatch", "--", "sub [dir]/inside.lua")
+	vim.api.nvim_chan_send(vim.bo.channel, "\3")
+	wait(function()
+		return vim.bo.buftype ~= "terminal"
+	end, "Status picker did not close")
 	print("Changed files: native syntax, Git sign layers, status prefixes, selection and cleanup passed")
 end
 local ok, err = xpcall(workflow, debug.traceback)

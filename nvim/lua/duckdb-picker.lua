@@ -61,15 +61,22 @@ function M.pick()
 		return
 	end
 
-	require("fzf-lua").fzf_exec(files, {
+	local fzf = require("fzf-lua")
+	local icon, color = require("nvim-web-devicons").get_icon_color("database.db", "db", { default = true })
+	local sep = fzf.utils.nbsp
+	for i, file in ipairs(files) do
+		files[i] = fzf.utils.ansi_from_rgb(color, icon) .. sep .. file
+	end
+	fzf.fzf_exec(files, {
+		fzf_opts = { ["--delimiter"] = sep, ["--nth"] = "2.." },
 		prompt = "DuckDB Files❯ ",
-		preview = "duckdb -readonly {} -c 'SHOW TABLES;' 2>&1",
+		preview = "duckdb -readonly {2..} -c 'SHOW TABLES;' 2>&1",
 		actions = {
 			["default"] = function(selected)
 				if not selected or #selected == 0 then
 					return
 				end
-				M.open_file(selected[1])
+				M.open_file(selected[1]:match("^.-" .. sep .. "(.*)$"))
 			end,
 		},
 	})
