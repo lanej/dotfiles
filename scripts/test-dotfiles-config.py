@@ -275,7 +275,8 @@ runpy.run_path(script, run_name="__main__")
         assert "worktree-policy" not in selected
         config.write_text('sets = ["ai"]\n[tools]\ntreehouse = true\n')
         legacy = json.loads(run(*command, "--format", "json").stdout)
-        assert "treehouse" in {tool["name"] for tool in legacy["tools"]}
+        assert "stagehand" in {tool["name"] for tool in legacy["tools"]}
+        assert "treehouse" not in {tool["name"] for tool in legacy["tools"]}
         config.write_text("[tools]\ntmux = false\ngit-worktree-hooks = false\nmergiraf = false\n")
         reduced = json.loads(run(*command, "--format", "json").stdout)
         assert "tmux" not in {tool["name"] for tool in reduced["tools"]}

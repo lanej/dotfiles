@@ -2,5 +2,4 @@
 claude-code = true
 codex = true
 stagehand = true
-treehouse = false
 agent-status-broker = true

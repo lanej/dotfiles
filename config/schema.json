@@ -460,10 +460,6 @@
           "type": "boolean",
           "description": "Opt-in Publisher service with Codex session, PR tracking and receipt hooks on macOS and Linux."
         },
-        "treehouse": {
-          "type": "boolean",
-          "description": "Enable the treehouse bootstrap recipe."
-        },
         "firstmate": {
           "type": "boolean",
           "description": "Retire the former Firstmate integration; preserve saved work."

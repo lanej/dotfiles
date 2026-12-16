@@ -43,7 +43,7 @@ export default defineConfig({
         { label: 'Keylease', slug: 'reference/keylease-ssh' },
         { label: 'tmux sessions', slug: 'reference/tmux' },
         { label: 'Worktrees', items: [
-          { label: 'Treehouse agent worktrees', slug: 'reference/treehouse' },
+          { label: 'Agent worktree launchers', slug: 'reference/agent-worktree-launchers' },
           { label: 'Tracking and budgets', slug: 'reference/worktree-policy' },
           { label: 'Patched Git installation', slug: 'reference/worktree-hooks' },
         ] },

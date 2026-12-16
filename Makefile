@@ -170,10 +170,6 @@ mermaid-config:
 test-mermaid-cli:
 	@python3 "$(DOTFILES)/scripts/test-mermaid-cli.py"
 
-treehouse-config:
-	@bash "$(MAKE_SCRIPTS)/config.sh" "$@" "$(DOTFILES)" "$(HOME)" "$(UV)" "$(UNAME_S)"
-
-
 .PHONY: pi-config
 pi-config: pi-resources
 	@bash "$(MAKE_SCRIPTS)/config.sh" "$@" "$(DOTFILES)" "$(HOME)" "$(UV)" "$(UNAME_S)"
@@ -316,9 +312,7 @@ test-dev-cache-prune: FORCE
 	@python3 "$(DOTFILES)/scripts/test-dev-cache-prune.py"
 test-tmp-cleanup: FORCE
 	@python3 "$(DOTFILES)/scripts/test-tmp-cleanup.py"
-.PHONY: test-treehouse-worktree-policy test-install-git-worktree-hooks
-test-treehouse-worktree-policy:
-	@STAGEHAND_BINARY="$(STAGEHAND_BINARY)" "$(UV)" run --no-project "$(DOTFILES)/scripts/test-treehouse-worktree-policy.py" --git "$(GIT_WORKTREE_HOOKS_GIT)"
+.PHONY: test-install-git-worktree-hooks
 .PHONY: test-stagehand
 test-stagehand:
 	@"$(UV)" run --no-project "$(DOTFILES)/scripts/test-stagehand.py" --binary "$(STAGEHAND_BINARY)" --git "$(GIT_WORKTREE_HOOKS_GIT)" --source "$${STUDIO_COLLECTION_DIR:-$$HOME/src/studio}"
@@ -404,12 +398,9 @@ codex-worktree-exit-hook: codex-tmux
 test-codex-worktree-exit:
 	@python3 "$(DOTFILES)/scripts/test-codex-worktree-exit.py"
 
-.PHONY: test-agent-worktree test-agent-treehouse
+.PHONY: test-agent-worktree
 test-agent-worktree:
 	@"$(UV)" run --script "$(DOTFILES)/scripts/test-agent-worktree.py"
-
-test-agent-treehouse:
-	@AGENT_WORKTREE_TEST_LEGACY=1 "$(UV)" run --script "$(DOTFILES)/scripts/test-agent-worktree.py"
 
 audit-skills:
 	@"$(DOTFILES)/bin/claude-skill-audit"

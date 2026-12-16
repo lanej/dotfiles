@@ -14,7 +14,6 @@ shellcheck -x \
 	"$dotfiles/scripts/install-ep-direnv.sh" \
 	"$dotfiles/scripts/install-agent-status-broker" \
 	"$dotfiles/scripts/install-zellij" \
-	"$dotfiles/scripts/install-treehouse" \
 	"$dotfiles/scripts/install-pi" \
 	"$dotfiles/scripts/install-stagehand" \
 	"$dotfiles/scripts/install-shfmt.sh" \

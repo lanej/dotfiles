@@ -14,9 +14,9 @@ on:
       - 'scripts/install-git-worktree-hooks.sh'
       - 'scripts/test-install-git-worktree-hooks.sh'
       - 'scripts/stagehand-git-hook'
+      - 'scripts/test-stagehand.py'
+      - 'scripts/install-stagehand'
       - 'git/gitconfig'
-      - 'scripts/test-treehouse-worktree-policy.py'
-      - 'scripts/install-treehouse'
       - 'patches/git-worktree-hooks/**'
       - 'scripts/build-git-worktree-hooks.sh'
       - '.github/workflows/git-worktree-hooks.yml'
@@ -34,9 +34,9 @@ on:
       - 'scripts/install-git-worktree-hooks.sh'
       - 'scripts/test-install-git-worktree-hooks.sh'
       - 'scripts/stagehand-git-hook'
+      - 'scripts/test-stagehand.py'
+      - 'scripts/install-stagehand'
       - 'git/gitconfig'
-      - 'scripts/test-treehouse-worktree-policy.py'
-      - 'scripts/install-treehouse'
       - 'patches/git-worktree-hooks/**'
       - 'scripts/build-git-worktree-hooks.sh'
       - '.github/workflows/git-worktree-hooks.yml'
@@ -75,9 +75,5 @@ jobs:
         run: bash scripts/test-install-git-worktree-hooks.sh
       - name: Build and install patched Git from source
         run: bash scripts/install-git-worktree-hooks.sh --home "$RUNNER_TEMP/patched git"
-      - name: Install pinned Treehouse fork for integration
-        run: |
-          bash scripts/install-treehouse
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Check native Treehouse against patched Git
-        run: python3 scripts/test-treehouse-worktree-policy.py --git "$RUNNER_TEMP/patched git/.local/bin/git"
+      - name: Check Stagehand against patched Git
+        run: python3 scripts/test-stagehand.py --binary "$STAGEHAND_BINARY" --git "$RUNNER_TEMP/patched git/.local/bin/git" --source "$GITHUB_WORKSPACE/.stagehand-source"

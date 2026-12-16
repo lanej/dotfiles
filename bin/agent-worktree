@@ -184,7 +184,7 @@ def acquire(token, cwd, _name):
                        if Path(lease["path"]).resolve() == root), None)
         if parent is None:
             return root
-        reason = owned_lease(record, parent)
+        reason = owned_task(parent)
         if reason:
             raise ValueError("parent checkout ownership unavailable: " + reason)
     active = any(not item["ended"] for item in record["sessions"].values())
@@ -504,7 +504,8 @@ def codex_end(event):
         for path in state_directory().glob("*.json"):
             record = read_json(path)
             if record["client"] == "codex" and any(
-                    Path(lease["path"]).resolve() == root for lease in record["leases"]):
+                    "task_id" in lease and Path(lease["path"]).resolve() == root
+                    for lease in record["leases"]):
                 record["sessions"][event["session_id"]] = {"cwd": str(root), "ended": True}
                 write_json(path, record)
                 tokens.append(path.stem)
@@ -653,22 +654,11 @@ def session_reason(root, record):
     return None
 
 
-def owned_lease(record, lease):
-    if "task_id" in lease:
-        row = manager_task(lease)
-        return None if row["state"] == "active" else "managed task is not active"
-    result = run([record["treehouse"], "status", "--json"], lease["primary"])
-    if result.returncode:
-        raise ValueError("Treehouse ownership inspection unavailable")
-    rows = [row for row in json.loads(result.stdout)
-            if Path(row["path"]).resolve() == Path(lease["path"]).resolve()]
-    if len(rows) != 1 or any(rows[0].get(key) != lease[key] for key in ("lease_id", "lease_holder")):
-        return "lease ownership changed"
-    if rows[0]["status"] in ("unverified", "damaged", "recovered"):
-        return "Treehouse checkout inspection unavailable"
-    if rows[0].get("processes"):
-        return "active process in checkout"
-    return None
+def owned_task(lease):
+    if "task_id" not in lease:
+        return "legacy allocation retained"
+    row = manager_task(lease)
+    return None if row["state"] == "active" else "managed task is not active"
 
 
 def report(token, lease, action, reason):
@@ -680,7 +670,7 @@ def report(token, lease, action, reason):
         os.write(descriptor, (json.dumps(record) + "\n").encode())
     finally:
         os.close(descriptor)
-    if action not in ("returned", "finished"):
+    if action != "finished":
         print(f"agent-worktree: {action} {lease['path']}; {reason}", file=sys.stderr)
 
 
@@ -697,49 +687,32 @@ def reap_locked(token):
         reason, action, attempted = None, "retained", False
         try:
             root = Path(lease["path"]).resolve()
-            reason = (owned_lease(record, lease) or git_reason(lease) or
+            reason = (owned_task(lease) or git_reason(lease) or
                       session_reason(root, record) or activity_reason(root))
             if not reason:
-                # WARN: Recheck after process/session inspection; only native guarded return mutates.
+                # WARN: Recheck after process/session inspection; only Stagehand finish mutates.
                 current = read_json(path)
                 if current != record:
                     raise ValueError("ownership record changed during inspection")
                 reason = (session_reason(root, record) or activity_reason(root) or
-                          git_reason(lease) or owned_lease(record, lease))
+                          git_reason(lease) or owned_task(lease))
                 if not reason:
                     if read_json(path) != record:
-                        raise ValueError("ownership record changed before return")
+                        raise ValueError("ownership record changed before finish")
                     retained_head = git(root, "rev-parse", "--verify", "HEAD")
                     attempted = True
-                    if "task_id" in lease:
-                        result = run([worktree_manager(lease["manager"]), "finish", str(root), "--json"],
-                                     lease["primary"], timeout=60, WORKTREE_AGENT=lease["agent"],
-                                     WORKTREE_OWNER_ID=lease["owner_id"])
-                        if result.returncode:
-                            raise ValueError("worktree finish failed: " + result.stderr.strip())
-                        finished = json.loads(result.stdout)["result"]
-                        if (finished.get("state") != "removed" or finished.get("path") != str(root)
-                                or finished.get("owner_id") != lease["owner_id"] or os.path.lexists(root)):
-                            raise ValueError("worktree removal unconfirmed")
-                        if git(lease["primary"], "rev-parse", "refs/heads/" + lease["branch"]) != retained_head:
-                            raise ValueError("branch preservation unconfirmed after finish")
-                        action, reason = "finished", "checkout removed and branch preserved"
-                    else:
-                        result = run([record["treehouse"], "return", str(root),
-                                      "--if-lease-id", lease["lease_id"],
-                                      "--if-lease-holder", lease["lease_holder"]],
-                                     lease["primary"], timeout=30)
-                        if result.returncode:
-                            raise ValueError("Treehouse return failed: " + result.stderr.strip())
-                        listing = run([record["treehouse"], "status", "--json"], lease["primary"])
-                        if listing.returncode:
-                            raise ValueError("Treehouse return confirmation unavailable")
-                        rows = [row for row in json.loads(listing.stdout) if Path(row["path"]).resolve() == root]
-                        if len(rows) != 1 or rows[0].get("lease_id"):
-                            raise ValueError("Treehouse return unconfirmed")
-                        if git(lease["primary"], "rev-parse", "--verify", "refs/heads/" + lease["branch"]) != retained_head:
-                            raise ValueError("branch preservation unconfirmed after Treehouse return")
-                        action, reason = "returned", "lease returned; branch preserved"
+                    result = run([worktree_manager(lease["manager"]), "finish", str(root), "--json"],
+                                 lease["primary"], timeout=60, WORKTREE_AGENT=lease["agent"],
+                                 WORKTREE_OWNER_ID=lease["owner_id"])
+                    if result.returncode:
+                        raise ValueError("worktree finish failed: " + result.stderr.strip())
+                    finished = json.loads(result.stdout)["result"]
+                    if (finished.get("state") != "removed" or finished.get("path") != str(root)
+                            or finished.get("owner_id") != lease["owner_id"] or os.path.lexists(root)):
+                        raise ValueError("worktree removal unconfirmed")
+                    if git(lease["primary"], "rev-parse", "refs/heads/" + lease["branch"]) != retained_head:
+                        raise ValueError("branch preservation unconfirmed after finish")
+                    action, reason = "finished", "checkout removed and branch preserved"
                     with state_lock():
                         record = read_json(path)
                         record["leases"].remove(lease)

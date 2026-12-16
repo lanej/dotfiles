@@ -62,7 +62,7 @@ Pass `--source /path/to/shallow-checkout` to build another stable tag without ne
 
 The Bash installer and CLI detector run external commands directly. Python remains for TOML parsing. The Bash extractor verifies an isolated archive snapshot, uses libarchive’s `bsdtar` protections, and rejects paths, links and special files that could escape staging. macOS supplies `bsdtar`; the selected Linux dependency installs it through the native package manager. The builder runs the upstream worktree and hook suites, stages a runtime and exercises relocation plus veto and notification behavior. Its archive and checksum are local staging artifacts, also accepted by the installer's `--archive` option; publishing them is unnecessary. Set `JOBS=8` to change the default four parallel build jobs. Temporary source, build and test directories are removed on completion or failure. Existing output archives are retained rather than overwritten.
 
-The [CI workflow](../.github/workflows/git-worktree-hooks.yml) builds and installs patched Git from the catalog baseline on Ubuntu, then runs Treehouse against the installed Git. It also checks the stock Git fallback and runs installer fixtures. A project update advances Git independently of that baseline. If the local patches no longer apply to the latest stable release, the update fails before activation. Adjust the patches and rerun it. The installed runtime retains its sibling helpers and templates plus the exact upstream tag, commit and patch checksums in `share/doc/git-worktree-hooks/`.
+The [CI workflow](../.github/workflows/git-worktree-hooks.yml) builds and installs patched Git from the catalog baseline on Ubuntu, then checks Stagehand admission and configuration against the installed Git. It also checks the stock Git fallback and runs installer fixtures. A project update advances Git independently of that baseline. If the local patches no longer apply to the latest stable release, the update fails before activation. Adjust the patches and rerun it. The installed runtime retains its sibling helpers and templates plus the exact upstream tag, commit and patch checksums in `share/doc/git-worktree-hooks/`.
 
 ## Hook contract
 
@@ -80,7 +80,7 @@ Events are `add`, `move`, and `remove`. Inapplicable paths are empty arguments. 
 
 Hooks do not serialize concurrent commands. Two requests can both pass a capacity check before either creates a checkout. A sequential request sees updated usage, but a small simultaneous overshoot remains possible and is accepted for this policy. Hook configuration can also disable these checks.
 
-See [Stagehand](stagehand.md) for global inventory, optional per-repository and global count/disk budgets, Treehouse integration, and the stock Git `post-checkout` fallback. That fallback misses `--no-checkout` creation and removal/move/prune events and cannot veto creation; explicit reconciliation keeps those worktrees discoverable.
+See [Stagehand](stagehand.md) for global inventory, optional per-repository and global count/disk budgets, and the stock Git `post-checkout` fallback. That fallback misses `--no-checkout` creation and removal/move/prune events and cannot veto creation; explicit reconciliation keeps those worktrees discoverable.
 
 ## Source-code guidance
 

@@ -376,11 +376,6 @@ installer = "publisher"
 requires = ["git", "gh", "go", "bun"]
 revision = "9d746dfd8fd0238b2325c68aa78d769e8d876b4c"
 
-[tools.treehouse]
-installer = "treehouse"
-requires = ["go"]
-setup = ["treehouse-config"]
-
 [tools.firstmate]
 description = "Retire the former Firstmate integration; preserve saved work."
 installer = "config"

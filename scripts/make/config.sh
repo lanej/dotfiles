@@ -48,10 +48,6 @@ case "$target" in
     pi-config|firstmate-retire)
         node "$dotfiles/scripts/retire-firstmate.mjs" "$setup_home"
         ;;
-    treehouse-config)
-        mkdir -p "${setup_home}/.config/treehouse"
-        ln -fs "${dotfiles}/treehouse/config.toml" "${setup_home}/.config/treehouse/config.toml"
-        ;;
     dev)
         mkdir -p "${setup_home}/src"
         ;;

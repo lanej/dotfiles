@@ -3,34 +3,30 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'bin/agent-treehouse'
       - 'bin/agent-worktree'
       - 'bin/codex-wrapper'
       - 'bin/claude-wrapper'
       - 'bin/codex-worktree-exit-hook'
       - 'sh/alias'
       - 'sh/interactive/agents.sh'
-      - 'scripts/test-agent-treehouse.py'
       - 'scripts/test-agent-worktree.py'
       - 'scripts/install-stagehand'
       - 'bootstrap/tools.toml'
-      - '.github/workflows/agent-treehouse.yml'
+      - '.github/workflows/agent-worktree.yml'
   push:
     branches:
       - master
     paths:
-      - 'bin/agent-treehouse'
       - 'bin/agent-worktree'
       - 'bin/codex-wrapper'
       - 'bin/claude-wrapper'
       - 'bin/codex-worktree-exit-hook'
       - 'sh/alias'
       - 'sh/interactive/agents.sh'
-      - 'scripts/test-agent-treehouse.py'
       - 'scripts/test-agent-worktree.py'
       - 'scripts/install-stagehand'
       - 'bootstrap/tools.toml'
-      - '.github/workflows/agent-treehouse.yml'
+      - '.github/workflows/agent-worktree.yml'
 permissions:
   contents: read
 jobs:

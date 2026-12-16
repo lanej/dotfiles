@@ -48,7 +48,7 @@ SETTINGS = {
 TOOL_FILE = ROOT / "bootstrap/tools.toml"
 TOOLS = tomllib.loads(TOOL_FILE.read_text())["tools"]
 TOOL_SOURCES = {name: TOOL_FILE for name in TOOLS}
-INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "rasterminal", "font", "git-worktree-hooks", "stagehand", "tectonic", "treehouse", "firstmate", "macos-window-tool", "npm", "publisher"}
+INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "rasterminal", "font", "git-worktree-hooks", "stagehand", "tectonic", "firstmate", "macos-window-tool", "npm", "publisher"}
 HOOKS = {"directory-picker", "github-auth", "bedrock-credentials", "bedrock-router", "agent-status-broker", "kitty-terminfo", "kitty-native-hints", "neovim", "lumis-queries", "atuin-sync", "sql-formatters", "zellij-status", "zellij-copy-hop"}
 NPM_PACKAGE = r"(?:@[a-z0-9_.-]+/)?[a-z0-9_.-]+"
 NATIVE_MANAGERS = {"apt-get", "brew", "dnf", "pacman", "yay"}
@@ -200,6 +200,8 @@ def validate(document, path):
             key = f"{section}.{name}"
             if key == "tools.paseo":
                 continue  # The project resolver validates this legacy machine option.
+            if key == "tools.treehouse" and type(value) is bool:
+                continue  # A retired machine option must not block setup.
             if section == "tools" and name in {"worktree-manager", "worktree-policy"}:
                 if type(value) is not bool:
                     raise ValueError(f"{path}: {key} must be true or false")

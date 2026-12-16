@@ -965,11 +965,6 @@ install_no-mistakes_from_release() {
 	install_firstmate_release no-mistakes "$1"
 }
 
-install_treehouse_tools() {
-	bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scripts/install-treehouse" || return 1
-	make -C "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" treehouse-config
-}
-
 claude-code_current_semver() {
 	current_heuristic_semver claude
 }
@@ -1527,7 +1522,6 @@ install_tool() {
 		publisher)
 			python3 "$dotfiles_root/scripts/install-publisher.py" || return 1
 			;;
-		treehouse) install_treehouse_tools || return 1 ;;
 		macos-window-tool) install_macos_window_tool "$tool" || return 1 ;;
 		*)
 			echo "Unknown tool installer: $installer" >&2

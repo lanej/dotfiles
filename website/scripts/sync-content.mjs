@@ -65,7 +65,7 @@ const pages = [
   { file: 'docs/zellij-keybinds.mdx', slug: 'reference/zellij-keybinds' },
   ...zellijPages,
   { file: 'docs/tmux.md', slug: 'reference/tmux', title: 'tmux sessions' },
-  { file: 'docs/treehouse-launchers.md', slug: 'reference/treehouse', title: 'Treehouse agent worktrees' },
+  { file: 'docs/agent-worktree-launchers.md', slug: 'reference/agent-worktree-launchers', title: 'Agent worktree launchers' },
   { file: 'docs/stagehand.md', slug: 'reference/worktree-policy', title: 'Stagehand' },
   { file: 'docs/git-worktree-hooks.md', slug: 'reference/worktree-hooks', title: 'Patched Git installation' },
   { file: 'docs/stack-darwin.md', slug: 'reference/macos', title: 'macOS stack' },
