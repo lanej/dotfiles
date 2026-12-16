@@ -1,24 +1,69 @@
 #!/usr/bin/env python3
 """Export the verified native review capture to the static website gallery.
 
-This deliberately reuses the PR preview's source-to-terminal-cell verification.
-There is no independent syntax highlighter or manually recolored sample.
+Verify the terminal cells before exporting each sample.
 """
 import argparse
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 import re
+import subprocess
 from itertools import groupby
 
 from theme_review import palette_lookup, render_svg
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts/publish-theme-pr-preview.py"
-spec = importlib.util.spec_from_file_location("native_preview", SCRIPT)
-preview = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(preview)
+
+
+def verify_capture(review_dir, preset, surface):
+    folder = review_dir / preset
+    manifest = json.loads((folder / "manifest.json").read_text())
+    entry = manifest["surfaces"][surface]
+    if entry.get("status") != "captured" or entry.get("contract_status") != "pass":
+        raise ValueError(f"{preset}/{surface}: not a verified native capture")
+    name = surface + ".svg"
+    original = folder / name
+    digest = hashlib.sha256(original.read_bytes()).hexdigest()
+    if entry.get("sha256", {}).get(name) != digest:
+        raise ValueError(f"{preset}/{surface}: SVG differs from verified native manifest")
+    if manifest.get("preset") != preset or manifest.get("mode") != "native-review":
+        raise ValueError(f"{preset}/{surface}: invalid manifest")
+    return original, manifest
+
+
+def verify_lsp_screen(semantic_dir, colors):
+    """Replay the actual TUI cells; reject palette-only illustrations."""
+    source = semantic_dir / "rust-lsp-native.svg"
+    grid = json.loads((semantic_dir / "rust-lsp-native.grid.json").read_text())
+    assertion = json.loads((semantic_dir / "rust-lsp-native.assertions.json").read_text())
+    tokens = json.loads((semantic_dir / "rust-lsp-native.json").read_text())
+    roles = colors["roles"]
+    mapping = {
+        "type": "syntax.type", "variant": "syntax.variant",
+        "member": "syntax.member", "receiver": "syntax.receiver",
+        "derive_macro": "syntax.annotation",
+        "derive_trait": "syntax.annotation", "inline_attribute": "syntax.annotation",
+        "inline_definition": "syntax.function", "inline_usage": "syntax.function",
+        "return": "syntax.exit", "Err": "syntax.exit", "Ok": "syntax.exit",
+        "local_ok": "syntax.variant", "ok_pattern": "syntax.variant", "err_pattern": "syntax.variant",
+        "ok_arm": "syntax.exit", "err_arm": "syntax.exit",
+        "panic": "syntax.abort", "panic_bang": "syntax.abort", "panic_full": "syntax.abort",
+        "format": "syntax.function", "if": "syntax.branch", "else": "syntax.branch",
+    }
+    expected = {name: roles[role] for name, role in mapping.items()}
+    visible = {key: value.upper() for key, value in expected.items()}
+    if assertion.get("visible") != visible or assertion.get("expected") != expected:
+        raise ValueError("native Rust screenshot did not prove all current semantic colors")
+    if tokens.get("provider") != "rust-analyzer" or not any(
+        t.get("text") == "NoSolution" and t.get("type") == "enumMember"
+        for t in tokens.get("tokens", [])
+    ):
+        raise ValueError("not a verified rust-analyzer enum-variant capture")
+    rendered = render_svg("Rust LSP: enum, derive, inline, control flow", grid, colors)
+    if source.read_text() != rendered:
+        raise ValueError("Rust screenshot did not replay exactly from native terminal cells")
+    return source
 
 
 def code_lines(rows, source, theme):
@@ -83,7 +128,7 @@ def export_code(source, review_dir, semantic_dir, syntax_dir, output_dir):
     for capture in source["captures"]:
         language = capture["language"].lower()
         if capture["id"] == "rust-lsp":
-            image = preview.verify_lsp_screen(semantic_dir, colors)
+            image = verify_lsp_screen(semantic_dir, colors)
             rows = json.loads((semantic_dir / "rust-lsp-native.grid.json").read_text())
             zoom = "2"
         elif consumer := capture.get("syntax_consumer"):
@@ -91,7 +136,7 @@ def export_code(source, review_dir, semantic_dir, syntax_dir, output_dir):
             zoom = "1"
         else:
             surface = f"neovim-code-{language}"
-            image, manifest = preview.verify_capture(review_dir, "sage", surface)
+            image, manifest = verify_capture(review_dir, "sage", surface)
             entry = manifest["surfaces"][surface]
             grid_name = surface + ".grid.json"
             grid = (review_dir / "sage" / grid_name).read_bytes()
@@ -102,7 +147,7 @@ def export_code(source, review_dir, semantic_dir, syntax_dir, output_dir):
         fixture = (ROOT / capture["fixture"]).read_text()
         lines = code_lines(rows, fixture, colors)
         target = output_dir / capture["image"]
-        preview.command("rsvg-convert", "--zoom", zoom, "--format", "png", "--output", str(target), str(image))
+        subprocess.run(["rsvg-convert", "--zoom", zoom, "--format", "png", "--output", str(target), str(image)], check=True)
         if target.stat().st_size < 1000:
             raise ValueError(f"empty exported gallery capture: {target.name}")
         samples[capture["id"]] = {
