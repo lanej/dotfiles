@@ -288,7 +288,8 @@ local function git_status(directory, toggle)
 		end
 		-- Keep the raw XY fields for fzf-lua preview, stage and reset.
 		-- --with-nth hides them while preserving them in the selected row.
-		return table.concat({ x, y, icon(x), icon(y), file }, sep)
+		local counts = opts.line_counts(path, y == "?" or x == "A")
+		return table.concat({ x, y, icon(x), icon(y), counts, file }, sep)
 	end
 	local function pick(scope, query)
 		local bindings = { default = actions.file_edit }
@@ -306,6 +307,10 @@ local function git_status(directory, toggle)
 			prompt = "GitStatus(" .. (scope == "." and "root" or scope) .. ")❯ ",
 			query = query or "",
 			multiprocess = false,
+			fn_preprocess = function(opts)
+				fzf_lua.make_entry.preprocess(opts)
+				opts.line_counts = require("navigation-context").line_counts(root, "HEAD", scope)
+			end,
 			fn_transform = transform,
 			fzf_opts = { ["--delimiter"] = sep, ["--with-nth"] = "3..", ["--nth"] = "-1.." },
 			actions = bindings,

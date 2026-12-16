@@ -28,6 +28,25 @@ local function clip(text, width, from_end)
 	return from_end and ("…" .. result) or (result .. "…")
 end
 
+local function numstat(diff)
+	local changes = {}
+	local records = vim.split(diff or "", "\0", { plain = true })
+	local index = 1
+	while index <= #records do
+		local added, removed, path = records[index]:match("^([^\t]+)\t([^\t]+)\t(.*)$")
+		local step = 1
+		if path == "" then
+			path, step = records[index + 2], 3
+		end
+		if path then
+			-- NOTE: Git reports '-' for binary files; absence of numeric data is not a zero count.
+			changes[path] = tonumber(added) and { tonumber(added), tonumber(removed) } or false
+		end
+		index = index + step
+	end
+	return changes
+end
+
 local function git_changes(root)
 	local changes, additions = {}, {}
 	if not root then
@@ -61,20 +80,8 @@ local function git_changes(root)
 	end
 	-- WHY: Compare working files with HEAD so staged and unstaged edits are counted once together.
 	local diff = run({ "diff", "--numstat", "-z", "--find-renames", "--no-ext-diff", "--no-textconv", "HEAD", "--" })
-	records = vim.split(diff or "", "\0", { plain = true })
-	index = 1
-	while index <= #records do
-		local added, removed, path = records[index]:match("^([^\t]+)\t([^\t]+)\t(.*)$")
-		local step = 1
-		if path == "" then
-			path, step = records[index + 2], 3
-		end
-		if path then
-			-- NOTE: Git reports '-' for binary files; absence of numeric data is not a zero count.
-			changes[vim.fs.normalize(root .. "/" .. path)] = tonumber(added) and { tonumber(added), tonumber(removed) }
-				or false
-		end
-		index = index + step
+	for path, change in pairs(numstat(diff)) do
+		changes[vim.fs.normalize(root .. "/" .. path)] = change
 	end
 	return changes, additions
 end
@@ -100,9 +107,11 @@ local function new_file_lines(filename)
 	return { lines, 0 }
 end
 
-local function abbreviated(number)
+local function abbreviated(number, compact)
 	local unit, suffix = 1, ""
-	if number >= 1000000 then
+	if compact and number >= 1000000000 then
+		unit, suffix = 1000000000, "b"
+	elseif number >= 1000000 then
 		unit, suffix = 1000000, "m"
 	elseif number >= 1000 then
 		unit, suffix = 1000, "k"
@@ -110,7 +119,53 @@ local function abbreviated(number)
 	if unit == 1 then
 		return tostring(number)
 	end
+	if compact and number >= 10 * unit then
+		return math.floor(number / unit) .. suffix
+	end
 	return (string.format("%.1f", math.floor(number / unit * 10) / 10):gsub("%.0$", "")) .. suffix
+end
+
+-- Keep the two numeric columns aligned without including ANSI codes in their widths.
+function M.line_counts(root, base, scope)
+	local colors = require("dotfiles-theme").components()
+	local rgb = require("fzf-lua.utils").ansi_from_rgb
+	local function column(number, sign, color)
+		if not number or number == 0 then
+			return "     "
+		end
+		local label = abbreviated(number, true)
+		return string.rep(" ", math.max(0, 4 - #label)) .. rgb(color, sign .. label)
+	end
+	-- ChangedFiles lists renames as separate paths. Git status shows the destination.
+	local result = vim.system({
+		"git",
+		"--literal-pathspecs",
+		"-C",
+		root,
+		"diff",
+		"--numstat",
+		"-z",
+		scope and "--find-renames" or "--no-renames",
+		"--no-ext-diff",
+		"--no-textconv",
+		base,
+		"--",
+		scope or ".",
+	}):wait(1000)
+	local changes = numstat(result.code == 0 and result.stdout or "")
+	-- Bound extra disk reads for untracked files independently of Git latency.
+	local remaining = 100000000
+	return function(path, is_new)
+		local change = changes[path]
+		if change == nil and is_new and remaining > 0 then
+			local start = vim.uv.hrtime()
+			change = new_file_lines(root .. "/" .. path)
+			remaining = remaining - (vim.uv.hrtime() - start)
+		end
+		return column(change and change[1], "+", colors["git.hunk.add"].fg)
+			.. " "
+			.. column(change and change[2], "−", colors["git.hunk.delete"].fg)
+	end
 end
 
 local function badge(change)

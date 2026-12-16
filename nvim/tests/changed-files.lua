@@ -65,6 +65,7 @@ local function workflow()
 	vim.fn.writefile({ long_line .. "\r", "local value = 2" }, repo .. "/crlf.lua", "b")
 	write("added.lua", { "local added_file = 'edited again'", "return added_file" })
 	git("rm", "-q", "deleted.lua")
+	write("large.lua", vim.split(string.rep("return true\n", 1234), "\n", { trimempty = true }))
 	write('new "file".lua', { "local new_file = true", "return new_file" })
 	vim.cmd.cd(vim.fn.fnameescape(repo))
 	vim.cmd.edit("sample.lua")
@@ -78,6 +79,12 @@ local function workflow()
 			and table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n"):find("sample.lua", 1, true)
 	end, "Changed-file picker did not open")
 	local listing = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+	assert(
+		listing:match("%+3 +−3[^\n]*sample%.lua"),
+		"Branch, staged and working counts must agree with the preview base"
+	)
+	assert(listing:match("%+1%.2k[^\n]*large%.lua"), "Large additions were not abbreviated")
+	assert(listing:match("−1[^\n]*deleted%.lua"), "Missing deleted line count")
 	local theme = require("dotfiles-theme").components()
 	local lua_icon = assert(require("nvim-web-devicons").get_icon("sample.lua", "lua"))
 	for file, component in pairs({
@@ -195,6 +202,7 @@ local function workflow()
 	wait(function()
 		return vim.bo.buftype == "terminal" and status_rows():find('new "file".lua', 1, true)
 	end, "Root Git status lost the quoted path")
+	assert(status_rows():match("%+2 +−2[^\n]*sample%.lua"), "Status counts should compare against HEAD")
 	local changed = theme["git.file.modified"].symbol
 	assert(
 		status_rows():match(changed .. "[^\n]*" .. changed .. "[^\n]*sample%.lua"),

@@ -149,14 +149,23 @@ function M.pick()
 	-- Entries are built before fzf_exec initializes the icon provider.
 	require("fzf-lua.devicons").load()
 	local icon = require("dotfiles-theme").git_icons()
+	local counts = require("navigation-context").line_counts(root, base or "HEAD")
 	local entries = {}
 	for _, file in ipairs(files) do
 		local entry = fzf.make_entry.file(file, { file_icons = true, color_icons = true })
-		entries[#entries + 1] = icon(statuses[file]) .. fzf.utils.nbsp .. entry
+		entries[#entries + 1] = table.concat(
+			{
+				icon(statuses[file]),
+				counts(file, statuses[file] == "?" or (not has_head and statuses[file] == "A")),
+				entry,
+			},
+			fzf.utils.nbsp
+		)
 	end
 	fzf.fzf_exec(entries, {
 		cwd = root,
 		prompt = "ChangedFiles❯ ",
+		fzf_opts = { ["--delimiter"] = fzf.utils.nbsp, ["--nth"] = "-1.." },
 		previewer = {
 			_ctor = function()
 				return previewer(base)
