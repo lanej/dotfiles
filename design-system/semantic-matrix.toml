@@ -67,6 +67,30 @@ minimum_oklab = 0.060
 max_hue_delta_degrees = 12
 
 [[relations]]
+id = "constant-vs-variable"
+axis = "identity"
+kind = "distinction"
+from = "syntax.constant"
+to = "syntax.variable"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "constant-vs-type"
+axis = "identity"
+kind = "distinction"
+from = "syntax.constant"
+to = "syntax.type"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "constant-vs-variant"
+axis = "identity"
+kind = "distinction"
+from = "syntax.constant"
+to = "syntax.variant"
+minimum_oklab = 0.060
+
+[[relations]]
 id = "true-vs-false"
 axis = "value"
 kind = "opposition"
@@ -223,7 +247,7 @@ reason = "An error marker remains identifiable even when selected text uses inve
 "syntax.member" = "teal"
 "syntax.variable.reference" = "teal"
 "syntax.receiver" = "sage"
-"syntax.constant" = "text"
+"syntax.constant" = "blue.variant"
 "syntax.symbol" = "lichen"
 "syntax.boolean.true" = "blue"
 "syntax.boolean.false" = "lavender"

@@ -449,7 +449,7 @@ contexts:
     - match: '(?:(\.\.\.)\s*)?([_$[:alpha:]][_$[:alnum:]]*)'
       captures:
         1: keyword.operator.rest.ts
-        2: meta.definition.variable.ts variable.other.constant.ts
+        2: meta.definition.variable.ts variable.other.readwrite.ts
   directives:
     - match: '^(///)\s*(?=<(reference|amd-dependency|amd-module)(\s+(path|types|no-default-lib|lib|name)\s*=\s*((\''([^\''\\]|\\.)*\'')|(\"([^\"\\]|\\.)*\")|(\`([^\`\\]|\\.)*\`)))+\s*/>\s*$)'
       captures:
@@ -3303,15 +3303,16 @@ contexts:
           ))
         )))
       captures:
-        1: meta.definition.variable.ts variable.other.constant.ts entity.name.function.ts
+        1: meta.definition.variable.ts entity.name.function.ts
       push:
         - meta_scope: meta.var-single-variable.expr.ts
         - match: '(?=$|^|[;,=}]|((?<![_$[:alnum:]])(?:(?<=\.\.\.)|(?<!\.))(of|in)\s+))'
           pop: true
         - include: var-single-variable-type-annotation
-    - match: "([_$[:alpha:]][_$[:alnum:]]*)"
+    - match: "([[:upper:]][_$[:digit:][:upper:]]*)(?![_$[:alnum:]])|([_$[:alpha:]][_$[:alnum:]]*)"
       captures:
         1: meta.definition.variable.ts variable.other.constant.ts
+        2: meta.definition.variable.ts variable.other.readwrite.ts
       push:
         - meta_scope: meta.var-single-variable.expr.ts
         - match: '(?=$|^|[;,=}]|((?<![_$[:alnum:]])(?:(?<=\.\.\.)|(?<!\.))(of|in)\s+))'

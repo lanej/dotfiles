@@ -36,7 +36,7 @@
       "fg": "#C4B2D9"
     },
     "constant": {
-      "fg": "#D7DFD9"
+      "fg": "#6FA3DC"
     },
     "constant.null": {
       "fg": "#B2BDB5"
@@ -115,6 +115,9 @@
     },
     "constructor": {
       "fg": "#B7BDE3"
+    },
+    "constructor.rust": {
+      "fg": "#A4A5EB"
     },
     "variable": {
       "fg": "#D7DFD9"

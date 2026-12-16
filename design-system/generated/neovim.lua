@@ -80,7 +80,7 @@ return {
 ["italic"] = false,
 },
 ["Constant"] = {
-["fg"] = "#D7DFD9",
+["fg"] = "#6FA3DC",
 },
 ["String"] = {
 ["fg"] = "#B7CB91",
@@ -624,6 +624,12 @@ return {
 ["link"] = "Constant",
 },
 ["@constant.builtin"] = {
+["link"] = "Identifier",
+},
+["@constant.builtin.rust"] = {
+["link"] = "DotfilesSyntaxVariant",
+},
+["@lsp.type.constant"] = {
 ["link"] = "Constant",
 },
 ["@constant.null"] = {
@@ -639,10 +645,10 @@ return {
 ["fg"] = "#C4B2D9",
 },
 ["@constant.builtin.go"] = {
-["link"] = "Number",
+["link"] = "Constant",
 },
 ["@constant.builtin.lua"] = {
-["link"] = "Number",
+["link"] = "Constant",
 },
 ["@property.json"] = {
 ["fg"] = "#8FB9A8",
@@ -1199,11 +1205,17 @@ return {
 ["@lsp.type.variable"] = {
 ["link"] = "@variable",
 },
+["DotfilesSyntaxMember"] = {
+["fg"] = "#8FB9A8",
+},
 ["DotfilesSyntaxVariant"] = {
 ["fg"] = "#A4A5EB",
 },
 ["@lsp.type.property"] = {
 ["link"] = "@variable.member",
+},
+["@lsp.typemod.variable.readonly.go"] = {
+["link"] = "Constant",
 },
 ["@lsp.type.property.go"] = {
 ["fg"] = "#8FB9A8",
@@ -1788,7 +1800,7 @@ return {
 ["syntax.boolean.true"] = "#95B5D3",
 ["syntax.boolean.false"] = "#C4B2D9",
 ["syntax.null"] = "#B2BDB5",
-["syntax.constant"] = "#D7DFD9",
+["syntax.constant"] = "#6FA3DC",
 ["syntax.operator"] = "#D7DFD9",
 ["syntax.special"] = "#D7DFD9",
 ["syntax.escape"] = "#E8C88B",

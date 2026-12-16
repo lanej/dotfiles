@@ -58,13 +58,13 @@ class ThemeTests(unittest.TestCase):
         before_variants = copy.deepcopy(data)
         before_variants.pop("palette_variants")
         before_variants["roles"]["syntax.variant"] = "$periwinkle"
-        # Numbers now explicitly opt in to the amber companion as well.
+        before_variants["roles"]["syntax.constant"] = "$text"
         before_variants["roles"]["syntax.number"] = "$lavender"
         old_roles, _ = theme.resolve(before_variants, shared)
         self.assertEqual({name: value for name, value in colors.items()
-                          if name not in ("syntax.variant", "syntax.number")},
+                          if name not in ("syntax.variant", "syntax.number", "syntax.constant")},
                          {name: value for name, value in old_roles.items()
-                          if name not in ("syntax.variant", "syntax.number")})
+                          if name not in ("syntax.variant", "syntax.number", "syntax.constant")})
         self.assertEqual(set(palette), set(data["palette"]) | {f + ".variant" for f in families})
         self.assertEqual(palette, json.loads(theme.compile_theme(theme.SOURCE, "sage")["colors.json"])["palette"])
         for family in families:
@@ -129,6 +129,7 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(colors["syntax.null"], "#B2BDB5")
         self.assertEqual(colors["syntax.branch"], "#95B5D3")
         self.assertEqual(colors["syntax.abort"], colors["status.error"])
+        self.assertEqual(colors["syntax.constant"], palette["blue.variant"])
         self.assertEqual(colors["syntax.number"], "#52B096")
         self.assertNotEqual(colors["syntax.number"], colors["diagnostic.warning"])
         self.assertNotEqual(colors["syntax.number"], colors["syntax.boolean.false"])

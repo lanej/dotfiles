@@ -172,10 +172,12 @@ def syntax_cases():
              ('"return throw raise"', {"return throw raise": "syntax.string"}),
              ("-- return throw raise", {"return throw raise": "syntax.comment"})]),
         "ruby": (
-            'def decide(value)\n  symbol = :status\n  label = "label #{value}\\n"\n'
+            'def decide(value)\n  timeout = ENV.fetch("TIMEOUT", DEFAULT_TIMEOUT)\n  symbol = :status\n  label = "label #{value}\\n"\n'
             '  raise "return throw raise" if value\n  throw :stop if value\n'
             '  object.raise; object.throw\n  raise = 1\n  return nil\n  yield value\nend\n',
-            [(":status", {":status": "syntax.symbol"}),
+            [("ENV.fetch", {"ENV": "syntax.constant"}),
+             ("DEFAULT_TIMEOUT", {"DEFAULT_TIMEOUT": "syntax.constant"}),
+             (":status", {":status": "syntax.symbol"}),
              ('"label #{value}\\n"', {"label ": "syntax.string", "\\n": "syntax.escape"}),
              ("#{value}", {"#{": "syntax.interpolation", "value": "syntax.variable", "}": "syntax.interpolation"}),
              ('raise "return', {"raise": "syntax.exit"}),
