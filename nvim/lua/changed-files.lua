@@ -80,6 +80,67 @@ local function previewer(base)
 	return preview
 end
 
+-- fzf returns the original record. Hide the porcelain flags and final full
+-- path from the list, keeping them intact for previews and Git actions.
+function M.layout(status)
+	local sep = require("fzf-lua.utils").nbsp
+	return {
+		["--delimiter"] = sep,
+		["--with-nth"] = status and "3..-2" or "1..-2",
+		["--nth"] = "-2",
+	}
+end
+
+local function result_width()
+	local win = require("fzf-lua.utils").fzf_winobj()
+	local width = vim.api.nvim_win_get_width(win.fzf_winid)
+	-- Native fzf previews share the terminal. Builtin previews use a separate window.
+	if not win.previewer_is_builtin and not win.preview_hidden and win:has_previewer() then
+		local layout = win:normalize_preview_layout()
+		if layout.pos == "right" or layout.pos == "left" then
+			width = width - math.ceil(layout.size * width) - 2
+		end
+	end
+	return width - 4 -- pointer, selection marker, trailing separator and scrollbar
+end
+
+function M.rows(cb, root, statuses, base, scope)
+	local fzf = require("fzf-lua")
+	local context = require("navigation-context")
+	local sep = fzf.utils.nbsp
+	local width = result_width()
+	local names = context.short_paths(statuses)
+	local counts = context.line_counts(root, base or "HEAD", scope)
+	local icon = require("dotfiles-theme").git_icons()
+	require("fzf-lua.devicons").load()
+	local files = vim.tbl_keys(statuses)
+	table.sort(files)
+	for _, file in ipairs(files) do
+		local status = statuses[file]
+		local x, y = status:sub(1, 1), status:sub(2, 2)
+		local prefix = scope and table.concat({ x, y, icon(x), icon(y), "" }, sep) or icon(x) .. sep
+		local stats = counts(file, status:find("?", 1, true) or (not base and x == "A"))
+		local name = names[file]
+		local room = width - (scope and 6 or 4)
+		if room < 24 then
+			stats = ""
+		else
+			room = room - 12
+		end
+		if vim.fn.strdisplaywidth(name) > room then
+			name = context.clip(name, math.max(2, room), true)
+		end
+		local entry = fzf.make_entry.file(file, { file_icons = true, color_icons = true })
+		local glyph = entry:sub(1, #entry - #file)
+		local padding = string.rep(" ", math.max(0, room - vim.fn.strdisplaywidth(name)))
+		cb(prefix .. glyph .. name .. sep .. padding .. stats .. sep .. file)
+	end
+	cb()
+end
+
+-- Re-render using the new results width on resize or preview rotation.
+M.resize = { fzf = { resize = [[reload-sync:sh -c "$FZF_DEFAULT_COMMAND"]] } }
+
 function M.pick()
 	local root_result = vim.system({ "git", "rev-parse", "--show-toplevel" }, {}):wait()
 	if root_result.code ~= 0 then
@@ -146,17 +207,13 @@ function M.pick()
 		return
 	end
 	local fzf = require("fzf-lua")
-	-- Entries are built before fzf_exec initializes the icon provider.
-	require("fzf-lua.devicons").load()
-	local icon = require("dotfiles-theme").git_icons()
-	local entries = {}
-	for _, file in ipairs(files) do
-		local entry = fzf.make_entry.file(file, { file_icons = true, color_icons = true })
-		entries[#entries + 1] = icon(statuses[file]) .. fzf.utils.nbsp .. entry
-	end
-	fzf.fzf_exec(entries, {
+	fzf.fzf_exec(function(cb)
+		M.rows(cb, root, statuses, base or (has_head and "HEAD" or nil))
+	end, {
 		cwd = root,
 		prompt = "ChangedFiles❯ ",
+		keymap = M.resize,
+		fzf_opts = M.layout(false),
 		previewer = {
 			_ctor = function()
 				return previewer(base)

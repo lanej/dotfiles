@@ -65,6 +65,12 @@ local function workflow()
 	vim.fn.writefile({ long_line .. "\r", "local value = 2" }, repo .. "/crlf.lua", "b")
 	write("added.lua", { "local added_file = 'edited again'", "return added_file" })
 	git("rm", "-q", "deleted.lua")
+	vim.fn.mkdir(repo .. "/nested/one", "p")
+	vim.fn.mkdir(repo .. "/nested/two", "p")
+	write("nested/one/shared.lua", { "return 1" })
+	write("nested/two/shared.lua", { "return 2" })
+	write("nested/unique.lua", { "return 3" })
+	write("large.lua", vim.split(string.rep("return true\n", 1234), "\n", { trimempty = true }))
 	write('new "file".lua', { "local new_file = true", "return new_file" })
 	vim.cmd.cd(vim.fn.fnameescape(repo))
 	vim.cmd.edit("sample.lua")
@@ -78,6 +84,17 @@ local function workflow()
 			and table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n"):find("sample.lua", 1, true)
 	end, "Changed-file picker did not open")
 	local listing = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+	assert(
+		listing:match("sample%.lua[^\n]*%+3 +−3"),
+		"Branch, staged and working counts must agree with the preview base"
+	)
+	assert(listing:match("large%.lua[^\n]*%+1%.2k"), "Large additions were not abbreviated")
+	assert(listing:match("deleted%.lua[^\n]*−1"), "Missing deleted line count")
+	assert(
+		listing:find("one/shared.lua", 1, true) and listing:find("two/shared.lua", 1, true),
+		"Duplicate names need parent context"
+	)
+	assert(listing:find("unique.lua", 1, true) and not listing:find("nested/", 1, true), "Unnecessary path prefix")
 	local theme = require("dotfiles-theme").components()
 	local lua_icon = assert(require("nvim-web-devicons").get_icon("sample.lua", "lua"))
 	for file, component in pairs({
@@ -195,6 +212,7 @@ local function workflow()
 	wait(function()
 		return vim.bo.buftype == "terminal" and status_rows():find('new "file".lua', 1, true)
 	end, "Root Git status lost the quoted path")
+	assert(status_rows():match("sample%.lua[^\n]*%+2 +−2"), "Status counts should compare against HEAD")
 	local changed = theme["git.file.modified"].symbol
 	assert(
 		status_rows():match(changed .. "[^\n]*" .. changed .. "[^\n]*sample%.lua"),

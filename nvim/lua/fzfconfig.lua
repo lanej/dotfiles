@@ -262,33 +262,34 @@ local function git_status(directory, toggle)
 	end
 	local root = result.stdout:gsub("\n$", "")
 	local relative = vim.fs.relpath(root, vim.uv.fs_realpath(directory) or directory) or "."
-	local icon = require("dotfiles-theme").git_icons()
-	local sep = fzf_lua.utils.nbsp
-	local function transform(line, opts)
-		local x, y = line:sub(1, 1), line:sub(2, 2)
-		if x == "?" then
-			x = " "
-		end
-		local path = line:sub(4)
-		-- fzf-lua splits Git status on newlines even with --read0. Decode
-		-- Git's quoted filenames without stripping literal quotes.
-		if x == "R" or x == "C" or y == "R" or y == "C" then
-			path = path:match('^".-" %-> (.*)$') or path:match("^%S+ %-> (.*)$") or path
-		end
-		if path:sub(1, 1) == '"' then
-			local ok, decoded = pcall(vim.json.decode, path)
-			if not ok or decoded:find("[%c]") then
-				return
-			end
-			path = decoded
-		end
-		local file = fzf_lua.make_entry.file(path, opts)
-		if not file then
+	local changed = require("changed-files")
+	local function rows(cb, scope)
+		local status = vim.system({
+			"git",
+			"--no-optional-locks",
+			"--literal-pathspecs",
+			"-C",
+			root,
+			"status",
+			"--porcelain=v1",
+			"-zu",
+			"--",
+			scope,
+		}):wait()
+		if status.code ~= 0 then
+			vim.notify(status.stderr, vim.log.levels.ERROR)
+			cb()
 			return
 		end
-		-- Keep the raw XY fields for fzf-lua preview, stage and reset.
-		-- --with-nth hides them while preserving them in the selected row.
-		return table.concat({ x, y, icon(x), icon(y), file }, sep)
+		local records = vim.split(status.stdout, "\0", { plain = true, trimempty = true })
+		local files, i = {}, 1
+		while i <= #records do
+			local xy = records[i]:sub(1, 2)
+			files[records[i]:sub(4)] = xy == "??" and " ?" or xy
+			-- Renames and copies include a second record for the old path.
+			i = i + (xy:find("[RC]") and 2 or 1)
+		end
+		changed.rows(cb, root, files, "HEAD", scope)
 	end
 	local function pick(scope, query)
 		local bindings = { default = actions.file_edit }
@@ -301,13 +302,16 @@ local function git_status(directory, toggle)
 		end
 		fzf_lua.git_status({
 			cwd = root,
-			cmd = "git --no-optional-locks --literal-pathspecs -c core.quotePath=false status --porcelain=v1 -u -- "
-				.. vim.fn.shellescape(scope),
+			cmd = function(cb)
+				rows(cb, scope)
+			end,
 			prompt = "GitStatus(" .. (scope == "." and "root" or scope) .. ")❯ ",
 			query = query or "",
 			multiprocess = false,
-			fn_transform = transform,
-			fzf_opts = { ["--delimiter"] = sep, ["--with-nth"] = "3..", ["--nth"] = "-1.." },
+			fn_preprocess = false,
+			fn_transform = false,
+			keymap = changed.resize,
+			fzf_opts = changed.layout(true),
 			actions = bindings,
 		})
 	end
