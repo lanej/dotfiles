@@ -17,6 +17,8 @@ In a terminal, updates show a color-coded progress bar for each project and an o
 
 ![Project Update with an overall milestone bar, concurrent builds, and distinct deferred and incomplete outcomes](images/project-update-terminal.png)
 
+Collection summaries list each component beneath its project, so Studio shows Stagehand, Publisher, Indie, Producer, and Copydesk separately. “Already current” means the selected artifact was verified without replacement. An incomplete Publisher upgrade remains visible alongside components that verified successfully; it does not imply those components failed installation. Counts at the bottom still count projects.
+
 JSON target reports include expected and running artifact identities, native process ownership, readiness, and session restoration. Project and target reasons explain incomplete results. Exit codes are **0** completion of requested activation, **1** operational failure, **2** invalid usage, and **3** incomplete activation. A deliberately deferred Zellij target does not fail a routine update or count as verified. `verify --all` remains strict and read-only. A mismatch or unknown running identity returns 3, including for Zellij.
 
 ## Stage first, then checkpoint and restore

@@ -1105,6 +1105,26 @@ chmod +x "$HOME/.local/bin/worktree"
         self.invoke("update", "worktree-manager", code=1)
         self.assertFalse((self.checkout / "configured").exists())
 
+    def test_component_summary_identifies_verified_and_blocked_tools(self):
+        output = importlib.import_module("project_update_output")
+        reason = "active-octo-work-has-no-confirmed-native-checkpoint-or-image-is-unmanaged"
+        row = {"project": "studio", "completed": ["pull", "build", "inventory"],
+               "outcome": "incomplete", "reason": reason, "target_results": [
+                   {"target": "stagehand/local", "outcome": "ok", "completed": ["verify"],
+                    "activation": "already-current"},
+                   {"target": "publisher/local", "outcome": "incomplete", "completed": [], "reason": reason},
+                   {"target": "local", "outcome": "ok", "completed": ["verify"], "activation": "already-current"},
+                   {"target": "producer/local", "outcome": "ok", "completed": ["verify"]},
+                   {"target": "copydesk/local", "outcome": "ok", "completed": ["verify"]},
+               ]}
+        result = output.summary("update", [row])
+        for name in ("stagehand/local", "publisher/local", "indie/local", "producer/local", "copydesk/local"):
+            self.assertIn(name, result)
+        self.assertRegex(result, r"OK\s+stagehand/local\s+Already current")
+        self.assertRegex(result, r"INCOMPLETE\s+publisher/local\s+Publisher replacement refused")
+        self.assertIn("1 incomplete", result)
+        self.assertNotIn("octo", result.lower())
+
     def test_zellij_restart_preserves_live_sessions(self):
         binary = self.base / ".local/bin/zellij"
         binary.parent.mkdir(parents=True)
