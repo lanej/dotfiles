@@ -111,7 +111,7 @@ go -C /path/to/charmed build -mod=readonly -buildvcs=true -o /tmp/charmed-workbe
 make theme-audit \
   THEME_REVIEW_DIR=/tmp/sage-syntax-review \
   THEME_TREESITTER_SITE=/path/to/site \
-  THEME_STUDIO_ROOT=/path/to/studio \
+  THEME_STUDIO_ROOT=/path/to/studio/indie \
   THEME_CODEX_CAPTURE_BIN="$PWD/tools/codex-syntax-capture/target/debug/codex-syntax-capture" \
   THEME_CHARMED_BIN=/tmp/charmed-workbench \
   THEME_CHARMED_ROOT=/path/to/charmed
@@ -124,7 +124,7 @@ uv run --script scripts/test-theme-native.py \
   --profile syntax \
   --review-dir /tmp/sage-syntax-review \
   --treesitter-site /path/to/site \
-  --studio-root /path/to/studio \
+  --studio-root /path/to/studio/indie \
   --codex-capture-bin "$PWD/tools/codex-syntax-capture/target/debug/codex-syntax-capture" \
   --charmed-bin /tmp/charmed-workbench --charmed-root /path/to/charmed
 ```
@@ -201,7 +201,7 @@ uv run --script scripts/test-theme-native.py \
   --profile syntax \
   --review-dir /tmp/sage-syntax-review \
   --treesitter-site /path/to/site \
-  --studio-root /path/to/studio \
+  --studio-root /path/to/studio/indie \
   --codex-capture-bin "$PWD/tools/codex-syntax-capture/target/debug/codex-syntax-capture" \
   --charmed-bin /tmp/charmed-workbench --charmed-root /path/to/charmed \
   --report-only \
@@ -279,27 +279,21 @@ Python booleans and nulls and TypeScript's bare property names without assigning
 member styling to punctuation or computed expressions. Neovim and Lumis use
 their native queries for the corresponding key, reference, and scalar roles.
 
-The Python and TypeScript cases record these observed **Highlight.js 10.7.3**
-limits separately for `studio-codeblock` and `studio-tool-output`. The inspection
-used Studio's installed native grammars, and both component captures confirmed
-the listed fallbacks.
+Studio's patched Highlight.js 10.7.3 grammars expose the following roles on
+both assistant code blocks and expanded tool output. The audit requires each
+boundary independently on both surfaces.
 
-| Cases | Languages | Native evidence | Fallback |
-| --- | --- | --- | --- |
-| `escape` | Python, TypeScript | `hljs-string` contains the escape without a separate escape span. | `syntax.string` |
-| `interpolation-open`, `interpolation-close` | Python, TypeScript | `hljs-subst` covers both delimiters and the whole embedded expression. | `text` |
-| `annotation-name` | Python | `hljs-meta` wraps the decorator expression; nested parameter and literal spans do not isolate the annotation name from punctuation. | `text` |
-| `exit-value-type` | Python | `ValueError` has no native scope at the selected constructor call. | `text` |
-| `user-type` | Python, TypeScript | `Policy` remains unclassified inside `hljs-params`, alongside variable names and punctuation. | `text` |
-| `callable-reference` | Python, TypeScript | The selected `remaining` and `delay` calls have no callable-name scope. | `text` |
+| Cases | Languages | Scope and boundary |
+| --- | --- | --- |
+| `escape` | Python, TypeScript | `char.escape` isolates the escape inside the string. |
+| `interpolation-open`, `interpolation-close` | Python, TypeScript | `punctuation.interpolation` marks the delimiters. The expression keeps its own roles. |
+| `annotation-name` | Python | `meta` isolates the decorator name from its arguments. |
+| `exit-value-type` | Python | `type` marks the raised constructor in `raise ValueError(...)`. |
+| `user-type` | Python, TypeScript | `type` selects the capitalized parameter annotation. |
+| `callable-reference` | Python, TypeScript | `title` selects the dotted call name, leaving punctuation neutral. |
 
-These 14 consumer-specific records cover 24 case results at exactly version
-10.7.3. They preserve each case's semantic expectation and require the fallback's
-foreground, surface background, and normal typography. TypeScript's property
-named `return` has a precise `hljs-attr` span and now receives member styling.
-Studio's native data grammars also distinguish section names, escapes, YAML nulls,
-and reference names from their punctuation. These observations add no limitations
-for Studio's data-format cases.
+These lexical rules cover the selected fixtures. They do not resolve arbitrary
+type names or infer whether a property holds a function.
 
 Lumis 0.8.10 and 0.8.11 collapse `boolean.true` and `boolean.false` query captures
 to the fixed `boolean` entry in their
