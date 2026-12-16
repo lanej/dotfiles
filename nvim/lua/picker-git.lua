@@ -96,6 +96,7 @@ function M.changed(directory, done)
 		local root, head = results.root.stdout:match("^(.-)\n(%x*)")
 		if not root or results.root.code > 1 then
 			vim.notify("Not in a git repository", vim.log.levels.ERROR)
+			done(nil)
 			return
 		end
 		local refs = {}

@@ -91,7 +91,7 @@ function M.layout(status)
 	}
 end
 
-local function result_width()
+function M.result_width()
 	local win = require("fzf-lua.utils").fzf_winobj()
 	local width = vim.api.nvim_win_get_width(win.fzf_winid)
 	-- Native fzf previews share the terminal. Builtin previews use a separate window.
@@ -109,7 +109,7 @@ function M.rows(cb, snapshot)
 	local fzf = require("fzf-lua")
 	local context = require("navigation-context")
 	local sep = fzf.utils.nbsp
-	local width = result_width()
+	local width = M.result_width()
 	snapshot.names = snapshot.names or context.short_paths(statuses)
 	snapshot.stats = snapshot.stats or {}
 	local icon = require("dotfiles-theme").git_icons()

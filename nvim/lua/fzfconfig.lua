@@ -25,6 +25,13 @@ require("fzf-lua").setup({
 	},
 	search_history = { fzf_colors = true },
 	files = {
+		fzf_colors = {
+			true,
+			-- The pointer indicates the current row; preserve file/status colors.
+			["bg+"] = { "bg", "FzfLuaFzfNormal" },
+			["fg+"] = { "fg", "FzfLuaFzfNormal", "regular" },
+			["hl+"] = { "fg", "FzfLuaFzfMatch", "regular" },
+		},
 		cmd = "fd --type f --follow --hidden --exclude .git",
 		file_icons = true,
 		color_icons = true,
@@ -196,30 +203,19 @@ vim.keymap.set("n", "<leader>at", function()
 	require("fzf-lua").tags()
 end, { noremap = true, silent = true })
 
--- File selection blends fuzzy matching with file visits; <C-g> includes ignored files.
+-- File selection blends fuzzy matching with file visits; Ctrl-G cycles scope.
 vim.keymap.set("n", "<leader>ff", function()
-	local function open(query, no_ignore)
-		files.files({
-			hidden = no_ignore,
-			no_ignore = no_ignore,
-			query = query or "",
-			actions = {
-				["enter"] = actions.file_edit_or_qf,
-				["ctrl-g"] = function(_, opts)
-					vim.schedule(function()
-						open(opts.last_query or "", not opts.no_ignore)
-					end)
-				end,
-			},
-		})
-	end
-	open()
-end, { noremap = true, silent = true })
+	files.files()
+end, { noremap = true, silent = true, desc = "Find files" })
 
--- Search from the current file's directory with the same ranking.
+vim.keymap.set("n", "<leader>fa", function()
+	files.files({ mode = "artifacts" })
+end, { noremap = true, silent = true, desc = "Find workspace artifacts" })
+
+-- Search from the current file's directory with the same ranking and modes.
 vim.keymap.set("n", "<leader>fr", function()
 	files.files({ cwd = vim.fn.expand("%:p:h") })
-end, { noremap = true, silent = true })
+end, { noremap = true, silent = true, desc = "Find files in current directory" })
 
 -- Keymap to list command history using fzf-lua
 vim.keymap.set("n", "<leader>rr", function()
