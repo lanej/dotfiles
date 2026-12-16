@@ -93,7 +93,7 @@ def main():
             wrapper = root / "wrapper"
             wrapper.mkdir()
             shutil.copy2(tool.parent / "system-cleanup", wrapper / "system-cleanup")
-            for name in ("worktree-cleanup", "disk-cleanup", "cargo-sweep-cleanup",
+            for name in ("disk-cleanup", "cargo-sweep-cleanup",
                          "rust-dev-cleanup", "opencode-cleanup-cache",
                          "opencode-cleanup-snapshots", "npm-cleanup"):
                 stub = wrapper / name

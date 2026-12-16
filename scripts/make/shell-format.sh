@@ -39,7 +39,7 @@ if [[ $# == 0 ]]; then
 		scripts/lib/git-worktree-runtime.sh \
 		scripts/pull-git-worktree-source.sh \
 		scripts/test-install-git-worktree-hooks.sh \
-		scripts/worktree-manager-update.sh \
+		scripts/stagehand-update.sh \
 		scripts/install-shfmt.sh \
 		scripts/make/shell-format.sh \
 		scripts/make/shellcheck.sh \

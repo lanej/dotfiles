@@ -1,4 +1,8 @@
 #!/bin/sh
+# Bridge old configured hooks while dotfiles upgrades the tool and its hooks.
+if [ -x "$HOME/.local/bin/stagehand" ]; then
+    exec "$HOME/.local/bin/stagehand" policy "$@"
+fi
 provider=$(git config --file "$HOME/.config/dotfiles/worktree-policy.gitconfig" --get worktree.policyProvider 2>/dev/null) || provider=legacy
 if [ "$provider" = worktree-manager ]; then
     binary="$HOME/.local/bin/worktree"

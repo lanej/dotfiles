@@ -1,0 +1,13 @@
+#!/bin/sh
+stagehand="$HOME/.local/bin/stagehand"
+if [ -x "$stagehand" ]; then
+    "$stagehand" policy observe "$@"
+    status=$?
+else
+    printf '%s\n' 'Stagehand is unavailable; run make install in dotfiles' >&2
+    status=1
+fi
+case "$1:$2" in
+    pre-worktree:add) exit "$status" ;;
+    *) exit 0 ;;
+esac

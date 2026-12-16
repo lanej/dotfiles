@@ -35,7 +35,7 @@ Native acceptance creates disposable Dolt and Beads HTTP processes, exercises ta
 
 Task integration code uses TypeScript and the pinned official Pi SDK for session types, parsing and active-context selection. Observation reads one session snapshot without opening a mutable Pi session manager or rewriting worker history. Identity, malformed-record and ancestry guards remain necessary because Pi's tolerant parser alone cannot establish ownership or a safe completion checkpoint. The scoped Undici override applies its security patch while retaining the pinned Pi API; revisit it when updating Pi.
 
-New coding workers require native worktree manager. Missing tooling fails before checkout creation; there is no raw Git or Treehouse allocation fallback. Adopted checkouts retain their ownership, and reconciliation of a legacy allocation cannot request a new one.
+New coding workers require native worktree manager. Missing tooling fails before checkout creation; Stagehand handles all new allocations. Adopted checkouts retain their ownership, and reconciliation of a legacy allocation cannot request a new one.
 
 For a terminal-only coding task, point Pi's `beadsService.url` and `beadsService.projectId` at the same service. From a repository in Zellij, run `indie start ID --profile work -- make test` when that command covers the accepted criteria. Pi opens in the assigned worktree. Type follow-up guidance directly into its pane and inspect `studio tasks ID --json` from an independent terminal. The [Pi workflow](https://github.com/lanej/studio#run-a-bead-locally) documents verification, human review and recovery. This works for existing native IDs and does not require a Paseo host or a local task projection.
 

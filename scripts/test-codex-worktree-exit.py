@@ -34,7 +34,7 @@ def main():
             "    return False\n"
         )
         prune_called = folder / "prune-called"
-        worktree = folder / "worktree"
+        worktree = folder / "stagehand"
         worktree.write_text('#!/bin/sh\ntouch "$PRUNE_CALLED"\n')
         worktree.chmod(0o755)
         env = {

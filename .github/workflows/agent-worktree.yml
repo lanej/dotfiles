@@ -3,34 +3,30 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'bin/agent-treehouse'
       - 'bin/agent-worktree'
       - 'bin/codex-wrapper'
       - 'bin/claude-wrapper'
       - 'bin/codex-worktree-exit-hook'
       - 'sh/alias'
       - 'sh/interactive/agents.sh'
-      - 'scripts/test-agent-treehouse.py'
       - 'scripts/test-agent-worktree.py'
-      - 'scripts/install-worktree-manager'
+      - 'scripts/install-stagehand'
       - 'bootstrap/tools.toml'
-      - '.github/workflows/agent-treehouse.yml'
+      - '.github/workflows/agent-worktree.yml'
   push:
     branches:
       - master
     paths:
-      - 'bin/agent-treehouse'
       - 'bin/agent-worktree'
       - 'bin/codex-wrapper'
       - 'bin/claude-wrapper'
       - 'bin/codex-worktree-exit-hook'
       - 'sh/alias'
       - 'sh/interactive/agents.sh'
-      - 'scripts/test-agent-treehouse.py'
       - 'scripts/test-agent-worktree.py'
-      - 'scripts/install-worktree-manager'
+      - 'scripts/install-stagehand'
       - 'bootstrap/tools.toml'
-      - '.github/workflows/agent-treehouse.yml'
+      - '.github/workflows/agent-worktree.yml'
 permissions:
   contents: read
 jobs:
@@ -41,10 +37,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: sudo apt-get update && sudo apt-get install -y lsof zsh shellcheck
+      - name: Read the Stagehand source pin
+        id: stagehand
+        run: python3 -c 'import tomllib; print("revision=" + tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["stagehand"]["revision"])' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: lanej/studio
-          ref: d744f537457799025c2951d01677544a2962a91a
+          ref: ${{ steps.stagehand.outputs.revision }}
           path: .stagehand-source
       - uses: actions/setup-go@v5
         with:
@@ -53,9 +52,9 @@ jobs:
       - name: Build and install pinned Stagehand
         run: |
           binary=$(sh .stagehand-source/stagehand/scripts/build-release.sh "$RUNNER_TEMP/stagehand")
-          export WORKTREE_INSTALL_BINARY="$binary"
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["worktree-manager"]["version"])')
-          sh scripts/install-worktree-manager "$version"
+          export STAGEHAND_INSTALL_BINARY="$binary" STUDIO_COLLECTION_DIR="$GITHUB_WORKSPACE/.stagehand-source"
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["stagehand"]["version"])')
+          sh scripts/install-stagehand "$version"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: shellcheck bin/codex-wrapper bin/claude-wrapper
       - run: make test-agent-worktree

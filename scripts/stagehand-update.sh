@@ -6,7 +6,7 @@ runtime_root=$root
 source "$root/scripts/lib/git-worktree-runtime.sh"
 stagehand=${STUDIO_COLLECTION_DIR:-"$HOME/src/studio"}/stagehand
 manager_version() {
-	if [[ -f $stagehand/scripts/build-release.sh && -f $stagehand/VERSION ]]; then
+	if [[ -f $stagehand/scripts/install-stagehand && -f $stagehand/VERSION ]]; then
 		cat "$stagehand/VERSION"
 		return
 	fi
@@ -14,7 +14,7 @@ manager_version() {
 import sys
 import tomllib
 with open(sys.argv[1], 'rb') as stream:
-    print(tomllib.load(stream)['tools']['worktree-manager']['version'])
+    print(tomllib.load(stream)['tools']['stagehand']['version'])
 PYTHON
 }
 case ${1:-} in
@@ -22,48 +22,45 @@ case ${1:-} in
 		git_runtime_catalog
 		selection=$(git_runtime_cache)/selected-source
 		[[ ! -f $selection ]] || git_runtime_source "$(cat "$selection")"
-		python3 "$root/scripts/worktree-manager-activation.py" "$1" "$runtime_version" "$(manager_version)"
+		python3 "$root/scripts/stagehand-activation.py" "$1" "$runtime_version" "$(manager_version)"
 		;;
 	pull) bash "$root/scripts/pull-git-worktree-source.sh" ;;
 	build)
 		selection=$(git_runtime_cache)/selected-source
 		[[ -s $selection ]] || {
-			printf 'Run project-update pull worktree-manager before building\n' >&2
+			printf 'Run project-update pull studio before building\n' >&2
 			exit 1
 		}
 		bash "$root/scripts/install-git-worktree-hooks.sh" --source "$(cat "$selection")"
 		version=$(manager_version)
-		if [[ -f $stagehand/scripts/build-release.sh && -f $stagehand/VERSION ]]; then
-			package=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-stagehand.XXXXXX")
-			trap 'rm -rf "$package"' EXIT
-			binary=$(sh "$stagehand/scripts/build-release.sh" "$package")
-			WORKTREE_INSTALL_BINARY="$binary" sh "$stagehand/scripts/install-worktree" "$version"
+		if [[ -f $stagehand/scripts/install-stagehand ]]; then
+			STUDIO_COLLECTION_DIR="${stagehand%/stagehand}" sh "$root/scripts/install-stagehand" "$version"
 		else
-			sh "$root/scripts/install-worktree-manager" "$version"
+			STUDIO_COLLECTION_DIR='' sh "$root/scripts/install-stagehand" "$version"
 		fi
 		make -C "$root" git
 		;;
 	status | restart)
-		git_version=null worktree_version=null
+		git_version=null stagehand_version=null
 		if [[ -x $HOME/.local/bin/git ]]; then
 			installed=$("$HOME/.local/bin/git" --version)
 			if [[ $installed =~ ^git\ version\ [0-9]+\.[0-9]+\.[0-9]+\.worktree-hooks\.[0-9]+$ ]]; then git_version="\"$installed\""; fi
 		fi
-		if [[ -x $HOME/.local/bin/worktree ]]; then
-			installed=$("$HOME/.local/bin/worktree" --version)
-			if [[ $installed =~ ^worktree\ [0-9]+\.[0-9]+\.[0-9]+$ ]]; then worktree_version="\"$installed\""; fi
+		if [[ -x $HOME/.local/bin/stagehand ]]; then
+			installed=$("$HOME/.local/bin/stagehand" --version)
+			if [[ $installed =~ ^stagehand\ [0-9]+\.[0-9]+\.[0-9]+$ ]]; then stagehand_version="\"$installed\""; fi
 		fi
 		if [[ $1 == status ]]; then
-			printf '{"installed_versions":{"git":%s,"worktree":%s},"running_revision":null}\n' "$git_version" "$worktree_version"
+			printf '{"installed_versions":{"git":%s,"stagehand":%s},"running_revision":null}\n' "$git_version" "$stagehand_version"
 		else
 			git_runtime_catalog
 			selection=$(git_runtime_cache)/selected-source
 			[[ ! -f $selection ]] || git_runtime_source "$(cat "$selection")"
-			if [[ $git_version != "\"git version $runtime_version\"" || $worktree_version != "\"worktree $(manager_version)\"" ]]; then
-				printf 'Build the selected Git and worktree manager before activation\n' >&2
+			if [[ $git_version != "\"git version $runtime_version\"" || $stagehand_version != "\"stagehand $(manager_version)\"" ]]; then
+				printf 'Build the selected Git and Stagehand before activation\n' >&2
 				exit 1
 			fi
-			python3 "$root/scripts/worktree-manager-activation.py" "$1" "$runtime_version" "$(manager_version)"
+			python3 "$root/scripts/stagehand-activation.py" "$1" "$runtime_version" "$(manager_version)"
 		fi
 		# Each invocation loads its installed executable; neither CLI has a service.
 		;;

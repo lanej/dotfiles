@@ -48,7 +48,7 @@ SETTINGS = {
 TOOL_FILE = ROOT / "bootstrap/tools.toml"
 TOOLS = tomllib.loads(TOOL_FILE.read_text())["tools"]
 TOOL_SOURCES = {name: TOOL_FILE for name in TOOLS}
-INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "rasterminal", "font", "git-worktree-hooks", "worktree-policy", "worktree-manager", "tectonic", "treehouse", "firstmate", "macos-window-tool", "npm", "publisher"}
+INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "rasterminal", "font", "git-worktree-hooks", "stagehand", "tectonic", "firstmate", "macos-window-tool", "npm", "publisher"}
 HOOKS = {"directory-picker", "github-auth", "bedrock-credentials", "bedrock-router", "agent-status-broker", "kitty-terminfo", "kitty-native-hints", "neovim", "lumis-queries", "atuin-sync", "sql-formatters", "zellij-status", "zellij-copy-hop"}
 NPM_PACKAGE = r"(?:@[a-z0-9_.-]+/)?[a-z0-9_.-]+"
 NATIVE_MANAGERS = {"apt-get", "brew", "dnf", "pacman", "yay"}
@@ -200,6 +200,17 @@ def validate(document, path):
             key = f"{section}.{name}"
             if key == "tools.paseo":
                 continue  # The project resolver validates this legacy machine option.
+            if key == "tools.treehouse" and type(value) is bool:
+                continue  # A retired machine option must not block setup.
+            if section == "tools" and name in {"worktree-manager", "worktree-policy"}:
+                if type(value) is not bool:
+                    raise ValueError(f"{path}: {key} must be true or false")
+                if "stagehand" not in fields:
+                    if name == "worktree-manager":
+                        values["tools.stagehand"] = value or fields.get("worktree-policy") is True
+                    elif value:
+                        values["tools.stagehand"] = True
+                continue
             if key not in SETTINGS:
                 raise ValueError(f"{path}: unknown setting {key}")
             expected, choices = SETTINGS[key]["type"], SETTINGS[key].get("enum")
@@ -238,8 +249,9 @@ def resolve(path, environment, explicit=False, host="linux", *, rocky8=False):
     missing = SETTINGS.keys() - values.keys()
     if missing:
         raise ValueError("missing settings: " + ", ".join(sorted(missing)))
+    stagehand_hooks = values["tools.stagehand"] if "tools.stagehand" in specified else values["tools.studio"]
     if values["tools.studio"]:
-        for bundled in ("publisher", "worktree-manager"):
+        for bundled in ("publisher", "stagehand"):
             key = f"tools.{bundled}"
             if values[key]:
                 values[key] = False
@@ -262,7 +274,7 @@ def resolve(path, environment, explicit=False, host="linux", *, rocky8=False):
     if any(not isinstance(target, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", target) for target in all_setup):
         raise ValueError(f"{TOOL_FILE}: invalid setup target")
     return {"sets": list(applied), "settings": values, "sources": origins, "config": str(path) if path is not None else None,
-            "tools": plan, "setup": setup, "prepare": prepare, "post": post,
+            "tools": plan, "stagehand_hooks": stagehand_hooks, "setup": setup, "prepare": prepare, "post": post,
             "runtime_requirements": runtime_requirements, "projects": projects,
             "all_setup": all_setup,
             "baseline": {"sets": list(baseline), "tools": baseline_plan, "setup": baseline_setup,
@@ -383,6 +395,7 @@ def main():
             value = result["settings"][key]
             text = str(value).lower() if isinstance(value, bool) else value
             print(f"{variable}={shlex.quote(text) if options.format == 'shell' else text}")
+        print(f"DOTFILES_CONFIG_STAGEHAND_HOOKS={str(result['stagehand_hooks']).lower()}")
         for variable, values in (
             ("DOTFILES_TOOLS", [tool["name"] for tool in result["tools"]]),
             ("DOTFILES_SETUP_TARGETS", result["setup"]),

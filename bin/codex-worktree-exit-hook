@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record Codex SessionEnd for existing Treehouse leases."""
+"""Record Codex SessionEnd for owned Stagehand checkouts."""
 
 import argparse
 import fcntl

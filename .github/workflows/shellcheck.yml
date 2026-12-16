@@ -15,7 +15,6 @@ on:
       - 'scripts/install-ep-direnv.sh'
       - 'scripts/install-agent-status-broker'
       - 'scripts/install-zellij'
-      - 'scripts/install-treehouse'
       - 'bin/ac-awake-service'
       - 'bin/zellij-attach'
       - 'bin/zellij-balance'
@@ -36,7 +35,7 @@ on:
       - 'scripts/lib/git-worktree-runtime.sh'
       - 'scripts/pull-git-worktree-source.sh'
       - 'scripts/test-install-git-worktree-hooks.sh'
-      - 'scripts/worktree-manager-update.sh'
+      - 'scripts/stagehand-update.sh'
       - 'scripts/install-shfmt.sh'
       - 'bootstrap/tools.toml'
   push:
@@ -54,7 +53,6 @@ on:
       - 'scripts/install-ep-direnv.sh'
       - 'scripts/install-agent-status-broker'
       - 'scripts/install-zellij'
-      - 'scripts/install-treehouse'
       - 'bin/ac-awake-service'
       - 'bin/zellij-attach'
       - 'bin/zellij-balance'
@@ -75,7 +73,7 @@ on:
       - 'scripts/lib/git-worktree-runtime.sh'
       - 'scripts/pull-git-worktree-source.sh'
       - 'scripts/test-install-git-worktree-hooks.sh'
-      - 'scripts/worktree-manager-update.sh'
+      - 'scripts/stagehand-update.sh'
       - 'scripts/install-shfmt.sh'
       - 'bootstrap/tools.toml'
 
