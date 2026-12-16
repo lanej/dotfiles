@@ -28,6 +28,8 @@ local function clip(text, width, from_end)
 	return from_end and ("…" .. result) or (result .. "…")
 end
 
+M.clip = clip
+
 local function numstat(diff)
 	local changes = {}
 	local records = vim.split(diff or "", "\0", { plain = true })
@@ -183,39 +185,42 @@ local function badge(change)
 	return table.concat(result, " ")
 end
 
-local function short_paths(symbols, root, unique)
-	local files, tree, paths = {}, { children = {} }, {}
-	for _, symbol in ipairs(symbols) do
-		if symbol.location then
-			local file = vim.fs.normalize(vim.uri_to_fname(symbol.location.uri))
-			if not files[file] then
-				local parts = vim.split(file, "/", { plain = true, trimempty = true })
-				files[file] = parts
-				local node = tree
-				for index = #parts, 1, -1 do
-					local part = parts[index]
-					node.children[part] = node.children[part] or { count = 0, children = {} }
-					node = node.children[part]
-					node.count = node.count + 1
-				end
-			end
+function M.short_paths(paths)
+	local files, tree, labels = {}, { children = {} }, {}
+	for file in pairs(paths) do
+		local parts = vim.split(file, "/", { plain = true, trimempty = true })
+		files[file] = parts
+		local node = tree
+		for index = #parts, 1, -1 do
+			local part = parts[index]
+			node.children[part] = node.children[part] or { count = 0, children = {} }
+			node = node.children[part]
+			node.count = node.count + 1
 		end
 	end
 	for file, parts in pairs(files) do
-		-- WHY: Native FzfLua streams clients independently, so separate replies cannot share a suffix index.
-		if not unique then
-			paths[file] = (root and vim.fs.relpath(root, file)) or file
-		end
 		local node = tree
 		for index = #parts, 1, -1 do
 			node = node.children[parts[index]]
 			if node.count == 1 or index == 1 then
-				paths[file] = paths[file] or table.concat(parts, "/", index)
+				labels[file] = table.concat(parts, "/", index)
 				break
 			end
 		end
 	end
-	return paths
+	return labels
+end
+
+local function short_paths(symbols, root, unique)
+	local paths = {}
+	for _, symbol in ipairs(symbols) do
+		if symbol.location then
+			local file = vim.fs.normalize(vim.uri_to_fname(symbol.location.uri))
+			-- Independent LSP replies cannot share a suffix index.
+			paths[file] = (root and vim.fs.relpath(root, file)) or file
+		end
+	end
+	return unique and M.short_paths(paths) or paths
 end
 
 local function label(symbol, parent, path, width, prefix_width)
