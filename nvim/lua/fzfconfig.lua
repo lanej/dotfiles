@@ -254,73 +254,62 @@ vim.keymap.set("n", "<leader>gf", function()
 	files.files({ git = true })
 end, { noremap = true, silent = true })
 
--- Keymap to list git status using fzf-lua
--- Start with cwd, <C-g> toggles to project root
-vim.keymap.set("n", "<leader>sf", function()
-	local fzf = require("fzf-lua")
-
-	-- Use current working directory as default
-	local cwd_dir = vim.fn.getcwd()
-
-	-- Find git root
-	local git_root_cmd =
-		vim.fn.systemlist("git -C " .. vim.fn.shellescape(cwd_dir) .. " rev-parse --show-toplevel 2>/dev/null")
-	local git_root = vim.v.shell_error == 0 and git_root_cmd[1] or cwd_dir
-
-	-- Calculate relative path from git root for filtering
-	local rel_dir_from_root = ""
-	if git_root and cwd_dir:sub(1, #git_root) == git_root then
-		rel_dir_from_root = cwd_dir:sub(#git_root + 2) -- +2 to skip the trailing slash
+local function git_status(directory, toggle)
+	local result = vim.system({ "git", "-C", directory, "rev-parse", "--show-toplevel" }):wait()
+	if result.code ~= 0 then
+		vim.notify("Not in a git repository", vim.log.levels.ERROR)
+		return
 	end
-
-	-- State to track current mode
-	local is_project_root = false
-
-	local function run_git_status(query)
-		-- Calculate relative path for display
-		local rel_path
-		if is_project_root then
-			rel_path = "root"
-		else
-			rel_path = vim.fn.fnamemodify(cwd_dir, ":~:.")
-			if rel_path == "." then
-				rel_path = vim.fn.fnamemodify(cwd_dir, ":t")
+	local root = result.stdout:gsub("\n$", "")
+	local relative = vim.fs.relpath(root, vim.uv.fs_realpath(directory) or directory) or "."
+	local icon = require("dotfiles-theme").git_icons()
+	local sep = fzf_lua.utils.nbsp
+	local function transform(line, opts)
+		-- Porcelain -z emits a second record for the old name on rename/copy.
+		if opts.skip_old_path then
+			opts.skip_old_path = false
+			return
+		end
+		local x, y = line:sub(1, 1), line:sub(2, 2)
+		opts.skip_old_path = x == "R" or x == "C" or y == "R" or y == "C"
+		if x == "?" then
+			x = " "
+		end
+		local file = fzf_lua.make_entry.file(line:sub(4), opts)
+		if not file then
+			return
+		end
+		-- Keep the raw XY fields for fzf-lua preview, stage and reset.
+		-- --with-nth hides them while preserving them in the selected row.
+		return table.concat({ x, y, icon(x), icon(y), file }, sep)
+	end
+	local function pick(scope, query)
+		local bindings = { default = actions.file_edit }
+		if toggle then
+			bindings["ctrl-g"] = function(_, opts)
+				vim.schedule(function()
+					pick(scope == "." and relative or ".", opts.last_query)
+				end)
 			end
 		end
-
-		-- Use git status with path filter instead of changing cwd
-		local git_status_cmd
-		if is_project_root or rel_dir_from_root == "" then
-			git_status_cmd = nil -- Use default
-		else
-			git_status_cmd = "git -c color.status=false status --short -- " .. vim.fn.shellescape(rel_dir_from_root)
-		end
-
-		fzf.git_status({
-			cmd = git_status_cmd,
+		fzf_lua.git_status({
+			cwd = root,
+			cmd = "git --no-optional-locks --literal-pathspecs status --porcelain=v1 -zu -- "
+				.. vim.fn.shellescape(scope),
+			prompt = "GitStatus(" .. (scope == "." and "root" or scope) .. ")❯ ",
 			query = query or "",
-			prompt = "GitStatus(" .. rel_path .. ")❯ ",
-			file_icons = true,
-			color_icons = true,
-			actions = {
-				["default"] = actions.file_edit,
-				["ctrl-g"] = function(_selected, opts)
-					-- Toggle mode and preserve query
-					is_project_root = not is_project_root
-
-					-- Preserve current query
-					local current_query = (opts and opts.last_query) or ""
-
-					vim.schedule(function()
-						run_git_status(current_query)
-					end)
-				end,
-			},
+			multiprocess = false,
+			fn_transform = transform,
+			fzf_opts = { ["--read0"] = true, ["--delimiter"] = sep, ["--with-nth"] = "3..", ["--nth"] = "-1.." },
+			actions = bindings,
 		})
 	end
+	pick(relative)
+end
 
-	run_git_status()
-end, { noremap = true, silent = true })
+vim.keymap.set("n", "<leader>sf", function()
+	git_status(vim.fn.getcwd(), true)
+end, { desc = "Git status (Ctrl-G toggles repository root)" })
 
 -- Keymap to list quickfix items using fzf-lua
 vim.keymap.set("n", "<leader>qf", function()
@@ -447,46 +436,6 @@ vim.keymap.set("n", "<leader>gw", function()
 	require("worktree-picker").pick()
 end, { noremap = true, silent = true, desc = "fzf git worktrees" })
 
--- Git status files relative to current buffer directory
-vim.keymap.set({ "n" }, "<leader>sr", function()
-	local current_dir = vim.fn.expand("%:p:h")
-	local git_root = vim.fn.systemlist("git -C " .. current_dir .. " rev-parse --show-toplevel")[1]
-
-	if not git_root or git_root == "" then
-		vim.notify("Not in a git repository", vim.log.levels.ERROR)
-		return
-	end
-
-	-- Get relative path from git root to current directory
-	local relative_path = current_dir:gsub("^" .. vim.pesc(git_root) .. "/", "")
-	if relative_path == current_dir then
-		-- We're at git root
-		relative_path = "."
-	end
-
-	-- Get changed and staged files in current directory
-	local search_path = relative_path == "." and "" or (relative_path .. "/")
-
-	-- Build command to get modified, staged, and untracked files
-	-- Use git -C instead of cd to avoid shell escaping issues
-	local cmd = string.format(
-		"(git -C %s ls-files -m -- %s; git -C %s diff --name-only --cached -- %s; git -C %s ls-files -o --exclude-standard -- %s) | sort -u",
-		vim.fn.shellescape(git_root),
-		vim.fn.shellescape(search_path),
-		vim.fn.shellescape(git_root),
-		vim.fn.shellescape(search_path),
-		vim.fn.shellescape(git_root),
-		vim.fn.shellescape(search_path)
-	)
-
-	require("fzf-lua").files({
-		cmd = cmd,
-		prompt = "Git Status (Current Dir: " .. relative_path .. ")❯ ",
-		actions = require("fzf-lua").defaults.actions.files,
-		preview = "git diff HEAD {} 2>/dev/null | delta || cat {}",
-	})
-end, {
-	noremap = true,
-	silent = true,
-	desc = "Git status relative to current directory",
-})
+vim.keymap.set("n", "<leader>sr", function()
+	git_status(vim.fn.expand("%:p:h"), false)
+end, { desc = "Git status relative to current buffer directory" })

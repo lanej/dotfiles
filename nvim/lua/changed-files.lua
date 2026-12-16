@@ -137,7 +137,7 @@ function M.pick()
 		return
 	end
 	for _, file in ipairs(vim.split(untracked.stdout, "\0", { plain = true, trimempty = true })) do
-		statuses[file] = "??"
+		statuses[file] = "?"
 	end
 	local files = vim.tbl_keys(statuses)
 	table.sort(files)
@@ -148,21 +148,11 @@ function M.pick()
 	local fzf = require("fzf-lua")
 	-- Entries are built before fzf_exec initializes the icon provider.
 	require("fzf-lua.devicons").load()
-	local theme = require("dotfiles-theme").components()
-	local styles = {
-		A = theme["git.hunk.add"],
-		M = theme["git.file.modified"],
-		D = theme["git.file.deleted"],
-		T = theme["git.file.typechanged"],
-		U = theme["git.file.conflicted"],
-		["??"] = theme["git.file.untracked"],
-	}
+	local icon = require("dotfiles-theme").git_icons()
 	local entries = {}
 	for _, file in ipairs(files) do
 		local entry = fzf.make_entry.file(file, { file_icons = true, color_icons = true })
-		local style = styles[statuses[file]]
-		local icon = style and fzf.utils.ansi_from_rgb(style.fg, style.symbol) or statuses[file]
-		entries[#entries + 1] = icon .. fzf.utils.nbsp .. entry
+		entries[#entries + 1] = icon(statuses[file]) .. fzf.utils.nbsp .. entry
 	end
 	fzf.fzf_exec(entries, {
 		cwd = root,
