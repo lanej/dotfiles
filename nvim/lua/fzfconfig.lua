@@ -282,14 +282,14 @@ local function git_status(directory, toggle)
 			return
 		end
 		local records = vim.split(status.stdout, "\0", { plain = true, trimempty = true })
-		local files, i = {}, 1
+		local statuses, i = {}, 1
 		while i <= #records do
 			local xy = records[i]:sub(1, 2)
-			files[records[i]:sub(4)] = xy == "??" and " ?" or xy
+			statuses[records[i]:sub(4)] = xy == "??" and " ?" or xy
 			-- Renames and copies include a second record for the old path.
 			i = i + (xy:find("[RC]") and 2 or 1)
 		end
-		changed.rows(cb, root, files, "HEAD", scope)
+		changed.rows(cb, root, statuses, "HEAD", scope)
 	end
 	local function pick(scope, query)
 		local bindings = { default = actions.file_edit }

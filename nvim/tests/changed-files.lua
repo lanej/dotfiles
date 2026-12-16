@@ -95,6 +95,21 @@ local function workflow()
 		"Duplicate names need parent context"
 	)
 	assert(listing:find("unique.lua", 1, true) and not listing:find("nested/", 1, true), "Unnecessary path prefix")
+	local function count_edge()
+		for _, row in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+			local prefix = row:match("^(.-sample%.lua.-−3)")
+			if prefix then
+				return vim.fn.strdisplaywidth(prefix)
+			end
+		end
+	end
+	local initial = assert(count_edge())
+	assert(initial >= vim.api.nvim_win_get_width(0) - 4, "Counts are not aligned to the results edge")
+	fzf.utils.fzf_winobj():toggle_fullscreen()
+	wait(function()
+		local edge = count_edge()
+		return edge and edge > initial and edge >= vim.api.nvim_win_get_width(0) - 4
+	end, "Counts did not follow the results edge after resizing")
 	local theme = require("dotfiles-theme").components()
 	local lua_icon = assert(require("nvim-web-devicons").get_icon("sample.lua", "lua"))
 	for file, component in pairs({
