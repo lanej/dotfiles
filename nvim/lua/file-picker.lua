@@ -3,9 +3,10 @@ local root = vim.fn.fnamemodify(vim.fn.resolve(debug.getinfo(1, "S").source:sub(
 local helper = root .. "/scripts/file-history.py"
 local queued, pending, scheduled = {}, {}, false
 local modes = {
-	files = { prompt = "Files", next = "hidden" },
-	hidden = { prompt = "Files + Hidden", next = "artifacts", hidden = true },
-	artifacts = { prompt = "Workspace Artifacts", next = "files", artifacts = true },
+	workspace = { prompt = "Workspace", next = "hidden", workspace = true },
+	hidden = { prompt = "Files + Hidden", next = "files", hidden = true },
+	files = { prompt = "Files", next = "workspace" },
+	artifacts = { prompt = "Workspace Artifacts", next = "workspace", artifacts = true },
 }
 
 local function report(result)
@@ -101,7 +102,7 @@ function M.setup()
 				M.files({ cwd = cwd, mode = mode })
 			end
 			vim.keymap.set("n", "<leader>ff", function()
-				browse("files")
+				browse("workspace")
 			end, { buffer = event.buf, desc = "Find files in browser directory" })
 			vim.keymap.set("n", "<leader>fa", function()
 				browse("artifacts")
@@ -117,13 +118,14 @@ function M.files(opts)
 	if opts.follow == nil then
 		opts.follow = true
 	end
-	local mode = not opts.git and not opts["global"] and assert(modes[opts.mode or "files"])
+	local mode = not opts.git and not opts["global"] and assert(modes[opts.mode or "workspace"])
 	local empty_artifacts = false
 	if mode then
 		opts.cwd = opts.cwd or vim.fn.getcwd()
 		opts.hidden = mode.hidden or false
 		opts.no_ignore = false
 		opts.artifacts = mode.artifacts or false
+		opts.workspace = mode.workspace or false
 		if opts.artifacts then
 			local result = vim.system({ "git", "-C", opts.cwd, "rev-parse", "--is-inside-work-tree" }, { text = true })
 				:wait()
@@ -147,7 +149,7 @@ function M.files(opts)
 		opts.cwd = result.stdout:gsub("\n$", "")
 	end
 	local command = { "python3", helper, "files" }
-	for _, flag in ipairs({ "global", "hidden", "no_ignore", "git", "artifacts" }) do
+	for _, flag in ipairs({ "global", "hidden", "no_ignore", "git", "artifacts", "workspace" }) do
 		if opts[flag] then
 			command[#command + 1] = "--" .. flag:gsub("_", "-")
 		end

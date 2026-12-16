@@ -137,7 +137,7 @@ eval "$FZF_CTRL_T_COMMAND" | FZF_DEFAULT_OPTS="--scheme=path $FZF_DEFAULT_OPTS $
                  "nested/node_modules/cache.txt", "nested/notes.txt", "nested/.agent/spec.md"):
         path = tree / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("ignored/\n.hidden/\n" if name == ".gitignore" else name)
+        path.write_text("ignored/\n.hidden/\nnode_modules/\n" if name == ".gitignore" else name)
     subprocess.run(["git", "-C", str(tree), "add", ".gitignore"], env=env, check=True)
     (tree / "Makefile").write_text("modified tracked file")
     paths = set(run(env, "files", "--artifacts", cwd=tree).stdout.decode().splitlines())
@@ -145,6 +145,23 @@ eval "$FZF_CTRL_T_COMMAND" | FZF_DEFAULT_OPTS="--scheme=path $FZF_DEFAULT_OPTS $
                      "nested/notes.txt", "nested/.agent/spec.md"}, paths
     paths = set(run(env, "files", "--artifacts", cwd=tree / "nested").stdout.decode().splitlines())
     assert paths == {"notes.txt", ".agent/spec.md"}, paths
+    # The default Workspace scope is the deduplicated union, including tracked
+    # hidden files and files omitted by .ignore, with the same ranking.
+    (tree / ".ignore").write_text("scratch.txt\n")
+    (tree / ".tracked").write_text("tracked hidden")
+    subprocess.run(["git", "-C", str(tree), "add", ".tracked"], env=env, check=True)
+    normal = run(env, "files", cwd=tree).stdout.decode().splitlines()
+    hidden = run(env, "files", "--hidden", cwd=tree).stdout.decode().splitlines()
+    artifacts = run(env, "files", "--artifacts", cwd=tree).stdout.decode().splitlines()
+    workspace = run(env, "files", "--workspace", cwd=tree).stdout.decode().splitlines()
+    assert set(normal) < set(hidden) < set(workspace), (normal, hidden, workspace)
+    assert set(workspace) == set(hidden) | set(artifacts), workspace
+    assert len(workspace) == len(set(workspace)), workspace
+    assert ".tracked" in workspace and "scratch.txt" in workspace, workspace
+    assert "nested/node_modules/cache.txt" not in artifacts, artifacts
+    (elsewhere / ".local-note").write_text("hidden outside Git")
+    assert run(env, "files", "--workspace", cwd=elsewhere).stdout == run(env, "files", "--hidden", cwd=elsewhere).stdout
+    assert ".local-note" in run(env, "files", "--workspace", cwd=elsewhere).stdout.decode().splitlines()
     print("PASS: standalone history, decay, concurrent writers, global search, real Ctrl-T recording and cancellation")
 
 

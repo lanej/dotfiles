@@ -63,31 +63,43 @@ def scores():
         return {path: decay(score, updated, now) for path, score, updated in connection.execute("SELECT path, score, updated FROM visits")}
 
 
+def artifact_paths(no_follow):
+    # Without --exclude-standard, Git enumerates ignored AND untracked
+    # paths, relative to cwd, without including tracked files.
+    command = ["git", "ls-files", "--others", "-z"]
+    command.extend(f"--exclude={pattern}" for pattern in ARTIFACT_EXCLUDES)
+    result = subprocess.run(command, stdout=subprocess.PIPE, check=True)
+    paths = [os.fsdecode(path) for path in result.stdout.split(b"\0") if path]
+    # Git reports nested repositories as directories, not selectable files.
+    return [path for path in paths if os.path.isfile(path)
+            and (not no_follow or not os.path.islink(path))]
+
+
+def in_worktree():
+    result = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"],
+                            capture_output=True, text=True)
+    return result.returncode == 0 and result.stdout.strip() == "true"
+
+
 def candidates(args):
     history = scores()
     if args.global_files:
         paths = [path for path in history if Path(path).is_file()]
     elif args.artifacts:
-        # Without --exclude-standard, Git enumerates ignored AND untracked
-        # paths, relative to cwd, without including tracked files.
-        command = ["git", "ls-files", "--others", "-z"]
-        command.extend(f"--exclude={pattern}" for pattern in ARTIFACT_EXCLUDES)
-        result = subprocess.run(command, stdout=subprocess.PIPE, check=True)
-        paths = [os.fsdecode(path) for path in result.stdout.split(b"\0") if path]
-        # Git reports nested repositories as directories, not selectable files.
-        paths = [path for path in paths if os.path.isfile(path)
-                 and (not args.no_follow or not os.path.islink(path))]
+        paths = artifact_paths(args.no_follow)
     else:
         command = ["git", "ls-files", "--cached", "-z"] if args.git else ["fd", "--print0", "--type", "f", "--exclude", ".git"]
         if not args.git:
             if not args.no_follow:
                 command.append("--follow")
-            if args.hidden:
+            if args.hidden or args.workspace:
                 command.append("--hidden")
             if args.no_ignore:
                 command.append("--no-ignore")
         result = subprocess.run(command, stdout=subprocess.PIPE, check=True)
         paths = [os.fsdecode(path).removeprefix("./") for path in result.stdout.split(b"\0") if path]
+        if args.workspace and in_worktree():
+            paths.extend(artifact_paths(args.no_follow))
     # Retain user-facing paths; canonical paths are only database identities.
     parents = {}
     def key(path):
@@ -138,6 +150,7 @@ def main():
         scope = command.add_mutually_exclusive_group()
         scope.add_argument("--global", dest="global_files", action="store_true", help="Previously used files across projects")
         scope.add_argument("--git", action="store_true")
+        scope.add_argument("--workspace", action="store_true", help="Ordinary and hidden files plus workspace artifacts")
         scope.add_argument("--artifacts", action="store_true", help="Untracked and ignored workspace files")
         command.add_argument("--hidden", action="store_true")
         command.add_argument("--no-ignore", action="store_true")
