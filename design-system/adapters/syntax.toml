@@ -30,7 +30,10 @@ string = "syntax.string"
 "string.unquoted.key.lua, support.function.metamethod.lua" = "syntax.member"
 "variable.language.this.lua, variable.language.python, variable.language.this.python" = "syntax.receiver"
 "entity.name.constant.ruby, variable.other.constant.ruby, variable.other.constant.declaration.go" = "syntax.constant"
-"variable.other.constant.python, variable.other.constant.rust, constant.other.rust, variable.other.constant.ts" = "syntax.constant"
+"variable.other.constant.python, variable.other.constant.rust, constant.other.rust, entity.name.constant.ts" = "syntax.constant"
+# The bundled Codex grammar calls every const declaration a constant.
+# Preserve the all-caps reference scope. bat can also identify declarations.
+"variable.other.constant.ts - meta.definition.variable.ts" = "syntax.constant"
 "variable.language.self.ruby, support.function.builtin.super.ruby" = "syntax.receiver"
 "variable.other.readwrite.instance.ruby, variable.other.readwrite.class.ruby" = "syntax.member"
 "variable.other.readwrite.shell, variable.other.readwrite.assignment.shell" = "syntax.variable.reference"

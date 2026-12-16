@@ -137,6 +137,17 @@ class ThemeTests(unittest.TestCase):
         self.assertNotEqual(colors["syntax.number"], colors["syntax.variant"])
         self.assertNotEqual(colors["syntax.branch"], colors["syntax.keyword"])
 
+    def test_shared_treatments_match_independent_native_cases(self):
+        matrix = theme.read(theme.SOURCE / "semantic-matrix.toml")
+        cases = theme.read(theme.SOURCE / "syntax-cases.toml")["cases"]
+        actual = {case["id"]: case["role"] for case in cases}
+        groups = matrix["shared_treatments"]
+        self.assertTrue(groups)
+        for role, names in groups.items():
+            self.assertGreaterEqual(len(set(names)), 2)
+            for name in names:
+                self.assertEqual(actual[name], role, name)
+
     def test_semantic_matrix_negative_controls(self):
         catalog = theme.read(theme.SOURCE / "semantic-matrix.toml")
         sage = theme.read(theme.SOURCE / "themes/sage.toml")
@@ -164,6 +175,17 @@ class ThemeTests(unittest.TestCase):
         fails(catalog, roles=common_boolean, pattern="Oklab")
         broken_alias = dict(colors, **{"syntax.annotation": colors["status.error"]})
         fails(catalog, roles=broken_alias, pattern="identical foreground")
+        unexplained = copy.deepcopy(catalog)
+        alias = next(r for r in unexplained["relations"] if r["id"] == "variable-to-special")
+        alias.pop("reason")
+        fails(unexplained, pattern="needs a reason")
+        unexplained["relations"].remove(alias)
+        fails(unexplained, pattern="undeclared syntax alias")
+        # Slot and color agree, but reusing a foreground still needs a decision.
+        collision = copy.deepcopy(catalog)
+        collision["sage"]["role_slots"]["syntax.comment"] = "text"
+        fails(collision, dict(colors, **{"syntax.comment": colors["syntax.variable"]}),
+              "undeclared syntax alias")
         wrong_slot = copy.deepcopy(catalog)
         wrong_slot["sage"]["role_slots"]["syntax.boolean.false"] = "rose"
         fails(wrong_slot, pattern="must use palette slot")
