@@ -264,14 +264,28 @@ local function git_status(directory, toggle)
 	local relative = vim.fs.relpath(root, vim.uv.fs_realpath(directory) or directory) or "."
 	local changed = require("changed-files")
 	local function pick(scope, query)
-		local snapshot
+		-- Start Git before fzf opens. A resize can request rows while Git is still running.
+		local snapshot, pending
+		local function load_status()
+			local waiting = {}
+			snapshot, pending = nil, waiting
+			require("picker-git").status(root, scope, function(data)
+				if pending == waiting then
+					snapshot, pending = data, nil
+				end
+				for _, render in ipairs(waiting) do
+					render()
+				end
+			end)
+		end
+		load_status()
 		local function refresh(action, desc)
 			return {
 				reload = true,
 				desc = desc,
 				fn = function(selected, opts)
-					snapshot = nil
 					action(selected, opts)
+					load_status()
 				end,
 			}
 		end
@@ -290,18 +304,19 @@ local function git_status(directory, toggle)
 		fzf_lua.git_status({
 			cwd = root,
 			cmd = function(cb)
-				if snapshot then
-					return changed.rows(cb, snapshot)
-				end
 				local win = fzf_lua.utils.fzf_winobj()
-				require("picker-git").status(root, scope, function(data)
-					if not data or win ~= fzf_lua.utils.fzf_winobj() or not win:validate() then
+				local function render()
+					if not snapshot or win ~= fzf_lua.utils.fzf_winobj() or not win:validate() then
 						cb()
 						return
 					end
-					snapshot = data
 					changed.rows(cb, snapshot)
-				end)
+				end
+				if pending then
+					table.insert(pending, render)
+				else
+					render()
+				end
 			end,
 			prompt = "GitStatus(" .. (scope == "." and "root" or scope) .. ")❯ ",
 			query = query or "",
