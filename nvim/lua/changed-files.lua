@@ -153,14 +153,11 @@ function M.pick()
 	local entries = {}
 	for _, file in ipairs(files) do
 		local entry = fzf.make_entry.file(file, { file_icons = true, color_icons = true })
-		entries[#entries + 1] = table.concat(
-			{
-				icon(statuses[file]),
-				counts(file, statuses[file] == "?" or (not has_head and statuses[file] == "A")),
-				entry,
-			},
-			fzf.utils.nbsp
-		)
+		entries[#entries + 1] = table.concat({
+			icon(statuses[file]),
+			counts(file, statuses[file] == "?" or (not has_head and statuses[file] == "A")),
+			entry,
+		}, fzf.utils.nbsp)
 	end
 	fzf.fzf_exec(entries, {
 		cwd = root,
