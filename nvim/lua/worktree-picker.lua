@@ -4,10 +4,6 @@ local function display(text)
 	return text:gsub("[%c]", " ")
 end
 
-local function color(text, code)
-	return "\27[" .. code .. "m" .. text .. "\27[0m"
-end
-
 local function column(text, width)
 	text = display(text)
 	if vim.fn.strdisplaywidth(text) > width then
@@ -107,7 +103,7 @@ local function changes(output)
 	return counts
 end
 
-local function summary(tree)
+local function summary(tree, icon)
 	if tree.prunable or not vim.uv.fs_stat(tree.path) then
 		return "missing"
 	elseif tree.status_error then
@@ -117,24 +113,24 @@ local function summary(tree)
 	end
 	local parts = {}
 	if tree.ahead and (tree.ahead > 0 or tree.behind > 0) then
-		table.insert(parts, color("↑" .. tree.ahead .. " ↓" .. tree.behind, 36))
+		table.insert(parts, icon("ahead", tree.ahead) .. " " .. icon("behind", tree.behind))
 	elseif not tree.ahead then
-		table.insert(parts, color("↑? ↓?", 33))
+		table.insert(parts, icon("ahead", "?") .. " " .. icon("behind", "?"))
 	end
 	local counts = tree.changes
 	if counts.staged > 0 then
-		table.insert(parts, color("S" .. counts.staged, 32))
+		table.insert(parts, icon("staged", counts.staged))
 	end
 	if counts.modified > 0 then
-		table.insert(parts, color("M" .. counts.modified, 33))
+		table.insert(parts, icon("M", counts.modified))
 	end
 	if counts.untracked > 0 then
-		table.insert(parts, color("?" .. counts.untracked, 36))
+		table.insert(parts, icon("?", counts.untracked))
 	end
 	if counts.conflicts > 0 then
-		table.insert(parts, color("!" .. counts.conflicts, 31))
+		table.insert(parts, icon("U", counts.conflicts))
 	end
-	return #parts > 0 and table.concat(parts, " ") or color("clean", 32)
+	return #parts > 0 and table.concat(parts, " ") or icon("clean")
 end
 
 local function preview_command(tree, primary, height, width)
@@ -244,6 +240,7 @@ function M.pick()
 				return entry and by_id[entry:match("^(%d+)\t")]
 			end
 			local tokens = require("dotfiles-theme").tokens()
+			local icon = require("dotfiles-theme").git_icons()
 			local current_mark = tokens["symbol.ui.selection"]
 			local branch_width, path_width = 26, 22
 			local function row(tree, now)
@@ -260,7 +257,7 @@ function M.pick()
 					.. "  "
 					.. column(age(tree.activity, now), 7)
 					.. "  "
-					.. summary(tree)
+					.. summary(tree, icon)
 			end
 			local fzf = require("fzf-lua")
 			fzf.fzf_exec(function(cb)
@@ -375,8 +372,19 @@ function M.pick()
 					["--delimiter"] = "\t",
 					["--with-nth"] = "2..",
 					["--no-sort"] = true,
-					["--header"] = current
-						.. " current · S staged / M unstaged / ? untracked / ! conflicts · ↑↓ vs "
+					["--header"] = current_mark
+						.. " current · "
+						.. icon("staged")
+						.. " staged / "
+						.. icon("M")
+						.. " unstaged / "
+						.. icon("?")
+						.. " untracked / "
+						.. icon("U")
+						.. " conflicts · "
+						.. icon("ahead")
+						.. icon("behind")
+						.. " vs "
 						.. (primary.reference and "reference" or "primary")
 						.. "\n"
 						.. "  "

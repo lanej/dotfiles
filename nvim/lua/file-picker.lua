@@ -112,6 +112,95 @@ function M.setup()
 	visit()
 end
 
+-- Render the ranked paths with the same Git glyphs and numeric columns as ChangedFiles.
+-- Keep the actual relative path in a hidden final field for FzfLua's native actions and preview.
+local function ranked_rows(cb, paths, snapshot, cwd)
+	local fzf = require("fzf-lua")
+	local sep = fzf.utils.nbsp
+	local width = require("changed-files").result_width()
+	local icon = require("dotfiles-theme").git_icons()
+	require("fzf-lua.devicons").load()
+	for _, file in ipairs(paths) do
+		local rel = snapshot and vim.fs.relpath(snapshot.root, vim.fs.normalize(cwd .. "/" .. file))
+		local code = rel and snapshot.statuses[rel]
+		local status = code and icon(code) or " "
+		local entry = fzf.make_entry.file(file, { file_icons = true, color_icons = true })
+		local stats = ""
+		local padding = ""
+		local room = width - 5 - vim.fn.strdisplaywidth(file)
+		if room >= 12 and code then
+			snapshot.stats = snapshot.stats or {}
+			stats = snapshot.stats[rel] or snapshot.counts(rel, code == "?" or (not snapshot.head and code == "A"))
+			snapshot.stats[rel] = stats
+			padding = string.rep(" ", room - 12)
+		end
+		-- The query matches just the path field, never Git status or line counts.
+		local glyph = entry:sub(1, #entry - #file):gsub(sep .. "$", "")
+		cb(status .. " " .. glyph .. sep .. file .. sep .. padding .. stats .. sep .. file)
+	end
+	cb()
+end
+
+local function decorated_files(opts, command, empty)
+	local fzf = require("fzf-lua")
+	local cwd = opts.cwd or vim.fn.getcwd()
+	cwd = vim.uv.fs_realpath(cwd) or cwd
+	local git_root = vim.fs.root(cwd, ".git")
+	local paths, snapshot, loaded
+	command[#command + 1] = "--print0"
+	local function contents(cb)
+		if loaded then
+			return ranked_rows(cb, paths, snapshot, cwd)
+		end
+		local win = fzf.utils.fzf_winobj()
+		local remaining = git_root and 2 or 1
+		local function ready()
+			remaining = remaining - 1
+			if remaining ~= 0 then
+				return
+			end
+			loaded = true
+			if win ~= fzf.utils.fzf_winobj() or not win:validate() then
+				cb()
+				return
+			end
+			ranked_rows(cb, paths, snapshot, cwd)
+		end
+		if git_root then
+			require("picker-git").changed(cwd, function(data)
+				snapshot = data
+				ready()
+			end)
+		end
+		if empty then
+			paths = {}
+			ready()
+		else
+			vim.system(command, { cwd = cwd }, function(result)
+				vim.schedule(function()
+					paths = vim.split(result.stdout or "", "\0", { plain = true, trimempty = true })
+					if result.code ~= 0 then
+						vim.notify(result.stderr, vim.log.levels.ERROR)
+					end
+					ready()
+				end)
+			end)
+		end
+	end
+	opts.fzf_opts = vim.tbl_extend("force", opts.fzf_opts, {
+		["--delimiter"] = fzf.utils.nbsp,
+		["--with-nth"] = "1..-2",
+		["--nth"] = "2",
+	})
+	opts.keymap = vim.tbl_deep_extend("force", opts.keymap or {}, require("changed-files").resize)
+	opts.previewer = "builtin"
+	opts.multiprocess = false
+	opts.fn_transform = false
+	opts.fn_preprocess = false
+	opts = require("fzf-lua.config").normalize_opts(opts, "files")
+	return fzf.fzf_exec(contents, opts)
+end
+
 function M.files(opts)
 	M.flush(true)
 	opts = vim.deepcopy(opts or {})
@@ -182,12 +271,18 @@ function M.files(opts)
 	opts.fzf_opts = vim.tbl_extend(
 		"force",
 		opts.fzf_opts or {},
-		{ ["--tiebreak"] = "index", ["--smart-case"] = true, ["--keep-right"] = true }
+		{ ["--scheme"] = false, ["--tiebreak"] = false, ["--smart-case"] = true, ["--keep-right"] = true }
 	)
+	-- fzf's --scheme resets its tie-breaker. FzfLua emits map options in an
+	-- unspecified order, so pass the two together after all map options.
+	opts.fzf_args = (opts.fzf_args or "") .. " --scheme=path --tiebreak=index"
 	-- FzfLua normally replaces the prompt with cwd; show scope separately.
 	opts.cwd_prompt = false
 	opts.cwd_header = true
 	opts.prompt = (opts["global"] and "Frecent Files" or mode and mode.prompt or "Files") .. "❯ "
+	if not opts["global"] then
+		return decorated_files(opts, command, empty_artifacts)
+	end
 	return require("fzf-lua").files(opts)
 end
 

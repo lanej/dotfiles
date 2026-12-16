@@ -23,6 +23,37 @@ function M.components()
 	return dofile(generated .. "/neovim.lua").components
 end
 
+-- Resolve once per picker so a theme reload applies on the next open.
+function M.git_icons()
+	local theme = dofile(generated .. "/neovim.lua")
+	local components = theme.components
+	local function glyph(key, symbol)
+		local style = components[key]
+		return { symbol = symbol or style.symbol, fg = style.fg }
+	end
+	local icons = {
+		A = glyph("git.hunk.add"),
+		M = glyph("git.file.modified"),
+		D = glyph("git.file.deleted"),
+		T = glyph("git.file.typechanged"),
+		R = glyph("git.file.renamed"),
+		U = glyph("git.file.conflicted"),
+		["?"] = glyph("git.file.untracked"),
+		staged = glyph("git.file.staged", theme.tokens["symbol.git.staged_files"]),
+		ahead = glyph("git.file.ahead"),
+		behind = glyph("git.file.behind"),
+		clean = glyph("status.success", "clean"),
+	}
+	local rgb = require("fzf-lua.utils").ansi_from_rgb
+	return function(code, count)
+		local style = icons[code]
+		if not style then
+			return code
+		end
+		return rgb(style.fg, style.symbol .. (count or ""))
+	end
+end
+
 function M.mermaid_config()
 	return generated .. "/sage-midnight.mermaid.json"
 end

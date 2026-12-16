@@ -91,14 +91,14 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: lanej/studio
-          ref: 3b5a80901f1b1843a75ad94ae7b89ccc7afdb15a
+          ref: 8e9cd073abc5a0b5c999e990e1651c0e989f880d
           path: .theme-syntax-tools/studio
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.5'
       - name: Install locked Studio dependencies
-        working-directory: .theme-syntax-tools/studio
+        working-directory: .theme-syntax-tools/studio/indie
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Check out the pinned Charmed component capture
         uses: actions/checkout@v5
@@ -242,7 +242,7 @@ jobs:
           uv run --script scripts/test-theme-native.py \
             --profile syntax --review-dir "$review" \
             --treesitter-site "$RUNNER_TEMP/theme-nvim-tools/site" \
-            --studio-root "$PWD/.theme-syntax-tools/studio" \
+            --studio-root "$PWD/.theme-syntax-tools/studio/indie" \
             --codex-capture-bin "$PWD/tools/codex-syntax-capture/target/debug/codex-syntax-capture" \
             --charmed-bin "$RUNNER_TEMP/charmed-workbench" --charmed-root "$PWD/.theme-syntax-tools/charmed" \
             --report-only \

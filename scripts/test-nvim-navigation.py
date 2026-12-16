@@ -96,6 +96,7 @@ def main():
         env.pop("GUTENTAGS_RUNTIME", None)
         dependencies = [("fzf-lua", "ibhagwan/fzf-lua")]
         if "changed-files" in checks:
+            dependencies.append(("nvim-web-devicons", "nvim-tree/nvim-web-devicons"))
             dependencies.append(("gitsigns.nvim", "lewis6991/gitsigns.nvim"))
         if needs_treesitter:
             dependencies.append(("nvim-treesitter", "nvim-treesitter/nvim-treesitter"))

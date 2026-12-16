@@ -10,6 +10,8 @@ vim.o.columns = 140
 vim.o.lines = 40
 vim.o.swapfile = false
 vim.o.hidden = true
+vim.cmd("filetype plugin indent on")
+vim.cmd("syntax enable")
 require("fzfconfig")
 assert(not package.loaded.snacks, "file selection must not require Snacks")
 local root = vim.fn.tempname() .. " with spaces"
@@ -50,6 +52,38 @@ for _, command in ipairs({
 	local result = vim.system(command):wait()
 	assert(result.code == 0, result.stderr)
 end
+local initial = vim.system({
+	"git",
+	"-C",
+	root,
+	"-c",
+	"user.name=Fixture",
+	"-c",
+	"user.email=fixture@example.invalid",
+	"commit",
+	"-qm",
+	"Initial fixture",
+}):wait()
+assert(initial.code == 0, initial.stderr)
+local branch_point = vim.system({ "git", "-C", root, "update-ref", "refs/remotes/origin/main", "HEAD" }):wait()
+assert(branch_point.code == 0, branch_point.stderr)
+write("Makefile", { "# changed" })
+local branch = vim.system({
+	"git",
+	"-C",
+	root,
+	"-c",
+	"user.name=Fixture",
+	"-c",
+	"user.email=fixture@example.invalid",
+	"commit",
+	"-qam",
+	"Branch change",
+}):wait()
+assert(branch.code == 0, branch.stderr)
+write("Makefile", { "# changed", "# added" })
+-- A Git-decorated file must retain its depth/visit tie-break against clean paths.
+write("long-directory-name/Makefile", { "# modified" })
 write(".git/Makefile")
 vim.cmd.cd(root)
 local function window()
@@ -102,13 +136,29 @@ send("makefile")
 wait(function()
 	return terminal():find("makefile.lower", 1, true) ~= nil
 end, "lowercase query must ignore case")
+wait(function()
+	local text = terminal()
+	return text:match("Makefile[^\n]*%+2[^\n]*−1") ~= nil
+end, "working-tree addition/removal counts did not appear")
 local text = terminal()
 assert(text:find("long-directory-name/Makefile", 1, true) < text:find("a/b/Makefile", 1, true), text)
+send("\21+2")
+wait(function()
+	return terminal():find("0/8", 1, true) ~= nil
+end, "Git counts must not affect file matching")
 send("\21Makefile")
 wait(function()
 	return not terminal():find("makefile.lower", 1, true)
 end, "uppercase query must respect case")
 assert(terminal():find("Workspace❯", 1, true), terminal())
+wait(function()
+	local preview = window().preview_winid
+	if not preview or not vim.api.nvim_win_is_valid(preview) then
+		return false
+	end
+	local buf = vim.api.nvim_win_get_buf(preview)
+	return vim.bo[buf].syntax == "make" or vim.treesitter.highlighter.active[buf] ~= nil
+end, "native preview did not enable syntax highlighting")
 assert(not terminal():find(".hidden/Makefile", 1, true), terminal())
 assert(terminal():find(".scratch/Makefile", 1, true), terminal())
 assert(terminal():find("ignored/Makefile", 1, true), terminal())
