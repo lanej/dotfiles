@@ -1,5 +1,4 @@
 {
-  "title": "Dotfiles",
   "sections": [
     "inside-the-workspace",
     "installation",
@@ -7,95 +6,6 @@
     "everyday-use",
     "explore-further"
   ],
-  "logo": "docs/brand/dotfiles-logo.png",
-  "navigation": [
-    "https://lanej.github.io/dotfiles/",
-    "#installation",
-    "#configuration-sets",
-    "docs/radar.md"
-  ],
-  "sectionLinks": {
-    "inside-the-workspace": [
-      "docs/directory-picker.md",
-      "docs/file-selection.md",
-      "docs/terminal-workflows.mdx",
-      "docs/studio-toolchain.mdx",
-      "docs/design-system.mdx"
-    ],
-    "installation": [
-      "docs/install.md",
-      "#configuration-sets"
-    ],
-    "configuration-sets": [
-      "docs/configuration.md"
-    ],
-    "everyday-use": [
-      "sh/README.md"
-    ],
-    "explore-further": [
-      "docs/architecture.mdx",
-      "docs/keybindings.md"
-    ]
-  },
-  "installationCommands": [
-    "git clone https://github.com/lanej/dotfiles.git ~/.files",
-    "cd ~/.files",
-    "make base",
-    "make bootstrap",
-    "make plan",
-    "make"
-  ],
-  "minScreenshotWidth": 780,
-  "views": [
-    {
-      "id": "zellij",
-      "section": "intro",
-      "image": "docs/images/zellij-notification-history.png",
-      "guide": "docs/zellij/attention.mdx",
-      "inputs": [
-        "zellij/status/src/*.rs",
-        "zellij/status/Cargo.toml",
-        "zellij/status/Cargo.lock",
-        "design-system/generated/zellij.kdl",
-        "design-system/generated/zellij-states.rs",
-        "design-system/generated/zellij-symbols.rs"
-      ],
-      "reviewed": "ce89d250e5f532ba02ee3072f5e878721cf97f9f60477926dde891fe41b982d3"
-    },
-    {
-      "id": "worktrees",
-      "section": "inside-the-workspace",
-      "image": "docs/images/directory-picker/readme-worktrees.png",
-      "guide": "docs/directory-picker.md",
-      "inputs": [
-        "tools/directory-picker/*.go",
-        "tools/directory-picker/go.mod",
-        "tools/directory-picker/go.sum",
-        "bin/directory-picker",
-        "scripts/directory_preview.py",
-        "scripts/preview_style.py",
-        "design-system/generated/colors.json",
-        "design-system/generated/glow.json"
-      ],
-      "reviewed": "d4a0e42fcd777accd6c4c89f2dcfb016e47ae2bb9607888a65983ffa95774edb"
-    },
-    {
-      "id": "neovim-workspace",
-      "section": "inside-the-workspace",
-      "image": "docs/images/nvim-file-picker/workspace.png",
-      "guide": "docs/file-selection.md#picker-modes",
-      "inputs": [
-        "nvim/lua/file-picker.lua",
-        "nvim/lua/fzfconfig.lua",
-        "nvim/lua/picker-git.lua",
-        "nvim/lua/changed-files.lua",
-        "nvim/lua/navigation-context.lua",
-        "nvim/lua/dotfiles-theme.lua",
-        "nvim/colors/dotfiles.lua",
-        "scripts/file-history.py",
-        "design-system/generated/neovim.lua"
-      ],
-      "reviewed": "58eb300c4b9e96696ae3bf1774ada3c15aae222c2d6f53d2bad0ee5bf7298c03"
-    }
-  ]
+  "maxWords": 800,
+  "maxScreenshots": 3
 }
