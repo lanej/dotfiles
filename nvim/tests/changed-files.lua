@@ -1,5 +1,6 @@
 -- Isolated acceptance: uv run --no-project scripts/test-nvim-navigation.py --check changed-files
 local checkout = vim.fn.getcwd()
+vim.env.PATH = checkout .. "/bin:" .. vim.env.PATH
 local plugins = vim.env.NVIM_TEST_PLUGIN_ROOT or vim.fn.expand("~/.local/share/nvim/lazy")
 vim.opt.runtimepath:prepend(checkout .. "/nvim")
 vim.opt.runtimepath:append(plugins .. "/fzf-lua")
@@ -223,6 +224,19 @@ local function workflow()
 	local function status_rows()
 		return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
 	end
+	git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	git("branch", "-m", "feature/$limit")
+	for _, mapping in ipairs({ ",bp", ",gc", ",bc" }) do
+		keys(mapping)
+		wait(function()
+			return vim.bo.buftype == "terminal" and status_rows():find("sample.lua  L1", 1, true)
+		end, "Missing compact patch heading for " .. mapping)
+		assert(not status_rows():find("diff --git", 1, true), "Raw patch leaked into " .. mapping)
+		vim.api.nvim_chan_send(vim.bo.channel, "\3")
+		wait(function()
+			return vim.api.nvim_get_current_buf() == source
+		end, "Picker did not close for " .. mapping)
+	end
 	keys(",sr")
 	wait(function()
 		return vim.bo.buftype == "terminal" and status_rows():find('new "file".lua', 1, true)
@@ -236,8 +250,11 @@ local function workflow()
 	assert(status_rows():match(theme["git.file.untracked"].symbol .. '[^\n]*new "file"%.lua'), "Missing untracked icon")
 	vim.api.nvim_chan_send(vim.bo.channel, "newfile")
 	wait(function()
-		return not status_rows():find("sample.lua", 1, true)
-	end, "Git status filter did not narrow the list")
+		return status_rows():find("+local new_file = true", 1, true) and status_rows():find("L1", 1, true)
+	end, "Missing compact preview for the untracked file")
+	assert(not status_rows():find("sample.lua", 1, true), "Git status filter did not narrow the list")
+	assert(not status_rows():find("with spaces/", 1, true), "Preview printed the absolute path")
+	assert(not status_rows():find("│+local", 1, true), "Preview included the full pager's number gutter")
 	vim.api.nvim_chan_send(vim.bo.channel, "\r")
 	wait(function()
 		return vim.api.nvim_buf_get_name(0) == repo .. '/new "file".lua'
