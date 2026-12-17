@@ -16,7 +16,7 @@
 
 My daily environment for editing code, navigating repositories, and working with terminal agents. Machine-local TOML selects the tools; Make and symlinks apply their configuration. The shared Sage Midnight theme ties the workspace together.
 
-[![Customized Zellij tabs with interlocking chevrons, numbered sessions, SSH and battery indicators](docs/images/zellij-status.png)](docs/zellij/status-bar.mdx)
+[![Sage Midnight Zellij session with numbered tabs, an agent question, and the attention panel](docs/images/zellij-notification-history.png)](docs/zellij/attention.mdx)
 
 **One terminal, a complete workspace.** [Zellij](docs/zellij.md) brings together editor panes, coding agents, project navigation, and Git workflows. My customized [status bar](docs/zellij/status-bar.mdx) keeps tab identity, pane focus, SSH context, and machine state visible without taking over the screen.
 
@@ -24,13 +24,19 @@ The [directory and worktree picker](docs/directory-picker.md) adds ranked paths,
 
 ## Inside the workspace
 
-[![Directory history with ranked paths, README preview, Git changes, and attached agents](docs/images/directory-picker/history.svg)](docs/directory-picker.md)
+**Directory navigation.** Filter ranked directory history or worktrees; each match occupies its own row.
+
+[![Directory picker with six filtered paths, match underlines, and the selected directory preview](docs/images/directory-picker/readme-filtered.png)](docs/directory-picker.md)
+
+**Neovim file selection.** Workspace includes ordinary files and worktree artifacts without dependency noise. Ctrl-G cycles through Workspace, Files + Hidden, and Files without losing the query. Results show Git changes beside the path and a native syntax-highlighted preview.
+
+[![Neovim Workspace file picker showing source files, ignored worktree artifacts, Git line counts, and syntax highlighting](docs/images/nvim-file-picker/workspace.png)](docs/file-selection.md#neovim)
 
 | Workflow | What’s included |
 | --- | --- |
 | **Navigate projects** | `gwt [query]`, `zw`, or `Alt-W` switches Git worktrees. `Ctrl-B` or `zz` searches directory history. [Picker guide →](docs/directory-picker.md) |
 | **Manage terminal sessions** | Zellij and tmux share a `Ctrl-f` prefix. Zellij adds attention triage, a command palette, a shared popup, and status for local and SSH sessions. [Terminal workflows →](docs/terminal-workflows.mdx) |
-| **Edit and review code** | Lua-based Neovim configuration, language tooling, [Mermaid diagrams](docs/neovim-mermaid.md), and a GitHub PR review queue with local review worktrees. [Review workflow →](docs/neovim-pr-reviews.md) |
+| **Edit and review code** | Lua-based Neovim configuration, language tooling, [Mermaid diagrams](docs/neovim-mermaid.md), and a GitHub PR review queue with local review worktrees. [File selection →](docs/file-selection.md) · [Review workflow →](docs/neovim-pr-reviews.md) |
 | **Work with agents** | Studio connects specification, agent execution, isolated worktrees, Neovim editing, and GitHub delivery. [The Studio toolchain →](docs/studio-toolchain.mdx) · [Agent configuration →](docs/agent-configuration.md) · [Studio setup →](docs/pi.md#install) |
 | **Keep tools visually consistent** | Shared colors and styling across the editor, terminal, multiplexers, pickers, process monitors, diffs, and Markdown. [Design system →](docs/design-system.mdx) |
 | **Configure each machine** | Reusable tool sets, private overrides, pinned tool recipes, and an inspectable installation plan. [How it fits together →](docs/architecture.mdx) |
