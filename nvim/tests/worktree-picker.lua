@@ -146,7 +146,7 @@ local function workflow()
 	assert(text:find("local/t", 1, true) and text:find("touch escaped)", 1, true), text)
 	assert(text:find("codex/session", 1, true), text)
 	assert(text:find("primary", 1, true), text)
-	assert(text:find("GIT AGE", 1, true), text)
+	assert(not text:find("GIT AGE", 1, true) and not text:find("current ·", 1, true), text)
 	assert(text:find(math.floor((os.time() - 978307200) / (365 * 86400)) .. "y", 1, true), text)
 	assert(
 		text:find(components["git.file.ahead"].symbol .. "1 " .. components["git.file.behind"].symbol .. "0", 1, true),
