@@ -20,17 +20,15 @@ My daily environment for editing code, navigating repositories, and working with
 
 **One terminal, a complete workspace.** [Zellij](docs/zellij.md) brings together editor panes, coding agents, project navigation, and Git workflows. My customized [status bar](docs/zellij/status-bar.mdx) keeps tab identity, pane focus, SSH context, and machine state visible without taking over the screen.
 
-The [directory and worktree picker](docs/directory-picker.md) adds ranked paths, project context, and Git activity, with a layout that adapts as you filter or resize.
-
 ## Inside the workspace
 
-**Directory navigation.** Filter ranked directory history or worktrees; each match occupies its own row.
+**[Directory and worktree navigation](docs/directory-picker.md).** Search paths and see branch changes, recent commits, and attached agents.
 
-[![Directory picker with six filtered paths, match underlines, and the selected directory preview](docs/images/directory-picker/readme-filtered.png)](docs/directory-picker.md)
+[![Worktree picker with ranked paths, working-tree status, branch-point changes, recent commits, and a README preview](docs/images/directory-picker/readme-worktrees.png)](docs/directory-picker.md)
 
-**Neovim file selection.** Workspace includes ordinary files and worktree artifacts without dependency noise. Ctrl-G cycles through Workspace, Files + Hidden, and Files without losing the query. Results show Git changes beside the path and a native syntax-highlighted preview.
+**[Neovim file selection](docs/file-selection.md#neovim).** Find ordinary files and workspace artifacts with Git change counts and syntax-highlighted previews. Ctrl-G cycles scopes without losing your query.
 
-[![Neovim Workspace file picker showing source files, ignored worktree artifacts, Git line counts, and syntax highlighting](docs/images/nvim-file-picker/workspace.png)](docs/file-selection.md#neovim)
+[![Neovim Workspace file picker showing source files, ignored worktree artifacts, Git line counts, and syntax highlighting](docs/images/nvim-file-picker/workspace.png)](docs/file-selection.md#picker-modes)
 
 | Workflow | What’s included |
 | --- | --- |
