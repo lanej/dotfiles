@@ -2,6 +2,7 @@
 
 import errno
 import fcntl
+import json
 import os
 from pathlib import Path
 import pty
@@ -14,6 +15,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 VIEWER = ROOT / "bin/dotfiles-diff"
+ROLES = json.loads((ROOT / "design-system/generated/colors.json").read_text())["roles"]
 SGR = re.compile(rb"\033\[[0-9;]*m")
 
 
@@ -84,6 +86,48 @@ class GitDiff(unittest.TestCase):
                           b"48;2;44;58;41", b"48;2;59;45;45"):
                 self.assertIn(color, data)
 
+    def assert_role(self, row, token, role):
+        # Check the foreground at the token, independent of diff backgrounds and weight.
+        rgb = bytes.fromhex(ROLES[role][1:])
+        foreground = b"38;2;%d;%d;%d" % tuple(rgb)
+        self.assertRegex(row, rb"\033\[" + foreground + rb"m(?:\033\[(?:48;2;[0-9;]+|1|4)m)*" + re.escape(token))
+
+    def test_source_diff(self):
+        patch = (b"diff --git a/cache.py b/cache.py\n--- a/cache.py\n+++ b/cache.py\n"
+                 b"@@ -1,4 +1,4 @@\n"
+                 b" def refresh(cache):\n"
+                 b"     # Synchronize cached entries\n"
+                 b'-    cache.sync("local", retries=2)\n'
+                 b'+    cache.sync("remote", retries=3)\n'
+                 b"     return True\n")
+        data = subprocess.check_output([VIEWER], env=self.env, input=patch)
+        _, definition, comment, removed, added, result = data.splitlines()
+        self.assert_role(definition, b"def", "syntax.keyword")
+        self.assert_role(definition, b"refresh", "syntax.function")
+        self.assert_role(comment, b"# Synchronize", "syntax.comment")
+        for row, value, count in ((removed, b"local", b"2"), (added, b"remote", b"3")):
+            self.assert_role(row, b"sync", "syntax.function")
+            self.assert_role(row, value, "syntax.string")
+            self.assert_role(row, count, "syntax.number")
+        self.assert_role(result, b"return", "syntax.exit")
+        self.assert_role(result, b"True", "syntax.boolean.true")
+
+    def test_markdown_diff(self):
+        patch = (b"diff --git a/guide.md b/guide.md\n--- a/guide.md\n+++ b/guide.md\n"
+                 b"@@ -1,3 +1,3 @@\n"
+                 b" Read [the guide](guide.md) before running `sync`.\n"
+                 b"-Run `sync --old` to refresh the cache.\n"
+                 b"+Run `sync --all` to refresh the cache.\n"
+                 b" Check `status` for results.\n")
+        data = subprocess.check_output([VIEWER], env=self.env, input=patch)
+        _, before, removed, added, after = data.splitlines()
+        self.assert_role(before, b"the guide", "markup.link")
+        for row in (before, removed, added, after):
+            self.assert_role(row, b"`", "markup.code")
+            self.assertIn(b"\033[1m`", row)
+        for row in (removed, added):
+            self.assert_role(row, b"Run", "text")
+
     def test_gutter_per_hunk(self):
         patch = (b"@@ -5,2 +5,3 @@\n before\n+added\n after\n"
                  b"@@ -20,2 +21 @@\n shifted\n-removed\n"
@@ -126,6 +170,8 @@ class GitDiff(unittest.TestCase):
         broken.chmod(0o755)
         data = subprocess.check_output([VIEWER], env=self.env, input=patch)
         self.assertNotIn("⋮".encode(), SGR.sub(b"", data))
+        self.assert_role(data, b"+first", "text")
+        self.assert_role(data, b"-last", "text")
         self.assertIn("  8 │+first".encode(), SGR.sub(b"", data))
         self.assertIn("2000 │-last".encode(), SGR.sub(b"", data))
         filtered = subprocess.check_output([VIEWER, "--color-only"], env=self.env, input=patch)

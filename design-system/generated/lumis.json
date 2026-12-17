@@ -210,7 +210,8 @@
       "italic": true
     },
     "markup.raw": {
-      "fg": "#B7CB91"
+      "fg": "#B7CB91",
+      "bold": true
     },
     "markup.list": {
       "fg": "#E8C88B"
@@ -219,7 +220,7 @@
       "fg": "#9CAB9F"
     },
     "diff.plus": {
-      "fg": "#A6CD82",
+      "fg": "#D7DFD9",
       "bg": "#253225"
     },
     "diff.plus.word": {
@@ -227,7 +228,7 @@
       "bold": true
     },
     "diff.minus": {
-      "fg": "#F18C96",
+      "fg": "#D7DFD9",
       "bg": "#312828"
     },
     "diff.minus.word": {
