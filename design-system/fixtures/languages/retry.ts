@@ -18,3 +18,4 @@ function* pause() { yield "return throw raise"; }
 for (let i = 0; i < 2; i++) { if (i) break; else continue; }
 const labels = { return: "raise", throw: "return" }; labels.throw;
 const note = "retry\n";
+const retry = (delay: number) => ({ delay, "retry-ms": delay });

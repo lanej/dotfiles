@@ -40,6 +40,12 @@ class SemanticCoverageTests(unittest.TestCase):
         self.assertEqual(go["actual"], "syntax.member")
         self.assertEqual(python["actual"], "syntax.variable")
 
+    def test_ecma_properties_keep_member_color_with_lsp(self):
+        for filetype in ("typescript", "typescriptreact", "javascript", "javascriptreact"):
+            with self.subTest(filetype=filetype):
+                prop = coverage.classify(self.adapter, self.catalog["types"], "property", filetype)
+                self.assertEqual(prop["actual"], "syntax.member")
+
     def test_variant_styling_stays_out_of_error_family(self):
         roles = json.loads((ROOT / "design-system/generated/colors.json").read_text())["roles"]
         variant_color = roles[self.catalog["presentation"]["symbol.variant"]]
