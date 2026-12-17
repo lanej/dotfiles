@@ -190,12 +190,16 @@ local function workflow()
 	end
 	local list, detail = layout()
 	assert(detail.col > list.col, "Wide window must put preview beside results")
+	assert(detail.width > list.width, "Unused result columns should go to the preview")
+	local full_width = list.width
 	vim.o.columns = 100
 	vim.api.nvim_exec_autocmds("VimResized", {})
 	wait_for(function()
 		list, detail = layout()
 		return detail.row > list.row and detail.col == list.col
 	end, "Narrow window did not move preview below results")
+	assert(list.height == #rows + 1, "Expected just the prompt and one line per worktree")
+	local full_height = list.height
 	wait_for(function()
 		return preview():find("branch change", 1, true) and preview():find("13 files changed", 1, true)
 	end, "Narrow preview lost its commits or diff totals")
@@ -212,13 +216,24 @@ local function workflow()
 		"\n"
 	)
 	assert(visible:find("branch change", 1, true), "Recent commits are not visible below the limited status list")
+	send("\21codex/session")
+	wait_for(function()
+		return preview():find("codex-worktrees", 1, true)
+	end, "Filtering did not preview the selected detached worktree")
+	assert(layout().height == full_height, "Filtering moved the stacked preview")
 	vim.o.columns = 240
 	vim.api.nvim_exec_autocmds("VimResized", {})
 	wait_for(function()
 		list, detail = layout()
 		return detail.col > list.col
 	end, "Preview did not recover after widening")
-	send("\21codex/session")
+	assert(list.width == full_width, "Filtering out the widest row moved the side preview")
+	send("\21")
+	wait_for(function()
+		return terminal():find(counts, 1, true)
+	end, "Clearing the filter clipped the widest row")
+	assert(layout().width == full_width, "Clearing the filter moved the side preview")
+	send("codex/session")
 	wait_for(function()
 		return preview():find("codex-worktrees", 1, true)
 	end, "Filtering did not preview the selected detached worktree")
