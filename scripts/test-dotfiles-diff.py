@@ -92,18 +92,13 @@ class GitDiff(unittest.TestCase):
                  b"+Run `sync --all` to refresh the cache.\n"
                  b" Check `status` for results.\n")
         data = subprocess.check_output([VIEWER], env=self.env, input=patch)
-        import json
-        print("AFTER_CAPTURE", repr(data))
-        theme = Path(self.env["DOTFILES_THEME_DIR"])
-        old = json.loads((theme / "lumis.json").read_text())
-        styles = old["highlights"]
-        styles["markup.raw"].pop("bold")
-        styles["diff.plus"]["fg"] = "#A6CD82"
-        styles["diff.minus"]["fg"] = "#F18C96"
-        (self.repo / "lumis.json").write_text(json.dumps(old))
-        (self.repo / "colors.json").write_bytes((theme / "colors.json").read_bytes())
-        self.env["DOTFILES_THEME_DIR"] = str(self.repo)
-        print("BEFORE_CAPTURE", repr(subprocess.check_output([VIEWER], env=self.env, input=patch)))
+        _, before, removed, added, after = data.splitlines()
+        self.assertIn(b"38;2;149;181;211", before)  # Link
+        for row in (before, removed, added, after):
+            self.assertIn(b"38;2;183;203;145", row)  # Inline code
+            self.assertIn(b"\033[1m`", row)
+        for row in (removed, added):
+            self.assertIn(b"38;2;215;223;217", row)  # Body text
 
     def test_gutter_per_hunk(self):
         patch = (b"@@ -5,2 +5,3 @@\n before\n+added\n after\n"
