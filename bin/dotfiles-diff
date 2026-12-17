@@ -149,7 +149,7 @@ def render(block, command, colors, mode, output):
                     numbers = f"{old if before else new:>{width}} │"
                 prefix = colors.get(role, b"") + numbers.encode() + reset
             if tag != b" " and styled == line:
-                styled = colors.get(role + ".bg", b"") + colors.get(role, b"") + line + reset
+                styled = colors.get(role + ".bg", b"") + colors.get("text", b"") + line + reset
             if mode == "full" and colors and tag != b" ":
                 cells = cell_width((numbers + os.fsdecode(line)).expandtabs(8))
                 if cells < columns:

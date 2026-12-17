@@ -84,6 +84,21 @@ class GitDiff(unittest.TestCase):
                           b"48;2;44;58;41", b"48;2;59;45;45"):
                 self.assertIn(color, data)
 
+    def test_source_diff(self):
+        patch = (b"diff --git a/cache.py b/cache.py\n--- a/cache.py\n+++ b/cache.py\n"
+                 b"@@ -1,4 +1,4 @@\n"
+                 b" def refresh(cache):\n"
+                 b"     # Synchronize cached entries\n"
+                 b'-    cache.sync("local", retries=2)\n'
+                 b'+    cache.sync("remote", retries=3)\n'
+                 b"     return True\n")
+        data = subprocess.check_output([VIEWER], env=self.env, input=patch)
+        print("PY_CAPTURE", repr(data))
+        print("SRC_CAPTURE", repr(subprocess.check_output(
+            ["lumis", "highlight", "-l", "python", "--theme", self.env["DOTFILES_THEME_DIR"] + "/lumis.json"],
+            input=b"def refresh(cache):\n    # Synchronize cached entries\n    cache.sync(\"remote\", retries=3)\n    return True\n",
+            env=self.env)))
+
     def test_markdown_diff(self):
         patch = (b"diff --git a/guide.md b/guide.md\n--- a/guide.md\n+++ b/guide.md\n"
                  b"@@ -1,3 +1,3 @@\n"
