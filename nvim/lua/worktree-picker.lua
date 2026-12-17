@@ -242,11 +242,12 @@ function M.pick()
 			local tokens = require("dotfiles-theme").tokens()
 			local icon = require("dotfiles-theme").git_icons()
 			local current_mark = tokens["symbol.ui.selection"]
+			local lock_mark = tokens["symbol.sandbox.enabled"]
 			local branch_width, path_width = 26, 22
 			local function row(tree, now)
 				local branch = tree.branch or ("detached@" .. (tree.head or ""):sub(1, 7))
 				if tree.locked then
-					branch = branch .. " [locked]"
+					branch = branch .. " " .. lock_mark
 				end
 				return tree.id
 					.. "\t"
