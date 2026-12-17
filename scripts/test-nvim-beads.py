@@ -181,7 +181,7 @@ def main():
     state = Boundary()
     with tempfile.TemporaryDirectory(prefix="nvim-beads-") as directory:
         home = Path(directory) / "home"
-        state.workspace = home / ".local/state/beads-service/workspace"
+        state.workspace = home / ".local/state/studio-beads/workspace"
         with ThreadingHTTPServer(("127.0.0.1", 0), state.handler()) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()

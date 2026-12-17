@@ -2,7 +2,7 @@ local api = require("beads.api")
 local M = {}
 
 function M.local_project()
-	-- Legacy endpoint records use this fixed path independently of XDG_STATE_HOME.
+	-- The discovery record has a fixed location; the workspace it identifies does not.
 	local state = vim.fn.expand("~/.local/state/beads-service")
 	local file = state .. "/endpoint.json"
 	assert(vim.fn.filereadable(file) == 1, "No local Beads endpoint. Check your Beads endpoint configuration.")
@@ -17,7 +17,8 @@ function M.local_project()
 			and endpoint.url:match("^http://127%.0%.0%.1:%d+$")
 			and type(endpoint.database) == "string"
 			and endpoint.database:match("^[%w_%-]+$")
-			and endpoint.workspace == state .. "/workspace",
+			and type(endpoint.workspace) == "string"
+			and endpoint.workspace:match("^/[^%c]+$"),
 		"Invalid local Beads endpoint record. Check your Beads endpoint configuration."
 	)
 	local context = api.discover_context(endpoint.url)
@@ -25,6 +26,7 @@ function M.local_project()
 		context.backend == "dolt"
 			and context.dolt_mode == "server"
 			and context.database == endpoint.database
+			and (endpoint.project_id == nil or endpoint.project_id == context.project_id)
 			and context.repo_root == endpoint.workspace
 			and context.beads_dir == endpoint.workspace .. "/.beads"
 			and vim.tbl_contains(context.capabilities, "project.enforce"),
