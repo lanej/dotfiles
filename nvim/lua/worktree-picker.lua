@@ -373,28 +373,6 @@ function M.pick()
 					["--delimiter"] = "\t",
 					["--with-nth"] = "2..",
 					["--no-sort"] = true,
-					["--header"] = current_mark
-						.. " current · "
-						.. icon("staged")
-						.. " staged / "
-						.. icon("M")
-						.. " unstaged / "
-						.. icon("?")
-						.. " untracked / "
-						.. icon("U")
-						.. " conflicts · "
-						.. icon("ahead")
-						.. icon("behind")
-						.. " vs "
-						.. (primary.reference and "reference" or "primary")
-						.. "\n"
-						.. "  "
-						.. column("BRANCH", branch_width)
-						.. "  "
-						.. column("LOCATION", path_width)
-						.. "  "
-						.. column("GIT AGE", 7)
-						.. "  CHANGES",
 				},
 				winopts = {
 					title = " " .. display(vim.fs.basename(primary.path)) .. " · Worktrees ",
