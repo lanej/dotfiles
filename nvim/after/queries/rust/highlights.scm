@@ -8,6 +8,15 @@
 (["if" "else" "match"] @keyword.branch
   (#set! priority 150))
 
+; The upstream Rust grammar gives variants the same capture as constants.
+(enum_variant name: (identifier) @constructor)
+
+((scoped_identifier
+  path: (identifier) @_enum
+  name: (identifier) @constructor)
+  (#lua-match? @_enum "^[A-Z]")
+  (#lua-match? @constructor "^[A-Z].*[a-z]"))
+
 ; Only the terminating macro invocation, not other macros or a matching name
 ; in comments/strings, receives abort/severity ink.
 ((macro_invocation

@@ -49,23 +49,16 @@ description = "Stage the unpacked Sage Midnight Chrome theme for profile activat
 installer = "config"
 setup = ["chrome-theme-install"]
 
-[tools.worktree-manager]
+[tools.stagehand]
 description = "Repository-local agent worktrees with task protection, global tracking and safe pruning."
-installer = "worktree-manager"
+installer = "stagehand"
 requires = ["git", "lsof", "go"]
 setup = ["git"]
-version = "0.3.0"
-revision = "d744f537457799025c2951d01677544a2962a91a"
+version = "0.4.0"
+revision = "e94362319df327ae97291cb24af2c30132f9c95d"
 
 [tools.lsof]
 installer = "system"
-
-[tools.worktree-policy]
-description = "Native global worktree inventory and optional admission budgets."
-installer = "worktree-policy"
-requires = ["git"]
-setup = ["git"]
-version = "0.1.1"
 
 [tools.git-worktree-hooks]
 description = "Install the default patched Git runtime with worktree lifecycle hooks; disable to keep system Git."
@@ -382,11 +375,6 @@ description = "Opt-in Publisher service with Codex session, PR tracking and rece
 installer = "publisher"
 requires = ["git", "gh", "go", "bun"]
 revision = "9d746dfd8fd0238b2325c68aa78d769e8d876b4c"
-
-[tools.treehouse]
-installer = "treehouse"
-requires = ["go"]
-setup = ["treehouse-config"]
 
 [tools.firstmate]
 description = "Retire the former Firstmate integration; preserve saved work."

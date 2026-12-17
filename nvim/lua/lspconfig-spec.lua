@@ -126,6 +126,23 @@ return {
 			},
 			taplo = require("dotfiles-config-lsp"),
 			marksman = {},
+			mdx_analyzer = {
+				before_init = function(_, config)
+					local typescript = config.init_options.typescript
+					if typescript.tsdk and typescript.tsdk ~= "" then
+						return
+					end
+					local sdk = require("lspconfig.util").get_typescript_server_path(config.root_dir)
+					if sdk == "" then
+						-- MDX requires an SDK even in projects without a TypeScript dependency.
+						sdk = vim.fs.joinpath(
+							require("mason.settings").current.install_root_dir,
+							"packages/typescript-language-server/node_modules/typescript/lib"
+						)
+					end
+					typescript.tsdk = sdk
+				end,
+			},
 			pylsp = {},
 			html = {},
 			yamlls = {},

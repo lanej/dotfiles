@@ -24,6 +24,8 @@ def text(value):
 
 def reason_text(value):
     first, *_ = str(value).splitlines() or [""]
+    if first == "active-octo-work-has-no-confirmed-native-checkpoint-or-image-is-unmanaged":
+        return "Publisher replacement refused: active work has no confirmed native checkpoint or the running image is unmanaged"
     code, separator, detail = text(first).partition(": ")
     if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)+", code):
         code = code.replace("-", " ").capitalize()
@@ -219,11 +221,27 @@ def summary(action, rows, *, preview=False, directory=None):
             ) if isinstance(revision := runtime.get(key), str) and re.fullmatch(r"[0-9a-f]{40,64}", revision)]
             if revisions:
                 lines.append(f"               {', '.join(revisions)}")
-        target_details = dict.fromkeys(
-            (text(target["target"]), reason_text(target["reason"])) for target in row.get("target_results", [])
-            if target.get("reason") and target["reason"] != reason
-        )
-        lines.extend(f"               {target}: {message}" for target, message in target_details)
+        targets = row.get("target_results", [])
+        for target in targets:
+            target_reason = target.get("error") or target.get("reason")
+            if len(targets) == 1 and "/" not in target["target"]:
+                if target_reason and target_reason != reason:
+                    lines.append(f"               {text(target['target'])}: {reason_text(target_reason)}")
+                continue
+            target_name = text(target["target"])
+            if name == "studio" and target_name == "local":
+                target_name = "indie/local"
+            target_state = outcome(target)
+            if target_reason:
+                target_detail = reason_text(target_reason)
+            elif target_state == "deferred":
+                target_detail = "Existing sessions preserved"
+            elif "verify" in target.get("completed", []):
+                target_detail = "Already current" if target.get("activation") == "already-current" else "Verified"
+            else:
+                target_detail = reason_text(target.get("phase") or "pending")
+            target_badge = paint(f"{target_state.upper():<10}", STYLES[target_state][2], color)
+            lines.append(f"    {glyph(target_state, unicode, color)} {target_badge} {target_name}  {target_detail}")
 
     if not preview:
         counts = Counter(outcome(row) for row in rows)

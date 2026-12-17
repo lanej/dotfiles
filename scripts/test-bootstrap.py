@@ -441,7 +441,6 @@ install_stylua_from_release 2.6.0
 
         mermaid_install = r'''
 package_semver() { return 1; }
-mmdc() { [ -n "${PATH_MMDC_VERSION:-}" ] && echo "$PATH_MMDC_VERSION"; }
 node() {
     if [ "$1" = --version ]; then echo v24.1.0; return; fi
     [ "$1" = install.mjs ] && [ -f install.mjs ] && [ -z "${FAIL_BROWSER:-}" ]
@@ -470,19 +469,28 @@ install_package_version mmdc "$VERSION"
         run(mermaid_install, extra={"VERSION": "12.1.0"})
         assert subprocess.check_output([managed_cli, "--version"], text=True).strip() == "12.1.0"
         assert (home / "mermaid-installs").read_text().splitlines() == ["12.0.0", "12.1.0", "12.1.0"]
+        # Bootstrap can see a newer Node installation than the launcher's shell.
         mixed = home / "mixed"
-        legacy = mixed / ".local/lib/node_modules/@mermaid-js/mermaid-cli/src/cli.js"
-        legacy.parent.mkdir(parents=True)
-        legacy.write_text("#!/bin/sh\necho 11.0.0\n")
-        legacy.chmod(0o755)
-        mixed_env = {"HOME": str(mixed), "VERSION": "12.0.0", "PATH_MMDC_VERSION": "13.0.0"}
+        external = mixed / "node/bin/mmdc"
+        external.parent.mkdir(parents=True)
+        external.write_text("#!/bin/sh\necho 13.0.0\n")
+        external.chmod(0o755)
+        mixed_env = {"HOME": str(mixed), "VERSION": "12.0.0", "PATH": f"{external.parent}:{env['PATH']}"}
         run(mermaid_install, extra=mixed_env)
-        assert not (mixed / "mermaid-installs").exists(), "An unlinked npm package shadowed the CLI on PATH"
-        launcher = mixed / ".local/bin/mmdc"
+        managed = mixed / ".local/share/mermaid-cli/bin/mmdc"
+        assert managed.is_file(), "The mmdc on PATH bypassed the managed install"
+        assert subprocess.check_output([managed, "--version"], text=True).strip() == "12.0.0"
+
+        previous = home / "previous"
+        legacy = previous / ".local/lib/node_modules/@mermaid-js/mermaid-cli/src/cli.js"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("#!/bin/sh\necho 12.0.0\n")
+        legacy.chmod(0o755)
+        launcher = previous / ".local/bin/mmdc"
         launcher.parent.mkdir(parents=True)
         launcher.symlink_to(legacy)
-        run(mermaid_install, extra=mixed_env)
-        assert (mixed / "mermaid-installs").read_text().strip() == "12.0.0"
+        run(mermaid_install, extra={"HOME": str(previous), "VERSION": "12.0.0"})
+        assert (previous / ".local/share/mermaid-cli/bin/mmdc").is_file()
         print("PASS managed Mermaid installs before configure and preserves the working CLI on failed upgrades")
 
         luacheck_fixtures = '''
@@ -836,10 +844,8 @@ def main():
             "assert sys.argv[1:] == ['install'], sys.argv\n"
             "(Path.home() / 'source-code-installed').touch()\n"
         )
-        shutil.copyfile(root / "scripts/install-treehouse", checkout / "scripts/install-treehouse")
-        (checkout / "scripts/install-worktree-policy").write_text('#!/bin/sh\n[ "$1" = 0.1.1 ] || exit 1\ntouch "$HOME/native-policy-installed"\n')
-        manager_version = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["worktree-manager"]["version"]
-        (checkout / "scripts/install-worktree-manager").write_text('#!/bin/sh\n[ "$1" = ' + manager_version + ' ] || exit 1\ntouch "$HOME/worktree-manager-installed"\n')
+        manager_version = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["stagehand"]["version"]
+        (checkout / "scripts/install-stagehand").write_text('#!/bin/sh\n[ "$1" = ' + manager_version + ' ] || exit 1\ntouch "$HOME/stagehand-installed"\n')
         (checkout / "scripts/install-git-worktree-hooks.sh").write_text(
             '#!/bin/sh\ntouch "$HOME/patched-git-installed"\n')
         shutil.copyfile(root / "scripts/setup-checklist.sh", checkout / "scripts/setup-checklist.sh")
@@ -1040,13 +1046,6 @@ echo "$1" > "$HOME/claude-version"
                 archive.addfile(member, io.BytesIO(payload))
         record("btop")
         sys.exit(0)
-    elif url == "https://github.com/lanej/treehouse/archive/e4c17fdfa6778545c2e073d741e5e837ff19e6c4.tar.gz":
-        with tarfile.open(target, "w:gz") as archive:
-            payload = b"module github.com/kunchenguid/treehouse/v3\n"
-            member = tarfile.TarInfo("treehouse-fork/go.mod")
-            member.size = len(payload)
-            archive.addfile(member, io.BytesIO(payload))
-        sys.exit(0)
     else:
         raise AssertionError("Unexpected download: " + url)
     record(event)
@@ -1108,7 +1107,7 @@ elif name == "make" and Path.cwd() == (home / "src/oss/neovim").resolve():
         record("neovim build")
     else:
         assert args == ["clean"], args
-elif name == "make" and args[-1:] in (["treehouse-config"], ["firstmate-config"]):
+elif name == "make" and args[-1:] in (["firstmate-config"],):
     # These integrations configure their already-installed tools before the
     # full environment is ready; the final make below checks all runtimes.
     sys.exit(0)
@@ -1243,16 +1242,7 @@ elif name in ("mergiraf", "fd"):
 elif name in ("cargo", "rustc", "rustup", "rust-analyzer"):
     print(name + " 1.93.1")
 elif name == "go":
-    if args[:1] == ["build"]:
-        assert os.environ["CGO_ENABLED"] == "0"
-        assert args[args.index("-ldflags") + 1] == "-X main.version=dev", args
-        assert os.environ["GOOS"] == "linux" and os.environ["GOARCH"] == "arm64"
-        assert Path("go.mod").is_file()
-        output = Path(args[args.index("-o") + 1])
-        shutil.copyfile(fixture / "driver", output)
-        output.chmod(0o755)
-        record("treehouse build")
-    elif args == ["env", "GOHOSTOS"]:
+    if args == ["env", "GOHOSTOS"]:
         print("linux")
     elif args == ["env", "GOHOSTARCH"]:
         print("arm64")
@@ -1287,8 +1277,6 @@ elif name == "lumis":
         assert args[:4] == ["--data-dir", str(home / ".local/share/lumis"), "languages", "download"], args
         assert {"python", "typescript", "lua"} <= set(args[4:]), args
         record("lumis queries")
-elif name == "treehouse":
-    print("dev")
 elif name == "gh" and args == ["auth", "status"]:
     sys.exit(1)
 else:
@@ -1317,7 +1305,7 @@ else:
         # Keep this fresh-box workflow independent of tools preinstalled on CI.
         system_bin = home / "system-bin"
         system_bin.mkdir()
-        missing_tools = {"python3", "zsh", "tmux", "eza", "yq", "btop", "pi", "zellij", "rustup", "convert", "magick", "imagemagick", "treehouse", "fd", "gopls", "gs", "pdflatex"}
+        missing_tools = {"python3", "zsh", "tmux", "eza", "yq", "btop", "pi", "zellij", "rustup", "convert", "magick", "imagemagick", "fd", "gopls", "gs", "pdflatex"}
         for system_dir in (Path("/usr/bin"), Path("/bin")):
             for tool in system_dir.iterdir():
                 destination = system_bin / tool.name
@@ -1371,7 +1359,7 @@ else:
 
         # Stage two installs the configured workstation on ARM Linux, including
         # an older Neovim that needs a source build and missing eza/yq/btop.
-        machine_config.write_text('sets = ["workstation", "easypost"]\n[tools]\nmermaid = false\npi = true\nworktree-manager = true\nworktree-policy = true\ntreehouse = true\n')
+        machine_config.write_text('sets = ["workstation", "easypost"]\n[tools]\nmermaid = false\npi = true\nstagehand = true\n')
         plan = subprocess.run(
             ["/usr/bin/make", "--no-print-directory", "plan"],
             cwd=checkout, env=env, capture_output=True, text=True,
@@ -1396,7 +1384,7 @@ else:
         if result.returncode:
             raise AssertionError(result.stdout + result.stderr)
         assert (home / "source-code-installed").is_file()
-        assert not (home / "worktree-manager-installed").exists(), "Studio owns Stagehand installation"
+        assert not (home / "stagehand-installed").exists(), "Studio owns Stagehand installation"
         assert shadow_node.is_symlink() and shadow_node.resolve() == driver.resolve()
         events = (home / "events").read_text().splitlines()
         assert legacy_pi.resolve() == driver.resolve()
@@ -1414,18 +1402,10 @@ else:
         assert "neovim setup" in events
         assert "neovim build" in events
         assert events.index("eza direct install left no executable") < events.index("eza package"), events
-        assert "treehouse build" in events
         assert "directory-picker build" in events
         hint_helper = home / ".local/bin/hint-native"
         assert os.access(hint_helper, os.X_OK), "Full installation did not install hint-native"
         assert events.count("kitty hints build") == 1, events
-        treehouse_command = ["/bin/bash", str(checkout / "scripts/install-treehouse")]
-        for replaced in (False, True):
-            if replaced:
-                (home / ".local/bin/treehouse").write_text('#!/bin/sh\necho v99.0.0\n')
-            repeated = subprocess.run(treehouse_command, env=env, capture_output=True, text=True)
-            assert repeated.returncode == 0, repeated.stdout + repeated.stderr
-            assert (home / "events").read_text().splitlines().count("treehouse build") == (2 if replaced else 1)
         assert (home / ".local/bin/tmux").is_file()
         assert events.index("system packages: zsh tmux") < events.index("make")
         assert "yq" in events
@@ -1591,11 +1571,10 @@ else:
         assert "node" not in new_events and "zellij" not in new_events
         assert not (home / ".local/bin/nvim").exists()
         assert (home / "patched-git-installed").is_file()
-        assert (home / "native-policy-installed").is_file()
         assert (home / "intent-installed").is_file()
         assert (home / "studio-installed").is_file()
         assert (home / "keylease-installed").is_file()
-        assert (home / "worktree-manager-installed").is_file()
+        assert (home / "stagehand-installed").is_file()
         print("PASS: minimal bootstrap provides the native baseline and runtime; explicit installation adds selected tools and private Bedrock credentials.")
 
 

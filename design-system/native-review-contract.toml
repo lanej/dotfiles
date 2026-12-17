@@ -330,6 +330,8 @@ bat_language = "Ruby"
 anchors = ["retry.rb","class RetryPolicy","def remaining","state: :queued","retry budget:","Review retry policy"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "constant", anchor = "delays: DEFAULT_DELAYS", tokens = { DEFAULT_DELAYS = "syntax.constant" }, treesitter_only = true },
+  { kind = "syntax-roles", name = "constant-receiver", anchor = "ENV.fetch", tokens = { ENV = "syntax.constant" }, treesitter_only = true },
   { kind = "syntax-roles", name = "symbol", anchor = "state: :queued", tokens = { ":queued" = "syntax.symbol" } },
   { kind = "syntax-roles", name = "template-boundaries", anchor = "#{@delays.size}", tokens = { "#{" = "syntax.interpolation", "@delays" = "syntax.member", "}" = "syntax.interpolation" } },
   { kind = "text-style", name = "keyword-normal", anchor = "class RetryPolicy", token = "class", fg = "syntax.keyword", bold = false, italic = false, underline = false },
@@ -348,6 +350,8 @@ primitives = [
 anchors = ["retry.rb","class RetryPolicy","def remaining","state: :queued","retry budget:"]
 forbidden = ["E1568:","Error detected while processing","Press ENTER or type command"]
 primitives = [
+  { kind = "syntax-roles", name = "constant", anchor = "delays: DEFAULT_DELAYS", tokens = { DEFAULT_DELAYS = "syntax.constant" } },
+  { kind = "syntax-roles", name = "constant-receiver", anchor = "ENV.fetch", tokens = { ENV = "syntax.constant" } },
   { kind = "syntax-roles", name = "symbol", anchor = "state: :queued", tokens = { ":queued" = "syntax.symbol" } },
   { kind = "syntax-roles", name = "template-boundaries", anchor = "#{@delays.size}", tokens = { "#{" = "syntax.interpolation", "@delays" = "syntax.member", "}" = "syntax.interpolation" } },
   { kind = "text-style", name = "keyword-normal", anchor = "class RetryPolicy", token = "class", fg = "syntax.keyword", bold = false, italic = false, underline = false },

@@ -235,8 +235,12 @@ contexts:
   # would be ideal, but is beyond the scope of this syntax engine; we simply
   # expect it to be very rare.
   match-predeclared-constants:
-    - match: \b(?:true|false|nil)\b
-      scope: constant.language.go
+    - match: \btrue\b
+      scope: constant.language.boolean.true.go
+    - match: \bfalse\b
+      scope: constant.language.boolean.false.go
+    - match: \bnil\b
+      scope: constant.language.null.go
 
   # Note: in Go, calls and casts are syntactically identical. Detecting casts
   # and scoping them as types is beyond the capabilities of this syntax engine.

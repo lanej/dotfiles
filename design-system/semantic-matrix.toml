@@ -67,6 +67,30 @@ minimum_oklab = 0.060
 max_hue_delta_degrees = 12
 
 [[relations]]
+id = "constant-vs-variable"
+axis = "identity"
+kind = "distinction"
+from = "syntax.constant"
+to = "syntax.variable"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "constant-vs-type"
+axis = "identity"
+kind = "distinction"
+from = "syntax.constant"
+to = "syntax.type"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "constant-vs-variant"
+axis = "identity"
+kind = "distinction"
+from = "syntax.constant"
+to = "syntax.variant"
+minimum_oklab = 0.060
+
+[[relations]]
 id = "true-vs-false"
 axis = "value"
 kind = "opposition"
@@ -134,6 +158,7 @@ minimum_oklab = 0.060
 [[relations]]
 id = "abort-severity-ink"
 axis = "flow"
+reason = "Termination borrows severity ink without asserting an observed failure."
 kind = "alias"
 from = "syntax.abort"
 to = "status.error"
@@ -149,6 +174,7 @@ minimum_oklab = 0.060
 [[relations]]
 id = "callable-to-annotation"
 axis = "identity"
+reason = "An annotation identifies a callable or a modifier at the declaration."
 kind = "alias"
 from = "syntax.function"
 to = "syntax.annotation"
@@ -156,6 +182,7 @@ to = "syntax.annotation"
 [[relations]]
 id = "string-to-symbol"
 axis = "identity"
+reason = "Symbol punctuation already distinguishes a Ruby symbol from quoted text."
 kind = "alias"
 from = "syntax.string"
 to = "syntax.symbol"
@@ -163,6 +190,7 @@ to = "syntax.symbol"
 [[relations]]
 id = "escape-to-interpolation"
 axis = "flow"
+reason = "Both mark a boundary where literal text gives way to special syntax."
 kind = "alias"
 from = "syntax.escape"
 to = "syntax.interpolation"
@@ -190,6 +218,128 @@ kind = "opposition"
 from = "status.success"
 to = "status.error"
 minimum_oklab = 0.060
+
+[[relations]]
+id = "type-to-lifetime"
+axis = "identity"
+kind = "alias"
+from = "syntax.type"
+to = "syntax.lifetime"
+reason = "Lifetime punctuation carries the distinction within a type signature."
+
+[[relations]]
+id = "member-to-variable-reference"
+axis = "identity"
+kind = "alias"
+from = "syntax.member"
+to = "syntax.variable.reference"
+reason = "Both identify a selected value. The access syntax identifies the container."
+
+[[relations]]
+id = "variable-to-operator"
+axis = "flow"
+kind = "alias"
+from = "syntax.variable"
+to = "syntax.operator"
+reason = "Ordinary expressions stay neutral so control transfers remain visible."
+
+[[relations]]
+id = "variable-to-special"
+axis = "flow"
+kind = "alias"
+from = "syntax.variable"
+to = "syntax.special"
+reason = "An unclassified token earns no emphasis from a generic parser label."
+
+[[relations]]
+id = "keyword-to-receiver"
+axis = "identity"
+kind = "alias"
+from = "syntax.keyword"
+to = "syntax.receiver"
+reason = "Reserved receivers such as self provide structural context."
+
+[[relations]]
+id = "keyword-to-section"
+axis = "flow"
+kind = "alias"
+from = "syntax.keyword"
+to = "syntax.section"
+reason = "Section headers provide structure in data files."
+
+[[relations]]
+id = "branch-to-boolean-true"
+axis = "flow"
+kind = "alias"
+from = "syntax.branch"
+to = "syntax.boolean.true"
+reason = "Branch and true share blue. The token and its position convey which is present."
+
+[[relations]]
+id = "variable-vs-receiver"
+axis = "identity"
+kind = "distinction"
+from = "syntax.variable"
+to = "syntax.receiver"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "variable-vs-function"
+axis = "identity"
+kind = "distinction"
+from = "syntax.variable"
+to = "syntax.function"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "type-vs-function"
+axis = "identity"
+kind = "distinction"
+from = "syntax.type"
+to = "syntax.function"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "exit-vs-abort"
+axis = "flow"
+kind = "distinction"
+from = "syntax.exit"
+to = "syntax.abort"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "exit-vs-branch"
+axis = "flow"
+kind = "distinction"
+from = "syntax.exit"
+to = "syntax.branch"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "constant-vs-boolean-true"
+axis = "identity"
+kind = "distinction"
+from = "syntax.constant"
+to = "syntax.boolean.true"
+minimum_oklab = 0.060
+
+[[relations]]
+id = "string-vs-interpolation"
+axis = "value"
+kind = "distinction"
+from = "syntax.string"
+to = "syntax.interpolation"
+minimum_oklab = 0.060
+
+# These independent syntax-cases.toml examples use one role across contexts.
+# A usage distinction can still be exposed by navigation or semantic metadata.
+[shared_treatments]
+"syntax.variable" = ["parameter-binding", "local-binding", "rust-go-parameter-binding",
+                     "rust-go-local-binding", "binding-read", "binding-write"]
+"syntax.function" = ["callable-declaration", "callable-reference", "method-call"]
+"syntax.exit" = ["return-exit", "raise-exit", "throw-exit"]
+"syntax.keyword" = ["loop-keyword", "handler-keyword", "await-keyword", "yield-keyword",
+                    "break-keyword", "continue-keyword"]
 
 # These orderings describe adapter intent, not a claim that an LSP or
 # terminal renderer already implements them. Distinct channels retain meaning.
@@ -223,7 +373,7 @@ reason = "An error marker remains identifiable even when selected text uses inve
 "syntax.member" = "teal"
 "syntax.variable.reference" = "teal"
 "syntax.receiver" = "sage"
-"syntax.constant" = "text"
+"syntax.constant" = "blue.variant"
 "syntax.symbol" = "lichen"
 "syntax.boolean.true" = "blue"
 "syntax.boolean.false" = "lavender"

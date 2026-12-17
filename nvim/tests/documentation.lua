@@ -105,6 +105,46 @@ for _, sample in ipairs(samples) do
 	end
 	table.insert(gallery, { title, rows })
 end
+-- YARD examples use Ruby syntax, even after blank comment lines.
+vim.cmd("enew!")
+local ruby = {
+	"# @example",
+	"#   Pool.new(['localhost'])",
+	"#",
+	"#   @bp = Pool.new(",
+	"#     self)",
+	"#   @bp.connections.first.host # => 'localhost'",
+	"# @return [Pool] Result",
+	"# @example Connect to a pool",
+	"#   Pool.new(42)",
+	"# @example Pool.new(17)",
+	"def pool",
+	"  @bp ||= Pool.new(self)",
+	"end",
+}
+api.nvim_buf_set_lines(0, 0, -1, false, ruby)
+vim.treesitter.start(0, "ruby")
+vim.treesitter.get_parser():parse(true)
+vim.cmd("redraw!")
+local function ruby_color(row, word, role)
+	local col = assert(ruby[row]:find(word, 1, true)) - 1
+	local cell = api.nvim__inspect_cell(1, row - 1, col)
+	local color = string.format("#%06X", cell[2].foreground or 0)
+	assert(color == colors[role], word .. " rendered " .. color .. " instead of " .. role)
+end
+ruby_color(1, "@example", "comment.tag")
+ruby_color(2, "Pool", "syntax.type")
+ruby_color(2, "localhost", "syntax.string")
+ruby_color(4, "@bp", "syntax.member")
+ruby_color(5, "self", "syntax.receiver")
+ruby_color(6, "connections", "syntax.function")
+ruby_color(7, "@return", "comment.tag")
+ruby_color(7, "Result", "comment.prose")
+ruby_color(8, "Connect", "comment.prose")
+ruby_color(9, "42", "syntax.number")
+ruby_color(10, "17", "syntax.number")
+ruby_color(12, "self", "syntax.receiver")
+
 -- Documentation syntax inside implementation comments and quoted data stays inert.
 for lang, source in pairs({
 	rust = "// @param parcel",

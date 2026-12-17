@@ -204,9 +204,15 @@ contexts:
       captures:
         1: punctuation.definition.constant.ruby
       push: try-regex
-    - match: '\b(nil|true|false)\b(?![?!])'
-      scope: constant.language.ruby
-    - match: '\b(__(FILE|LINE|ENCODING)__|self)\b(?![?!])'
+    - match: '\bnil\b(?![?!])'
+      scope: constant.language.null.ruby
+    - match: '\btrue\b(?![?!])'
+      scope: constant.language.boolean.true.ruby
+    - match: '\bfalse\b(?![?!])'
+      scope: constant.language.boolean.false.ruby
+    - match: '\bself\b(?![?!])'
+      scope: variable.language.self.ruby
+    - match: '\b__(FILE|LINE|ENCODING)__\b(?![?!])'
       scope: variable.language.ruby
     # hexadecimal imaginary numbers: 0xAi, 0xAri
     - match: '\b(0[xX]){{hdigits}}(r?i)(r)?\b'
@@ -506,7 +512,7 @@ contexts:
       scope: support.function.builtin.ruby
       push: after-keyword
     - match: \bsuper\b(?![?!])
-      scope: support.function.builtin.ruby
+      scope: support.function.builtin.super.ruby
       push: after-keyword
 
   operators:
@@ -633,12 +639,14 @@ contexts:
         - match: '\]'
           pop: true
         - include: expressions
+    - match: '\b[[:upper:]][[:upper:][:digit:]_]*\b(?!::)'
+      scope: variable.other.constant.ruby
     - match: '(::)?(\b[[:upper:]]\w*)(?=((\.|::)[[:alpha:]_]|\[))'
       captures:
         1: punctuation.accessor.double-colon.ruby
         2: support.class.ruby
     - match: '\b[[:upper:]]\w*\b'
-      scope: variable.other.constant.ruby
+      scope: support.class.ruby
 
   well-known-methods:
     # exceptions

@@ -35,30 +35,26 @@ def wait_for(predicate):
 
 @contextmanager
 def fixture(client):
-    manager = os.environ.get("WORKTREE_MANAGER_BINARY") or shutil.which("worktree")
+    manager = os.environ.get("STAGEHAND_BINARY") or shutil.which("stagehand")
     assert manager, "install the worktree manager before running this detector"
-    with tempfile.TemporaryDirectory(prefix="agent-treehouse-", dir="/tmp") as name:
+    with tempfile.TemporaryDirectory(prefix="agent-worktree-", dir="/tmp") as name:
         folder = Path(name).resolve()
         home, bins, project = folder / "home", folder / "bin", folder / "project"
         for path in (home, bins, project):
             path.mkdir()
         (home / ".files").symlink_to(ROOT)
-        config = home / ".config/treehouse"
-        config.mkdir(parents=True)
-        (config / "config.toml").write_text('root = ".worktrees"\nunique_leaf = true\n')
         env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"),
                "XDG_STATE_HOME": str(home / ".local/state"), "CLAUDE_CONFIG_DIR": str(home / ".claude"),
                "CODEX_HOME": str(home / ".codex"), "PASEO_HOME": str(home / ".paseo"),
                "PATH": str(bins) + os.pathsep + os.environ["PATH"],
                "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
                "WORKTREE_TEST_REAL": manager, "AGENT_TEST_LOG": str(folder / "agent.json"),
-               "WORKTREE_TEST_LOG": str(folder / "treehouse.jsonl"),
+               "WORKTREE_TEST_LOG": str(folder / "stagehand.jsonl"),
                "UV_CACHE_DIR": subprocess.check_output(["uv", "cache", "dir"], text=True).strip()}
         for key in tuple(env):
-            if key.startswith(("TREEHOUSE_", "AGENT_TREEHOUSE_", "CLAUDE_CODE_", "FM_")) and not key.startswith("TREEHOUSE_TEST_"):
+            if key.startswith(("AGENT_TREEHOUSE_", "CLAUDE_CODE_", "FM_")):
                 env.pop(key)
-        env["TREEHOUSE_NO_UPDATE_CHECK"] = "1"
-        wrapper = bins / "worktree"
+        wrapper = bins / "stagehand"
         wrapper.write_text("#!" + sys.executable + "\n" + '''
 import json, os, sys
 with open(os.environ["WORKTREE_TEST_LOG"], "a") as out:
@@ -156,7 +152,7 @@ sys.exit(7)
 
         def git(*args, cwd=project):
             return subprocess.check_output(
-                ["git", "-c", "user.name=Treehouse test", "-c", "user.email=test@example.invalid",
+                ["git", "-c", "user.name=Stagehand test", "-c", "user.email=test@example.invalid",
                  "-c", "commit.gpgsign=false", "-C", str(cwd), *args], env=env,
                 text=True, stderr=subprocess.PIPE).strip()
 
@@ -263,6 +259,19 @@ def codex_workflow():
         retry(env)
         assert records(env)[-1]["reason"] == "Codex session references checkout", records(env)
         sessions.clear()
+        install_bin = Path(env["HOME"]) / ".local/bin"
+        install_bin.mkdir(parents=True)
+        (install_bin / "stagehand").symlink_to(folder / "bin/stagehand")
+        registrations = Path(env["XDG_STATE_HOME"]) / "agent-treehouse"
+        migrated_lease = False
+        for path in registrations.glob("*.json"):
+            record = json.loads(path.read_text())
+            for lease in record["leases"]:
+                if lease["path"] == retained["path"]:
+                    lease["manager"] = str(install_bin / "worktree")
+                    path.write_text(json.dumps(record))
+                    migrated_lease = True
+        assert migrated_lease, "expected a saved lease with a retired manager path"
         retry(env)
         assert records(env)[-1]["action"] == "finished", records(env)
 
@@ -296,7 +305,7 @@ def codex_workflow():
                 process.wait(timeout=5)
 
         env["AGENT_TEST_MODE"] = "assigned"
-        (folder / "bin/worktree").unlink()
+        (folder / "bin/stagehand").unlink()
         native_bins = folder / "native"
         native_bins.mkdir()
         for name in ("python3", "git", "bash", "uname", "dirname"):
@@ -304,7 +313,7 @@ def codex_workflow():
         (native_bins / "codex").symlink_to(folder / "bin/codex")
         env["PATH"] = str(native_bins)
         result = launch("codex", project, env, ["exec", "--worktree", "native fallback"])
-        assert result.returncode == 1 and "manager unavailable" in result.stderr, result
+        assert result.returncode == 1 and "Stagehand unavailable" in result.stderr, result
     print("PASS: Codex shell request uses the worktree manager, preserves arguments/branches, fails closed, and retains shared work.")
 
 
@@ -372,15 +381,15 @@ def claude_workflow():
         (native_bins / "claude").symlink_to(folder / "bin/claude")
         env["PATH"] = str(native_bins)
         result = launch("claude", project, env, ["--worktree", "-p", "native fallback"])
-        assert result.returncode == 1 and "manager unavailable" in result.stderr, result
+        assert result.returncode == 1 and "Stagehand unavailable" in result.stderr, result
     print("PASS: Claude factory hooks preserve settings, finish clean tasks, and retain concurrent work.")
 
 
 def incompatible_manager_workflow():
     for client in ("codex", "claude"):
         with fixture(client) as (folder, project, env, git, _sessions):
-            manager = folder / "bin/worktree"
-            for version, status in (("worktree 0.1.0", 0), ("unrecognized build", 0), ("worktree 0.2.1", 0), ("worktree 0.3.0", 1)):
+            manager = folder / "bin/stagehand"
+            for version, status in (("stagehand 0.1.0", 0), ("unrecognized build", 0), ("stagehand 0.2.1", 0), ("stagehand 0.3.0", 1)):
                 manager.write_text("#!/bin/sh\n"
                                    'if [ "$1" = --version ]; then\n'
                                    f"  printf '%s\\n' '{version}'\n  exit {status}\nfi\n"
@@ -419,7 +428,7 @@ def lost_response_workflow(uncertain=False):
         try:
             os.environ.update({key: env[key] for key in record_env})
             adapter = runpy.run_path(str(ROOT / "bin/agent-worktree"))
-            token = adapter["new_session"]("claude", project, str(folder / "bin/worktree"), str(folder / "bin/claude"))
+            token = adapter["new_session"]("claude", project, str(folder / "bin/stagehand"), str(folder / "bin/claude"))
         finally:
             for key, value in record_env.items():
                 if value is None:
@@ -442,7 +451,7 @@ def lost_response_workflow(uncertain=False):
             assert result.returncode == 1, result
             if attempt:
                 assert "outcome remains unknown" in result.stderr, result.stderr
-        calls = [json.loads(line) for line in (folder / "treehouse.jsonl").read_text().splitlines()]
+        calls = [json.loads(line) for line in (folder / "stagehand.jsonl").read_text().splitlines()]
         assert sum(call[0] == "create" for call in calls) == 1, calls
         record = json.loads((Path(env["XDG_STATE_HOME"]) / "agent-treehouse" / (token + ".json")).read_text())
         assert len(record["pending"]) == 1 and record["pending"][0]["owner_id"]
@@ -456,38 +465,41 @@ def lost_response_workflow(uncertain=False):
     print("PASS: A lost or uncertain allocation response retains durable intent and prevents a second checkout.")
 
 
-def legacy_workflow():
-    treehouse = shutil.which("treehouse")
-    assert treehouse, "install Treehouse to verify outstanding legacy returns"
-    with fixture("codex") as (_folder, project, env, git, _sessions):
-        result = subprocess.run([treehouse, "get", "--lease", "--json", "--no-fetch",
-                                 "--branch", "legacy/preserve", "--lease-holder", "legacy-holder"],
-                                cwd=project, env=env, capture_output=True, text=True, check=True)
-        lease = json.loads(result.stdout)
-        lease.update(primary=str(project), branch="legacy/preserve")
+def retired_allocation_workflow():
+    with fixture("codex") as (folder, project, env, git, _sessions):
+        checkout = folder / "retired-checkout"
+        git("worktree", "add", "-b", "retired/preserve", str(checkout))
         state = Path(env["XDG_STATE_HOME"]) / "agent-treehouse"
         state.mkdir(parents=True, mode=0o700)
         token = "e" * 32
-        record = {"client": "codex", "primary": str(project), "treehouse": treehouse,
-                  "executable": str(Path(env["PATH"].split(os.pathsep)[0]) / "codex"),
-                  "pid": 99999999, "started": "ended legacy process", "ended": True,
-                  "sessions": {}, "leases": [lease], "pending": []}
+        retired_tool = folder / "retired-allocator"
+        invoked = folder / "retired-allocator-called"
+        retired_tool.write_text(f'#!/bin/sh\ntouch "{invoked}"\n')
+        retired_tool.chmod(0o700)
+        record = {
+            "client": "codex", "primary": str(project), "treehouse": str(retired_tool),
+            "pid": 99999999, "started": "ended legacy process", "ended": True,
+            "sessions": {}, "pending": [],
+            "leases": [{"path": str(checkout), "primary": str(project), "branch": "retired/preserve",
+                        "lease_id": "retired-id", "lease_holder": "retired-holder"}],
+        }
         path = state / (token + ".json")
         path.write_text(json.dumps(record))
         path.chmod(0o600)
-        subprocess.run(["uv", "run", "--script", str(ROOT / "bin/agent-treehouse"), "reap", token],
-                       cwd="/", env=env, check=True, timeout=60)
-        assert records(env, token)[-1]["action"] == "returned", records(env, token)
-        assert Path(lease["path"]).is_dir()
-        assert git("show-ref", "--verify", "refs/heads/legacy/preserve")
-    print("PASS: Outstanding Treehouse records retain their original guarded return handler.")
+        original = path.read_bytes()
+        subprocess.run(["uv", "run", "--script", str(ROOT / "bin/agent-worktree"), "reap", token],
+                       cwd="/", env=env, check=True, timeout=15)
+        assert records(env, token)[-1]["reason"] == "legacy allocation retained"
+        assert path.read_bytes() == original
+        assert not invoked.exists()
+        assert checkout.is_dir() and git("show-ref", "--verify", "refs/heads/retired/preserve")
+    print("PASS: Retiring the allocator preserves existing checkouts, branches, and records.")
 
 
 if __name__ == "__main__":
+    retired_allocation_workflow()
     incompatible_manager_workflow()
     codex_workflow()
     claude_workflow()
-    if os.environ.get("AGENT_WORKTREE_TEST_LEGACY") == "1":
-        legacy_workflow()
     lost_response_workflow()
     lost_response_workflow(uncertain=True)

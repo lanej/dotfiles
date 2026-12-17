@@ -126,6 +126,51 @@ eval "$FZF_CTRL_T_COMMAND" | FZF_DEFAULT_OPTS="--scheme=path $FZF_DEFAULT_OPTS $
         with sqlite3.connect(db) as connection:
             after = connection.execute("SELECT score FROM visits WHERE path = ?", (str(special),)).fetchone()[0]
         assert (after == before) if expected else (after > before + 0.99), (before, after)
+    # Use a real linked worktree, not a .git directory heuristic.
+    subprocess.run(["git", "init", "-q", str(project)], env=env, check=True)
+    subprocess.run(["git", "-C", str(project), "add", "Makefile"], env=env, check=True)
+    subprocess.run(["git", "-C", str(project), "-c", "user.name=Test",
+                    "-c", "user.email=test@example.com", "commit", "-qm", "initial"], env=env, check=True)
+    tree = temporary / "linked worktree"
+    subprocess.run(["git", "-C", str(project), "worktree", "add", "--detach", str(tree)], env=env, check=True)
+    for name in (".gitignore", ".hidden/plan.md", "ignored/report.md", "scratch.txt",
+                 "nested/node_modules/cache.txt", "nested/notes.txt", "nested/.agent/spec.md"):
+        path = tree / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("ignored/\n.hidden/\nnode_modules/\n" if name == ".gitignore" else name)
+    subprocess.run(["git", "-C", str(tree), "add", ".gitignore"], env=env, check=True)
+    (tree / "Makefile").write_text("modified tracked file")
+    paths = set(run(env, "files", "--artifacts", cwd=tree).stdout.decode().splitlines())
+    assert paths == {".hidden/plan.md", "ignored/report.md", "scratch.txt",
+                     "nested/notes.txt", "nested/.agent/spec.md"}, paths
+    paths = set(run(env, "files", "--artifacts", cwd=tree / "nested").stdout.decode().splitlines())
+    assert paths == {"notes.txt", ".agent/spec.md"}, paths
+    # Workspace combines ordinary files with artifacts, but excludes tracked
+    # hidden files and dependency trees even when not ignored by the project.
+    (tree / ".ignore").write_text("scratch.txt\n")
+    (tree / ".tracked").write_text("tracked hidden")
+    (tree / "vendor").mkdir()
+    (tree / "vendor/dependency.txt").write_text("tracked dependency")
+    (tree / "vendor/untracked.txt").write_text("untracked dependency")
+    subprocess.run(["git", "-C", str(tree), "add", ".tracked", "vendor/dependency.txt"], env=env, check=True)
+    normal = run(env, "files", cwd=tree).stdout.decode().splitlines()
+    hidden = run(env, "files", "--hidden", cwd=tree).stdout.decode().splitlines()
+    artifacts = run(env, "files", "--artifacts", cwd=tree).stdout.decode().splitlines()
+    workspace = run(env, "files", "--workspace", cwd=tree).stdout.decode().splitlines()
+    assert set(normal) < set(hidden), (normal, hidden)
+    expected = {path for path in normal if not path.startswith("vendor/")} | set(artifacts)
+    assert set(workspace) == expected, (expected, workspace)
+    assert len(workspace) == len(set(workspace)), workspace
+    assert ".tracked" in hidden and ".tracked" not in workspace, workspace
+    assert "scratch.txt" in workspace and ".hidden/plan.md" in workspace, workspace
+    assert "vendor/dependency.txt" in normal and "vendor/untracked.txt" in normal, normal
+    assert not any(path.startswith("vendor/") for path in workspace), workspace
+    assert "nested/node_modules/cache.txt" not in workspace, workspace
+    (elsewhere / ".local-note").write_text("hidden outside Git")
+    (elsewhere / "node_modules").mkdir()
+    (elsewhere / "node_modules/dependency").write_text("outside Git")
+    (elsewhere / "ordinary").write_text("ordinary file outside Git")
+    assert run(env, "files", "--workspace", cwd=elsewhere).stdout.decode().splitlines() == ["ordinary"]
     print("PASS: standalone history, decay, concurrent writers, global search, real Ctrl-T recording and cancellation")
 
 
@@ -135,7 +180,7 @@ def main():
     args = parser.parse_args()
     plugins = Path(os.environ.get("NVIM_TEST_PLUGIN_ROOT", Path.home() / ".local/share/nvim/lazy"))
     if args.check != "history":
-        for name in ("fzf-lua", "nvim-web-devicons"):
+        for name in ("fzf-lua", "nvim-web-devicons", "oil.nvim", "nvim-tree.lua"):
             if not (plugins / name / "lua").is_dir():
                 raise SystemExit(f"Missing installed plugin: {plugins / name}")
     # Keep Neovim's Unix socket paths below macOS's short sockaddr_un limit.

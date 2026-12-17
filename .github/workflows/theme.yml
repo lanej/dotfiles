@@ -13,8 +13,6 @@ on:
       - 'scripts/theme-number-color-experiment.py'
       - 'scripts/theme_color_swatch.py'
       - 'scripts/theme-semantic-native-review.py'
-      - 'scripts/semantic_matrix_preview.py'
-      - 'scripts/publish-theme-pr-preview.py'
       - 'scripts/export-native-theme-gallery.py'
       - 'scripts/theme-ci-tools.py'
       - 'scripts/theme-nvim-tools.py'
@@ -85,22 +83,22 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Compile screenshot publisher and semantic contract
+      - name: Compile gallery exporter and semantic contract
         run: |
-          python3 -m py_compile scripts/publish-theme-pr-preview.py scripts/theme-semantic-contract.py scripts/theme-number-color-experiment.py scripts/theme_color_swatch.py scripts/test-theme-semantic-contract.py scripts/test-theme-color-swatch.py
+          python3 -m py_compile scripts/export-native-theme-gallery.py scripts/theme-semantic-contract.py scripts/theme-number-color-experiment.py scripts/theme_color_swatch.py scripts/test-theme-semantic-contract.py scripts/test-theme-color-swatch.py
       - uses: astral-sh/setup-uv@v6
       - name: Check out the pinned Studio component capture
         uses: actions/checkout@v5
         with:
           repository: lanej/studio
-          ref: 3b5a80901f1b1843a75ad94ae7b89ccc7afdb15a
+          ref: 8e9cd073abc5a0b5c999e990e1651c0e989f880d
           path: .theme-syntax-tools/studio
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.5'
       - name: Install locked Studio dependencies
-        working-directory: .theme-syntax-tools/studio
+        working-directory: .theme-syntax-tools/studio/indie
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Check out the pinned Charmed component capture
         uses: actions/checkout@v5
@@ -209,12 +207,6 @@ jobs:
           export SEMANTIC_LSP_BIN="$(rustup which rust-analyzer)"
           uv run --script scripts/theme-semantic-native-review.py \
             --output-dir "$RUNNER_TEMP/semantic-review"
-          # GitHub Actions logs are text-only. The PR run summary can render
-          # exact RGB PNG swatches after the preview publisher has uploaded them.
-          preview_args=()
-          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-            preview_args=(--preview-base "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/theme-pr-previews/pr/${{ github.event.pull_request.number }}/${{ github.event.pull_request.head.sha }}")
-          fi
           # Source-to-screen evidence is generated from the same real TUI grid.
           # Intentionally retain genuinely failing design hypotheses in the PR;
           # always upload the complete contract before failing CI.
@@ -222,10 +214,10 @@ jobs:
           python3 scripts/theme-semantic-contract.py \
             --capture "$RUNNER_TEMP/semantic-review/rust-lsp-native.json" \
             --grid "$RUNNER_TEMP/semantic-review/rust-lsp-native.grid.json" \
-            --output-dir "$RUNNER_TEMP/semantic-review" "${preview_args[@]}" --check || contract_status=$?
+            --output-dir "$RUNNER_TEMP/semantic-review" --check || contract_status=$?
           cat "$RUNNER_TEMP/semantic-review/rust-semantic-contract.md" >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/theme-number-color-experiment.py \
-            --output-dir "$RUNNER_TEMP/semantic-review" "${preview_args[@]}"
+            --output-dir "$RUNNER_TEMP/semantic-review"
           cat "$RUNNER_TEMP/semantic-review/numeric-candidates.md" >> "$GITHUB_STEP_SUMMARY"
           exit "$contract_status"
       - name: Upload semantic provider coverage
@@ -250,7 +242,7 @@ jobs:
           uv run --script scripts/test-theme-native.py \
             --profile syntax --review-dir "$review" \
             --treesitter-site "$RUNNER_TEMP/theme-nvim-tools/site" \
-            --studio-root "$PWD/.theme-syntax-tools/studio" \
+            --studio-root "$PWD/.theme-syntax-tools/studio/indie" \
             --codex-capture-bin "$PWD/tools/codex-syntax-capture/target/debug/codex-syntax-capture" \
             --charmed-bin "$RUNNER_TEMP/charmed-workbench" --charmed-root "$PWD/.theme-syntax-tools/charmed" \
             --report-only \
@@ -326,11 +318,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  publish-pr-preview:
-    name: Publish native PR preview
+  export-gallery:
+    name: Export native website gallery
     needs: native
-    # Expected red semantic assertions must not suppress native screenshots.
-    # The publisher still verifies replayed terminal cells before posting.
     if: >-
       always() &&
       github.event_name == 'pull_request' &&
@@ -339,16 +329,13 @@ jobs:
       needs.native.result != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    concurrency:
-      group: native-theme-preview-publisher
-      cancel-in-progress: false
     permissions:
       actions: read
-      contents: write
-      pull-requests: write
+      contents: read
+      pull-requests: read
     steps:
       - name: Check for design system changes
-        id: preview_scope
+        id: gallery_scope
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -358,7 +345,7 @@ jobs:
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
             --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/theme-pr-paths"
           # Adding a language server to the inventory is not a visual design change.
-          # Compare the actual non-provider contract so semantic edits still publish.
+          # Compare the actual non-provider contract so semantic edits still rebuild the gallery.
           python3 - "$RUNNER_TEMP/theme-pr-paths" <<'PY'
           import base64
           import json
@@ -387,56 +374,37 @@ jobs:
               if unchanged:
                   paths.write_text("".join(path + "\n" for path in changed if path != inventory))
           PY
-          if grep -Eq '^(design-system/|scripts/theme\.py$)' "$RUNNER_TEMP/theme-pr-paths"; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
           if grep -Eq '^(design-system/|scripts/theme\.py$|scripts/export-native-theme-gallery\.py$|website/theme-gallery-source\.json$)' "$RUNNER_TEMP/theme-pr-paths"; then
             echo "gallery=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@v5
-        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
+        if: steps.gallery_scope.outputs.gallery == 'true'
       - uses: actions/setup-python@v6
-        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
+        if: steps.gallery_scope.outputs.gallery == 'true'
         with:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
-        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
+        if: steps.gallery_scope.outputs.gallery == 'true'
         with:
           name: native-theme-review
           path: ${{ runner.temp }}/native-theme-review
       - uses: actions/download-artifact@v4
-        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
+        if: steps.gallery_scope.outputs.gallery == 'true'
         with:
           name: semantic-provider-coverage
           path: ${{ runner.temp }}/semantic-review
       - uses: actions/download-artifact@v4
-        if: steps.preview_scope.outputs.gallery == 'true'
+        if: steps.gallery_scope.outputs.gallery == 'true'
         with:
           name: theme-syntax-conformance
           path: ${{ runner.temp }}/theme-syntax-review
       - name: Install SVG renderer
-        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
+        if: steps.gallery_scope.outputs.gallery == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y librsvg2-bin
-      - name: Verify screenshot publishing script syntax
-        if: steps.preview_scope.outputs.publish == 'true' || steps.preview_scope.outputs.gallery == 'true'
-        run: python3 -m py_compile scripts/publish-theme-pr-preview.py
-      - name: Post verified Rust and Go visual previews as a PR comment
-        if: steps.preview_scope.outputs.publish == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 scripts/publish-theme-pr-preview.py \
-            --review-dir "$RUNNER_TEMP/native-theme-review" \
-            --semantic-dir "$RUNNER_TEMP/semantic-review" \
-            --output-dir "$RUNNER_TEMP/native-theme-previews" \
-            --repo "$GITHUB_REPOSITORY" \
-            --pr "${{ github.event.pull_request.number }}" \
-            --head-sha "${{ github.event.pull_request.head.sha }}" \
-            --run-id "$GITHUB_RUN_ID"
       - name: Export verified website gallery samples
-        if: steps.preview_scope.outputs.gallery == 'true'
+        if: steps.gallery_scope.outputs.gallery == 'true'
         run: |
           python3 scripts/export-native-theme-gallery.py \
             --review-dir "$RUNNER_TEMP/native-theme-review" \
@@ -447,7 +415,7 @@ jobs:
             --source-sha "${{ github.event.pull_request.head.sha }}" \
             --run-id "$GITHUB_RUN_ID"
       - name: Upload native website gallery artifact
-        if: steps.preview_scope.outputs.gallery == 'true'
+        if: steps.gallery_scope.outputs.gallery == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: native-theme-website-gallery

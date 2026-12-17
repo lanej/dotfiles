@@ -1083,134 +1083,6 @@ reason = "The native Python lexer does not distinguish the user-defined annotati
 native_scope = "Name"
 fallback_role = "text"
 
-# Inspected in Studio's installed Highlight.js 10.7.3 grammars and confirmed on
-# both native component surfaces. Precise available scopes remain mapping failures.
-[[limitations]]
-consumer = "studio-codeblock"
-case = "escape"
-languages = ["python", "typescript"]
-version = "10.7.3"
-reason = "The native string span contains the escape without a separate escape scope."
-native_scope = "hljs-string"
-fallback_role = "syntax.string"
-
-[[limitations]]
-consumer = "studio-codeblock"
-case = "interpolation-open"
-languages = ["python", "typescript"]
-version = "10.7.3"
-reason = "The native substitution span covers the delimiter and the whole embedded expression."
-native_scope = "hljs-subst"
-fallback_role = "text"
-
-[[limitations]]
-consumer = "studio-codeblock"
-case = "interpolation-close"
-languages = ["python", "typescript"]
-version = "10.7.3"
-reason = "The native substitution span covers the delimiter and the whole embedded expression."
-native_scope = "hljs-subst"
-fallback_role = "text"
-
-[[limitations]]
-consumer = "studio-codeblock"
-case = "annotation-name"
-languages = ["python"]
-version = "10.7.3"
-reason = "The native metadata span wraps the decorator expression without isolating its name from punctuation."
-native_scope = "hljs-meta"
-fallback_role = "text"
-
-[[limitations]]
-consumer = "studio-codeblock"
-case = "exit-value-type"
-languages = ["python"]
-version = "10.7.3"
-reason = "The Python grammar leaves ValueError unclassified at this constructor call."
-native_scope = "unscoped text"
-fallback_role = "text"
-
-[[limitations]]
-consumer = "studio-codeblock"
-case = "user-type"
-languages = ["python", "typescript"]
-version = "10.7.3"
-reason = "The native parameter span contains Policy alongside variable names and punctuation without a distinct type scope."
-native_scope = "hljs-function > hljs-params (unclassified text)"
-fallback_role = "text"
-
-[[limitations]]
-consumer = "studio-codeblock"
-case = "callable-reference"
-languages = ["python", "typescript"]
-version = "10.7.3"
-reason = "The native grammars leave the member names remaining and delay unclassified at these call sites."
-native_scope = "unscoped text"
-fallback_role = "text"
-
-[[limitations]]
-consumer = "studio-tool-output"
-case = "escape"
-languages = ["python", "typescript"]
-version = "10.7.3"
-reason = "The native string span contains the escape without a separate escape scope."
-native_scope = "hljs-string"
-fallback_role = "syntax.string"
-
-[[limitations]]
-consumer = "studio-tool-output"
-case = "interpolation-open"
-languages = ["python", "typescript"]
-version = "10.7.3"
-reason = "The native substitution span covers the delimiter and the whole embedded expression."
-native_scope = "hljs-subst"
-fallback_role = "text"
-
-[[limitations]]
-consumer = "studio-tool-output"
-case = "interpolation-close"
-languages = ["python", "typescript"]
-version = "10.7.3"
-reason = "The native substitution span covers the delimiter and the whole embedded expression."
-native_scope = "hljs-subst"
-fallback_role = "text"
-
-[[limitations]]
-consumer = "studio-tool-output"
-case = "annotation-name"
-languages = ["python"]
-version = "10.7.3"
-reason = "The native metadata span wraps the decorator expression without isolating its name from punctuation."
-native_scope = "hljs-meta"
-fallback_role = "text"
-
-[[limitations]]
-consumer = "studio-tool-output"
-case = "exit-value-type"
-languages = ["python"]
-version = "10.7.3"
-reason = "The Python grammar leaves ValueError unclassified at this constructor call."
-native_scope = "unscoped text"
-fallback_role = "text"
-
-[[limitations]]
-consumer = "studio-tool-output"
-case = "user-type"
-languages = ["python", "typescript"]
-version = "10.7.3"
-reason = "The native parameter span contains Policy alongside variable names and punctuation without a distinct type scope."
-native_scope = "hljs-function > hljs-params (unclassified text)"
-fallback_role = "text"
-
-[[limitations]]
-consumer = "studio-tool-output"
-case = "callable-reference"
-languages = ["python", "typescript"]
-version = "10.7.3"
-reason = "The native grammars leave the member names remaining and delay unclassified at these call sites."
-native_scope = "unscoped text"
-fallback_role = "text"
-
 # Rust and Go share the same presentation taxonomy. Only renderers with
 # verified Rust/Go native fixtures are asserted in these first cases.
 [languages.rust]
@@ -1260,3 +1132,66 @@ token = "budget exhausted"
 [cases.examples.go]
 anchor = '        return Decision{Retry: false}, fmt.Errorf("retry: %w", err)'
 token = "retry: %w"
+
+[[cases]]
+id = "parameter-binding"
+description = "A parameter name keeps the neutral binding foreground beside its type."
+role = "syntax.variable"
+[cases.examples.python]
+anchor = "def remaining(self, attempt: int)"
+token = "attempt"
+[cases.examples.typescript]
+anchor = "delay(attempt: number)"
+token = "attempt"
+[[cases]]
+id = "rust-go-parameter-binding"
+consumers = ["neovim-treesitter", "bat"]
+description = "Check the neutral parameter binding in Rust and Go."
+role = "syntax.variable"
+[cases.examples.go]
+anchor = "Delay(attempt int)"
+token = "attempt"
+[cases.examples.rust]
+anchor = "delay(&self, attempt: u32)"
+token = "attempt"
+
+[[cases]]
+id = "local-binding"
+description = "An ordinary local binding keeps its variable role even when immutable."
+role = "syntax.variable"
+[cases.examples.python]
+anchor = "for i, ms in enumerate"
+token = "ms"
+[cases.examples.typescript]
+anchor = "const ms = await"
+token = "ms"
+[[cases]]
+id = "rust-go-local-binding"
+consumers = ["neovim-treesitter", "bat"]
+description = "Check the neutral local binding in Rust and Go."
+role = "syntax.variable"
+[cases.examples.go]
+anchor = "ms, err := p.Delay"
+token = "ms"
+[cases.examples.rust]
+anchor = "let retry = match"
+token = "retry"
+
+[[cases]]
+id = "binding-read"
+description = "Reading a binding in a condition keeps the variable foreground."
+role = "syntax.variable"
+[cases.examples.python]
+anchor = "if i >= attempt"
+token = "attempt"
+[cases.examples.typescript]
+anchor = "if (n < 0)"
+token = "n"
+
+[[cases]]
+id = "binding-write"
+description = "Assignment does not add a separate foreground to the binding."
+role = "syntax.variable"
+[cases.examples.typescript]
+anchor = "n += 0"
+token = "n"

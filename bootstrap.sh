@@ -529,6 +529,13 @@ installed_semver() {
 		bun_current_semver
 		return
 	fi
+	if [ "$1" = mmdc ]; then
+		# Bootstrap and the launcher can see different Node installations on PATH.
+		local managed="$HOME/.local/share/mermaid-cli/bin/mmdc"
+		[ -x "$managed" ] || return 1
+		current_heuristic_semver "$managed"
+		return
+	fi
 	if [ "$1" = pi ]; then
 		# Only a launcher installed from the standalone release satisfies bootstrap.
 		local launcher="$HOME/.local/bin/pi" target
@@ -958,11 +965,6 @@ install_no-mistakes_from_release() {
 	install_firstmate_release no-mistakes "$1"
 }
 
-install_treehouse_tools() {
-	bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scripts/install-treehouse" || return 1
-	make -C "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" treehouse-config
-}
-
 claude-code_current_semver() {
 	current_heuristic_semver claude
 }
@@ -1015,21 +1017,6 @@ install_luacheck_package() {
 		luarocks install --tree "$HOME/.local" luacheck || return 1
 		"$HOME/.local/bin/luacheck" --version
 	fi
-}
-
-mmdc_current_semver() {
-	# Match the launcher's precedence before configure has installed it on PATH.
-	local managed="$HOME/.local/share/mermaid-cli/bin/mmdc" launcher="$HOME/.local/bin/mmdc"
-	local legacy="$HOME/.local/lib/node_modules/@mermaid-js/mermaid-cli/src/cli.js"
-	if [ -x "$managed" ]; then
-		current_heuristic_semver "$managed"
-		return
-	fi
-	if [ -L "$launcher" ] && [ "$launcher" -ef "$legacy" ] && [ -x "$launcher" ]; then
-		current_heuristic_semver "$launcher"
-		return
-	fi
-	return 1
 }
 
 install_mmdc_from_release() (
@@ -1513,11 +1500,8 @@ install_tool() {
 		zellij) install_zellij_runtime || return 1 ;;
 		tectonic) install_tectonic "$version" || return 1 ;;
 		font) install_hack_nerd_font || return 1 ;;
-		worktree-manager)
-			sh "$dotfiles_root/scripts/install-worktree-manager" "$version" || return 1
-			;;
-		worktree-policy)
-			sh "$dotfiles_root/scripts/install-worktree-policy" "$version" || return 1
+		stagehand)
+			sh "$dotfiles_root/scripts/install-stagehand" "$version" || return 1
 			;;
 		git-worktree-hooks)
 			local git_archive_args=()
@@ -1538,7 +1522,6 @@ install_tool() {
 		publisher)
 			python3 "$dotfiles_root/scripts/install-publisher.py" || return 1
 			;;
-		treehouse) install_treehouse_tools || return 1 ;;
 		macos-window-tool) install_macos_window_tool "$tool" || return 1 ;;
 		*)
 			echo "Unknown tool installer: $installer" >&2

@@ -1044,19 +1044,19 @@ print(json.dumps({'schema_version':1,'targets':values}))
                 arguments = json.loads(log.read_text().splitlines()[-1])
                 self.assertEqual(arguments, ["-C", str(ROOT.resolve()), *targets])
 
-    def test_worktree_manager_pulls_sources_then_builds_and_activates(self):
+    def test_stagehand_pulls_sources_then_builds_and_activates(self):
         scripts = self.checkout / "scripts"
         scripts.mkdir()
-        adapter = scripts / "worktree-manager-update.sh"
-        shutil.copyfile(ROOT / "scripts/worktree-manager-update.sh", adapter)
-        shutil.copyfile(ROOT / "scripts/worktree-manager-activation.py",
-                        scripts / "worktree-manager-activation.py")
+        adapter = scripts / "stagehand-update.sh"
+        shutil.copyfile(ROOT / "scripts/stagehand-update.sh", adapter)
+        shutil.copyfile(ROOT / "scripts/stagehand-activation.py",
+                        scripts / "stagehand-activation.py")
         catalog = self.checkout / "bootstrap/tools.toml"
         catalog.parent.mkdir()
         library = scripts / "lib/git-worktree-runtime.sh"
         library.parent.mkdir()
         shutil.copyfile(ROOT / "scripts/lib/git-worktree-runtime.sh", library)
-        catalog.write_text('[tools.worktree-manager]\nversion="0.2.0"\n'
+        catalog.write_text('[tools.stagehand]\nversion="0.2.0"\n'
                            '[tools.git-worktree-hooks]\nversion="2.57.0"\nruntime_version="2.57.0.worktree-hooks.1"\n')
         self.git(self.source, "tag", "v2.57.0")
         (scripts / "pull-git-worktree-source.sh").write_text(
@@ -1079,31 +1079,51 @@ fi
 GIT
 chmod +x "$HOME/.local/bin/git"
 ''')
-        (scripts / "install-worktree-manager").write_text('''#!/bin/sh
+        (scripts / "install-stagehand").write_text('''#!/bin/sh
 set -eu
 [ "$1" = 0.2.0 ]
 [ -x "$HOME/.local/bin/git" ]
-printf '#!/bin/sh\\necho "worktree 0.2.0"\\n' > "$HOME/.local/bin/worktree"
-chmod +x "$HOME/.local/bin/worktree"
+printf '#!/bin/sh\\necho "stagehand 0.2.0"\\n' > "$HOME/.local/bin/stagehand"
+chmod +x "$HOME/.local/bin/stagehand"
 ''')
         (self.checkout / "Makefile").write_text("git:\n\t@touch configured\n")
         self.git(self.checkout, "add", ".")
         self.git(self.checkout, "commit", "-m", "Worktree adapter fixture")
         self.git(self.checkout, "push")
-        self.config.write_text(f'[projects.worktree-manager]\npath={json.dumps(str(self.checkout))}\n'
+        self.config.write_text(f'[projects.stagehand]\npath={json.dumps(str(self.checkout))}\n'
                                f'command={json.dumps(["bash", str(adapter)])}\npull_sources=true\n')
-        self.invoke("restart", "worktree-manager", code=3)
-        self.invoke("build", "worktree-manager", code=1)
-        self.invoke("update", "worktree-manager")
+        self.invoke("restart", "stagehand", code=3)
+        self.invoke("build", "stagehand", code=1)
+        self.invoke("update", "stagehand")
         self.assertTrue((self.checkout / "configured").is_file())
-        status = self.invoke("status", "worktree-manager")[0]["runtime"]
+        status = self.invoke("status", "stagehand")[0]["runtime"]
         self.assertEqual(status["installed_versions"]["git"], "git version 2.57.0.worktree-hooks.1")
-        self.assertEqual(status["installed_versions"]["worktree"], "worktree 0.2.0")
+        self.assertEqual(status["installed_versions"]["stagehand"], "stagehand 0.2.0")
         self.assertIsNone(status["running_revision"])
         (scripts / "pull-git-worktree-source.sh").write_text('exit 9\n')
         (self.checkout / "configured").unlink()
-        self.invoke("update", "worktree-manager", code=1)
+        self.invoke("update", "stagehand", code=1)
         self.assertFalse((self.checkout / "configured").exists())
+
+    def test_component_summary_identifies_verified_and_blocked_tools(self):
+        output = importlib.import_module("project_update_output")
+        reason = "active-octo-work-has-no-confirmed-native-checkpoint-or-image-is-unmanaged"
+        row = {"project": "studio", "completed": ["pull", "build", "inventory"],
+               "outcome": "incomplete", "reason": reason, "target_results": [
+                   {"target": "stagehand/local", "outcome": "ok", "completed": ["verify"],
+                    "activation": "already-current"},
+                   {"target": "publisher/local", "outcome": "incomplete", "completed": [], "reason": reason},
+                   {"target": "local", "outcome": "ok", "completed": ["verify"], "activation": "already-current"},
+                   {"target": "producer/local", "outcome": "ok", "completed": ["verify"]},
+                   {"target": "copydesk/local", "outcome": "ok", "completed": ["verify"]},
+               ]}
+        result = output.summary("update", [row])
+        for name in ("stagehand/local", "publisher/local", "indie/local", "producer/local", "copydesk/local"):
+            self.assertIn(name, result)
+        self.assertRegex(result, r"OK\s+stagehand/local\s+Already current")
+        self.assertRegex(result, r"INCOMPLETE\s+publisher/local\s+Publisher replacement refused")
+        self.assertIn("1 incomplete", result)
+        self.assertNotIn("octo", result.lower())
 
     def test_zellij_restart_preserves_live_sessions(self):
         binary = self.base / ".local/bin/zellij"
@@ -1646,7 +1666,7 @@ command = {json.dumps([sys.executable, str(adapter)])}
             with self.assertRaisesRegex(ValueError, "project-update pull studio"):
                 adapter.main("build")
             self.assertEqual(components, [])
-            version = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())["tools"]["worktree-manager"]["version"]
+            version = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())["tools"]["stagehand"]["version"]
             stagehand.write_text(version + "\n")
             with self.assertRaises(subprocess.CalledProcessError):
                 adapter.main("build")

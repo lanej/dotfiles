@@ -258,6 +258,10 @@ link = "DotfilesSyntaxSymbol"
 [javaScriptSpecial]
 link = "SpecialChar"
 
+# Legacy Vim syntax uses this region for a signature's parameter list.
+[typescriptCall]
+link = "Identifier"
+
 [typescriptSpecial]
 link = "SpecialChar"
 
@@ -622,7 +626,14 @@ link = "Float"
 ["@constant"]
 link = "Constant"
 
+# Builtin captures also include Python dunders and language literals.
 ["@constant.builtin"]
+link = "Identifier"
+
+["@constant.builtin.rust"]
+link = "DotfilesSyntaxVariant"
+
+["@lsp.type.constant"]
 link = "Constant"
 
 ["@constant.null"]
@@ -638,10 +649,10 @@ fg = "@syntax.boolean.true"
 fg = "@syntax.boolean.false"
 
 ["@constant.builtin.go"]
-link = "Number"
+link = "Constant"
 
 ["@constant.builtin.lua"]
-link = "Number"
+link = "Constant"
 
 ["@property.json"]
 fg = "@syntax.member"
@@ -746,6 +757,9 @@ link = "Identifier"
 fg = "@syntax.receiver"
 
 ["@variable.builtin.python"]
+fg = "@syntax.receiver"
+
+["@variable.builtin.ruby"]
 fg = "@syntax.receiver"
 
 # Rust Analyzer calls expression receivers `const`, a coarse category also
@@ -1216,6 +1230,9 @@ link = "@variable.parameter"
 ["@lsp.type.variable"]
 link = "@variable"
 
+[DotfilesSyntaxMember]
+fg = "@syntax.member"
+
 # Enum variants are alternatives of a type: use the same periwinkle spectrum
 # but a distinct tint, independent of strings, literals and diagnostics.
 [DotfilesSyntaxVariant]
@@ -1223,6 +1240,10 @@ fg = "@syntax.variant"
 
 ["@lsp.type.property"]
 link = "@variable.member"
+
+# gopls marks uses of named constants as readonly variables.
+["@lsp.typemod.variable.readonly.go"]
+link = "Constant"
 
 ["@lsp.type.property.go"]
 fg = "@syntax.member"

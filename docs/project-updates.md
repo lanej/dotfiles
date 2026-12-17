@@ -17,6 +17,8 @@ In a terminal, updates show a color-coded progress bar for each project and an o
 
 ![Project Update with an overall milestone bar, concurrent builds, and distinct deferred and incomplete outcomes](images/project-update-terminal.png)
 
+Collection summaries list each component beneath its project, so Studio shows Stagehand, Publisher, Indie, Producer, and Copydesk separately. “Already current” means the selected artifact was verified without replacement. An incomplete Publisher upgrade remains visible alongside components that verified successfully; it does not imply those components failed installation. Counts at the bottom still count projects.
+
 JSON target reports include expected and running artifact identities, native process ownership, readiness, and session restoration. Project and target reasons explain incomplete results. Exit codes are **0** completion of requested activation, **1** operational failure, **2** invalid usage, and **3** incomplete activation. A deliberately deferred Zellij target does not fail a routine update or count as verified. `verify --all` remains strict and read-only. A mismatch or unknown running identity returns 3, including for Zellij.
 
 ## Stage first, then checkpoint and restore
@@ -47,7 +49,7 @@ The command prints the run UUID and `project-update wait RUN_ID` recovery comman
 | `copydesk` | `~/src/copydesk` tracks Copydesk’s own `main` branch. Project Update pulls that checkout and installs the fetched commit through Lazy for new Neovim processes. Initial dotfiles installation still uses the bootstrap pin in `nvim/lazy-lock.json`. Machines with Neovim disabled skip plugin installation. An enabled profile requires Neovim and lazy.nvim. |
 | `paseo` | Opt-in [Paseo Tasks](paseo-tasks.md) checkout at `~/src/paseo-tasks`. Builds install the compatible CLI and stage the selected plugin revision with its pinned Pi runtime. Activation of the staged plugin on a running host is an explicit host operation. |
 | `zellij` | Dotfiles' curated runtime and compatible plugins. Routine updates defer builds and session replacement while reporting the current session inventory. Explicit installation updates prepare future sessions. Native automatic restoration remains disabled; running sessions stay intact. See [the activation contract](../zellij/ACTIVATION.md). |
-| `worktree-manager` | Dotfiles plus the existing latest-stable Git selection and pinned manager. Both installed binaries must be selected by PATH on subsequent invocation and match the selected artifacts. There is no persistent service to stop. |
+| Stagehand within `studio` | Studio supplies Stagehand, and dotfiles builds the selected patched Git runtime. Both selected executables are verified by path, version, and artifact identity. |
 
 Zellij's upstream default branch remains a mirror; the selected curated runtime and compatible pins stay authoritative. Routine updates in a linked Git worktree report Zellij inventory without pulling into that worktree. Explicit building installs selected runtime/helper/plugin/configuration targets without stopping existing servers. The [installer](../scripts/install-zellij) rebuilds the built-in bars with the fullscreen tab glyph and keeps native activation deferred.
 

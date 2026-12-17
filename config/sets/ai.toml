@@ -1,7 +1,5 @@
 [tools]
 claude-code = true
 codex = true
-worktree-manager = true
-worktree-policy = false
-treehouse = false
+stagehand = true
 agent-status-broker = true

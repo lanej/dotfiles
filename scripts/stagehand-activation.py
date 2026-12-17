@@ -19,11 +19,11 @@ def identity(paths):
 
 def main():
     action, git_version, manager_version = sys.argv[1:]
-    installed = [Path.home() / ".local/bin" / name for name in ("git", "worktree")]
-    selected = [shutil.which(name) for name in ("git", "worktree")]
+    installed = [Path.home() / ".local/bin" / name for name in ("git", "stagehand")]
+    selected = [shutil.which(name) for name in ("git", "stagehand")]
     expected = identity(installed)
     correct = expected is not None
-    for path, version in zip(installed, (f"git version {git_version}", f"worktree {manager_version}")):
+    for path, version in zip(installed, (f"git version {git_version}", f"stagehand {manager_version}")):
         if path.is_file():
             result = subprocess.run([str(path), "--version"], capture_output=True, text=True)
             correct = correct and result.returncode == 0 and result.stdout.strip() == version
@@ -32,7 +32,7 @@ def main():
               "running_identity": running, "ready": correct and running == expected,
               "process": None, "sessions": []}
     if not correct:
-        target["reason"] = "selected-git-and-manager-not-installed"
+        target["reason"] = "selected-git-and-stagehand-not-installed"
     elif running != expected:
         target["reason"] = "subsequent-invocation-selects-another-executable"
     if action == "checkpoint":

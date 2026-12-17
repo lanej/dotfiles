@@ -19,6 +19,8 @@ def main() -> None:
     for name, repository in (
         ("fzf-lua", "ibhagwan/fzf-lua"),
         ("nvim-web-devicons", "nvim-tree/nvim-web-devicons"),
+        ("oil.nvim", "stevearc/oil.nvim"),
+        ("nvim-tree.lua", "nvim-tree/nvim-tree.lua"),
     ):
         destination = args.destination / name
         subprocess.run(["git", "init", "--quiet", str(destination)], check=True)
