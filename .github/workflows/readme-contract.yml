@@ -1,0 +1,39 @@
+name: README contract
+
+on:
+  pull_request:
+    paths: &readme-paths
+      - '.github/workflows/readme-contract.yml'
+      - 'AGENTS.md'
+      - 'README.md'
+      - 'docs/readme-spec.md'
+      - 'docs/readme-contract.json'
+      - 'docs/brand/**'
+      - 'docs/images/**'
+      - 'website/package.json'
+      - 'website/package-lock.json'
+      - 'website/scripts/check-readme*.mjs'
+  push:
+    branches: [master]
+    paths: *readme-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  readme:
+    name: Check README contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run test:readme
+      - run: bun run readme:check

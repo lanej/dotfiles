@@ -15,7 +15,9 @@
     "radar": "node scripts/generate-radar.mjs",
     "radar:check": "node scripts/generate-radar.mjs --check",
     "test:gallery": "node --test scripts/prepare-theme-gallery.test.mjs",
-    "test:radar": "node --test scripts/generate-radar.test.mjs"
+    "test:radar": "node --test scripts/generate-radar.test.mjs",
+    "readme:check": "bun scripts/check-readme.mjs",
+    "test:readme": "bun test scripts/check-readme.test.mjs"
   },
   "dependencies": {
     "@astrojs/mdx": "^8.1.2",
@@ -34,6 +36,7 @@
     "@astrojs/check": "^0.9.12",
     "@playwright/test": "^1.64.1",
     "mdast-util-to-hast": "^13.2.1",
+    "sharp": "0.35.5",
     "typescript": "^6.0.3"
   }
 }

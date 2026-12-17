@@ -57,6 +57,8 @@ Routine maintenance needs no evaluation bundles, source snapshots, provenance re
 
 ## Pull requests
 
+Treat the root README as a curated homepage, not a changelog. Leave it unchanged for routine feature work; document details in the relevant guide. When its audience-facing story materially changes, follow the [README specification](docs/readme-spec.md), replace or remove content before adding more, and run `bun run --cwd website readme:check`.
+
 Follow [the PR guidance](docs/pull-requests.md): explain the outcome and why,
 include a screenshot when it adds useful evidence, and add only context the
 diff and checks do not already supply. Do not duplicate test inventories or
