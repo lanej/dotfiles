@@ -2,7 +2,19 @@ local fzf_lua = require("fzf-lua")
 local actions = require("fzf-lua.actions")
 local files = require("file-picker")
 local history_pointer = "▌"
+local diff_pager = vim.fn.executable("dotfiles-diff") == 1 and "dotfiles-diff --preview" or "cat"
 files.setup()
+
+-- Each row is just a branch name. Let fzf quote it instead of interpolating it into a shell command.
+local function branch_previewer()
+	local preview = require("fzf-lua.previewer.fzf").base:extend()
+	function preview:cmdline()
+		return "git diff --stat --summary --color -p "
+			.. '"$(git merge-base --fork-point "$(git symbolic-ref refs/remotes/origin/HEAD)")"...{} -- | '
+			.. diff_pager
+	end
+	return preview
+end
 
 require("fzf-lua").setup({
 	ui_select = {},
@@ -105,11 +117,18 @@ require("fzf-lua").setup({
 		sort_lastused = true,
 		ignore_current_buffer = true,
 	},
+	previewers = {
+		git_diff = {
+			-- fzf-lua supplies an absolute path. --no-index prints it verbatim.
+			cmd_untracked = [[file=%s; git diff --color --no-index --no-prefix -- /dev/null "${file#"$PWD"/}"]],
+		},
+	},
 	git = {
 		branches = {
 			prompt = "Branches❯ ",
 			cmd = "git for-each-ref --format='%(refname:short)' --sort=-committerdate refs/heads/ | grep -v 'phabricator'",
-			preview = 'git diff --stat --summary --color -p "$(git merge-base --fork-point $(git symbolic-ref refs/remotes/origin/HEAD))"...{} | delta',
+			preview = false,
+			previewer = { _ctor = branch_previewer },
 			actions = {
 				["default"] = {
 					actions.git_switch,
@@ -120,6 +139,7 @@ require("fzf-lua").setup({
 			},
 		},
 		status = {
+			preview_pager = diff_pager,
 			actions = {
 				["right"] = false,
 				["left"] = false,
@@ -127,8 +147,10 @@ require("fzf-lua").setup({
 				["ctrl-s"] = { fn = actions.git_stage_unstage, reload = true },
 			},
 		},
+		diff = { preview_pager = diff_pager },
+		bcommits = { preview_pager = diff_pager },
 		commits = {
-			preview = "echo {} | awk '{ print $1 }' | xargs git show | delta",
+			preview_pager = diff_pager,
 			actions = {
 				["default"] = actions.git_buf_edit,
 				["ctrl-s"] = actions.git_buf_split,
