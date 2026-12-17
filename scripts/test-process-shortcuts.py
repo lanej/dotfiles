@@ -22,7 +22,10 @@ name = Path(sys.argv[0]).name
 with open(os.environ['CALLS'], 'a') as stream:
     stream.write(json.dumps([name, *sys.argv[1:]]) + '\n')
 if name == 'ps':
-    if '-p' in sys.argv:
+    if 'pid=,ppid=,comm=' in sys.argv:
+        print('41001 1', os.environ.get('PROCESS_EXE', 'python'))
+        print(os.environ.get('CHILDREN', ''))
+    elif '-p' in sys.argv:
         if os.environ.get('PROCESS_GONE'): sys.exit(1)
         if 'pid=,comm=' in sys.argv:
             binaries = {'41001': os.environ.get('PROCESS_EXE', 'python'), '12': 'node'}
@@ -147,7 +150,7 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
         result = self.shortcut('zsh', 'fps', ROWS=rows, CANDIDATES=str(captured))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.rstrip('\n'), rows)
-        header, first, second = (line.split('\t', 1)[0] for line in captured.read_text().splitlines())
+        header, first, second = (self.styled_text(line)[0].split('\t', 1)[0] for line in captured.read_text().splitlines())
         self.assertIn('PID', header)
         self.assertEqual(first.index('worker'), header.index('COMMAND'))
         self.assertEqual(second.index('worker'), header.index('COMMAND'))
@@ -182,11 +185,16 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
                     if shortcut == 'fps':
                         self.assertEqual(result.stdout.rstrip('\n'), self.env['ROWS'])
                         self.assertEqual(self.recorded('kill', 'lsof', 'pstree'), [])
+                    self.calls.unlink(missing_ok=True)  # Isolate preview calls from confirmed actions.
                     expanded = previews[0].replace('{2}', '41001')
                     preview = subprocess.run([shell, '-f', '-c', expanded], env=self.env,
                                              text=True, capture_output=True)
                     self.assertEqual(preview.returncode, 0, preview.stderr)
                     plain, _ = self.styled_text(preview.stdout)
+                    if shortcut == 'fkill':
+                        self.assertEqual(plain, 'python -m worker\n')
+                        self.assertEqual(self.recorded('pstree', 'lsof'), [])
+                        continue
                     heading = {'flsof': 'Open files', 'fps': 'CPU'}.get(shortcut, 'Process tree')
                     self.assertIn(heading, plain)
                     if shortcut == 'fps':
@@ -225,6 +233,49 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
             start = plain.index(context) + context.index(token)
             self.assertEqual(set(inks[start:start + len(token)]), {ROLES[role]}, token)
         return plain
+
+    def test_command_layout_uses_visible_width_and_only_selected_descendants(self):
+        env = dict(CHILDREN='12 41001 /bin/node\n13 12 worker\n14 41001 監視\n15 1 unrelated')
+        for columns in (80, 30):
+            env['FZF_PREVIEW_COLUMNS'] = str(columns)
+            result = self.process_preview('command', **env)
+            plain = self.styled_text(result.stdout)[0]
+            self.assertEqual(plain, self.process_preview('command', NO_COLOR='1', **env).stdout)
+            self.assertNotIn('unrelated', plain)
+            self.assertNotIn('41001', plain)
+            self.assertIn('├─ node 12', plain)
+            self.assertIn('│  └─ worker 13', plain)
+            self.assertIn('└─ 監視 14', plain)
+            if columns == 80:
+                self.assertIn('│  Descendants', plain.splitlines()[0])
+            else:
+                self.assertTrue(plain.startswith('python -m worker\n\nDescendants\n'))
+
+    def test_remote_script_and_selected_row(self):
+        line = """ssh -T host bash -c 'set -eu; if test -f "$lock"; then echo "ok; ready"; fi'"""
+        rows = 'root 42 0 0 0 0 ? S 12:00 0:01 ' + line
+        captured = self.work / 'candidates'
+        result = self.shortcut('bash', 'fps', ROWS=rows, CANDIDATES=str(captured))
+        self.assertEqual(result.stdout.rstrip(), rows)
+        self.assertIn('--no-hscroll', self.recorded('fzf')[0])
+        self.assertIn('--ansi', self.recorded('fzf')[0])
+        display = captured.read_text().splitlines()[1].split('\t')[0]
+        self.assert_inks(display, [('ssh -T', 'ssh', 'syntax.function'), ('ssh -T', '-T', 'syntax.constant')])
+        env = dict(PROCESS_ARGS=line, PROCESS_EXE='ssh')
+        command = self.process_preview('command', **env)
+        plain = self.styled_text(command.stdout)[0]
+        self.assertTrue(plain.startswith("ssh -T host bash -c '\n"))
+        self.assertNotIn('41001', plain)
+        self.assertIn('then\n    echo "ok; ready";\n  fi', plain)
+        self.assertEqual(self.recorded('pstree'), [])
+        for tree in ('ssh(41001)', '-+- 41001 fixture ' + line):
+            env = dict(PROCESS_ARGS=line, PROCESS_EXE='ssh', TREE=tree)
+            preview = self.process_preview('tree', **env)
+            plain = self.assert_inks(preview.stdout, [('if test', 'if', 'syntax.keyword'),
+                                                     ('echo "ok; ready"', '"ok; ready"', 'syntax.string')])
+            self.assertEqual(plain.count('set -eu;'), 1)
+            self.assertIn('then\n    echo "ok; ready";\n  fi', plain)
+            self.assertEqual(plain, self.process_preview('tree', NO_COLOR='1', **env).stdout)
 
     def test_previews_put_the_task_first_and_preserve_plain_text(self):
         linux = 'python(41001)---worker(41002)'

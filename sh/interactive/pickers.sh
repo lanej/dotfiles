@@ -11,10 +11,10 @@ f() {
 
 _dotfiles_process_select() {
 	local kind=$1 prompt=$2 selected
-	local candidates='ps auxww | awk -f "$HOME/.files/scripts/process-candidates.awk"'
+	local candidates='ps auxww | awk -f "$HOME/.files/scripts/process-candidates.awk" | python3 "$HOME/.files/scripts/process-preview.py" --candidates'
 	shift 2
 	# The projection keeps selection and action data independent of column formatting.
-	selected=$(sh -c "$candidates" | dotfiles-fzf --fit-preview=table --multi --reverse --header-lines=1 \
+	selected=$(sh -c "$candidates" | dotfiles-fzf --fit-preview=table --ansi --no-hscroll --multi --reverse --header-lines=1 \
 		--delimiter='\t' --with-nth=1 --prompt="$prompt" \
 		--bind "ctrl-r:reload($candidates),alt-j:preview-down,alt-k:preview-up" \
 		--preview-window="$(fzf_preview_window)" \
@@ -36,7 +36,7 @@ fkill() {
 			;;
 		*) label="signal $signal" ;;
 	esac
-	selected=$(_dotfiles_process_select tree "Send $label to selected PIDs > " --info=inline-right) || return
+	selected=$(_dotfiles_process_select command "Send $label to selected PIDs > " --info=inline-right) || return
 	pids=$(_dotfiles_process_pids "$selected")
 	[ -n "$pids" ] || return 0
 	while IFS= read -r pid; do
