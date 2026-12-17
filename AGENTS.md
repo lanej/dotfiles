@@ -57,6 +57,8 @@ Routine maintenance needs no evaluation bundles, source snapshots, provenance re
 
 ## Pull requests
 
+When editing the root README or changing a workflow or UI it depicts, read and follow the [README specification](docs/readme-spec.md). Check affected prose and screenshots for drift; review the rendered README at desktop and mobile widths before publishing README changes.
+
 Follow [the PR guidance](docs/pull-requests.md): explain the outcome and why,
 include a screenshot when it adds useful evidence, and add only context the
 diff and checks do not already supply. Do not duplicate test inventories or
