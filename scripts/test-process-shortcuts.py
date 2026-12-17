@@ -147,7 +147,7 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
         result = self.shortcut('zsh', 'fps', ROWS=rows, CANDIDATES=str(captured))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.rstrip('\n'), rows)
-        header, first, second = (line.split('\t', 1)[0] for line in captured.read_text().splitlines())
+        header, first, second = (self.styled_text(line)[0].split('\t', 1)[0] for line in captured.read_text().splitlines())
         self.assertIn('PID', header)
         self.assertEqual(first.index('worker'), header.index('COMMAND'))
         self.assertEqual(second.index('worker'), header.index('COMMAND'))
@@ -225,6 +225,25 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
             start = plain.index(context) + context.index(token)
             self.assertEqual(set(inks[start:start + len(token)]), {ROLES[role]}, token)
         return plain
+
+    def test_remote_script_and_selected_row(self):
+        line = """ssh -T host bash -c 'set -eu; if test -f "$lock"; then echo "ok; ready"; fi'"""
+        rows = 'root 42 0 0 0 0 ? S 12:00 0:01 ' + line
+        captured = self.work / 'candidates'
+        result = self.shortcut('bash', 'fps', ROWS=rows, CANDIDATES=str(captured))
+        self.assertEqual(result.stdout.rstrip(), rows)
+        self.assertIn('--no-hscroll', self.recorded('fzf')[0])
+        self.assertIn('--ansi', self.recorded('fzf')[0])
+        display = captured.read_text().splitlines()[1].split('\t')[0]
+        self.assert_inks(display, [('ssh -T', 'ssh', 'syntax.function'), ('ssh -T', '-T', 'syntax.constant')])
+        for tree in ('ssh(41001)', '-+- 41001 fixture ' + line):
+            env = dict(PROCESS_ARGS=line, PROCESS_EXE='ssh', TREE=tree)
+            preview = self.process_preview('tree', **env)
+            plain = self.assert_inks(preview.stdout, [('if test', 'if', 'syntax.keyword'),
+                                                     ('echo "ok; ready"', '"ok; ready"', 'syntax.string')])
+            self.assertEqual(plain.count('set -eu;'), 1)
+            self.assertIn('then\n    echo "ok; ready";\n  fi', plain)
+            self.assertEqual(plain, self.process_preview('tree', NO_COLOR='1', **env).stdout)
 
     def test_previews_put_the_task_first_and_preserve_plain_text(self):
         linux = 'python(41001)---worker(41002)'

@@ -72,6 +72,117 @@ def command_line(line, executable, paint):
     return paint(executable, "syntax.function") + paint(line[len(executable):])
 
 
+def invocation_line(line, executable, paint):
+    spans = [paint(executable, "syntax.function")]
+    for word in re.findall(r"""'[^']*'|"[^"]*"|\s+|\S+""", line[len(executable):]):
+        role = "text"
+        if word.startswith("-"):
+            role = "syntax.constant"
+        elif word.startswith(('"', "'")):
+            role = "syntax.string"
+        elif word.isdecimal():
+            role = "syntax.number"
+        elif word.startswith("$"):
+            role = "syntax.variable"
+        elif word in {"&&", "||", "|"}:
+            role = "syntax.operator"
+        spans.append(paint(word, role))
+    return "".join(spans)
+
+
+def candidates():
+    # Only paint the visible projection. Keep the PID and original row intact.
+    if not os.environ.get("NO_COLOR"):
+        os.environ["DOTFILES_PREVIEW_COLOR"] = "always"
+    paint = painter()
+    header = next(sys.stdin, "")
+    sys.stdout.write(header)
+    column = header.partition("\t")[0].find("COMMAND")
+    for row in sys.stdin:
+        display, tab, raw = row.partition("\t")
+        if column >= 0 and tab:
+            line = display[column:]
+            executable = line.partition(" ")[0]
+            script = shell_preview(line, executable, paint, inline=True)
+            display = safe(display[:column]) + (script or invocation_line(line, executable, paint))
+        sys.stdout.write(display + tab + raw)
+
+
+# ps flattens argv. Only expand recognizable shell invocations for display.
+SHELL = re.compile(r"(?<!\S)(?:/\S*/)?(?:ba|da|z|k)?sh\s+-[ilxue]*c\s+")
+TOKEN = re.compile(
+    r"""'(?:[^']*)'|"(?:\\.|[^"\\])*"|\\.|\s+|&&|\|\||;;|>&|"""
+    r"""[;&|<>]|\$\w+|[\w./-]+|."""
+)
+
+
+def shell_preview(line, executable, paint, inline=False):
+    if os.path.basename(executable) not in {"ssh", "bash", "sh", "dash", "zsh", "ksh"}:
+        return None
+    match = SHELL.search(line)
+    if not match:
+        return None
+    body = line[match.end():]
+    # Remote commands often retain the outer quotes around the entire script.
+    quote = body[:1] if len(body) > 1 and body[0] in "'\"" and body[-1] == body[0] else ""
+    if quote:
+        body = body[1:-1]
+    tokens = TOKEN.findall(body)
+    if "'" in tokens or '"' in tokens or "<<" in body:
+        return None
+
+    prefix = line[:match.end()].rstrip()
+    rows = [[invocation_line(prefix, executable, paint)]]
+    if quote:
+        rows[0].append(paint(" " + quote))
+    depth = 0
+    start = True
+    gap = " " if inline and not quote else ""
+    width = preview_columns()
+    used = 0
+    for token in tokens:
+        if token.isspace():
+            gap = token
+            continue
+        closer = start and token in {"fi", "done", "else", "elif", "}"}
+        if closer:
+            depth = max(0, depth - 1)
+        size = cell_width(safe(token))
+        if not inline and (not used or (gap and used + len(gap) + size > width)):
+            used = 2 + 2 * min(depth, 8) + (2 if used else 0)
+            rows.append([" " * used])
+            gap = ""
+        role = "text"
+        if closer or (start and token in {"if", "for", "while", "until", "then", "do", "{"}):
+            role = "syntax.keyword"
+        elif token.startswith(('"', "'")):
+            role = "syntax.string"
+        elif token.startswith("$"):
+            role = "syntax.variable"
+        elif token[0] in ";&|<>=":
+            role = "syntax.operator"
+        elif token.isdecimal():
+            role = "syntax.number"
+        elif token.startswith("-"):
+            role = "syntax.constant"
+        elif start:
+            role = "syntax.function"
+        rows[-1].append(paint(gap + token, role))
+        used += len(gap) + size
+        gap = ""
+        opens = start and token in {"then", "do", "else", "{"}
+        if opens:
+            depth += 1
+        if opens or token in {";", ";;", "&&", "||", "|"}:
+            used = 0
+        start = not used or (start and token in {"if", "elif", "while", "until"})
+    if quote:
+        if not inline:
+            rows.append([])
+        rows[-1].append(paint(quote))
+    return "\n".join("".join(row) for row in rows)
+
+
 # Homebrew pstree prints PID, owner and command on each row. Linux psmisc
 # prints a compact tree, with parenthesized PIDs when the caller enables them.
 TREE_ROW = re.compile(r"([ \t|+`\\=─│├└┬-]*)([0-9]+)([ \t]+)(\S+)([ \t]+)(.+)")
@@ -200,6 +311,7 @@ def main():
                     command_in_tree = True
     names = executable_names(pids)
     executable = executable_prefix(invocation, pid, names)
+    script = shell_preview(invocation, executable, paint)
     name = os.path.basename(executable or names.get(pid, ""))
     identity = [paint(name, "heading", bold=True), field("PID", pid, "syntax.number"), field("User", owner)]
     if args.view == "files":
@@ -219,6 +331,9 @@ def main():
         label = "Process tree (partial)" if tree_rows and tree_error else "Process tree"
         print(pack_fields(*identity, paint(label, "text.muted")))
         for line in tree_rows:
+            row = TREE_ROW.fullmatch(line)
+            if script and row and row[2].lstrip("0") == pid and row[6] == invocation:
+                line = line[:row.start(6)] + executable
             print(tree_line(line, names, paint))
         if tree_error:
             print(paint(tree_error, "status.warning"))
@@ -231,9 +346,14 @@ def main():
                           field("CPU", cpu + "%", "syntax.number"), field("Memory", memory + "%", "syntax.number"),
                           field("Elapsed", elapsed, "syntax.number"), field("Parent", parent, "syntax.number")))
 
-    if not command_in_tree:
+    if script:
+        print(paint("Command ", "text.muted") + script)
+    elif not command_in_tree:
         print(paint("Command ", "text.muted") + command_line(invocation, executable, paint))
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--candidates"]:
+        candidates()
+    else:
+        main()
