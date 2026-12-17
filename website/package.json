@@ -16,9 +16,9 @@
     "radar:check": "node scripts/generate-radar.mjs --check",
     "test:gallery": "node --test scripts/prepare-theme-gallery.test.mjs",
     "test:radar": "node --test scripts/generate-radar.test.mjs",
-    "readme:check": "node scripts/check-readme.mjs",
-    "readme:review": "node scripts/check-readme.mjs --review",
-    "test:readme": "node --test scripts/check-readme.test.mjs"
+    "readme:check": "bun scripts/check-readme.mjs",
+    "readme:review": "bun scripts/check-readme.mjs --review",
+    "test:readme": "bun test scripts/check-readme.test.mjs"
   },
   "dependencies": {
     "@astrojs/mdx": "^8.1.2",

@@ -8,11 +8,18 @@ import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import { visit } from 'unist-util-visit';
 import sharp from 'sharp';
+import { parse as parseYaml } from 'yaml';
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 const parse = (text) => parser.parse(text);
 const textOf = (node) => node.value ?? node.children?.map(textOf).join('') ?? '';
 const contractPath = 'docs/readme-contract.json';
+const workflowPath = '.github/workflows/readme-contract.yml';
+const checkerPaths = [
+  'README.md', contractPath, 'docs/readme-spec.md', workflowPath,
+  'website/package.json', 'website/package-lock.json',
+  'website/scripts/check-readme.mjs', 'website/scripts/check-readme.test.mjs',
+];
 
 function anchors(tree) {
   const slugger = new GithubSlugger();
@@ -47,8 +54,10 @@ export function screenshotFingerprint(root, view) {
   return hash.digest('hex');
 }
 
-export async function checkReadme(root, contract, { checkFreshness = true } = {}) {
+export async function checkReadme(root, contract, { checkFreshness = true, triggerPaths } = {}) {
   const errors = [];
+  const requiredTriggers = new Set([...checkerPaths, contract.logo, ...contract.views.flatMap((view) => [view.image, ...view.inputs])]);
+  if (requiredTriggers.has('tools/directory-picker/*.go')) requiredTriggers.add('!tools/directory-picker/*_test.go');
   for (const [name, values] of [
     ['section IDs', contract.sections],
     ['view IDs', contract.views.map((view) => view.id)],
@@ -128,6 +137,7 @@ export async function checkReadme(root, contract, { checkFreshness = true } = {}
       if (url.startsWith('/') || url.includes('\\')) throw new Error(`Expected repository-relative link: ${url}`);
       const [rawPath, fragment] = url.split('#');
       const path = decodeURIComponent(rawPath || 'README.md');
+      requiredTriggers.add(relative(root, localPath(root, path)));
       const full = localPath(root, path);
       if (!existsSync(full)) throw new Error(`Broken local link: ${url}`);
       if (fragment && /\.mdx?$/.test(path)) {
@@ -153,9 +163,13 @@ export async function checkReadme(root, contract, { checkFreshness = true } = {}
       }
       await asset.raw().toBuffer(); // Decode the complete image rather than trusting its header.
       if (checkFreshness && screenshotFingerprint(root, view) !== view.reviewed) {
-        errors.push(`${view.id}: capture or its inputs changed; review the rendered view, refresh if needed, then run npm --prefix website run readme:review -- ${view.id}`);
+        errors.push(`${view.id}: capture or its inputs changed; review the rendered view, refresh if needed, then run bun run --cwd website readme:review -- ${view.id}`);
       }
     } catch (error) { errors.push(`${view.id}: ${error.message}`); }
+  }
+  if (triggerPaths) {
+    for (const path of requiredTriggers) if (!triggerPaths.includes(path)) errors.push(`README workflow missing path filter: ${path}`);
+    for (const path of triggerPaths) if (!requiredTriggers.has(path)) errors.push(`README workflow has unrelated path filter: ${path}`);
   }
   return [...new Set(errors)];
 }
@@ -164,10 +178,15 @@ async function main() {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
   const path = resolve(root, contractPath);
   const contract = JSON.parse(readFileSync(path, 'utf8'));
+  const workflow = parseYaml(readFileSync(resolve(root, workflowPath), 'utf8'));
+  const triggerPaths = workflow.on.pull_request.paths;
+  if (!Array.isArray(triggerPaths) || JSON.stringify(triggerPaths) !== JSON.stringify(workflow.on.push.paths)) {
+    throw new Error('README workflow must use the same scoped path filters for pull requests and pushes');
+  }
   const [mode, ...ids] = process.argv.slice(2);
   if (mode === '--review') {
     if (!ids.length || ids.some((id) => !contract.views.some((view) => view.id === id))) throw new Error('Name one or more reviewed view IDs');
-    const errors = await checkReadme(root, contract, { checkFreshness: false });
+    const errors = await checkReadme(root, contract, { checkFreshness: false, triggerPaths });
     if (errors.length) throw new Error(errors.join('\n'));
     for (const id of ids) {
       const view = contract.views.find((view) => view.id === id);
@@ -178,7 +197,7 @@ async function main() {
     return;
   }
   if (mode) throw new Error(`Unknown argument: ${mode}`);
-  const errors = await checkReadme(root, contract);
+  const errors = await checkReadme(root, contract, { triggerPaths });
   if (errors.length) throw new Error(errors.join('\n'));
   console.log('README contract passed.');
 }

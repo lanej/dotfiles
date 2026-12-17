@@ -113,3 +113,18 @@ test('changed, added or removed UI inputs invalidate the capture until reviewed'
   rmSync(join(f.root, 'ui/new.lua'));
   assert.match((await f.check()).join('\n'), /capture or its inputs changed/);
 });
+
+test('path filters cover README links and screenshot inputs without unrelated paths', async (t) => {
+  const f = await fixture(t);
+  const triggerPaths = [
+    'README.md', 'docs/readme-contract.json', 'docs/readme-spec.md', '.github/workflows/readme-contract.yml',
+    'website/package.json', 'website/package-lock.json', 'website/scripts/check-readme.mjs',
+    'website/scripts/check-readme.test.mjs', 'docs/logo.png', 'docs/images/view.png', 'docs/guide.md', 'ui/*.lua',
+  ];
+  assert.deepEqual(await checkReadme(f.root, f.contract, { triggerPaths }), []);
+  const errors = await checkReadme(f.root, f.contract, {
+    triggerPaths: triggerPaths.filter((path) => path !== 'ui/*.lua').concat('docs/**'),
+  });
+  assert.match(errors.join('\n'), /missing path filter: ui\/\*\.lua/);
+  assert.match(errors.join('\n'), /unrelated path filter: docs\/\*\*/);
+});

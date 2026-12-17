@@ -41,21 +41,21 @@ Before publishing a README change, review the full rendered page, not just the m
 
 ## Enforcement
 
-Run from the checkout (install the website's locked dependencies first with `npm --prefix website ci`):
+Run from the checkout (install the website's locked dependencies first with `bun install --cwd website --frozen-lockfile --ignore-scripts`; the README check uses the pinned Bun release and existing npm lockfile):
 
 ```sh
-npm --prefix website run readme:check
-npm --prefix website run test:readme
+bun run --cwd website readme:check
+bun run --cwd website test:readme
 ```
 
-The **Check README contract** CI job is non-advisory and runs on every PR, including unrelated changes, so it can be required as a branch status check without path-filtered runs staying pending. It checks the current structure, essential links and install command order, local link and heading targets, screenshot placement/link/alt text, PNG decode and minimum resolution, and screenshot freshness. The broader documentation-site workflow remains advisory on PRs.
+The **Check README contract** CI job is non-advisory and runs only when the root README, contract, checker, referenced local files, screenshot assets or declared rendering inputs change. Manual runs are also available. It checks the current structure, essential links and install command order, local link and heading targets, screenshot placement/link/alt text, PNG decode and minimum resolution, and screenshot freshness. The broader documentation-site workflow remains advisory on PRs.
 
 Each view in the manifest lists scoped rendering inputs and the screenshot asset. The recorded digest changes whenever those bytes or the matched input paths change, independent of Git history. The initial digests establish the current screenshot baseline. When the checker reports a stale view, inspect the real UI and compare it with its documentation capture. Recapture if necessary, then explicitly record review for that view:
 
 ```sh
-npm --prefix website run readme:review -- worktrees
+bun run --cwd website readme:review -- worktrees
 ```
 
-Commit the updated digest with the change. The other view IDs are `zellij` and `neovim-workspace`. Do not run the review command merely to silence the check. The fingerprint is an explicit review acknowledgment, not proof of recapture or visual quality; source dependencies are scoped to the listed inputs, and a new rendering dependency must be added when introduced. The remaining visual and editorial checks require judgment. To block merging, configure the repository ruleset or branch protection to require the **Check README contract** status.
+Commit the updated digest with the change. The other view IDs are `zellij` and `neovim-workspace`. Do not run the review command merely to silence the check. The fingerprint is an explicit review acknowledgment, not proof of recapture or visual quality; source dependencies are scoped to the listed inputs, and a new rendering dependency must be added when introduced. The remaining visual and editorial checks require judgment. Keep the workflow path filter synchronized with the manifest and README links. Because GitHub skips path-filtered workflows on unrelated changes, do not configure this status as an unconditional required check; a repository-wide merge gate would need an always-reporting job with conditional execution.
 
 This specification governs the README's purpose and acceptance criteria, not its exact wording, pixel dimensions beyond the resolution floor, or implementation. Change the specification when the intended experience changes; do not grow it to encode one-off formatting preferences. Follow the existing [PR guidance](pull-requests.md) for review and evidence.

@@ -1,12 +1,78 @@
 name: README contract
 
-# Always report the same check, including on unrelated changes, so a ruleset
-# can require it without path-filtered workflows leaving the check pending.
 on:
   pull_request:
-  merge_group:
+    paths: &readme-paths
+      - '.github/workflows/readme-contract.yml'
+      - 'AGENTS.md'
+      - 'README.md'
+      - 'bin/directory-picker'
+      - 'bootstrap/tools.toml'
+      - 'design-system/generated/colors.json'
+      - 'design-system/generated/glow.json'
+      - 'design-system/generated/neovim.lua'
+      - 'design-system/generated/zellij-states.rs'
+      - 'design-system/generated/zellij-symbols.rs'
+      - 'design-system/generated/zellij.kdl'
+      - 'docs/agent-configuration.md'
+      - 'docs/architecture.mdx'
+      - 'docs/brand/dotfiles-logo.png'
+      - 'docs/components.mdx'
+      - 'docs/configuration.md'
+      - 'docs/design-system.mdx'
+      - 'docs/directory-picker.md'
+      - 'docs/documentation-site.mdx'
+      - 'docs/file-selection.md'
+      - 'docs/images/directory-picker/readme-worktrees.png'
+      - 'docs/images/nvim-file-picker/workspace.png'
+      - 'docs/images/zellij-notification-history.png'
+      - 'docs/install.md'
+      - 'docs/intent-ssh.md'
+      - 'docs/keybindings.md'
+      - 'docs/neovim-mermaid.md'
+      - 'docs/neovim-pr-reviews.md'
+      - 'docs/pi.md'
+      - 'docs/project-updates.md'
+      - 'docs/publisher.md'
+      - 'docs/pull-requests.md'
+      - 'docs/radar.md'
+      - 'docs/readme-contract.json'
+      - 'docs/readme-spec.md'
+      - 'docs/repository-bootstrap.md'
+      - 'docs/stack-darwin.md'
+      - 'docs/stack-linux.md'
+      - 'docs/stagehand.md'
+      - 'docs/studio-toolchain.mdx'
+      - 'docs/terminal-workflows.mdx'
+      - 'docs/tmux.md'
+      - 'docs/zellij.md'
+      - 'docs/zellij/attention.mdx'
+      - 'docs/zellij/status-bar.mdx'
+      - 'nvim/colors/dotfiles.lua'
+      - 'nvim/lua/changed-files.lua'
+      - 'nvim/lua/dotfiles-theme.lua'
+      - 'nvim/lua/file-picker.lua'
+      - 'nvim/lua/fzfconfig.lua'
+      - 'nvim/lua/navigation-context.lua'
+      - 'nvim/lua/picker-git.lua'
+      - 'scripts/directory_preview.py'
+      - 'scripts/file-history.py'
+      - 'scripts/preview_style.py'
+      - 'sh/README.md'
+      - 'tools/directory-picker/*.go'
+      - 'tools/directory-picker/go.mod'
+      - 'tools/directory-picker/go.sum'
+      - 'website/package-lock.json'
+      - 'website/package.json'
+      - 'website/scripts/check-readme.mjs'
+      - 'website/scripts/check-readme.test.mjs'
+      - 'zellij/status/Cargo.lock'
+      - 'zellij/status/Cargo.toml'
+      - 'zellij/status/src/*.rs'
+      - '!tools/directory-picker/*_test.go'
   push:
     branches: [master]
+    paths: *readme-paths
   workflow_dispatch:
 
 permissions:
@@ -22,11 +88,9 @@ jobs:
         working-directory: website
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v6
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: website/package-lock.json
-      - run: npm ci
-      - run: npm run test:readme
-      - run: npm run readme:check
+          bun-version: '1.4.5'
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run test:readme
+      - run: bun run readme:check

@@ -57,7 +57,7 @@ Routine maintenance needs no evaluation bundles, source snapshots, provenance re
 
 ## Pull requests
 
-When editing the root README or changing a workflow or UI it depicts, read and follow the [README specification](docs/readme-spec.md). Run `npm --prefix website run readme:check`; review affected native views and update the contract fingerprint only after confirming the capture remains accurate. Review the rendered README at desktop and mobile widths before publishing README changes.
+When editing the root README or changing a workflow or UI it depicts, read and follow the [README specification](docs/readme-spec.md). Run `bun run --cwd website readme:check`; review affected native views and update the contract fingerprint only after confirming the capture remains accurate. Review the rendered README at desktop and mobile widths before publishing README changes.
 
 Follow [the PR guidance](docs/pull-requests.md): explain the outcome and why,
 include a screenshot when it adds useful evidence, and add only context the
