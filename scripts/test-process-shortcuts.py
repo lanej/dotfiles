@@ -22,7 +22,10 @@ name = Path(sys.argv[0]).name
 with open(os.environ['CALLS'], 'a') as stream:
     stream.write(json.dumps([name, *sys.argv[1:]]) + '\n')
 if name == 'ps':
-    if '-p' in sys.argv:
+    if 'pid=,ppid=,comm=' in sys.argv:
+        print('41001 1', os.environ.get('PROCESS_EXE', 'python'))
+        print(os.environ.get('CHILDREN', ''))
+    elif '-p' in sys.argv:
         if os.environ.get('PROCESS_GONE'): sys.exit(1)
         if 'pid=,comm=' in sys.argv:
             binaries = {'41001': os.environ.get('PROCESS_EXE', 'python'), '12': 'node'}
@@ -230,6 +233,23 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
             start = plain.index(context) + context.index(token)
             self.assertEqual(set(inks[start:start + len(token)]), {ROLES[role]}, token)
         return plain
+
+    def test_command_layout_uses_visible_width_and_only_selected_descendants(self):
+        env = dict(CHILDREN='12 41001 /bin/node\n13 12 worker\n14 41001 監視\n15 1 unrelated')
+        for columns in (80, 30):
+            env['FZF_PREVIEW_COLUMNS'] = str(columns)
+            result = self.process_preview('command', **env)
+            plain = self.styled_text(result.stdout)[0]
+            self.assertEqual(plain, self.process_preview('command', NO_COLOR='1', **env).stdout)
+            self.assertNotIn('unrelated', plain)
+            self.assertNotIn('41001', plain)
+            self.assertIn('├─ node 12', plain)
+            self.assertIn('│  └─ worker 13', plain)
+            self.assertIn('└─ 監視 14', plain)
+            if columns == 80:
+                self.assertIn('│  Descendants', plain.splitlines()[0])
+            else:
+                self.assertTrue(plain.startswith('python -m worker\n\nDescendants\n'))
 
     def test_remote_script_and_selected_row(self):
         line = """ssh -T host bash -c 'set -eu; if test -f "$lock"; then echo "ok; ready"; fi'"""

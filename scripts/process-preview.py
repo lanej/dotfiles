@@ -274,6 +274,58 @@ STATE_NAMES = {"D": "Uninterruptible sleep", "I": "Idle", "R": "Runnable", "S": 
                "X": "Dead", "Z": "Zombie"}
 
 
+def process_snapshot():
+    # One portable snapshot supplies both executable metadata and parent edges.
+    output, _ = command(["ps", "-axww", "-o", "pid=,ppid=,comm="])
+    names, children = {}, {}
+    for row in output.splitlines():
+        fields = row.split(None, 2)
+        if len(fields) == 3:
+            pid, parent, name = fields
+            names[pid] = name
+            children.setdefault(parent, []).append(pid)
+    return names, children
+
+
+def descendant_lines(root, names, children, paint):
+    stack = [(root, "")]
+    seen = {root}
+    while stack:
+        parent, prefix = stack.pop()
+        if parent != root:
+            yield (paint(prefix, "border") + paint(os.path.basename(names[parent]), "syntax.function")
+                   + " " + paint(parent, "syntax.number"))
+        indent = prefix[:-3] + ("│  " if prefix.endswith("├─ ") else "   ") if prefix else ""
+        group = children.get(parent, [])
+        for index in reversed(range(len(group))):
+            pid = group[index]
+            if pid not in seen:
+                seen.add(pid)
+                stack.append((pid, indent + ("└─ " if index == len(group) - 1 else "├─ ")))
+
+
+def command_layout(text, descendants, paint):
+    if not descendants:
+        return text
+
+    def width(line):
+        return cell_width(re.sub(r"\x1b\[[0-9;]*m", "", line))
+
+    left = text.splitlines()
+    right = [paint("Descendants", "text.muted"), *descendants]
+    space = preview_columns() - max(map(width, right)) - 5
+    if space < max(map(width, left)):
+        return text + "\n\n" + "\n".join(right)
+
+    rows = []
+    for index in range(max(len(left), len(right))):
+        line = left[index] if index < len(left) else ""
+        if index < len(right):
+            line += " " * (space - width(line)) + paint("  │  ", "border") + right[index]
+        rows.append(line)
+    return "\n".join(rows)
+
+
 def main():
     parser = argparse.ArgumentParser(prog="dotfiles-preview process", description=__doc__)
     parser.add_argument("--view", choices=("command", "tree", "files", "summary"), required=True)
@@ -309,11 +361,15 @@ def main():
                 pids.append(tree_pid)
                 if tree_pid == pid and row[6] == invocation:
                     command_in_tree = True
-    names = executable_names(pids)
+    if args.view == "command":
+        names, children = process_snapshot()
+    else:
+        names = executable_names(pids)
     executable = executable_prefix(invocation, pid, names)
     script = shell_preview(invocation, executable, paint)
     if args.view == "command":
-        print(script or invocation_line(invocation, executable, paint))
+        descendants = list(descendant_lines(pid, names, children, paint))
+        print(command_layout(script or invocation_line(invocation, executable, paint), descendants, paint))
         return
     name = os.path.basename(executable or names.get(pid, ""))
     identity = [paint(name, "heading", bold=True), field("PID", pid, "syntax.number"), field("User", owner)]
