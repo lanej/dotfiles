@@ -133,6 +133,41 @@ local function summary(tree, icon)
 	return #parts > 0 and table.concat(parts, " ") or icon("clean")
 end
 
+-- fzf-lua resolves the direction and usable area on each resize or rotation.
+-- Size this picker from the complete Git snapshot, never the filtered matches.
+local function fit_preview(win, count, widest)
+	local normalize = win.normalize_preview_layout
+	local buffer = win.fzf_bufnr
+	function win:normalize_preview_layout()
+		local layout = normalize(self)
+		-- fzf-lua can reuse this window for a different picker's terminal.
+		if self.fzf_bufnr ~= buffer then
+			self.normalize_preview_layout = normalize
+			return layout
+		end
+		local stacked = layout.pos == "down" or layout.pos == "up"
+		local space = stacked and self.winopts.height or self.winopts.width
+		if space < 6 then
+			return layout
+		end
+		if stacked then
+			-- Compact status, six commits and three diff summaries take 18 lines.
+			-- Keep the prompt and three results usable on shorter screens.
+			local minimum = math.min(18, space - 4)
+			layout.size = math.max(minimum, space - count - 1)
+		else
+			-- Leave room for fzf's pointer, selection marker, spacing and scrollbar.
+			local minimum = math.min(80, math.floor(space / 2))
+			layout.size = math.max(minimum, space - widest - 4)
+		end
+		layout.str = layout.pos .. ":" .. layout.size
+		return layout
+	end
+	if win:validate() then
+		win:redraw()
+	end
+end
+
 local function preview_command(tree, primary, height, width)
 	local git = "git --no-optional-locks -C " .. vim.fn.shellescape(tree.path) .. " -c color.ui=always "
 	-- Reserve space for commits and all three diff summaries.
@@ -249,9 +284,7 @@ function M.pick()
 				if tree.locked then
 					branch = branch .. " " .. lock_mark
 				end
-				return tree.id
-					.. "\t"
-					.. (tree.current and current_mark .. " " or "  ")
+				return (tree.current and current_mark .. " " or "  ")
 					.. column(branch, branch_width)
 					.. "  "
 					.. column(location(tree.path, primary), path_width)
@@ -266,11 +299,12 @@ function M.pick()
 				cancel(active)
 				active = { jobs = {}, closed = false }
 				local run = active
+				local win = fzf.utils.fzf_winobj()
 				run.finish = cb
 				-- Hiding a picker preserves its terminal and producer. Cancel only
 				-- when that terminal exits or is wiped, including during inspection.
 				run.autocmd = vim.api.nvim_create_autocmd({ "TermClose", "BufWipeout" }, {
-					buffer = fzf.utils.fzf_winobj().fzf_bufnr,
+					buffer = win.fzf_bufnr,
 					once = true,
 					callback = function()
 						cancel(run)
@@ -301,10 +335,14 @@ function M.pick()
 							end
 							return a.path < b.path
 						end)
-						local now = os.time()
+						local now, widest = os.time(), 0
 						for _, tree in ipairs(trees) do
-							cb(row(tree, now))
+							local label = row(tree, now)
+							local plain = fzf.utils.strip_ansi_coloring(label)
+							widest = math.max(widest, vim.fn.strdisplaywidth(plain))
+							cb(tree.id .. "\t" .. label)
 						end
+						fit_preview(win, #trees, widest)
 						run.finish = nil
 						cb()
 					end
@@ -373,14 +411,13 @@ function M.pick()
 					["--delimiter"] = "\t",
 					["--with-nth"] = "2..",
 					["--no-sort"] = true,
+					["--no-separator"] = true,
 				},
 				winopts = {
 					title = " " .. display(vim.fs.basename(primary.path)) .. " · Worktrees ",
 					width = 0.94,
-					height = math.min(math.floor(vim.o.lines * 0.85), 36),
+					height = 0.85,
 					preview = {
-						horizontal = "right:45%",
-						vertical = "down:60%",
 						wrap = true,
 						winopts = { number = false, cursorline = false },
 					},
