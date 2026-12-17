@@ -58,6 +58,8 @@ local function numstat(diff, statuses)
 	return changes
 end
 
+M.numstat = numstat
+
 local function git_changes(root)
 	local changes, additions = {}, {}
 	if not root then

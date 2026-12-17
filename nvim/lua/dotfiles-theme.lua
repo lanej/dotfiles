@@ -42,7 +42,7 @@ function M.git_icons()
 		staged = glyph("git.file.staged", theme.tokens["symbol.git.staged_files"]),
 		ahead = glyph("git.file.ahead"),
 		behind = glyph("git.file.behind"),
-		clean = glyph("status.success", "clean"),
+		clean = glyph("status.success", theme.states["execution.succeeded"]),
 	}
 	local rgb = require("fzf-lua.utils").ansi_from_rgb
 	return function(code, count)

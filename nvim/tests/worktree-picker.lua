@@ -7,6 +7,7 @@ vim.opt.rtp:append(plugins .. "fzf-lua")
 vim.opt.rtp:append(plugins .. "nvim-web-devicons")
 vim.g.mapleader = " "
 vim.env.TERM = "xterm-256color"
+vim.cmd.colorscheme("dotfiles")
 require("fzfconfig")
 
 -- Observe the real fzf input; selected entries have their ANSI codes stripped.
@@ -15,6 +16,7 @@ local fzf = require("fzf-lua")
 local theme = require("dotfiles-theme")
 local components = theme.components()
 local tokens = theme.tokens()
+local success = theme.state_symbols()["execution.succeeded"]
 local current_mark = tokens["symbol.ui.selection"]
 local staged = tokens["symbol.git.staged_files"] .. "13"
 local modified = components["git.file.modified"].symbol .. "13"
@@ -138,35 +140,44 @@ local function workflow()
 		return terminal():find(counts, 1, true)
 			and preview():find("branch change", 1, true)
 			and picker()._previewer.loaded_entry
-			and preview():find("Branch diff vs primary", 1, true)
-			and preview():find("13 files changed", 1, true)
+			and preview():find("Committed vs main", 1, true)
+			and preview():find("13 files", 1, true)
 	end, "Picker did not render worktree changes and commit preview:\n" .. terminal() .. "\n" .. preview())
 	local text = terminal()
-	assert(text:find(locked_branch .. " " .. tokens["symbol.sandbox.enabled"], 1, true), text)
+	assert(not text:find("Worktrees", 1, true) and not text:find("clean", 1, true), text)
+	assert(text:find(success, 1, true), text)
+	local locked = locked_branch .. " " .. tokens["symbol.sandbox.enabled"]
+	assert(text:find(locked, 1, true), text)
+	assert(picker()._previewer.loaded_entry.title:find(locked, 1, true), "Missing selected branch in the preview")
 	assert(text:find("local/t", 1, true) and text:find("touch escaped)", 1, true), text)
 	assert(text:find("codex/session", 1, true), text)
 	assert(text:find("primary", 1, true), text)
 	assert(not text:find("GIT AGE", 1, true) and not text:find("current ·", 1, true), text)
 	assert(text:find(math.floor((os.time() - 978307200) / (365 * 86400)) .. "y", 1, true), text)
 	assert(
-		text:find(components["git.file.ahead"].symbol .. "1 " .. components["git.file.behind"].symbol .. "0", 1, true),
+		text:find(components["git.file.ahead"].symbol .. "1", 1, true)
+			and not text:find(components["git.file.behind"].symbol .. "0", 1, true),
 		text
 	)
 	assert(not text:find(temporary, 1, true), "Repeated absolute base path in rows")
 	assert(text:find("detached@", 1, true) < text:find("main  ", 1, true), "Other checkouts are not newest first")
 	assert(preview():find("bulk/change01.txt", 1, true), preview())
-	assert(preview():find("Branch diff vs primary", 1, true), preview())
-	assert(preview():find("13 files changed", 1, true), preview())
-	local output = vim.system(picker()._previewer.loaded_entry.cmd, { text = true }):wait()
-	assert(output.code == 0, output.stderr)
+	assert(preview():match("Committed vs main%s+13 files%s+%+13%s+−12"), preview())
+	local _, shown = preview():gsub("bulk/change%d+%.txt", "")
+	local omitted = tonumber(preview():match("(%d+) more files"))
+	assert(shown >= 1 and shown <= 8 and omitted and shown + omitted == 14, preview())
 	local hash = git(linked, "rev-parse", "--short", "HEAD")
-	assert(output.stdout:match("\27%[[%d;]+m" .. hash), "Commit hash lost its ANSI color in the terminal preview")
-	local status = assert(output.stdout:match("Working tree.-\n(.-)\27%[1;36mRecent commits"), output.stdout)
-	assert(status:match("\27%[[%d;]+mM"), "Git status lost its ANSI color when piped")
-	local plain_status = status:gsub("\27%[[%d;]*m", "")
-	local _, shown = plain_status:gsub("\n[ MADRCU?!][ MADRCU?!] ", "")
-	local omitted = tonumber(plain_status:match("(%d+) more files"))
-	assert(shown >= 1 and shown <= 5 and omitted and shown + omitted == 14, plain_status)
+	local highlighted = {}
+	local buf = vim.api.nvim_win_get_buf(picker().preview_winid)
+	for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
+		local details = mark[4]
+		if details.hl_group and details.end_col then
+			local word = vim.api.nvim_buf_get_text(buf, mark[2], mark[3], mark[2], details.end_col, {})[1]
+			highlighted[vim.trim(word)] = details.hl_group
+		end
+	end
+	assert(highlighted[hash] == "Function", vim.inspect(highlighted))
+	assert(highlighted["+13"] == "GitSignsAdd" and highlighted["−12"] == "GitSignsDelete", vim.inspect(highlighted))
 	assert(not preview():find("\27", 1, true), "Preview displayed ANSI escapes instead of interpreting them")
 	assert(not vim.uv.fs_stat(linked .. "/escaped"), "Preview executed part of a worktree path")
 	local current_preview = picker()._previewer._last_entry
@@ -176,7 +187,7 @@ local function workflow()
 		["git.file.staged"] = staged,
 		["git.file.modified"] = modified,
 		["git.file.untracked"] = untracked,
-		["status.success"] = "clean",
+		["status.success"] = success,
 	}) do
 		assert(
 			input:find(fzf.utils.ansi_from_rgb(components[component].fg, label), 1, true),
@@ -191,6 +202,7 @@ local function workflow()
 	local list, detail = layout()
 	assert(detail.col > list.col, "Wide window must put preview beside results")
 	assert(detail.width > list.width, "Unused result columns should go to the preview")
+	assert(detail.width == 120, vim.inspect(detail))
 	local full_width = list.width
 	vim.o.columns = 100
 	vim.api.nvim_exec_autocmds("VimResized", {})
@@ -198,10 +210,11 @@ local function workflow()
 		list, detail = layout()
 		return detail.row > list.row and detail.col == list.col
 	end, "Narrow window did not move preview below results")
-	assert(list.height == #rows + 1, "Expected just the prompt and one line per worktree")
+	assert(list.height == #rows + 1, "Expected just the query and one line per worktree")
+	assert(detail.height == 24, vim.inspect(detail))
 	local full_height = list.height
 	wait_for(function()
-		return preview():find("branch change", 1, true) and preview():find("13 files changed", 1, true)
+		return preview():find("branch change", 1, true) and preview():find("13 files", 1, true)
 	end, "Narrow preview lost its commits or diff totals")
 	local viewport = vim.api.nvim_win_call(picker().preview_winid, function()
 		return { vim.fn.line("w0"), vim.fn.line("w$") }
@@ -220,6 +233,7 @@ local function workflow()
 	wait_for(function()
 		return preview():find("codex-worktrees", 1, true)
 	end, "Filtering did not preview the selected detached worktree")
+	assert(not preview():find("Changes", 1, true) and not preview():find("Local files", 1, true), preview())
 	assert(layout().height == full_height, "Filtering moved the stacked preview")
 	vim.o.columns = 240
 	vim.api.nvim_exec_autocmds("VimResized", {})
