@@ -1,8 +1,0 @@
-{
-  "codeLens.enable": false,
-  "diagnostic.errorSign": "▐",
-  "diagnostic.warningSign": "▐",
-  "diagnostic.infoSign": "▐",
-  "suggest.enablePreview": true,
-  "suggest.maxCompleteItemCount": 10
-}

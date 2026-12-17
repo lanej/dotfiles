@@ -1,9 +1,0 @@
-{
-  "format": "󰚩 {project}",
-  "states": {
-    "working": "",
-    "ready": "",
-    "attention": "",
-    "idle": ""
-  }
-}

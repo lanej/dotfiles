@@ -1,5 +1,0 @@
-#!/bin/sh
-
-# Retain the installed path for stale or queued yabai signals.
-# Automatic test-browser minimization and focus restoration are disabled.
-exit 0

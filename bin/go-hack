@@ -1,7 +1,0 @@
-#!/usr/bin/env bash
-
-if command -v withenv >/dev/null && [[ -r .env ]]; then
-	withenv command go "$@"
-else
-   command go "$@"
-fi

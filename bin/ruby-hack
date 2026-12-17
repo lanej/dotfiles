@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-
-RUBY="ruby"
-
-if command -v withenv >/dev/null && [[ -r .env ]]; then
-	RUBY="withenv ruby"
-fi
-
-$RUBY "$@"

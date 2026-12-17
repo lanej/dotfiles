@@ -1,4 +1,0 @@
-# Compatibility set: retain Pi and retire Firstmate configuration.
-[tools]
-pi = true
-firstmate-mobile = true

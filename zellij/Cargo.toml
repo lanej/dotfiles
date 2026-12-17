@@ -1,9 +1,0 @@
-[workspace]
-members = ["cli", "protocol"]
-exclude = ["status", "navigation", "command-prompt", "copy-hop"]
-resolver = "2"
-
-[profile.release]
-strip = true
-opt-level = "s"
-lto = true

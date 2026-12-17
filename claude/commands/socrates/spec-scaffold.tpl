@@ -1,1 +1,0 @@
-../../../ai/skills/socrates/references/spec-scaffold.tpl

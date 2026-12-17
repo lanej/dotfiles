@@ -1,7 +1,0 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-# MCP choices in Codex are deliberately independent of Claude and its plugins.
-printf '%s\n' 'sync-codex-mcp-servers: retired; Codex MCP servers are user-managed.' >&2
-printf '%s\n' 'Automatic imports are disabled. Change server entries only on an explicit user request.' >&2
-exit 1

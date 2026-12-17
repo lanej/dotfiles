@@ -1,3 +1,0 @@
-# Explicitly opt into the local service and native Codex tracking/receipt hooks.
-[tools]
-publisher = true

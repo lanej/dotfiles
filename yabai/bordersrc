@@ -1,8 +1,0 @@
-#!/bin/sh
-
-config_path=$(realpath "$0") || exit 1
-theme_dir=${DOTFILES_THEME_DIR:-"${config_path%/*}/../design-system/generated"}
-# shellcheck source=design-system/generated/macos-window-colors.sh
-. "$theme_dir/macos-window-colors.sh" || exit 1
-
-exec borders "active_color=$borders_active_color" "inactive_color=$borders_inactive_color" width=4.0 style=square
