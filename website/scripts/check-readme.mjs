@@ -5,7 +5,7 @@ import GithubSlugger from 'github-slugger';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
-import { visit } from 'unist-util-visit';
+import { visit, SKIP } from 'unist-util-visit';
 import sharp from 'sharp';
 
 const parser = unified().use(remarkParse).use(remarkGfm);
@@ -42,6 +42,74 @@ function countWords(tree) {
   return count;
 }
 
+// Count prose in reading order. Formatting and links do not interrupt a lead-in.
+function scanErrors(tree, limits, definitions) {
+  const errors = [];
+  let beforeFirst = 0, gap = 0, previous = 0, install = null;
+  let seenScreen = false, seenArtifact = false;
+  function check(node, label, count, limit) {
+    if (count > limit) errors.push(`README.md:${node.position.start.line} ${label}: ${count}/${limit} words`);
+  }
+  function artifact(node, screen = false) {
+    if (screen) {
+      if (!seenScreen) check(node, 'before first screenshot', beforeFirst, limits.beforeFirstScreenshot);
+      check(node, 'screenshot introduction', previous, limits.screenshotIntro);
+      seenScreen = true;
+    }
+    if (seenArtifact) check(node, 'between artifacts', gap, limits.betweenArtifacts);
+    seenArtifact = true;
+    gap = previous = 0;
+  }
+  function prose(node, words) {
+    if (!words) return;
+    check(node, 'paragraph', words, limits.paragraph);
+    previous = words;
+    gap += words;
+    beforeFirst += words;
+    if (install !== null) install += words;
+  }
+  visit(tree, (node) => {
+    if (node.type === 'heading') {
+      previous = 0;
+      if (node.depth === 2) install = textOf(node).trim().toLowerCase() === 'installation' ? 0 : null;
+    } else if (node.type === 'code' || node.type === 'table') {
+      if (install !== null && node.type === 'code' && /^(sh|bash|shell|zsh)$/.test(node.lang)) {
+        check(node, 'before first installation command', install, limits.beforeInstallCommand);
+        install = null;
+      }
+      artifact(node);
+      return SKIP;
+    } else if (node.type === 'paragraph' || node.type === 'html') {
+      let words = 0;
+      visit(node, (part) => {
+        if (part.type === 'image' || part.type === 'imageReference') {
+          if ((part.url ?? definitions.get(part.identifier)) !== logo) {
+            prose(node, words);
+            words = 0;
+            artifact(part, true);
+          }
+        } else if (part.type === 'html') {
+          const html = part.value.replace(/<!--[\s\S]*?-->|<h[1-6]\b[^>]*>[\s\S]*?<\/h[1-6]>/gi, '');
+          for (const chunk of html.split(/(<img\b[^>]*>)/gi)) {
+            if (/^<img\b/i.test(chunk)) {
+              if (chunk.match(/\bsrc=["']([^"']+)["']/i)?.[1] !== logo) {
+                prose(node, words);
+                words = 0;
+                artifact(part, true);
+              }
+            } else if (chunk.replace(/<a\b[^>]*>[\s\S]*?<\/a>|<[^>]*>/gi, '').match(/[\p{L}\p{N}]/u)) {
+              words += countWords({ type: 'html', value: chunk });
+            }
+          }
+        } else if (part.type === 'text' || part.type === 'inlineCode') words += countWords(part);
+      });
+      prose(node, words);
+      return SKIP;
+    }
+  });
+  return errors;
+}
+
 export async function checkReadme(root, contract) {
   const errors = [];
   const tree = parse(readFileSync(resolve(root, 'README.md'), 'utf8'));
@@ -52,6 +120,7 @@ export async function checkReadme(root, contract) {
   const links = [];
   const images = [];
   visit(tree, 'definition', (node) => definitions.set(node.identifier, node.url));
+  errors.push(...scanErrors(tree, contract.prose, definitions));
   const urlOf = (node) => node.url ?? definitions.get(node.identifier);
   visit(tree, (node) => {
     if (node.type === 'heading' && node.depth === 2) sections.push(slugger.slug(textOf(node)));

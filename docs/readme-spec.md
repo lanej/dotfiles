@@ -9,6 +9,14 @@ Treat the root [README](../README.md) as a curated product homepage, not a chang
 - Replace, consolidate or remove existing content before adding more. An addition must earn its place in the whole document, not merely describe the latest PR.
 - Keep the introduction and workspace overview ahead of installation, configuration, everyday use and further reading. Preserve the established identity and make the next action easy to find.
 
+## F-pattern scanning
+
+Lead headings and opening sentences with the task or outcome. Put the distinguishing words at the left edge of each row or bullet. Bold short phrases selectively. Use tables for comparisons and code blocks for commands. Scan only the headings, bold phrases and screenshots in the rendered page. Can you tell what the workspace does and how to get started?
+
+Keep the first screenshot within 50 words of prose. Give each screenshot at most 35 words in the immediately preceding paragraph. Limit paragraphs to 60 words and the gap between successive screenshots, tables or code blocks to 150 words. In Installation, reach the first shell block within 40 words, even across subheadings.
+
+These local limits count prose including inline code and link labels. Headings, header navigation, the logo, image metadata, table cells and fenced code are excluded. The overall budget still includes table and code content. The checker reports the offending line and word count. Review the phrasing and visual hierarchy by eye.
+
 ## Visual quality
 
 A few representative native screenshots should show the actual workspace and its distinctive workflows. Additional modes and detailed examples belong in guides. Use current Sage Midnight styling and proper glyphs; select meaningful, populated examples, crop unrelated space, and check the full rendered README at desktop and mobile widths. Recapture when the visible experience materially changes, not every time implementation code changes. Do not add a screenshot merely because a feature ships.
