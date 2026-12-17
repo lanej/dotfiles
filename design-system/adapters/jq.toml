@@ -1,0 +1,9 @@
+# jq 1.7+ JQ_COLORS slots, in native output order.
+null = "syntax.null"
+false = "syntax.boolean.false"
+true = "syntax.boolean.true"
+number = "syntax.number"
+string = "syntax.string"
+array = "syntax.operator"
+object = "syntax.operator"
+key = "syntax.member"
