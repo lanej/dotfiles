@@ -22,7 +22,7 @@ usage: dotfiles-preview path -- PATH
        dotfiles-preview git {branch,remote,commit,pr,unstaged} VALUE
        dotfiles-preview repository {github,phab} [--readme] -- RECORD
        dotfiles-preview item -- METADATA_JSON
-       dotfiles-preview process --view {tree,files,summary} PID
+       dotfiles-preview process --view {command,tree,files,summary} PID
        dotfiles-preview source [--language LANGUAGE] [-- PATH]
 USAGE
     exit 2

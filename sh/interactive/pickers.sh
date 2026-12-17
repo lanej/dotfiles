@@ -36,7 +36,7 @@ fkill() {
 			;;
 		*) label="signal $signal" ;;
 	esac
-	selected=$(_dotfiles_process_select tree "Send $label to selected PIDs > " --info=inline-right) || return
+	selected=$(_dotfiles_process_select command "Send $label to selected PIDs > " --info=inline-right) || return
 	pids=$(_dotfiles_process_pids "$selected")
 	[ -n "$pids" ] || return 0
 	while IFS= read -r pid; do

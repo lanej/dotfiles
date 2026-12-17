@@ -276,7 +276,7 @@ STATE_NAMES = {"D": "Uninterruptible sleep", "I": "Idle", "R": "Runnable", "S": 
 
 def main():
     parser = argparse.ArgumentParser(prog="dotfiles-preview process", description=__doc__)
-    parser.add_argument("--view", choices=("tree", "files", "summary"), required=True)
+    parser.add_argument("--view", choices=("command", "tree", "files", "summary"), required=True)
     parser.add_argument("pid", help="positive process ID")
     args = parser.parse_args()
     if not re.fullmatch(r"[1-9][0-9]*", args.pid):
@@ -312,6 +312,9 @@ def main():
     names = executable_names(pids)
     executable = executable_prefix(invocation, pid, names)
     script = shell_preview(invocation, executable, paint)
+    if args.view == "command":
+        print(script or invocation_line(invocation, executable, paint))
+        return
     name = os.path.basename(executable or names.get(pid, ""))
     identity = [paint(name, "heading", bold=True), field("PID", pid, "syntax.number"), field("User", owner)]
     if args.view == "files":
@@ -347,9 +350,9 @@ def main():
                           field("Elapsed", elapsed, "syntax.number"), field("Parent", parent, "syntax.number")))
 
     if script:
-        print(paint("Command ", "text.muted") + script)
+        print(script)
     elif not command_in_tree:
-        print(paint("Command ", "text.muted") + command_line(invocation, executable, paint))
+        print(command_line(invocation, executable, paint))
 
 
 if __name__ == "__main__":

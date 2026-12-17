@@ -182,11 +182,16 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
                     if shortcut == 'fps':
                         self.assertEqual(result.stdout.rstrip('\n'), self.env['ROWS'])
                         self.assertEqual(self.recorded('kill', 'lsof', 'pstree'), [])
+                    self.calls.unlink(missing_ok=True)  # Isolate preview calls from confirmed actions.
                     expanded = previews[0].replace('{2}', '41001')
                     preview = subprocess.run([shell, '-f', '-c', expanded], env=self.env,
                                              text=True, capture_output=True)
                     self.assertEqual(preview.returncode, 0, preview.stderr)
                     plain, _ = self.styled_text(preview.stdout)
+                    if shortcut == 'fkill':
+                        self.assertEqual(plain, 'python -m worker\n')
+                        self.assertEqual(self.recorded('pstree', 'lsof'), [])
+                        continue
                     heading = {'flsof': 'Open files', 'fps': 'CPU'}.get(shortcut, 'Process tree')
                     self.assertIn(heading, plain)
                     if shortcut == 'fps':
@@ -236,6 +241,13 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
         self.assertIn('--ansi', self.recorded('fzf')[0])
         display = captured.read_text().splitlines()[1].split('\t')[0]
         self.assert_inks(display, [('ssh -T', 'ssh', 'syntax.function'), ('ssh -T', '-T', 'syntax.constant')])
+        env = dict(PROCESS_ARGS=line, PROCESS_EXE='ssh')
+        command = self.process_preview('command', **env)
+        plain = self.styled_text(command.stdout)[0]
+        self.assertTrue(plain.startswith("ssh -T host bash -c '\n"))
+        self.assertNotIn('41001', plain)
+        self.assertIn('then\n    echo "ok; ready";\n  fi', plain)
+        self.assertEqual(self.recorded('pstree'), [])
         for tree in ('ssh(41001)', '-+- 41001 fixture ' + line):
             env = dict(PROCESS_ARGS=line, PROCESS_EXE='ssh', TREE=tree)
             preview = self.process_preview('tree', **env)
