@@ -31,3 +31,5 @@ memory.json
 **/.claude/.cc-writes/
 .codex/
 __pycache__/
+.socrates/
+.aot/
