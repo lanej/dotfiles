@@ -366,7 +366,7 @@ class ThemeTests(unittest.TestCase):
             "markup.link.url": {"fg": colors["markup.link.destination"], "underline": "none"},
             "markup.strong": {"fg": colors["markup.strong"], "bold": True},
             "markup.italic": {"italic": True},
-            "markup.raw": {"fg": colors["markup.code"]},
+            "markup.raw": {"fg": colors["markup.code"], "bold": True},
             "markup.list": {"fg": colors["markup.list"]},
             "markup.quote": {"fg": colors["markup.quote"]},
         }.items():

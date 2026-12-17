@@ -76,7 +76,7 @@ jobs:
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["lumis"]["version"])')
           install_lumis_from_release "$version" "$RUNNER_TEMP/picker-tools/bin"
           export PATH="$RUNNER_TEMP/picker-tools/bin:$PATH" LUMIS_DATA_DIR="$RUNNER_TEMP/lumis"
-          lumis languages download diff python
+          lumis languages download diff python markdown markdown_inline
           python3 scripts/lumis-queries.py
           echo "LUMIS_DATA_DIR=$LUMIS_DATA_DIR" >> "$GITHUB_ENV"
           python3 scripts/test-dotfiles-diff.py

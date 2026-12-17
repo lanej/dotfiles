@@ -73,12 +73,12 @@ attribute = "syntax.annotation"
 "markup.link.url" = { fg = "@markup.link.destination", underline = "none" }
 "markup.strong" = { fg = "@markup.strong", bold = true }
 "markup.italic" = { italic = true }
-"markup.raw" = "markup.code"
+"markup.raw" = { fg = "@markup.code", bold = true }
 "markup.list" = "markup.list"
 "markup.quote" = "markup.quote"
-"diff.plus" = { fg = "@diff.add", bg = "@diff.add.bg" }
+"diff.plus" = { fg = "@text", bg = "@diff.add.bg" }
 "diff.plus.word" = { bg = "@diff.add.emph.bg", bold = true }
-"diff.minus" = { fg = "@diff.delete", bg = "@diff.delete.bg" }
+"diff.minus" = { fg = "@text", bg = "@diff.delete.bg" }
 "diff.minus.word" = { bg = "@diff.delete.emph.bg", bold = true }
 error = "status.error"
 line_number = "gutter.text"

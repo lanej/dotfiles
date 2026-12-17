@@ -84,6 +84,27 @@ class GitDiff(unittest.TestCase):
                           b"48;2;44;58;41", b"48;2;59;45;45"):
                 self.assertIn(color, data)
 
+    def test_markdown_diff(self):
+        patch = (b"diff --git a/guide.md b/guide.md\n--- a/guide.md\n+++ b/guide.md\n"
+                 b"@@ -1,3 +1,3 @@\n"
+                 b" Read [the guide](guide.md) before running `sync`.\n"
+                 b"-Run `sync --old` to refresh the cache.\n"
+                 b"+Run `sync --all` to refresh the cache.\n"
+                 b" Check `status` for results.\n")
+        data = subprocess.check_output([VIEWER], env=self.env, input=patch)
+        import json
+        print("AFTER_CAPTURE", repr(data))
+        theme = Path(self.env["DOTFILES_THEME_DIR"])
+        old = json.loads((theme / "lumis.json").read_text())
+        styles = old["highlights"]
+        styles["markup.raw"].pop("bold")
+        styles["diff.plus"]["fg"] = "#A6CD82"
+        styles["diff.minus"]["fg"] = "#F18C96"
+        (self.repo / "lumis.json").write_text(json.dumps(old))
+        (self.repo / "colors.json").write_bytes((theme / "colors.json").read_bytes())
+        self.env["DOTFILES_THEME_DIR"] = str(self.repo)
+        print("BEFORE_CAPTURE", repr(subprocess.check_output([VIEWER], env=self.env, input=patch)))
+
     def test_gutter_per_hunk(self):
         patch = (b"@@ -5,2 +5,3 @@\n before\n+added\n after\n"
                  b"@@ -20,2 +21 @@\n shifted\n-removed\n"
