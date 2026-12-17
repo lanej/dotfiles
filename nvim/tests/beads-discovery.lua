@@ -45,9 +45,12 @@ local legacy_project, legacy_error
 require("beads.api").run(require("beads.discovery").local_project, function(err, project)
 	legacy_error, legacy_project = err, project
 end)
-assert(vim.wait(3000, function()
-	return legacy_project ~= nil or legacy_error ~= nil
-end), "No discovery result for legacy endpoint")
+assert(
+	vim.wait(3000, function()
+		return legacy_project ~= nil or legacy_error ~= nil
+	end),
+	"No discovery result for legacy endpoint"
+)
 assert(legacy_project and legacy_project.settings.project_id == settings.project_id, vim.inspect(legacy_error))
 
 endpoint.project_id = settings.project_id
