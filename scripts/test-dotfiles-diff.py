@@ -71,8 +71,9 @@ class GitDiff(unittest.TestCase):
                 self.git("commit", "-qam", "Ready")
             data = self.terminal(*args)
             plain = SGR.sub(b"", data)
-            self.assertIn('  2⋮    │-    return "waiting"'.encode(), plain)
-            self.assertIn('   ⋮  2 │+    return "ready"'.encode(), plain)
+            self.assertNotIn("⋮".encode(), plain)
+            self.assertIn('  2 │-    return "waiting"'.encode(), plain)
+            self.assertIn('  2 │+    return "ready"'.encode(), plain)
             self.assertEqual(plain.count(b"parcel.py"), 1)
             self.assertIn(b"parcel.py  L1", plain)
             self.assertNotIn(b"diff --git ", plain)
@@ -82,6 +83,18 @@ class GitDiff(unittest.TestCase):
             for color in (b"38;2;221;167;131", b"48;2;37;50;37", b"48;2;49;40;40",
                           b"48;2;44;58;41", b"48;2;59;45;45"):
                 self.assertIn(color, data)
+
+    def test_gutter_per_hunk(self):
+        patch = (b"@@ -5,2 +5,3 @@\n before\n+added\n after\n"
+                 b"@@ -20,2 +21 @@\n shifted\n-removed\n"
+                 b"@@ -172,2 +172,3 @@\n same\n context\n+tail\n")
+        data = subprocess.check_output([VIEWER], env=self.env, input=patch)
+        rows = [row.rstrip() for row in SGR.sub(b"", data).decode().splitlines()]
+        self.assertEqual(rows, [
+            "L5", "  5⋮  5 │ before", "   ⋮  6 │+added", "  6⋮  7 │ after",
+            "L21", " 20⋮ 21 │ shifted", " 21⋮    │-removed",
+            "L172", "172 │ same", "173 │ context", "174 │+tail",
+        ])
 
     def test_compact_headers(self):
         patch = (b"diff --git a/a b.py b/a b.py\nindex 1234567..abcdef0 100644\n"
@@ -112,8 +125,9 @@ class GitDiff(unittest.TestCase):
         broken.write_text("#!/bin/sh\necho partial\nexit 1\n")
         broken.chmod(0o755)
         data = subprocess.check_output([VIEWER], env=self.env, input=patch)
-        self.assertIn("   ⋮  8 │+first".encode(), SGR.sub(b"", data))
-        self.assertIn("2000⋮     │-last".encode(), SGR.sub(b"", data))
+        self.assertNotIn("⋮".encode(), SGR.sub(b"", data))
+        self.assertIn("  8 │+first".encode(), SGR.sub(b"", data))
+        self.assertIn("2000 │-last".encode(), SGR.sub(b"", data))
         filtered = subprocess.check_output([VIEWER, "--color-only"], env=self.env, input=patch)
         self.assertEqual(SGR.sub(b"", filtered), patch)
         self.env["NO_COLOR"] = "1"

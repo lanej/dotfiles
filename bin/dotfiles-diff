@@ -70,6 +70,28 @@ def terminal_width():
     return shutil.get_terminal_size().columns
 
 
+def shifted_context(lines, start, offset, left, right):
+    """Choose one layout for the whole hunk, including rows before a shift."""
+    for index in range(start, len(lines)):
+        if not left or not right:
+            break
+        tag = lines[index][:1]
+        if tag == b" ":
+            if offset:
+                return True
+            left -= 1
+            right -= 1
+        elif tag == b"+":
+            right -= 1
+            offset += 1
+        elif tag == b"-":
+            left -= 1
+            offset -= 1
+        elif tag != b"\\":  # No newline at end of file
+            break
+    return False
+
+
 def render(block, command, colors, mode, output):
     plain = SGR.sub(b"", block)
     lines = plain.split(b"\n")
@@ -108,6 +130,8 @@ def render(block, command, colors, mode, output):
             old, new = int(old), int(new)
             left, right = int(count_old or 1), int(count_new or 1)
             width = max(3, len(str(max(old + left - 1, new + right - 1))))
+            if mode == "full":
+                dual = shifted_context(lines, index + 1, new - old, left, right)
             if mode != "staging":
                 context = line[match.end():].strip()
                 location = f"L{new if right else old}".encode()
@@ -119,7 +143,10 @@ def render(block, command, colors, mode, output):
             before, after = tag != b"+", tag != b"-"
             role = {b"+": "diff.add", b"-": "diff.delete"}.get(tag, "gutter.text")
             if mode == "full":
-                numbers = f"{old if before else '':>{width}}⋮{new if after else '':>{width}} │"
+                if dual:
+                    numbers = f"{old if before else '':>{width}}⋮{new if after else '':>{width}} │"
+                else:
+                    numbers = f"{old if before else new:>{width}} │"
                 prefix = colors.get(role, b"") + numbers.encode() + reset
             if tag != b" " and styled == line:
                 styled = colors.get(role + ".bg", b"") + colors.get(role, b"") + line + reset
