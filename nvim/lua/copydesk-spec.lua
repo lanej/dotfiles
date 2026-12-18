@@ -1,7 +1,10 @@
 local function invoke(command, visual)
 	return function()
 		if vim.fn.exists(":" .. command) ~= 2 then
-			vim.notify("Copydesk conversation commands require an updated Studio/Copydesk installation", vim.log.levels.WARN)
+			vim.notify(
+				"Copydesk conversation commands require an updated Studio/Copydesk installation",
+				vim.log.levels.WARN
+			)
 			return
 		end
 		if visual then
