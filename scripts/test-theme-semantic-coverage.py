@@ -30,8 +30,11 @@ class SemanticCoverageTests(unittest.TestCase):
         source = (ROOT / "nvim/lua/lspconfig-spec.lua").read_text()
         block = source.split("servers = {", 1)[1].split("\n\t\t},\n\t\topts", 1)[0]
         configured = set(re.findall(r"^\t\t\t([a-z][a-z0-9_]+)\s*=", block, re.M))
+        if "rust_analyzer" in configured:
+            configured.remove("rust_analyzer")
+            configured.add("rust-analyzer")
         declared = set(self.catalog["providers"])
-        self.assertEqual(configured | {"rust-analyzer"}, declared)
+        self.assertEqual(configured, declared)
 
     def test_go_member_is_distinct_from_python_member(self):
         go = coverage.classify(self.adapter, self.catalog["types"], "property", "go")

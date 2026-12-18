@@ -4,6 +4,9 @@ local config = vim.tbl_deep_extend("force", require("markview.presets").no_nerd_
 		filetypes = { "markdown" },
 		ignore_buftypes = {},
 	},
+	latex = {
+		enable = false,
+	},
 	markdown = {
 		code_blocks = {
 			label_hl = "MarkviewCodeInfo",
