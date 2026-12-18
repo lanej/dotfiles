@@ -36,9 +36,8 @@ local labels = {
 	conflicts = { "Conflict", "DiagnosticError" },
 }
 
-local function render(tree, opts, results, win)
+local function render(tree, primary, opts, results, win)
 	local width, height = vim.api.nvim_win_get_width(win), vim.api.nvim_win_get_height(win)
-	local primary = opts.primary
 	local title = opts.branch_icon .. " " .. tree.label
 	local path = vim.fn.fnamemodify(tree.path, ":~"):gsub("%c", " ")
 	local lines = { { "  ", { context.clip(path, width - 4, true), "Comment" } } }
@@ -83,10 +82,10 @@ local function render(tree, opts, results, win)
 			})
 		end
 	end
-	local pending = tree.changes
-	if tree.status_error then
+	local pending = results.status.code == 0 and opts.changes(results.status.stdout, 8)
+	if not pending then
 		heading("Git status unavailable")
-	elseif pending and pending.total > 0 then
+	elseif pending.total > 0 then
 		heading("Local files")
 		-- Leave the latest commits visible even when most files are dirty.
 		local limit = height - #lines
@@ -136,7 +135,7 @@ function M.new(opts)
 		if self.pending then
 			opts.cancel(self.pending)
 		end
-		local tree = opts.resolve(entry)
+		local tree, primary = opts.resolve(entry)
 		if not tree or tree.prunable or not vim.uv.fs_stat(tree.path) then
 			return { content = { "Worktree unavailable" } }
 		end
@@ -144,12 +143,13 @@ function M.new(opts)
 			return { "diff", "--no-ext-diff", "--no-textconv", "--numstat", "-z", arg }
 		end
 		local commands = {
+			status = opts.status_args,
 			log = { "log", "-6", "--no-color", "--no-show-signature", "--format=%h%x09%ct%x09%s" },
 			staged = diff("--cached"),
 			unstaged = diff(),
 		}
-		if tree.head ~= opts.primary.head then
-			commands.branch = diff(opts.primary.head .. "...HEAD")
+		if tree ~= primary then
+			commands.branch = diff(primary.head .. "...HEAD")
 		end
 		local run, results, remaining = { jobs = {} }, {}, vim.tbl_count(commands)
 		self.pending = run
@@ -158,7 +158,7 @@ function M.new(opts)
 				results[key] = result
 				remaining = remaining - 1
 				if remaining == 0 and self.win:validate_preview() then
-					done(render(tree, opts, results, self.win.preview_winid))
+					done(render(tree, primary, opts, results, self.win.preview_winid))
 				end
 			end, run)
 		end
