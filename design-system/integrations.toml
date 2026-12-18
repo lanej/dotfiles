@@ -111,6 +111,14 @@ coverage = "Native listings and fzf previews use semantic file and Git roles. Ex
 sources = ["design-system/adapters/eza.toml", "sh/interactive/display.sh", "bin/dotfiles-preview"]
 
 [[items]]
+id = "jq"
+owner = "Native jq JSON output"
+mechanism = "Generated JQ_COLORS exported by the shared shell theme"
+reload = "Regenerate and open a new shell"
+coverage = "jq 1.7+ uses eight native slots for null, booleans, numbers, strings, array/object punctuation, and object keys. Exact themed ANSI slots are reused; other roles use the nearest readable xterm-256 foreground because jq 1.7 rejects full RGB sequences. Native TTY detection, -C, -M, and raw output behavior remain unchanged. This does not highlight jq filter source."
+sources = ["design-system/adapters/jq.toml", "design-system/generated/shell.sh", "sh/profile", "bootstrap/tools.toml"]
+
+[[items]]
 id = "lumis"
 owner = "Tree-sitter source viewing in the shell, Git and fzf"
 mechanism = "generated Lumis JSON theme passed by the dotfiles viewer"

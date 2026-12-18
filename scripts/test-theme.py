@@ -770,6 +770,72 @@ vim.cmd.qa()
         self.assertEqual(config["theme"]["name"], "dotfiles")
         self.assertTrue(config["auto_sync"])
 
+    @unittest.skipUnless(shutil.which("jq"), "native jq is not installed")
+    def test_jq_json_roles_and_color_modes(self):
+        from theme_palette_variants import contrast
+        from theme_semantic_matrix import distance
+
+        source = '{"name":"studio","enabled":true,"fallback":false,"attempts":3,"reason":null,"depends":[]}'
+        outputs = theme.compile_theme(theme.SOURCE, "sage")
+        palette = json.loads(outputs["colors.json"])
+        with tempfile.TemporaryDirectory(prefix="theme-jq-") as directory:
+            shell = Path(directory) / "shell.sh"
+            shell.write_text(outputs["shell.sh"])
+            env = {**os.environ, "TERM": "xterm-256color"}
+            env.pop("NO_COLOR", None)
+
+            def run(*options):
+                return subprocess.run(
+                    ["sh", "-c", '. "$1"; shift; exec jq "$@"', "fixture", str(shell), *options],
+                    input=source, env=env, text=True, capture_output=True, check=True,
+                )
+
+            colored = run("-C", ".")
+            self.assertEqual(colored.stderr, "")
+            plain = run(".")
+            self.assertNotIn("\x1b", plain.stdout)
+            self.assertEqual(json.loads(plain.stdout), json.loads(source))
+            self.assertEqual(run("-M", ".").stdout, plain.stdout)
+            self.assertEqual(run("-r", ".name").stdout, "studio\n")
+            self.assertEqual(re.sub(r"\x1b\[[0-9;]+m", "", colored.stdout), plain.stdout)
+
+            # Inspect actual jq SGR spans, independently of the adapter's slot order.
+            roles = {
+                '"name"': "syntax.member", '"studio"': "syntax.string",
+                "true": "syntax.boolean.true", "false": "syntax.boolean.false",
+                "3": "syntax.number", "null": "syntax.null",
+            }
+            spans = re.findall(r"\x1b\[([^m]+)m([^\x1b]*)\x1b\[0m", colored.stdout)
+            observed = {}
+            for sequence, token in spans:
+                token = token.strip()
+                role = roles.get(token, "syntax.operator" if token in ("{", "}", "[", "]", "[]", ":", ",") else None)
+                if not role:
+                    continue
+                codes = [int(value) for value in sequence.split(";")]
+                self.assertEqual(codes[0], 0, "ordinary JSON ink should not be emphasized")
+                if len(codes) == 2:
+                    code = codes[1]
+                    index = code - 30 if code < 90 else code - 90 + 8
+                    actual = palette["ansi"][index]
+                else:
+                    self.assertEqual(codes[:3], [0, 38, 5])
+                    index = codes[3]
+                    if 16 <= index < 232:
+                        rgb = tuple((0, 95, 135, 175, 215, 255)[(index - 16) // divisor % 6]
+                                    for divisor in (36, 6, 1))
+                    else:
+                        self.assertIn(index, range(232, 256))
+                        rgb = (8 + 10 * (index - 232),) * 3
+                    actual = "#%02X%02X%02X" % rgb
+                expected = palette["roles"][role]
+                with self.subTest(token=token, role=role):
+                    self.assertLessEqual(distance(actual, expected), 0.045)
+                    self.assertGreaterEqual(contrast(actual, palette["roles"]["surface"]), 4.5)
+                observed[token] = actual
+            self.assertTrue(set(roles) | {"{", "}", "[]"} <= observed.keys())
+            self.assertEqual(len({observed[token] for token in roles}), len(roles))
+
     def test_universal_role_schema(self):
         shared = theme.read(theme.SOURCE / "tokens.toml")
         expected = set(shared["roles"]) | set(shared["required_roles"])
