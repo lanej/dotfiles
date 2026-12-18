@@ -1135,6 +1135,19 @@ require("lazy").setup({
 						{ "filename", path = 1 },
 					},
 					lualine_x = {
+						{
+							function()
+								local conversation = package.loaded["copydesk_conversation"]
+								if not conversation then
+									return ""
+								end
+								return (conversation.statusline():gsub("%%", "%%%%"))
+							end,
+							color = function()
+								local conversation = package.loaded["copydesk_conversation"]
+								return conversation and conversation.statusline_color() or "DiagnosticInfo"
+							end,
+						},
 						{ "diagnostics", sources = { "nvim_lsp" } },
 						{
 							require("lsp-status"),
