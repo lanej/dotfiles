@@ -150,6 +150,7 @@ return {
 				filetypes = { "sh", "zsh", "bash" },
 			},
 			zls = {},
+			rust_analyzer = {},
 			tinymist = {},
 			texlab = {},
 			lemminx = {

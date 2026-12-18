@@ -1299,11 +1299,6 @@ require("lazy").setup({
 	},
 	{ "norcalli/nvim-colorizer.lua", requires = "nvim-treesitter/nvim-treesitter" },
 	{
-		"mrcjkb/rustaceanvim",
-		version = "^5", -- Recommended
-		lazy = false, -- This plugin is already lazy
-	},
-	{
 		"kaarmu/typst.vim",
 		ft = "typst",
 		lazy = false,
@@ -1571,45 +1566,6 @@ require("lazy").setup({
 				noremap = true,
 				silent = true,
 			})
-		end,
-	},
-	{
-		"nvim-neotest/neotest",
-		dependencies = {
-			"nvim-neotest/nvim-nio",
-			"nvim-lua/plenary.nvim",
-			"antoinemadec/FixCursorHold.nvim",
-			"nvim-treesitter/nvim-treesitter",
-			"fredrikaverpil/neotest-golang",
-			-- "nvim-neotest/neotest-jest",
-		},
-		enabled = false,
-		config = function()
-			require("neotest").setup({
-				adapters = {
-					require("neotest-golang")({ runner = "gotestsum", sanitize_output = true }), -- Apply configuration
-					require("rustaceanvim.neotest"),
-					-- require("neotest-jest")({
-					-- 	jestCommand = require("neotest-jest.jest-util").getJestCommand(vim.fn.expand("%:p:h"))
-					-- 		.. " --watch",
-					-- 	-- jestConfigFile = "custom.jest.config.ts",
-					-- 	-- env = { CI = true },
-					-- 	---@diagnostic disable-next-line: unused-local
-					-- 	cwd = function(path)
-					-- 		return vim.fn.getcwd()
-					-- 	end,
-					-- }),
-				},
-			})
-
-			vim.keymap.set("n", "<leader>tw", require("neotest").watch.watch, { silent = true, noremap = true })
-			vim.keymap.set("n", "<leader>tru", require("neotest").run.run, { silent = true, noremap = true })
-			vim.keymap.set("n", "<leader>trf", function()
-				require("neotest").run.run(vim.fn.expand("%"))
-			end, { silent = true, noremap = true })
-			vim.keymap.set("n", "<leader>ta", require("neotest").run.attach, { silent = true, noremap = true })
-			vim.keymap.set("n", "]t", require("neotest").jump.next, { silent = true, noremap = true })
-			vim.keymap.set("n", "[t", require("neotest").jump.prev, { silent = true, noremap = true })
 		end,
 	},
 	{

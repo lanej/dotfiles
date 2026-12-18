@@ -103,12 +103,12 @@ def approve_generated(envrc):
     """Write only the known content's approval, never hash mutable checkout content.
 
     direnv has no content-bound allow CLI. Its content-addressed approval format
-    is verified in upstream internal/cmd/rc.go for 2.35.0 and 2.38.2. Restrict
-    automatic approval to those versions; unknown versions fail closed.
+    is verified only for the versions listed below. Unknown versions fail closed.
     """
+    supported_versions = ('2.35.0', '2.38.1', '2.38.2')
     version = subprocess.check_output(['direnv', 'version'], text=True).strip()
-    if version not in ('2.35.0', '2.38.2'):
-        print('ep-direnv: unsupported direnv version; automatic approval supports 2.35.0 and 2.38.2', file=sys.stderr)
+    if version not in supported_versions:
+        print('ep-direnv: unsupported direnv version; automatic approval supports ' + ', '.join(supported_versions), file=sys.stderr)
         raise ValueError('unsupported direnv approval format; approve manually')
     data = Path(os.environ.get('XDG_DATA_HOME') or str(Path.home() / '.local/share')) / 'direnv'
     # Use the lexical absolute path as direnv's fileHash does; do not resolve
