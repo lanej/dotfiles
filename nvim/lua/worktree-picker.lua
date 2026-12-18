@@ -77,26 +77,38 @@ local function location(path, primary)
 end
 
 local function changes(output)
-	local counts = { staged = 0, modified = 0, untracked = 0, conflicts = 0 }
+	local counts = { staged = 0, modified = 0, untracked = 0, conflicts = 0, total = 0, files = {} }
 	local records = vim.split(output, "\0", { plain = true, trimempty = true })
 	local i = 1
 	while i <= #records do
 		local status = records[i]:sub(1, 2)
+		local kind
 		if status == "??" then
-			counts.untracked = counts.untracked + 1
+			kind = "untracked"
 		elseif status:find("U") or status == "AA" or status == "DD" then
-			counts.conflicts = counts.conflicts + 1
+			kind = "conflicts"
+		elseif status:sub(1, 1) == " " then
+			kind = "modified"
+		elseif status:sub(2) == " " then
+			kind = "staged"
 		else
-			if status:sub(1, 1) ~= " " then
-				counts.staged = counts.staged + 1
-			end
-			if status:sub(2, 2) ~= " " then
-				counts.modified = counts.modified + 1
-			end
+			kind = "partial"
 		end
+		if kind == "partial" then
+			counts.staged = counts.staged + 1
+			counts.modified = counts.modified + 1
+		else
+			counts[kind] = counts[kind] + 1
+		end
+		local path = records[i]:sub(4)
 		-- With -z a rename/copy consumes a second record containing its old path.
 		if status:find("[RC]") then
 			i = i + 1
+			path = records[i] .. " → " .. path
+		end
+		counts.total = counts.total + 1
+		if #counts.files < 8 then
+			table.insert(counts.files, { kind = kind, path = display(path) })
 		end
 		i = i + 1
 	end
@@ -112,10 +124,10 @@ local function summary(tree, icon)
 		return "loading"
 	end
 	local parts = {}
-	if tree.ahead and (tree.ahead > 0 or tree.behind > 0) then
-		table.insert(parts, icon("ahead", tree.ahead) .. " " .. icon("behind", tree.behind))
-	elseif not tree.ahead then
-		table.insert(parts, icon("ahead", "?") .. " " .. icon("behind", "?"))
+	for _, direction in ipairs({ "ahead", "behind" }) do
+		if tree[direction] ~= 0 then
+			table.insert(parts, icon(direction, tree[direction] or "?"))
+		end
 	end
 	local counts = tree.changes
 	if counts.staged > 0 then
@@ -133,43 +145,48 @@ local function summary(tree, icon)
 	return #parts > 0 and table.concat(parts, " ") or icon("clean")
 end
 
-local function preview_command(tree, primary, height, width)
-	local git = "git --no-optional-locks -C " .. vim.fn.shellescape(tree.path) .. " -c color.ui=always "
-	-- Reserve space for commits and all three diff summaries.
-	local file_limit = math.max(1, math.min(5, math.floor((height - 20) / 4)))
-	local stats = height < 26 and "--shortstat" or ("--stat --stat-count=" .. file_limit .. " --stat-width=" .. width)
-	local status_sample = vim.fn.shellescape([[
-NR == 1 { print; next }
-{ files++; if (files <= limit) print }
-END { if (files > limit) printf "\033[2m... %d more files\033[0m\n", files - limit }
-]])
-	local function heading(text)
-		return "printf '\\033[1;36m%s\\033[0m\\n' " .. vim.fn.shellescape(text)
+-- fzf-lua resolves the direction and usable area on each resize or rotation.
+-- Size this picker from the complete Git snapshot, never the filtered matches.
+local function fit_preview(win, count, widest)
+	local normalize = win.normalize_preview_layout
+	local buffer = win.fzf_bufnr
+	function win:normalize_preview_layout()
+		local layout = normalize(self)
+		-- fzf-lua can reuse this window for a different picker's terminal.
+		if self.fzf_bufnr ~= buffer then
+			self.normalize_preview_layout = normalize
+			return layout
+		end
+		local stacked = layout.pos == "down" or layout.pos == "up"
+		local space = stacked and self.winopts.height or self.winopts.width
+		if space < 6 then
+			return layout
+		end
+		-- Keep a short list and its preview centered together on large displays.
+		if not self.fullscreen then
+			local opts = self.winopts
+			local height = math.min(opts.height, 24 + (stacked and count + 1 or 0))
+			local width = math.min(opts.width, 120 + (stacked and 0 or widest + 4))
+			opts.row = opts.row + math.floor((opts.height - height) / 2)
+			opts.col = opts.col + math.floor((opts.width - width) / 2)
+			opts.height, opts.width = height, width
+			space = stacked and height or width
+		end
+		if stacked then
+			-- Keep the query and three results usable on shorter screens.
+			local minimum = math.min(18, space - 4)
+			layout.size = math.max(minimum, space - count - 1)
+		else
+			-- Leave room for fzf's pointer, selection marker, spacing and scrollbar.
+			local minimum = math.min(80, math.floor(space / 2))
+			layout.size = math.max(minimum, space - widest - 4)
+		end
+		layout.str = layout.pos .. ":" .. layout.size
+		return layout
 	end
-	return table.concat({
-		"printf '%s\\n' " .. vim.fn.shellescape(display(tree.path)),
-		heading("Working tree"),
-		git
-			.. "-c color.status=always status --short --branch --untracked-files=all"
-			.. " | awk -v limit="
-			.. file_limit
-			.. " "
-			.. status_sample,
-		heading("Recent commits (Git age: latest HEAD reflog or commit)"),
-		git .. "log -6 --color=always --date=relative --format='%C(yellow)%h%C(reset) %s %C(dim)(%cr)%C(reset)'",
-		heading("Unstaged diff"),
-		git .. "diff --no-ext-diff " .. stats .. " --color=always",
-		heading("Staged diff"),
-		git .. "diff --no-ext-diff --cached " .. stats .. " --color=always",
-		heading(
-			"Branch diff vs "
-				.. (primary.reference and "reference" or "primary")
-				.. " ("
-				.. display(primary.branch or "detached")
-				.. ")"
-		),
-		git .. "diff --no-ext-diff " .. stats .. " --color=always " .. vim.fn.shellescape(primary.head .. "...HEAD"),
-	}, "; ")
+	if win:validate() then
+		win:redraw()
+	end
 end
 
 function M.pick()
@@ -190,8 +207,8 @@ function M.pick()
 			end
 		end
 	end
-	local function git(path, args, callback)
-		local run = active
+	local function git(path, args, callback, owner)
+		local run = owner or active
 		local command = vim.list_extend({ "git", "--no-optional-locks", "-C", path }, args)
 		local ok, job = pcall(
 			vim.system,
@@ -231,31 +248,30 @@ function M.pick()
 				return
 			end
 			primary.reference = bare
+			local tokens = require("dotfiles-theme").tokens()
+			local icon = require("dotfiles-theme").git_icons()
+			local current_mark = tokens["symbol.ui.selection"]
+			local lock_mark = tokens["symbol.sandbox.enabled"]
 			local by_id = {}
 			for id, tree in ipairs(trees) do
 				tree.id = id
+				tree.label = tree.branch or ("detached@" .. (tree.head or ""):sub(1, 7))
+				if tree.locked then
+					tree.label = tree.label .. " " .. lock_mark
+				end
 				by_id[tostring(id)] = tree
 			end
 			local function resolve(entry)
 				return entry and by_id[entry:match("^(%d+)\t")]
 			end
-			local tokens = require("dotfiles-theme").tokens()
-			local icon = require("dotfiles-theme").git_icons()
-			local current_mark = tokens["symbol.ui.selection"]
-			local branch_width, path_width = 26, 22
+			local branch_width, path_width = 32, 22
 			local function row(tree, now)
-				local branch = tree.branch or ("detached@" .. (tree.head or ""):sub(1, 7))
-				if tree.locked then
-					branch = branch .. " [locked]"
-				end
-				return tree.id
-					.. "\t"
-					.. (tree.current and current_mark .. " " or "  ")
-					.. column(branch, branch_width)
+				return (tree.current and current_mark .. " " or "  ")
+					.. column(tree.label, branch_width)
 					.. "  "
 					.. column(location(tree.path, primary), path_width)
 					.. "  "
-					.. column(age(tree.activity, now), 7)
+					.. column(age(tree.activity, now), 4)
 					.. "  "
 					.. summary(tree, icon)
 			end
@@ -265,11 +281,12 @@ function M.pick()
 				cancel(active)
 				active = { jobs = {}, closed = false }
 				local run = active
+				local win = fzf.utils.fzf_winobj()
 				run.finish = cb
 				-- Hiding a picker preserves its terminal and producer. Cancel only
 				-- when that terminal exits or is wiped, including during inspection.
 				run.autocmd = vim.api.nvim_create_autocmd({ "TermClose", "BufWipeout" }, {
-					buffer = fzf.utils.fzf_winobj().fzf_bufnr,
+					buffer = win.fzf_bufnr,
 					once = true,
 					callback = function()
 						cancel(run)
@@ -300,10 +317,14 @@ function M.pick()
 							end
 							return a.path < b.path
 						end)
-						local now = os.time()
+						local now, widest = os.time(), 0
 						for _, tree in ipairs(trees) do
-							cb(row(tree, now))
+							local label = row(tree, now)
+							local plain = fzf.utils.strip_ansi_coloring(label)
+							widest = math.max(widest, vim.fn.strdisplaywidth(plain))
+							cb(tree.id .. "\t" .. label)
 						end
+						fit_preview(win, #trees, widest)
 						run.finish = nil
 						cb()
 					end
@@ -360,77 +381,43 @@ function M.pick()
 					inspect()
 				end
 			end, {
-				prompt = tokens["symbol.git.worktree.linked"] .. " Worktrees > ",
+				prompt = "",
 				-- The default hide profile retains stale rows after changing cwd.
 				-- Closing on selection lets resume inspect Git and cwd again.
 				no_hide = true,
-				fzf_colors = true,
+				fzf_colors = {
+					true,
+					["bg+"] = { "bg", "FzfLuaFzfNormal" },
+					["fg+"] = { "fg", "FzfLuaFzfNormal", "regular" },
+					["hl+"] = { "fg", "FzfLuaFzfMatch", "regular" },
+				},
 				fzf_opts = {
 					["--ansi"] = true,
-					-- A color base enables ANSI input; role overrides alone may not.
-					["--color"] = vim.o.background,
 					["--delimiter"] = "\t",
 					["--with-nth"] = "2..",
 					["--no-sort"] = true,
-					["--header"] = current_mark
-						.. " current · "
-						.. icon("staged")
-						.. " staged / "
-						.. icon("M")
-						.. " unstaged / "
-						.. icon("?")
-						.. " untracked / "
-						.. icon("U")
-						.. " conflicts · "
-						.. icon("ahead")
-						.. icon("behind")
-						.. " vs "
-						.. (primary.reference and "reference" or "primary")
-						.. "\n"
-						.. "  "
-						.. column("BRANCH", branch_width)
-						.. "  "
-						.. column("LOCATION", path_width)
-						.. "  "
-						.. column("GIT AGE", 7)
-						.. "  CHANGES",
+					["--no-separator"] = true,
 				},
 				winopts = {
 					title = " " .. display(vim.fs.basename(primary.path)) .. " · Worktrees ",
 					width = 0.94,
-					height = math.min(math.floor(vim.o.lines * 0.85), 36),
+					height = 0.85,
 					preview = {
-						horizontal = "right:45%",
-						vertical = "down:60%",
-						wrap = true,
-						winopts = { number = false, cursorline = false },
+						wrap = false,
+						winopts = { number = false, relativenumber = false, cursorline = false, signcolumn = "no" },
 					},
 				},
 				previewer = {
+					syntax = false,
 					_ctor = function()
-						local previewer = require("fzf-lua.previewer.builtin").buffer_or_file:extend()
-						function previewer:parse_entry(entry)
-							local tree = resolve(entry)
-							if not tree then
-								return { content = { "Worktree unavailable" } }
-							end
-							return {
-								path = tree.path,
-								filetype = "git",
-								do_not_cache = true,
-								cmd = {
-									"sh",
-									"-c",
-									preview_command(
-										tree,
-										primary,
-										vim.api.nvim_win_get_height(self.win.preview_winid),
-										vim.api.nvim_win_get_width(self.win.preview_winid)
-									),
-								},
-							}
-						end
-						return previewer
+						return require("worktree-preview").new({
+							resolve = resolve,
+							primary = primary,
+							branch_icon = tokens["symbol.git.file.branch"],
+							git = git,
+							cancel = cancel,
+							age = age,
+						})
 					end,
 				},
 				actions = {
