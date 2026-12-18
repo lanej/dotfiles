@@ -76,7 +76,9 @@ local function location(path, primary)
 	return path
 end
 
-local function changes(output)
+local status_args = { "status", "--porcelain=v1", "-z", "--untracked-files=all" }
+
+local function changes(output, limit)
 	local counts = { staged = 0, modified = 0, untracked = 0, conflicts = 0, total = 0, files = {} }
 	local records = vim.split(output, "\0", { plain = true, trimempty = true })
 	local i = 1
@@ -100,17 +102,17 @@ local function changes(output)
 		else
 			counts[kind] = counts[kind] + 1
 		end
-		local path = records[i]:sub(4)
 		-- With -z a rename/copy consumes a second record containing its old path.
-		if status:find("[RC]") then
-			i = i + 1
-			path = records[i] .. " → " .. path
-		end
+		local renamed = status:find("[RC]")
 		counts.total = counts.total + 1
-		if #counts.files < 8 then
+		if limit and #counts.files < limit then
+			local path = records[i]:sub(4)
+			if renamed then
+				path = records[i + 1] .. " → " .. path
+			end
 			table.insert(counts.files, { kind = kind, path = display(path) })
 		end
-		i = i + 1
+		i = i + (renamed and 2 or 1)
 	end
 	return counts
 end
@@ -226,43 +228,45 @@ function M.pick()
 			callback({ code = 1, stdout = "", stderr = tostring(job) })
 		end
 	end
+	local list_args = { "worktree", "list", "--porcelain", "-z" }
+	local function worktrees(result)
+		if result.code ~= 0 then
+			vim.notify("Cannot list worktrees: " .. result.stderr, vim.log.levels.ERROR)
+			return
+		end
+		local trees = parse_worktrees(result.stdout)
+		local bare = trees[1] and trees[1].bare
+		trees = vim.tbl_filter(function(tree)
+			return not tree.bare
+		end, trees)
+		local primary = trees[1]
+		if not primary or not primary.head then
+			vim.notify("No working checkouts found", vim.log.levels.WARN)
+			return
+		end
+		primary.reference = bare
+		return trees
+	end
 	git(vim.fn.getcwd(), { "rev-parse", "--show-toplevel" }, function(root)
 		if root.code ~= 0 then
 			vim.notify("Not in a git repository", vim.log.levels.ERROR)
 			return
 		end
 		local current = root.stdout:gsub("\n$", "")
-		git(current, { "worktree", "list", "--porcelain", "-z" }, function(result)
-			if result.code ~= 0 then
-				vim.notify("Cannot list worktrees: " .. result.stderr, vim.log.levels.ERROR)
+		git(current, list_args, function(result)
+			local initial = worktrees(result)
+			if not initial then
 				return
 			end
-			local trees = parse_worktrees(result.stdout)
-			local bare = trees[1] and trees[1].bare
-			trees = vim.tbl_filter(function(tree)
-				return not tree.bare
-			end, trees)
-			local primary = trees[1]
-			if not primary or not primary.head then
-				vim.notify("No working checkouts found", vim.log.levels.WARN)
-				return
-			end
-			primary.reference = bare
+			local primary = initial[1]
 			local tokens = require("dotfiles-theme").tokens()
 			local icon = require("dotfiles-theme").git_icons()
 			local current_mark = tokens["symbol.ui.selection"]
 			local lock_mark = tokens["symbol.sandbox.enabled"]
 			local by_id = {}
-			for id, tree in ipairs(trees) do
-				tree.id = id
-				tree.label = tree.branch or ("detached@" .. (tree.head or ""):sub(1, 7))
-				if tree.locked then
-					tree.label = tree.label .. " " .. lock_mark
-				end
-				by_id[tostring(id)] = tree
-			end
 			local function resolve(entry)
-				return entry and by_id[entry:match("^(%d+)\t")]
+				local id = entry and entry:match("^(%d+)\t")
+				return id and by_id[tonumber(id)], primary
 			end
 			local branch_width, path_width = 32, 22
 			local function row(tree, now)
@@ -276,22 +280,13 @@ function M.pick()
 					.. summary(tree, icon)
 			end
 			local fzf = require("fzf-lua")
-			fzf.fzf_exec(function(cb)
-				-- fzf-lua reuses this producer on resume. Each opening owns its jobs.
-				cancel(active)
-				active = { jobs = {}, closed = false }
-				local run = active
-				local win = fzf.utils.fzf_winobj()
-				run.finish = cb
-				-- Hiding a picker preserves its terminal and producer. Cancel only
-				-- when that terminal exits or is wiped, including during inspection.
-				run.autocmd = vim.api.nvim_create_autocmd({ "TermClose", "BufWipeout" }, {
-					buffer = win.fzf_bufnr,
-					once = true,
-					callback = function()
-						cancel(run)
-					end,
-				})
+			local function populate(trees, run, win)
+				if not trees then
+					cancel(run)
+					return
+				end
+				local cb = run.finish
+				primary = trees[1]
 				local cwd, current_tree = vim.uv.fs_realpath(vim.fn.getcwd()), nil
 				for _, tree in ipairs(trees) do
 					local path = vim.uv.fs_realpath(tree.path)
@@ -300,7 +295,10 @@ function M.pick()
 							current_tree = tree
 						end
 					end
-					tree.activity, tree.ahead, tree.behind = nil, nil, nil
+					tree.label = tree.branch or ("detached@" .. (tree.head or ""):sub(1, 7))
+					if tree.locked then
+						tree.label = tree.label .. " " .. lock_mark
+					end
 				end
 				for _, tree in ipairs(trees) do
 					tree.current = tree == current_tree
@@ -317,12 +315,13 @@ function M.pick()
 							end
 							return a.path < b.path
 						end)
+						by_id = trees
 						local now, widest = os.time(), 0
-						for _, tree in ipairs(trees) do
+						for id, tree in ipairs(trees) do
 							local label = row(tree, now)
 							local plain = fzf.utils.strip_ansi_coloring(label)
 							widest = math.max(widest, vim.fn.strdisplaywidth(plain))
-							cb(tree.id .. "\t" .. label)
+							cb(id .. "\t" .. label)
 						end
 						fit_preview(win, #trees, widest)
 						run.finish = nil
@@ -349,7 +348,7 @@ function M.pick()
 							inspect()
 						end
 					end
-					git(tree.path, { "status", "--porcelain=v1", "-z", "--untracked-files=all" }, function(status)
+					git(tree.path, status_args, function(status)
 						tree.status_error = status.code ~= 0
 						tree.changes = status.code == 0 and changes(status.stdout) or nil
 						done()
@@ -379,6 +378,32 @@ function M.pick()
 				-- Bound concurrent inspection to four worktrees; no UI-thread Git waits.
 				for _ = 1, math.min(4, #trees) do
 					inspect()
+				end
+			end
+			fzf.fzf_exec(function(cb)
+				-- fzf-lua reuses this producer on resume. Each opening owns its jobs.
+				cancel(active)
+				active = { jobs = {}, closed = false }
+				local run = active
+				local win = fzf.utils.fzf_winobj()
+				run.finish = cb
+				-- Hiding a picker preserves its terminal and producer. Cancel only
+				-- when that terminal exits or is wiped, including during inspection.
+				run.autocmd = vim.api.nvim_create_autocmd({ "TermClose", "BufWipeout" }, {
+					buffer = win.fzf_bufnr,
+					once = true,
+					callback = function()
+						cancel(run)
+					end,
+				})
+				-- Reuse the first listing for startup only. HEADs, locks and paths can all change before resume.
+				if initial then
+					populate(initial, run, win)
+					initial = nil
+				else
+					git(primary.path, list_args, function(listing)
+						populate(worktrees(listing), run, win)
+					end)
 				end
 			end, {
 				prompt = "",
@@ -412,7 +437,8 @@ function M.pick()
 					_ctor = function()
 						return require("worktree-preview").new({
 							resolve = resolve,
-							primary = primary,
+							status_args = status_args,
+							changes = changes,
 							branch_icon = tokens["symbol.git.file.branch"],
 							git = git,
 							cancel = cancel,
