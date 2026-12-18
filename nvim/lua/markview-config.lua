@@ -1,5 +1,4 @@
--- Use Markview's portable prose decorations and task-state symbols.
--- Markview's preview, link actions and task states stay native.
+-- Keep Markview's portable decorations, with an empty box for open tasks.
 local config = vim.tbl_deep_extend("force", require("markview.presets").no_nerd_fonts, {
 	preview = {
 		filetypes = { "markdown" },
@@ -21,7 +20,7 @@ local config = vim.tbl_deep_extend("force", require("markview.presets").no_nerd_
 	markdown_inline = {
 		checkboxes = {
 			checked = { scope_hl = false },
-			unchecked = { scope_hl = false },
+			unchecked = { text = "☐", scope_hl = false },
 		},
 	},
 })
