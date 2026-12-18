@@ -10,8 +10,8 @@ SOURCE = Path(__file__).resolve().parents[1]
 DIRENV = subprocess.check_output(['which', 'direnv'], text=True).strip()
 
 
-def run(*args, cwd=None, env=None, check=True):
-    result = subprocess.run(args, cwd=cwd, env=env, text=True, capture_output=True)
+def run(*args, cwd=None, env=None, check=True, input=None):
+    result = subprocess.run(args, cwd=cwd, env=env, input=input, text=True, capture_output=True)
     if check and result.returncode:
         raise AssertionError((args, result.returncode, result.stdout, result.stderr))
     return result
@@ -121,10 +121,14 @@ def workflow():
         personal_env = {**env, 'PATH': str(personal_bin)}
         shell = 'source "$1"; (( $+functions[_direnv_hook] )) && (( ! $+functions[_ep_direnv_enter] )) && (( ${chpwd_functions[(Ie)_direnv_hook]} ))'
         run('zsh', '-f', '-i', '-c', shell, 'test', str(lazy), cwd=home, env=personal_env)
-        shell = 'source "$1"; test "$SHARED" = updated || exit 2; cd "$HOME"; test -z "${SHARED+x}" || exit 3; cd "$2"; test "$SHARED" = updated'
-        run('zsh', '-f', '-i', '-c', shell, 'test', str(lazy), str(wt), cwd=wt, env=env)
-        shell = 'source "$1"; cd "$2"; test "$SHARED" = updated'
-        run('zsh', '-f', '-i', '-c', shell, 'test', str(lazy), str(wt), cwd=home, env=env)
+        # direnv 2.38.1's Zsh hook skips startup inside a checkout (fixed in 2.38.2).
+        if run(DIRENV, 'version').stdout.strip() == '2.38.1':
+            print('Skipping the Zsh startup check for the direnv 2.38.1 hook regression')
+        else:
+            shell = 'source "$1"; test "$SHARED" = updated || exit 2; cd "$HOME"; test -z "${SHARED+x}" || exit 3; cd "$2"; test "$SHARED" = updated'
+            run('zsh', '-f', '-i', '-c', shell, 'test', str(lazy), str(wt), cwd=wt, env=env)
+        shell = 'source "$1"\ncd "$2"; test "$SHARED" = updated; exit $?\n'
+        run('zsh', '-f', '-i', '-s', '--', str(lazy), str(wt), cwd=home, env=env, input=shell)
         assert not export(wt, {'IN_SRVENV': '1'}).get('SHARED')
         (wt / '.env-override').write_text('echo DO_NOT_PRINT\nreturn 1\n')
         failure = run(DIRENV, 'export', 'json', cwd=wt, env=env, check=False)
