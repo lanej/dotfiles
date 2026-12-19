@@ -12,3 +12,9 @@ dependencies_pending = "Inspect and report the remaining prerequisites."
 owner_review_required = "Review the current head and record readiness when satisfied."
 merged = "Report completion and perform the configured post-merge follow-up."
 merge_uncertain = "Inspect reconciliation evidence before retrying the merge."
+
+[notifications.next_steps]
+owner_review_required = "Review this commit and record readiness for auto-merge"
+ready = "Request merge"
+merge_blocked = "Inspect the merge blocker"
+merge_uncertain = "Verify the merge outcome"
