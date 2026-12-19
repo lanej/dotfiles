@@ -2,6 +2,7 @@
 # Shared commands for Bash and Zsh. Keep module order explicit.
 
 if [ -n "${ZSH_VERSION:-}" ]; then
+	# shellcheck disable=SC2298,SC2296 # Zsh resolves the sourced file and follows symlinks.
 	_dotfiles_alias_source=${${(%):-%x}:A}
 else
 	_dotfiles_alias_source=${BASH_SOURCE[0]}
@@ -26,6 +27,7 @@ esac
 
 . "$_dotfiles_alias_dir/interactive/core.sh"
 . "$_dotfiles_alias_dir/interactive/display.sh"
+. "$_dotfiles_alias_dir/interactive/viewer.sh"
 . "$_dotfiles_alias_dir/interactive/pickers.sh"
 . "$_dotfiles_alias_dir/interactive/development.sh"
 . "$_dotfiles_alias_dir/interactive/git.sh"

@@ -6,6 +6,9 @@ on:
     paths: &process-paths
       - 'sh/alias'
       - 'sh/functions'
+      - 'bash/bashrc'
+      - 'sh/interactive/viewer.sh'
+      - 'design-system/generated/lumis.json'
       - 'sh/interactive/pickers.sh'
       - 'bin/dotfiles-fzf'
       - 'bin/dotfiles-preview'

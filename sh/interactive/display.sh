@@ -36,14 +36,6 @@ help() {
 	fi
 }
 
-# Keep the old bat spelling for ordinary file views in interactive login shells.
-if [[ $- == *i* ]] && { shopt -q login_shell 2>/dev/null || [[ -o login ]] 2>/dev/null; }; then
-	if command -v dotfiles-view >/dev/null 2>&1 && command -v lumis >/dev/null 2>&1; then
-		alias cat='dotfiles-view'
-		alias bat='dotfiles-view'
-	fi
-fi
-
 if command -v eza >/dev/null 2>&1; then
 	export EZA_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/eza"
 	eza() {

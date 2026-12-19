@@ -60,3 +60,8 @@ fi
 if [ -r "${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/shell.sh" ]; then
     . "${DOTFILES_THEME_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/theme}/shell.sh"
 fi
+
+# Login shells load the viewer through ~/.alias after setting up their PATH.
+if [[ $- == *i* ]] && ! shopt -q login_shell && [[ -r "$HOME/.files/sh/interactive/viewer.sh" ]]; then
+    source "$HOME/.files/sh/interactive/viewer.sh"
+fi
