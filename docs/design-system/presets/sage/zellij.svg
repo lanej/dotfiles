@@ -44,26 +44,30 @@
 <rect x="246" y="30" width="9" height="1" fill="#DDA783"/>
 <rect x="255" y="30" width="9" height="1" fill="#DDA783"/>
 <path d="M4.5 0V20" transform="translate(12 32)" stroke="#DDA783" stroke-width="1.35" fill="none"/>
-<text x="34.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">S</text>
-<text x="43.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">h</text>
-<text x="52.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">e</text>
-<text x="61.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">l</text>
-<text x="70.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">l</text>
+<text x="34.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">❯</text>
+<path d="M0 10H9" transform="translate(48 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(57 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(66 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(75 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
 <path d="M0 10H9" transform="translate(84 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
 <path d="M0 10H9" transform="translate(93 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
 <path d="M0 10H9" transform="translate(102 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
 <path d="M0 10H9" transform="translate(111 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
 <path d="M0 10H9" transform="translate(120 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
-<text x="142.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">S</text>
-<text x="151.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">C</text>
-<text x="160.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">R</text>
-<text x="169.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">O</text>
-<text x="178.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">L</text>
-<text x="187.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">L</text>
-<text x="196.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">:</text>
-<text x="223.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">0</text>
-<text x="232.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">/</text>
-<text x="241.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">3</text>
+<path d="M0 10H9" transform="translate(129 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(138 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(147 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(156 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(165 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(174 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(183 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(192 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(201 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(210 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(219 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(228 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(237 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(246 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
 <path d="M4.5 0V20" transform="translate(255 32)" stroke="#DDA783" stroke-width="1.35" fill="none"/>
 <path d="M4.5 0V20" transform="translate(12 52)" stroke="#DDA783" stroke-width="1.35" fill="none"/>
 <text x="25.5" y="67" text-anchor="middle" fill="#D7DFD9" font-weight="normal" font-style="normal">z</text>

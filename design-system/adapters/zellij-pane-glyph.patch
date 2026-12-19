@@ -1,0 +1,129 @@
+diff --git a/zellij-server/src/tab/mod.rs b/zellij-server/src/tab/mod.rs
+--- a/zellij-server/src/tab/mod.rs
++++ b/zellij-server/src/tab/mod.rs
+@@ -1064,6 +1064,9 @@
+     fn clear_pane_frame_color_override(&mut self, _client_id: Option<ClientId>);
+     fn frame_color_override(&self) -> Option<PaletteColor>;
+     fn invoked_with(&self) -> &Option<Run>;
++    fn set_frame_command(&mut self, _command: Option<&str>) -> bool {
++        false
++    }
+     fn set_title(&mut self, title: String);
+     fn update_loading_indication(&mut self, _loading_indication: LoadingIndication) {} // only relevant for plugins
+     fn start_loading_indication(&mut self, _loading_indication: LoadingIndication) {} // only relevant for plugins
+diff --git a/zellij-server/src/screen.rs b/zellij-server/src/screen.rs
+--- a/zellij-server/src/screen.rs
++++ b/zellij-server/src/screen.rs
+@@ -16990,7 +16990,15 @@
+                 screen.attention_idle_check(pane_id.into());
+             },
+             ScreenInstruction::AttentionForegroundChanged(pane_id, command) => {
++                let changed = screen
++                    .tabs
++                    .values_mut()
++                    .find_map(|tab| tab.get_pane_with_id_mut(pane_id))
++                    .is_some_and(|pane| pane.set_frame_command(command.as_deref()));
+                 screen.attention_foreground_changed(pane_id.into(), command);
++                if changed {
++                    screen.render(None)?;
++                }
+             },
+             ScreenInstruction::MutePane(pane_id, client_id, mut completion_tx) => {
+                 if !screen.toggle_pane_mute(pane_id, client_id) {
+diff --git a/zellij-server/src/panes/terminal_pane.rs b/zellij-server/src/panes/terminal_pane.rs
+--- a/zellij-server/src/panes/terminal_pane.rs
++++ b/zellij-server/src/panes/terminal_pane.rs
+@@ -143,6 +143,7 @@
+     selection_scrolled_at: time::Instant,
+     content_offset: Offset,
+     pane_title: String,
++    foreground_glyph: Option<&'static str>,
+     pane_name: String,
+     prev_pane_name: String,
+     frame: HashMap<ClientId, PaneFrame>,
+@@ -630,8 +631,10 @@
+                 modifier_text.push(']');
+             }
+             format!("SEARCHING: {}{}", self.search_term, modifier_text)
++        } else if input_mode == InputMode::RenamePane {
++            self.current_title()
+         } else {
+-            self.current_title()
++            self.frame_glyph().to_owned()
+         };
+         let frame_params_blank_title = frame_params.blank_title;
+         let pane_title = if frame_params.blank_title {
+@@ -666,13 +669,8 @@
+             .frame_geom_override
+             .unwrap_or_else(|| self.current_geom());
+         let is_pinned = frame_geom.is_pinned;
+-        let mut frame = PaneFrame::new(
+-            frame_geom.into(),
+-            self.grid.scrollback_position_and_length(),
+-            pane_title,
+-            frame_params,
+-        )
+-        .is_pinned(is_pinned);
++        let mut frame = PaneFrame::new(frame_geom.into(), (0, 0), pane_title, frame_params)
++            .is_pinned(is_pinned);
+         if !frame_params_blank_title {
+             frame.set_attention_marker(self.frame_attention_marker());
+         }
+@@ -1351,6 +1349,15 @@
+         self.notification_end = Some(waiter);
+         None
+     }
++    fn set_frame_command(&mut self, command: Option<&str>) -> bool {
++        let glyph = command.map(Self::command_glyph);
++        if self.foreground_glyph == glyph {
++            return false;
++        }
++        self.foreground_glyph = glyph;
++        self.set_should_render(true);
++        true
++    }
+     fn set_title(&mut self, title: String) {
+         self.pane_title = title;
+     }
+@@ -1629,6 +1636,33 @@
+ }
+
+ impl TerminalPane {
++    fn command_glyph(command: &str) -> &'static str {
++        let program = command.split_whitespace().next().unwrap_or_default();
++        match program.rsplit('/').next().unwrap_or_default() {
++            "codex" | "󰚩" => "󰚩",
++            "claude" | "✳" => "✳",
++            "nvim" | "vim" | "vi" => "",
++            "git" | "lazygit" => "",
++            "ssh" | "mosh" => "",
++            "bash" | "zsh" | "sh" | "fish" | "nu" => "❯",
++            _ => "◆",
++        }
++    }
++
++    fn frame_glyph(&self) -> &'static str {
++        // Agent hooks retain the app identity even when a launcher owns the process.
++        if self.pane_name.starts_with("󰚩 ") || self.pane_name.starts_with("✳ ") {
++            return Self::command_glyph(&self.pane_name);
++        }
++        if let Some(glyph) = self.foreground_glyph {
++            return glyph;
++        }
++        if let Some(Run::Command(command)) = &self.invoked_with {
++            return Self::command_glyph(&command.command.to_string_lossy());
++        }
++        "❯"
++    }
++
+     fn title_with_bell_indicator(&self, title: String) -> String {
+         if self.has_bell_notification && !self.attention_markers_enabled {
+             format!("{} [!]", title)
+@@ -1733,6 +1767,7 @@
+             style,
+             selection_scrolled_at: time::Instant::now(),
+             pane_title: initial_pane_title,
++            foreground_glyph: None,
+             pane_name: pane_name.clone(),
+             prev_pane_name: pane_name,
+             borderless: false,

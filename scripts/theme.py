@@ -703,7 +703,8 @@ def compile_theme(source, theme_name, symbols="unicode"):
     }
     native_tab_patch = (source / "adapters/zellij-fullscreen.patch.in").read_text()
     fullscreen_mark = json.dumps(zellij_states["fullscreen"] + " ", ensure_ascii=False)
-    output("zellij-fullscreen.patch", native_tab_patch.replace("{{fullscreen_mark}}", fullscreen_mark))
+    pane_patch = (source / "adapters/zellij-pane-glyph.patch").read_text()
+    output("zellij-fullscreen.patch", native_tab_patch.replace("{{fullscreen_mark}}", fullscreen_mark) + pane_patch)
     zellij_modules = {
         **{name: ui_symbols[f"system.{name}"] for name in ("cpu", "ram", "network", "disk", "gpu")},
         "ssh": ui_symbols["terminal.ssh"],
