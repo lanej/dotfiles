@@ -44,11 +44,11 @@
 <rect x="246" y="30" width="9" height="1" fill="#DDA783"/>
 <rect x="255" y="30" width="9" height="1" fill="#DDA783"/>
 <path d="M4.5 0V20" transform="translate(12 32)" stroke="#DDA783" stroke-width="1.35" fill="none"/>
-<text x="34.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">S</text>
-<text x="43.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">h</text>
-<text x="52.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">e</text>
-<text x="61.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">l</text>
-<text x="70.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">l</text>
+<text x="34.5" y="47" text-anchor="middle" fill="#C4B2D9" font-weight="bold" font-style="normal">❯</text>
+<path d="M0 10H9" transform="translate(48 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(57 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(66 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
+<path d="M0 10H9" transform="translate(75 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
 <path d="M0 10H9" transform="translate(84 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
 <path d="M0 10H9" transform="translate(93 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>
 <path d="M0 10H9" transform="translate(102 32)" stroke="#C4B2D9" stroke-width="1.35" fill="none"/>

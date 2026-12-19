@@ -96,8 +96,8 @@ def main():
             assert title(left["id"]) == "󰚩 project"
             assert identity[:29].encode() not in terminal.output[offset:], "Tool events exposed the raw thread title"
             assert sibling[:29] in title(right["id"])
-            terminal.until("the configured title is rendered", lambda:
-                           "󰚩 project".encode() in terminal.output)
+            terminal.until("the Codex glyph is rendered", lambda:
+                           "󰚩".encode() in terminal.output)
             resumed = "01a19d8f-d3f3-7490-a292-603901234567"
             native = f"codex | {resumed[:29]}... | Ready | project"
             terminal.action("write-chars", "--pane-id", str(left["id"]),

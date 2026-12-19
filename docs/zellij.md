@@ -43,7 +43,7 @@ The [keybinding map](zellij-keybinds.mdx) lists shortcuts, aliases, and keys ins
 
 ## Pane arrangement
 
-Inactive panes have a subtle gray border from the theme's `border.passive` role, with readable pane titles. The focused pane keeps its focus color, and prefix and copy modes keep their existing indicators.
+The patched runtime shows one [app or shell glyph](zellij/status-bar.mdx) in each terminal frame. Inactive panes use a subtle gray border from the theme's `border.passive` role. The focused pane keeps its focus color, and prefix and copy modes keep their existing indicators.
 
 | Feature | Use it to… |
 | --- | --- |
@@ -84,7 +84,7 @@ Detaching preserves running programs. After a session exits, the session manager
 
 Scrollback keeps up to 100,000 live lines per pane and up to 10,000 lines for recovery. A crash can lose recent output. The shared popup does not restore its running work after a server exit or reboot.
 
-The patched runtime supports `hide_scroll_indicator_when_idle`, which defaults to `false` to preserve upstream behavior. This configuration sets it to `true`, hiding the `SCROLL` counter on active and inactive panes at live output. Scrolling back shows the position; returning to the bottom hides it again. Floating-pane pin controls are unchanged. After updating, run `make zellij-runtime` and restart existing session servers to load the new runtime. The option can then be changed by reloading configuration. Release and main runtime choices keep their upstream display.
+The patched runtime leaves the scroll counter out of terminal frames, including while you browse history. Scrollback and the position reported to tools are unchanged. New session servers use the updated frames after `make zellij-runtime`. Existing servers keep their running version.
 
 ## Differences that remain
 

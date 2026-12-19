@@ -121,8 +121,8 @@ Path(sys.argv[2]).write_text("done")
             emit("UserPromptSubmit", nested=True)
             assert title(left["id"]) == "✳ 2a63178e  | project"
             assert title(right["id"]) == "my shell"
-            terminal.until("the configured title renders", lambda:
-                           "✳ 2a63178e  | project".encode() in terminal.output)
+            terminal.until("the Claude glyph renders", lambda:
+                           "✳".encode() in terminal.output)
             resumed = "2a63178e-d3f2-4490-a292-603901234567"
             emit("SessionStart", session_id=resumed, source="resume")
             emit("SessionEnd")

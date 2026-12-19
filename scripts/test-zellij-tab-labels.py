@@ -240,11 +240,16 @@ def main(fixed_titles=False, native_bar=False):
             terminal.send(b"cd ..\r")
             terminal.until("shell hook preserves explicit pane title", lambda: any(p["title"] == "agent work" for p in terminal.terminals()) and "9:project  topic" in top_line())
 
-            def frame_title_color():
+            def frame_text():
                 top_line()  # Feed the latest terminal output into the screen.
                 row, left = source["pane_y"], source["pane_x"]
-                column = screen.display[row].find("agent work", left, left + source["pane_columns"])
-                return screen.buffer[row][column].fg if column >= 0 else None
+                return screen.display[row][left:left + source["pane_columns"]]
+
+            def frame_glyph_color():
+                text = frame_text()
+                if "❯" not in text or "agent work" in text or "SCROLL" in text:
+                    return None
+                return screen.buffer[source["pane_y"]][source["pane_x"] + text.index("❯")].fg
 
             def frame_border_colors():
                 top_line()
@@ -253,14 +258,37 @@ def main(fixed_titles=False, native_bar=False):
                         for column in range(left, left + source["pane_columns"])
                         if screen.buffer[row][column].data in "─┌┐╭╮"}
 
-            terminal.until("focused pane title and full border use the focus color", lambda:
-                           frame_title_color() == roles["focus"] and frame_border_colors() == {roles["focus"]})
+            terminal.until("focused shell glyph and full border use the focus color", lambda:
+                           frame_glyph_color() == roles["focus"] and frame_border_colors() == {roles["focus"]})
+            for glyph in ("󰚩", "✳"):
+                terminal.action("rename-pane", glyph + " project")
+                terminal.until("the frame shows only the agent glyph", lambda:
+                               glyph in frame_text() and "project" not in frame_text())
+            terminal.action("rename-pane", "agent work")
+            terminal.send(b"seq 100; sleep 30\r")
+            terminal.until("a foreground command replaces the shell glyph", lambda: "◆" in frame_text())
+            terminal.send(b"\x03")
+            terminal.until("the shell glyph returns", lambda: "❯" in frame_text())
+
+            def first_content_line():
+                top_line()
+                left = source["pane_x"] + 1
+                return screen.display[source["pane_y"] + 1][left:left + source["pane_columns"] - 2].strip()
+
+            live = first_content_line()
+            assert live.isdigit(), live
+            terminal.action("scroll-up")
+            terminal.until("scrollback keeps the glyph without a counter", lambda:
+                           "❯" in frame_text() and "SCROLL" not in frame_text()
+                           and first_content_line().isdigit() and int(first_content_line()) < int(live))
+            terminal.action("scroll-to-bottom")
+            terminal.until("live output returns", lambda: first_content_line() == live)
             terminal.prefix(b"h")
-            terminal.until("unfocused pane title stays readable with a passive border", lambda:
-                           frame_title_color() == roles["text"] and frame_border_colors() == {roles["border.passive"]})
+            terminal.until("unfocused glyph stays readable with a passive border", lambda:
+                           frame_glyph_color() == roles["text"] and frame_border_colors() == {roles["border.passive"]})
             terminal.prefix(b"l")
             terminal.until("returning to the pane restores the focus color", lambda:
-                           frame_title_color() == roles["focus"] and frame_border_colors() == {roles["focus"]})
+                           frame_glyph_color() == roles["focus"] and frame_border_colors() == {roles["focus"]})
             terminal.prefix(b"z")
             terminal.until("zoom uses the expand glyph on a warning-colored tab", lambda:
                            (fullscreen + " 9:") in top_line() and "FULLSCREEN" not in top_line()
@@ -272,7 +300,7 @@ def main(fixed_titles=False, native_bar=False):
             other.until("remote client sees the SSH mark", lambda: ssh.encode() in other.output)
             assert ssh not in top_line(), "Remote attachment marked the local client as SSH"
             other.prefix(b"9")
-            other.until("second attachment is ready", lambda: b"agent work" in other.output)
+            other.until("second attachment shows the project tab", lambda: "9:project  topic".encode() in other.output)
             other.prefix(b"h")
             terminal.until("both clients retain the same automatic tab title", lambda:
                            len([pane for pane in terminal.terminals()
