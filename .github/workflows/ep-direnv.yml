@@ -1,0 +1,46 @@
+name: EasyPost direnv
+on:
+  pull_request:
+    paths:
+      - 'bootstrap.sh'
+      - 'bootstrap/tools.toml'
+      - 'bin/ep-direnv'
+      - 'direnv/**'
+      - 'scripts/install-ep-direnv.sh'
+      - 'scripts/test-ep-direnv.py'
+      - 'zsh/lazy-load.zsh'
+      - '.github/workflows/ep-direnv.yml'
+  push:
+    branches:
+      - master
+    paths:
+      - 'bootstrap.sh'
+      - 'bootstrap/tools.toml'
+      - 'bin/ep-direnv'
+      - 'direnv/**'
+      - 'scripts/install-ep-direnv.sh'
+      - 'scripts/test-ep-direnv.py'
+      - 'zsh/lazy-load.zsh'
+      - '.github/workflows/ep-direnv.yml'
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y zsh
+      - name: Exercise the catalog release
+        shell: bash
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["direnv"]["version"])')
+          source ./bootstrap.sh
+          export HOME="$(mktemp -d)"
+          trap 'rm -rf "$HOME"' EXIT
+          install_direnv_from_release "$version"
+          export PATH="$HOME/.local/bin:$PATH"
+          python3 scripts/test-ep-direnv.py

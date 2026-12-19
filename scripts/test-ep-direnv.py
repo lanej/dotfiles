@@ -30,13 +30,11 @@ def workflow():
         lib = home / '.config/direnv/lib'
         lib.mkdir(parents=True)
         (lib / 'easypost_legacy.sh').symlink_to(SOURCE / 'direnv/easypost_legacy.sh')
-        env = {**os.environ, 'HOME': str(home), 'XDG_CONFIG_HOME': str(home / '.config'),
+        env = {'HOME': str(home), 'XDG_CONFIG_HOME': str(home / '.config'),
                'XDG_DATA_HOME': str(home / '.local/share'), 'XDG_CACHE_HOME': str(home / '.cache'),
                'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_CONFIG_NOSYSTEM': '1',
                'PATH': str(machine_bin) + ':' + str(SOURCE / 'bin') + ':' + str(Path(DIRENV).parent) + ':' + os.environ['PATH'],
                'DIRENV_LOG_FORMAT': '', 'KEEP_PARENT': 'present'}
-        for key in ('DIRENV_DIR', 'DIRENV_DIFF', 'DIRENV_WATCHES', 'ENVFILE', 'EXTRA_ENVFILES', 'IN_SRVENV'):
-            env.pop(key, None)
         repo = base / 'app'
         repo.mkdir()
         def git(*args, cwd=repo, check=True):
@@ -121,12 +119,15 @@ def workflow():
         personal_env = {**env, 'PATH': str(personal_bin)}
         shell = 'source "$1"; (( $+functions[_direnv_hook] )) && (( ! $+functions[_ep_direnv_enter] )) && (( ${chpwd_functions[(Ie)_direnv_hook]} ))'
         run('zsh', '-f', '-i', '-c', shell, 'test', str(lazy), cwd=home, env=personal_env)
-        # direnv 2.38.1's Zsh hook skips startup inside a checkout (fixed in 2.38.2).
-        if run(DIRENV, 'version').stdout.strip() == '2.38.1':
-            print('Skipping the Zsh startup check for the direnv 2.38.1 hook regression')
-        else:
-            shell = 'source "$1"; test "$SHARED" = updated || exit 2; cd "$HOME"; test -z "${SHARED+x}" || exit 3; cd "$2"; test "$SHARED" = updated'
-            run('zsh', '-f', '-i', '-c', shell, 'test', str(lazy), str(wt), cwd=wt, env=env)
+        shell = r'''source "$1"
+        test "$SHARED" = updated || exit 2
+        enter() { cd "$1"; }
+        enter "$HOME"
+        test -z "${SHARED+x}" || exit 3
+        enter "$2"
+        test "$SHARED" = updated
+        '''
+        run('zsh', '-f', '-i', '-c', shell, 'test', str(lazy), str(wt), cwd=wt, env=env)
         shell = 'source "$1"\ncd "$2"; test "$SHARED" = updated; exit $?\n'
         run('zsh', '-f', '-i', '-s', '--', str(lazy), str(wt), cwd=home, env=env, input=shell)
         assert not export(wt, {'IN_SRVENV': '1'}).get('SHARED')
@@ -223,6 +224,7 @@ def workflow():
         (repo / '.envrc').write_text('export RACE_EXECUTED=yes\n')
         saved_environment = os.environ.copy()
         try:
+            os.environ.clear()
             os.environ.update(env)
             module.approve_generated(repo / '.envrc')
         finally:
@@ -235,19 +237,19 @@ def workflow():
         destination.parent.mkdir(parents=True)
         destination.write_text('user-owned\n')
         installer = str(SOURCE / 'scripts/install-ep-direnv.sh')
-        assert run('sh', installer, 'install', str(SOURCE), str(install_home), check=False).returncode != 0
+        assert run('sh', installer, 'install', str(SOURCE), str(install_home), env=env, check=False).returncode != 0
         assert destination.read_text() == 'user-owned\n'
         destination.unlink()
-        run('sh', installer, 'install', str(SOURCE), str(install_home))
-        run('sh', installer, 'install', str(SOURCE), str(install_home))
+        run('sh', installer, 'install', str(SOURCE), str(install_home), env=env)
+        run('sh', installer, 'install', str(SOURCE), str(install_home), env=env)
         assert destination.is_symlink()
         run('sh', installer, 'install', str(SOURCE), str(install_home), env=personal_env)
         assert not destination.exists()
         assert not (install_home / '.config/direnv/lib/easypost_legacy.sh').exists()
-        run('sh', installer, 'install', str(SOURCE), str(install_home))
+        run('sh', installer, 'install', str(SOURCE), str(install_home), env=env)
         destination.unlink()
         destination.write_text('later-user-file\n')
-        run('sh', installer, 'uninstall', str(SOURCE), str(install_home))
+        run('sh', installer, 'uninstall', str(SOURCE), str(install_home), env=env)
         assert destination.read_text() == 'later-user-file\n'
         assert not (install_home / '.config/direnv/lib/easypost_legacy.sh').exists()
         print('ep-direnv acceptance workflow passed')

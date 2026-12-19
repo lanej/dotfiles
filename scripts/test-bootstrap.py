@@ -224,6 +224,53 @@ install_package_version fixture 1.2.3 1.2.3 npm fixture-package
         assert "Installed fixture 1.2.3" in local_package.stdout, local_package.stdout
         assert not local_package.stderr, local_package.stderr
 
+        # Exercise the real version selector and staged release installer.
+        direnv_version = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["direnv"]["version"]
+        system_bin = home / "direnv-system-bin"
+        system_bin.mkdir()
+        local_bin = home / ".local/bin"
+        local_bin.mkdir(parents=True, exist_ok=True)
+
+        def write_direnv(path, version):
+            path.write_text(f"#!/bin/sh\necho {version}\n")
+            path.chmod(0o755)
+
+        direnv = local_bin / "direnv"
+        system_direnv = system_bin / "direnv"
+        direnv_install = '''
+os=linux
+uname() { [ "$1" = -m ] && echo x86_64; }
+curl() {
+    [ "$*" = "-fsSL https://github.com/direnv/direnv/releases/download/v$VERSION/direnv.linux-amd64 -o $4" ] || return 1
+    echo download >> "$HOME/direnv-downloads"
+    printf '#!/bin/sh\\necho %s\\n' "${RELEASE_VERSION:-$VERSION}" > "$4"
+}
+package_semver() { return 1; }
+prepare_bootstrap_environment || exit
+install_tool direnv package direnv "$VERSION" - - "$(dirname "$1")" || exit
+direnv version
+'''
+        direnv_env = {"VERSION": direnv_version, "PATH": f"{system_bin}:{env['PATH']}"}
+        for previous in ("2.35.0", "2.38.1"):
+            write_direnv(system_direnv, previous)
+            if direnv.exists():
+                direnv.unlink()
+            assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == direnv_version
+            assert subprocess.check_output([direnv, "version"], text=True).strip() == direnv_version
+            assert subprocess.check_output([system_direnv, "version"], text=True).strip() == previous
+        events = home / "direnv-downloads"
+        assert events.read_text().splitlines() == ["download", "download"]
+        run(direnv_install, extra=direnv_env)
+        write_direnv(direnv, "99.0.0")
+        assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == "99.0.0"
+        assert events.read_text().splitlines() == ["download", "download"]
+        write_direnv(direnv, "2.38.1")
+        run(direnv_install, extra={**direnv_env, "RELEASE_VERSION": "2.38.1"}, success=False)
+        assert subprocess.check_output([direnv, "version"], text=True).strip() == "2.38.1"
+        assert not list(local_bin.glob(".direnv-*"))
+        assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == direnv_version
+        print("PASS direnv upgrades outdated installations, retains suitable versions and rejects incorrect releases")
+
         build_packages = '''
 os=linux
 load_native_packages || exit

@@ -250,7 +250,7 @@ requires = ["rust"]
 version = "0.16.0"
 
 [tools.direnv]
-version = "2.35.0"
+version = "2.38.2"
 
 [tools.just]
 fallback = { via = "cargo" }
