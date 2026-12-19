@@ -143,6 +143,30 @@ cat "$1" "$1" > both
                     self.assertEqual((self.work / output).read_bytes(), sample.read_bytes())
                 self.assertEqual((self.work / 'both').read_bytes(), sample.read_bytes() * 2)
 
+    def test_cat_streams_to_a_terminal_before_eof(self):
+        for shell in ('bash', 'zsh'):
+            for invocation in ('cat -n', 'cat -- -'):
+                with self.subTest(shell=shell, invocation=invocation):
+                    master, slave = pty.openpty()
+                    self.addCleanup(os.close, master)
+                    self.addCleanup(os.close, slave)
+                    script = f'source "$HOME/.files/sh/interactive/viewer.sh"\n{invocation}'
+                    with subprocess.Popen([shell, '-fic', script], env=self.env, cwd=self.work,
+                                          stdin=subprocess.PIPE, stdout=slave,
+                                          stderr=subprocess.PIPE) as process:
+                        try:
+                            process.stdin.write(b'tick\n')
+                            process.stdin.flush()
+                            self.assertTrue(select.select([master], [], [], 3)[0],
+                                            'cat waited for EOF')
+                            expected = b'1\ttick' if invocation == 'cat -n' else b'tick'
+                            self.assertIn(expected, os.read(master, 1024))
+                        finally:
+                            process.stdin.close()
+                            process.wait(timeout=5)
+                        self.assertEqual(process.returncode, 0, process.stderr.read())
+                    self.assertFalse(self.recorded('lumis'))
+
     def shortcut(self, shell, name, *args, **environment):
         self.calls.unlink(missing_ok=True)
         script = '''
