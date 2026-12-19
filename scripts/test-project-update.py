@@ -867,6 +867,51 @@ else:
         self.assertTrue(all(json.loads(line)[-1] in ("artifact", "backends", "profiles")
                             for line in calls.read_text().splitlines()))
 
+    def test_observed_empty_restore_clears_older_update_without_a_live_process(self):
+        from project_update_runner import reconcile_previous
+
+        run_id = "11111111-2222-4333-8444-555555555555"
+        previous = self.base / run_id
+        previous.mkdir(mode=0o700)
+        journal = previous / "evidence"
+        journal.mkdir(mode=0o700)
+
+        def save(path, data):
+            path.write_text(json.dumps(data))
+            path.chmod(0o600)
+
+        target = {"target": "local", "process": None, "sessions": [], "ready": True,
+                  "expected_identity": "previous", "running_identity": "previous",
+                  "checkpoint": {"state": "confirmed", "run_id": run_id}}
+        project = {"path": self.checkout}
+        save(previous / "intent.json", {"projects": {"studio": {"path": str(self.checkout)}}})
+        save(previous / "result.json", {"results": [{"project": "studio", "outcome": "incomplete"}]})
+        original = {key: value for key, value in target.items() if key != "checkpoint"}
+        save(previous / "studio-inventory.json", {"targets": [original]})
+        save(previous / "restoration-plan.json", {"studio": {"targets": [target]}})
+        restore = {"project": "studio", "target": "local", "action": "restore",
+                   "state": "observed", "exit_code": 0}
+        for mismatch in ({"process": {"pid": 123}}, {"sessions": [{"session_id": "new"}]},
+                         {"checkpoint": {"state": "confirmed", "run_id": "other"}},
+                         {"expected_identity": "new"}, {"ready": False}, {"scheduler_paused": True}):
+            with self.subTest(mismatch=mismatch), patch("project_update_runner.state_root", return_value=self.base), \
+                    patch("project_update_runner.native", side_effect=OSError("unavailable")):
+                save(journal / "restore.json", {**restore, "response": {"targets": [{**target, **mismatch}]}})
+                self.assertIn("local", reconcile_previous("studio", project, self.base / "next"))
+        save(journal / "restore.json", {**restore, "response": {"targets": [target]}})
+        for action in ("restart", "restore"):
+            with self.subTest(uncertain=action), patch("project_update_runner.state_root", return_value=self.base), \
+                    patch("project_update_runner.native", side_effect=OSError("unavailable")):
+                save(journal / "unknown.json", {"project": "studio", "target": "local", "action": action,
+                                               "state": "outcome-unknown"})
+                self.assertIn("local", reconcile_previous("studio", project, self.base / "next"))
+                (journal / "unknown.json").unlink()
+        with patch("project_update_runner.state_root", return_value=self.base), \
+                patch("project_update_runner.native", side_effect=AssertionError("no owner to restore")):
+            self.assertEqual(reconcile_previous("studio", project, self.base / "next"), {})
+        reconciled = json.loads((previous / "studio-reconciled.json").read_text())
+        self.assertTrue(reconciled["targets"][0]["recovered_original"])
+
     def test_stateless_approval_recovery_refuses_an_owner_appearing_after_checkpoint(self):
         _, calls, owner = self.stateless_approval_consumer()
         hook = self.base / "hook.py"

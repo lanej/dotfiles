@@ -13,7 +13,7 @@ import tempfile
 import uuid
 
 from dotfiles_project_config import SEMVER, STUDIO_REPOSITORY_URLS, clone_project
-from project_update_activation import (IncompleteActivation, native, original_restored,
+from project_update_activation import (IncompleteActivation, empty_restore, native, original_restored,
                                        reconcile_sessions, verified)
 from project_update_operations import (acquire, private_directory,
                                       read_json, state_root, wait_result, write_json)
@@ -110,6 +110,7 @@ def reconcile_previous(name, project, directory):
             settled.update(value["target"] for value in read_json(reconciled)["targets"])
         journal = previous / "evidence"
         unresolved, restart_requested = set(), set()
+        observed_restores = {}
         if journal.is_dir():
             for path in journal.iterdir():
                 attempt = read_json(path)
@@ -118,6 +119,8 @@ def reconcile_previous(name, project, directory):
                 target = attempt.get("target")
                 if attempt.get("action") == "restart":
                     restart_requested.add(target)
+                if attempt.get("action") == "restore":
+                    observed_restores.setdefault(target, []).append(attempt)
                 if target in settled:
                     continue
                 response = attempt.get("response", {}).get("targets", [])
@@ -142,6 +145,16 @@ def reconcile_previous(name, project, directory):
             if None not in unresolved and target["target"] not in unresolved:
                 continue
             try:
+                # The adapter already restored an empty checkpoint. A newer
+                # selected installation cannot invalidate the observed result.
+                attempts = observed_restores.get(target["target"], [])
+                restore = attempts[0] if len(attempts) == 1 else {}
+                restored = restore.get("response", {}).get("targets", [])
+                if (None not in unresolved and target["target"] not in restart_requested
+                        and restore.get("state") == "observed" and restore.get("exit_code") == 0
+                        and len(restored) == 1 and empty_restore(target, restored[0], previous.name)):
+                    observed.append({**restored[0], "recovered_original": True})
+                    continue
                 after = native({**project, "target": target["target"]}, "inventory", directory)
                 try:
                     reconcile_sessions([target], after, restored=True)

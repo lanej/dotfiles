@@ -31,6 +31,8 @@ The detached coordinator survives loss of the invoking process. It requests nati
 
 `--restart-zellij` makes a session-replacement request explicit for `update` or `restart`. The current [adapter](../scripts/zellij-activation.py) reports `zellij-session-restoration-not-supported` and returns 3 before native checkpointing or replacement; automatic layout and per-client input-mode restoration remain unfinished. This option does not bypass missing native capabilities.
 
+If a confirmed checkpoint had no process or sessions, a successful restore of that same empty target can settle the previous update. The updater checks the recorded identities and scheduler state. An attempted restart or an ambiguous restore still requires fresh evidence.
+
 Managed Octo and Router services retire through their native checkpoint owner and normal exit before OS job replacement. Their startup policy must support stopping after successful exit; a legacy or unknown policy refuses checkpointing before draining work. Final verification binds the restored process incarnation as well as its loaded artifact identity.
 
 Native restoration preserves conversation IDs, Pi transcript paths and checkpointed branches, working directories, layouts, and recoverable input. Interrupted or uncertain effects remain recorded and are never replayed automatically. A changed process incarnation, missing session, different selected artifact, or unverified restoration returns 3. There is no cross-project rollback.
