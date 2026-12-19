@@ -3,7 +3,8 @@
 import hashlib
 import subprocess
 
-from project_update_activation import IncompleteActivation, native, original_restored, reconcile_sessions, verified
+from project_update_activation import (IncompleteActivation, empty_restore, native, original_restored,
+                                       reconcile_sessions, verified)
 from project_update_operations import private_directory, write_json
 
 ERRORS = (OSError, ValueError, IncompleteActivation, subprocess.SubprocessError)
@@ -301,7 +302,8 @@ def activate_targets(names, projects, rows, directory, save, ordering, failure):
                 save()
                 restored = one(projects[name], target, "restore", directory, recover_original=True)
                 reconcile_sessions([target], [restored], restored=True)
-                original_restored(target, restored, directory.name)
+                if not empty_restore(target, restored, directory.name):
+                    original_restored(target, restored, directory.name)
                 result["recovered_original"] = True
             except ERRORS as error:
                 result["recovery_reason"] = str(error)

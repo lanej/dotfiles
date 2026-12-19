@@ -140,6 +140,20 @@ def reconcile_sessions(before, after, *, restored=False, selected=True):
                     raise IncompleteActivation(f"restored-{key}-differs: {session['session_id']}")
 
 
+def empty_restore(before, after, run_id):
+    """Recognize a successful restore of a checkpoint with no process or sessions."""
+    confirmed = {"state": "confirmed", "run_id": run_id}
+    return ("process" in before and before["process"] is None and before.get("sessions") == []
+            and (before.get("checkpoint") or {}) == confirmed
+            and before["target"] == after.get("target")
+            and "process" in after and after["process"] is None and after.get("sessions") == []
+            and after.get("checkpoint") in (None, confirmed)
+            and after.get("ready") is True and before.get("expected_identity")
+            and after.get("expected_identity") == before["expected_identity"]
+            and after.get("running_identity") == before.get("running_identity")
+            and after.get("scheduler_paused") == before.get("restore_scheduler_paused", before.get("scheduler_paused")))
+
+
 def original_restored(before, after, run_id):
     """Prove release of an original checkpoint without claiming an upgrade."""
     process = before.get("process")
