@@ -77,6 +77,9 @@ USAGE
 fi
 
 parse_view "$@" || exec cat "$@"
+if [[ ${DOTFILES_VIEW_AS_CAT:-} == 1 && $path == - ]]; then
+    exec cat "$@"
+fi
 
 plain() {
     if [[ -n $line_limit ]]; then

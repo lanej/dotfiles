@@ -4,7 +4,9 @@
 import json
 import os
 from pathlib import Path
+import pty
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -105,6 +107,65 @@ class ProcessShortcuts(unittest.TestCase):
     def recorded(self, *names):
         rows = [json.loads(line) for line in self.calls.read_text().splitlines()] if self.calls.exists() else []
         return [row for row in rows if not names or row[0] in names]
+
+    def test_cat_selects_the_viewer_per_invocation(self):
+        sample = self.work / 'two words.py'
+        sample.write_text('print(42)\n')
+        # Avoid a pager waiting for input on a small test terminal.
+        pager = self.tools / 'less'
+        pager.write_text('#!/bin/sh\nexec cat\n')
+        pager.chmod(0o755)
+        (self.home / '.alias').symlink_to(ROOT / 'sh/alias')
+        (self.home / '.zshrc').write_text('source "$HOME/.alias"\n')
+        script = """
+cat "$1" || exit 1
+cat "$1" | command cat > pipe
+cat "$1" > redirect
+cat --color=always "$1" > flags 2>/dev/null && exit 2
+cat "$1" "$1" > both
+"""
+        for shell, options in (('bash', ['--noprofile', '--rcfile', str(ROOT / 'bash/bashrc')]),
+                               ('zsh', ['-d'])):
+            with self.subTest(shell=shell):
+                master, slave = pty.openpty()
+                try:
+                    result = subprocess.run([shell, *options, '-ic', script, 'test', str(sample)],
+                                            cwd=self.work, env={**self.env, 'ZDOTDIR': str(self.home)},
+                                            stdin=slave, stdout=slave,
+                                            stderr=subprocess.PIPE, timeout=10)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertTrue(select.select([master], [], [], 1)[0], 'No terminal output')
+                    self.assertIn(b'\x1b[34mprint(42)', os.read(master, 1024))
+                finally:
+                    os.close(slave)
+                    os.close(master)
+                for output in ('pipe', 'redirect'):
+                    self.assertEqual((self.work / output).read_bytes(), sample.read_bytes())
+                self.assertEqual((self.work / 'both').read_bytes(), sample.read_bytes() * 2)
+
+    def test_cat_streams_to_a_terminal_before_eof(self):
+        for shell in ('bash', 'zsh'):
+            for invocation in ('cat -n', 'cat -- -'):
+                with self.subTest(shell=shell, invocation=invocation):
+                    master, slave = pty.openpty()
+                    self.addCleanup(os.close, master)
+                    self.addCleanup(os.close, slave)
+                    script = f'source "$HOME/.files/sh/interactive/viewer.sh"\n{invocation}'
+                    with subprocess.Popen([shell, '-fic', script], env=self.env, cwd=self.work,
+                                          stdin=subprocess.PIPE, stdout=slave,
+                                          stderr=subprocess.PIPE) as process:
+                        try:
+                            process.stdin.write(b'tick\n')
+                            process.stdin.flush()
+                            self.assertTrue(select.select([master], [], [], 3)[0],
+                                            'cat waited for EOF')
+                            expected = b'1\ttick' if invocation == 'cat -n' else b'tick'
+                            self.assertIn(expected, os.read(master, 1024))
+                        finally:
+                            process.stdin.close()
+                            process.wait(timeout=5)
+                        self.assertEqual(process.returncode, 0, process.stderr.read())
+                    self.assertFalse(self.recorded('lumis'))
 
     def shortcut(self, shell, name, *args, **environment):
         self.calls.unlink(missing_ok=True)
@@ -373,7 +434,8 @@ kill() { "$TEST_TOOLS/kill" "$@"; }
         native.mkdir()
         (native / 'ps').symlink_to(shutil.which('ps'))
         executable = self.home.resolve() / 'Worker With App Runtime'
-        shutil.copy('/bin/bash', executable)
+        # macOS can kill a relocated copy of the system Bash before it starts.
+        shutil.copy(shutil.which('bash'), executable)
         args = ['--noprofile', '--norc', '-c', 'echo ready && read -r reply']
         # Use shell builtins so ps observes this exact executable until stdin closes.
         with subprocess.Popen([str(executable), *args], stdin=subprocess.PIPE,
