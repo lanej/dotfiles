@@ -149,8 +149,11 @@ def open_popup(terminal):
     terminal.until("host tab shows keyboard focus in the popup", lambda:
                    tab_is_dimmed(terminal, host_tab, rendered) is True)
     pane = next(p for p in terminal.terminals() if p["is_floating"])
-    assert pane["pane_x"] == pane["pane_content_x"] and pane["pane_y"] == pane["pane_content_y"], \
-        "The shared popup must have no outer frame or title row"
+    assert (pane["pane_content_x"], pane["pane_content_y"],
+            pane["pane_content_columns"], pane["pane_content_rows"]) == (
+                pane["pane_x"] + 1, pane["pane_y"] + 1,
+                pane["pane_columns"] - 2, pane["pane_rows"] - 2), \
+        "The shared popup must have a one-cell border on all four sides"
 
 
 def hide_popup(terminal, key=b"P"):
