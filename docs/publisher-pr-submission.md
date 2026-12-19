@@ -37,6 +37,35 @@ Publisher uses `--thread-id SESSION` when supplied and otherwise checks `CODEX_T
 
 Inspect the published title, rendered body, head/base, links, and any included images before reporting publication as verified. Creating a PR does not authorize merging it.
 
+## Request a dotfiles review
+
+Dotfiles opts into Publisher’s default review levels through `.publisher/review-intake.json`. Publisher checks the saved description when you request independent review of a tracked public draft. The GitHub template guides authors. Creating a PR alone neither requests a review nor enforces the review plan.
+
+Fetch the target and plan against the pushed commit. Use the actual target branch if it differs from `master`.
+
+```sh
+git fetch origin master
+publisher pr plan --base origin/master --head HEAD > briefing.json
+```
+
+Copy the briefing’s `assessment` into `assessment.json`. Read the pinned diff and add findings using `assessmentSchema`. Cite committed lines, describe the impact and reach, and include unresolved questions. Keep these working files outside the commit.
+
+```sh
+publisher pr plan --base origin/master --head HEAD --assessment assessment.json
+publisher pr plan --base origin/master --head HEAD --assessment assessment.json --body-file description.md
+```
+
+Use the first plan’s `descriptionTemplate` to write the outcome and requested evidence. Keep its hidden markers. Resolve any `descriptionCheck` findings from the second command, validate the finished description, and save it on the draft. For a new PR, add `--draft --track` to the publication command above.
+
+With the Producer review service running, supply its socket and a unique request ID. Reuse the ID to recover a lost response. Check the completed review against the pushed head before marking the PR ready.
+
+```sh
+publisher review request "$PR_URL" --producer-socket "$SOCKET" --request-id "$REQUEST_ID" --assessment assessment.json
+publisher review status "$REVIEW_ID" --producer-socket "$SOCKET" --full
+```
+
+If either commit or the target policy changes, regenerate the assessment and request a fresh review with a new ID.
+
 ## Hook integration
 
 The optional Codex submission hook translates supported standalone `gh pr create` commands to `publisher pr publish`, preserving the caller's completed title and body. It supplies actual Codex session context for default tracking and never treats the draft as input to a separate writer. Unsupported flags and retired `gh-pr-create-from` calls return concise migration instructions.
