@@ -65,7 +65,7 @@
     {
       "bg": "default",
       "bold": true,
-      "data": " Shell \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
+      "data": " Shell \u2500\u2500\u2500\u2500\u2500 SCROLL:  0/3 ",
       "fg": "c4b2d9",
       "italics": false,
       "reverse": false,
