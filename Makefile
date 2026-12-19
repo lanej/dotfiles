@@ -552,7 +552,7 @@ test-zellij-session-cycles:
 	@python3 "$(DOTFILES)/scripts/test-zellij-session-cycles.py"
 
 test-zellij-sessions: zellij-helpers test-zellij-session-cycles
-	@python3 "$(DOTFILES)/scripts/test-zellij-sessions.py"
+	@"$(UV)" run --no-project --with pyte==0.8.2 python "$(DOTFILES)/scripts/test-zellij-sessions.py"
 
 .PHONY: directory-picker
 directory-picker:

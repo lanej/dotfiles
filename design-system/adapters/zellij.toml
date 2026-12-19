@@ -87,7 +87,7 @@ background = "surface.selected"
 emphasis_0 = "status.attention"
 emphasis_1 = "accent"
 emphasis_2 = "status.success"
-emphasis_3 = "focus" # UI emphasis is an interaction, not a code literal
+emphasis_3 = { mix = ["@surface", "@focus"], amount = 0.72 } # Shared popup border
 
 [frame_highlight]
 base = "focus"
