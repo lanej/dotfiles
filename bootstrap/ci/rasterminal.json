@@ -1,0 +1,16 @@
+{
+  "cmake_compatible": [
+    ">=3.22.0"
+  ],
+  "cmake_version": "3.31.6",
+  "description": "Render interactive 3D previews in Kitty and Zellij.",
+  "installer": "rasterminal",
+  "pin_reasons": {
+    "cmake_version": "Known working CMake fallback for the pinned source build; installed CMake is checked against cmake_compatible.",
+    "version": "Prerelease binary and source archives are verified against release-specific SHA-256 digests."
+  },
+  "requires": [
+    "build"
+  ],
+  "version": "0.1.0-alpha.2"
+}

@@ -10,6 +10,7 @@ on:
       - 'design-system/generated/zellij-fullscreen.patch'
       - 'design-system/generated/zellij-symbols.rs'
       - 'scripts/install-zellij'
+      - 'bootstrap/versions.sh'
       - 'scripts/build-zellij-activation.py'
       - 'scripts/zellij-artifacts.py'
       - 'scripts/install-zellij-copy-hop.py'
@@ -39,7 +40,7 @@ jobs:
             .github/workflows/zellij-copy-hop.yml \
             zellij/copy-hop zellij/protocol \
             design-system/generated/zellij-fullscreen.patch design-system/generated/zellij-symbols.rs \
-            scripts/install-zellij scripts/build-zellij-activation.py scripts/zellij-artifacts.py \
+            scripts/install-zellij bootstrap/versions.sh scripts/build-zellij-activation.py scripts/zellij-artifacts.py \
             scripts/install-zellij-copy-hop.py scripts/test-zellij-copy-hop.py \
             scripts/test-zellij-command-prompt.py scripts/test-zellij.py; then
             echo 'run=true' >> "$GITHUB_OUTPUT"
@@ -62,7 +63,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
-      RUSTUP_TOOLCHAIN: '1.95.0'
       CARGO_BUILD_JOBS: '2'
       ZELLIJ_TEST_ARTIFACTS: ${{ github.workspace }}/.zellij-diagnostics
     steps:
@@ -76,7 +76,10 @@ jobs:
             sudo apt-get install -y -o Acquire::Retries=3 build-essential cmake pkg-config libssl-dev
           fi
       - name: Install plugin toolchain
-        run: rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy --target wasm32-wasip1
+        run: |
+          source bootstrap/versions.sh
+          rustup toolchain install "$BOOTSTRAP_ZELLIJ_TOOLCHAIN" --profile minimal --component rustfmt,clippy --target wasm32-wasip1
+          echo "RUSTUP_TOOLCHAIN=$BOOTSTRAP_ZELLIJ_TOOLCHAIN" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         with:
           path: |
@@ -85,8 +88,8 @@ jobs:
             ~/.cache/dotfiles/zellij
             ~/.cache/dotfiles/zellij-copy-hop
             zellij/copy-hop/target
-          key: copy-hop-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij', 'zellij/copy-hop/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: copy-hop-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij', 'zellij/copy-hop/Cargo.lock') }}-
+          key: copy-hop-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij', 'bootstrap/versions.sh', 'zellij/copy-hop/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: copy-hop-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-zellij', 'bootstrap/versions.sh', 'zellij/copy-hop/Cargo.lock') }}-
       - name: Install matching runtime and dotfiles plugin
         run: |
           bash scripts/install-zellij

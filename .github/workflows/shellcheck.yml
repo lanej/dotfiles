@@ -7,6 +7,8 @@ on:
       - '.github/scripts/install-file-selection-tools.sh'
       - 'scripts/make/*.sh'
       - 'bootstrap.sh'
+      - 'bootstrap/lib/**'
+      - 'bootstrap/installers/**'
       - 'scripts/install-pi'
       - 'install.sh'
       - 'claude/evals/skill-maintenance/check_size.sh'
@@ -15,6 +17,7 @@ on:
       - 'scripts/install-ep-direnv.sh'
       - 'scripts/install-agent-status-broker'
       - 'scripts/install-zellij'
+      - 'bootstrap/versions.sh'
       - 'bin/ac-awake-service'
       - 'bin/zellij-attach'
       - 'bin/zellij-balance'
@@ -37,7 +40,8 @@ on:
       - 'scripts/test-install-git-worktree-hooks.sh'
       - 'scripts/stagehand-update.sh'
       - 'scripts/install-shfmt.sh'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/ci/go.json'
+      - 'bootstrap/ci/shfmt.json'
   push:
     branches:
       - master
@@ -45,6 +49,8 @@ on:
       - '.github/scripts/install-file-selection-tools.sh'
       - 'scripts/make/*.sh'
       - 'bootstrap.sh'
+      - 'bootstrap/lib/**'
+      - 'bootstrap/installers/**'
       - 'scripts/install-pi'
       - 'install.sh'
       - 'claude/evals/skill-maintenance/check_size.sh'
@@ -53,6 +59,7 @@ on:
       - 'scripts/install-ep-direnv.sh'
       - 'scripts/install-agent-status-broker'
       - 'scripts/install-zellij'
+      - 'bootstrap/versions.sh'
       - 'bin/ac-awake-service'
       - 'bin/zellij-attach'
       - 'bin/zellij-balance'
@@ -75,7 +82,8 @@ on:
       - 'scripts/test-install-git-worktree-hooks.sh'
       - 'scripts/stagehand-update.sh'
       - 'scripts/install-shfmt.sh'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/ci/go.json'
+      - 'bootstrap/ci/shfmt.json'
 
 permissions:
   contents: read
@@ -89,7 +97,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y shellcheck zsh
       - name: Read pinned Go version
         id: tools
-        run: python3 -c 'import os,tomllib; version=tomllib.load(open("bootstrap/tools.toml","rb"))["tools"]["go"]["version"]; open(os.environ["GITHUB_OUTPUT"],"a").write("go="+version+"\n")'
+        run: python3 -c 'import os,json; version=json.load(open("bootstrap/ci/go.json"))["version"]; open(os.environ["GITHUB_OUTPUT"],"a").write("go="+version+"\n")'
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ steps.tools.outputs.go }}

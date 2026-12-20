@@ -7,6 +7,10 @@ on:
       - 'kitty/launch_hints.py'
       - 'kitty/native-hints/**'
       - 'scripts/build-kitty-native-hints.sh'
+      - 'bootstrap/ci/rasterminal.json'
+      - 'bootstrap/installers/rasterminal.sh'
+      - 'bootstrap/lib/versions.sh'
+      - 'bootstrap/versions.sh'
       - 'scripts/benchmark-kitty-hints.py'
       - 'design-system/**'
       - 'scripts/theme.py'
@@ -73,8 +77,8 @@ jobs:
           python -m pip install Pillow
       - name: Install the model viewer selected by the terminal bundle
         run: |
-          source bootstrap.sh
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["rasterminal"]["version"])')
+          source bootstrap/installers/rasterminal.sh
+          version=$(python3 -c 'import json; print(json.load(open("bootstrap/ci/rasterminal.json"))["version"])')
           install_rasterminal "$version"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build Go hint picker

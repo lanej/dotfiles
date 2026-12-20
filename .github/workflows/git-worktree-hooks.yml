@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'bootstrap.sh'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/ci/stagehand.json'
+      - 'bootstrap/ci/git-worktree-hooks.json'
       - 'scripts/dotfiles-config.py'
       - 'scripts/dotfiles_project_config.py'
       - 'scripts/pull-git-worktree-source.sh'
@@ -24,8 +24,8 @@ on:
     branches:
       - master
     paths:
-      - 'bootstrap.sh'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/ci/stagehand.json'
+      - 'bootstrap/ci/git-worktree-hooks.json'
       - 'scripts/dotfiles-config.py'
       - 'scripts/dotfiles_project_config.py'
       - 'scripts/pull-git-worktree-source.sh'

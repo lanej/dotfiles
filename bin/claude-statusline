@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Claude Code status line (starship-style)
+# Claude Code status line
 
 set -euo pipefail
 

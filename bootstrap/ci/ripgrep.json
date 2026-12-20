@@ -1,0 +1,12 @@
+{
+  "compatible": [
+    ">=14.1.0"
+  ],
+  "fallback": {
+    "via": "cargo"
+  },
+  "requires": [
+    "rust"
+  ],
+  "version": "14.1.0"
+}

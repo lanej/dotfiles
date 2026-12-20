@@ -45,6 +45,6 @@ jobs:
           git -C "$source_dir" -c credential.helper= fetch --no-tags --depth=1 https://github.com/lanej/dotfiles.git "$VERIFY_COMMIT"
           git -C "$source_dir" checkout --quiet --detach FETCH_HEAD
           cd "$source_dir"
-          version=$(uv run --no-project --python 3.11 python -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["pi"]["version"])')
+          version=$(uv run --no-project --python 3.11 python -c 'import json; print(json.load(open("bootstrap/ci/pi.json"))["version"])')
           sh scripts/install-pi "$version" "$tool_dir"
           PATH="$tool_dir/bin:$PATH" uv run --no-project --python 3.11 python scripts/test-pi-resources.py --native

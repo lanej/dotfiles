@@ -1,0 +1,11 @@
+{
+  "compatible": [
+    ">=1.4.0"
+  ],
+  "installer": "package",
+  "package": "pi",
+  "setup": [
+    "pi-config"
+  ],
+  "version": "1.4.0"
+}

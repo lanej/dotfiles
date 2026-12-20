@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import operator
 import os
 from pathlib import Path
 import platform
@@ -10,7 +11,8 @@ import re
 import shlex
 import sys
 
-from runtime_requirements import RUNTIMES, add_requirements, combined_requirements, version_key
+from runtime_requirements import (RUNTIMES, add_requirements, catalog_install_version, catalog_minimum,
+                                  combined_requirements, version_key)
 
 try:
     import tomllib
@@ -46,7 +48,8 @@ SETTINGS = {
     },
 }
 TOOL_FILE = ROOT / "bootstrap/tools.toml"
-TOOLS = tomllib.loads(TOOL_FILE.read_text())["tools"]
+CATALOG = tomllib.loads(TOOL_FILE.read_text())
+TOOLS = CATALOG["tools"]
 TOOL_SOURCES = {name: TOOL_FILE for name in TOOLS}
 INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "rasterminal", "font", "git-worktree-hooks", "stagehand", "tectonic", "firstmate", "macos-window-tool", "npm", "publisher"}
 HOOKS = {"directory-picker", "github-auth", "bedrock-credentials", "bedrock-router", "agent-status-broker", "kitty-terminfo", "kitty-native-hints", "neovim", "lumis-queries", "atuin-sync", "sql-formatters", "zellij-status", "zellij-copy-hop"}
@@ -63,6 +66,112 @@ for tool, recipe in TOOLS.items():
         "type": bool,
         "description": recipe.get("description", f"Enable the {tool} bootstrap recipe."),
     }
+
+
+COMPARATORS = {"<": operator.lt, "<=": operator.le, "=": operator.eq,
+               "==": operator.eq, "!=": operator.ne, ">=": operator.ge, ">": operator.gt}
+
+
+def package_version_compatible(version, ranges):
+    """Each range is a conjunction of numeric comparisons; the array is a union."""
+    candidate = version_key(version)
+    if not isinstance(ranges, list) or not ranges:
+        raise ValueError("compatible must be a nonempty array of comparison ranges")
+    matches = []
+    for clause in ranges:
+        if not isinstance(clause, str) or not clause.split():
+            raise ValueError("compatible ranges must be nonempty strings")
+        comparisons = []
+        for token in clause.split():
+            match = re.fullmatch(r"(<=|>=|==|!=|<|>|=)([0-9]+(?:\.[0-9]+){0,2})", token)
+            if not match:
+                raise ValueError(f"invalid compatible comparison {token!r}")
+            op, bound = match.groups()
+            comparisons.append(COMPARATORS[op](candidate, version_key(bound)))
+        matches.append(all(comparisons))
+    return any(matches)
+
+
+def package_install_version(name, recipe):
+    return catalog_install_version(recipe, f"{TOOL_FILE}: {name}")
+
+
+def validate_version_policy():
+    """Validate every recipe, including disabled tools, before producing an install plan."""
+    if CATALOG.get("version_policy") != {"require_pin_reasons": True}:
+        raise ValueError(f"{TOOL_FILE}: version_policy.require_pin_reasons must be true")
+    for name, recipe in [("bootstrap", CATALOG["bootstrap"]), *TOOLS.items()]:
+        source = f"{TOOL_FILE}: {name}"
+        pins = {key for key in recipe if key != "preferred_version" and (
+            key in {"version", "revision", "rust_toolchain"} or key.endswith(("_version", "_revision"))
+        )}
+        reasons = recipe.get("pin_reasons", {})
+        if not isinstance(reasons, dict) or reasons.keys() != pins or any(
+                not isinstance(reason, str) or not reason.strip() for reason in reasons.values()):
+            raise ValueError(f"{source}: pin_reasons must justify every exact version or revision: {', '.join(sorted(pins))}")
+        if "version" in recipe and "compatible" in recipe:
+            raise ValueError(f"{source}: use compatible with preferred_version, or a justified exact version")
+        if "compatible" not in recipe:
+            if "preferred_version" in recipe:
+                raise ValueError(f"{source}: preferred_version requires compatible ranges")
+            if name in RUNTIMES:
+                raise ValueError(f"{source}: runtime compatible policy must be a single minimum")
+            continue
+        if name in RUNTIMES:
+            catalog_minimum(recipe["compatible"], source)
+            if "preferred_version" in recipe:
+                raise ValueError(f"{source}: runtime minimum already supplies the fallback")
+        elif recipe.get("installer", "package") != "package":
+            raise ValueError(f"{source}: compatible ranges require a package or runtime installer")
+        if "preferred_version" in recipe:
+            try:
+                catalog_minimum(recipe["compatible"], source)
+            except ValueError:
+                pass
+            else:
+                raise ValueError(f"{source}: no preferred_version needed for a single minimum")
+        version = package_install_version(name, recipe)
+        try:
+            if not package_version_compatible(version, recipe["compatible"]):
+                raise ValueError("preferred version must satisfy compatible ranges")
+            if any(re.search(r"(?:^|\s)==?\d", clause) for clause in recipe["compatible"]):
+                raise ValueError("exact compatible comparisons require a justified version pin")
+        except ValueError as error:
+            raise ValueError(f"{source}: {error}") from error
+    for key in ("uv", "python"):
+        catalog_minimum(CATALOG["bootstrap"][f"{key}_compatible"], f"{TOOL_FILE}: bootstrap.{key}")
+
+
+
+def bootstrap_versions():
+    """Generate a checked projection for installers that run before Python exists."""
+    bootstrap = CATALOG["bootstrap"]
+    zellij = TOOLS["zellij"]
+    rasterminal = TOOLS["rasterminal"]
+    versions = {
+        "BOOTSTRAP_UV_MINIMUM": catalog_minimum(bootstrap["uv_compatible"], "bootstrap.uv"),
+        "BOOTSTRAP_PYTHON_MINIMUM": catalog_minimum(bootstrap["python_compatible"], "bootstrap.python"),
+        "BOOTSTRAP_GO_MINIMUM": package_install_version("go", TOOLS["go"]),
+        "BOOTSTRAP_NVM_VERSION": TOOLS["node"]["nvm_version"],
+        "BOOTSTRAP_ZELLIJ_RELEASE": zellij["release_version"],
+        "BOOTSTRAP_ZELLIJ_TOOLCHAIN": zellij["rust_toolchain"],
+        "BOOTSTRAP_CMAKE_MINIMUM": catalog_minimum(rasterminal["cmake_compatible"], "tools.rasterminal.cmake"),
+        "BOOTSTRAP_CMAKE_VERSION": rasterminal["cmake_version"],
+        "BOOTSTRAP_FONT_VERSION": TOOLS["nerd-font"]["version"],
+    }
+    for value in versions.values():
+        version_key(value)
+    if version_key(versions["BOOTSTRAP_CMAKE_VERSION"]) < version_key(versions["BOOTSTRAP_CMAKE_MINIMUM"]):
+        raise ValueError("CMake fallback must satisfy its minimum")
+    for key, field in (("BOOTSTRAP_ZELLIJ_MAIN_REVISION", "main_revision"),
+                       ("BOOTSTRAP_ZELLIJ_PATCHED_REVISION", "patched_revision")):
+        revision = zellij[field]
+        if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise ValueError(f"invalid Zellij {field}")
+        versions[key] = revision
+    return "\n".join(["# Generated from bootstrap/tools.toml; do not edit.",
+                      "# Regenerate: python3 scripts/dotfiles-config.py --format bootstrap-versions",
+                      *(f"{key}={shlex.quote(value)}" for key, value in versions.items())])
 
 
 def package_fallback(name, recipe):
@@ -136,7 +245,7 @@ def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=Fal
         if recipe.get("installer", "package") not in INSTALLERS:
             raise ValueError(f"{TOOL_SOURCES[name]}: unknown installer for {name}")
         package = recipe.get("package", name)
-        version = recipe.get("version", "-")
+        version = package_install_version(name, recipe)
         package_pattern = NPM_PACKAGE if recipe.get("installer") == "npm" else SET_NAME.pattern
         if not isinstance(package, str) or not re.fullmatch(package_pattern, package):
             raise ValueError(f"{TOOL_SOURCES[name]}: invalid package name for {name}")
@@ -176,10 +285,23 @@ def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=Fal
         if values[f"tools.{name}"]:
             enable(name)
     plan = [{"name": name, **TOOLS[name]} for name in ordered]
+    effective_requirements = requirements if requirements is not None else {}
     for tool in plan:
-        if requirement := (requirements or {}).get(tool["name"]):
+        if "compatible" in tool:
+            tool["version"] = package_install_version(tool["name"], tool)
+        elif "version" in tool and tool.get("installer", "package") == "package":
+            # A justified exact package pin is not silently treated as a minimum.
+            tool["compatible"] = [f"={tool['version']}"]
+        minimums = tool.get("runtime_minimums", {})
+        if not isinstance(minimums, dict) or minimums.keys() - set(tool_dependencies(
+                tool["name"], tool, host, values["zellij.source"], rocky8=rocky8)):
+            raise ValueError(f"{tool['name']}: runtime minimums must refer to declared dependencies")
+        add_requirements(effective_requirements, minimums, f"{TOOL_FILE} tools.{tool['name']}")
+    for tool in plan:
+        if requirement := effective_requirements.get(tool["name"]):
             if version_key(requirement["minimum"]) > version_key(tool["version"]):
                 tool["version"] = requirement["minimum"]
+                tool["compatible"] = [f">={tool['version']}"]
 
     def phase(key):
         return list(dict.fromkeys(value for tool in plan for value in tool.get(key, [])))
@@ -200,7 +322,7 @@ def validate(document, path):
             key = f"{section}.{name}"
             if key == "tools.paseo":
                 continue  # The project resolver validates this legacy machine option.
-            if key == "tools.treehouse" and type(value) is bool:
+            if key in {"tools.treehouse", "tools.starship"} and type(value) is bool:
                 continue  # A retired machine option must not block setup.
             if section == "tools" and name in {"worktree-manager", "worktree-policy"}:
                 if type(value) is not bool:
@@ -268,7 +390,7 @@ def resolve(path, environment, explicit=False, host="linux", *, rocky8=False):
     plan, setup, prepare, post = tool_plan(values, origins, specified, host, runtime_requirements, rocky8=rocky8)
     for tool in plan:
         if tool["name"] in RUNTIMES:
-            add_requirements(runtime_requirements, {tool["name"]: TOOLS[tool["name"]]["version"]},
+            add_requirements(runtime_requirements, {tool["name"]: package_install_version(tool["name"], TOOLS[tool["name"]])},
                              f"{TOOL_FILE} tools.{tool['name']}")
     all_setup = list(dict.fromkeys(target for recipe in TOOLS.values() for target in recipe.get("setup", [])))
     if any(not isinstance(target, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", target) for target in all_setup):
@@ -348,8 +470,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, help="use an alternate machine configuration")
     parser.add_argument("--platform", help="native OS for the plan (macos or linux); defaults to this host")
-    parser.add_argument("--format", choices=("toml", "json", "plan", "make", "shell", "schema", "make-targets", "native-packages"), default="toml")
+    parser.add_argument("--format", choices=("toml", "json", "plan", "make", "shell", "schema", "make-targets", "native-packages", "bootstrap-versions"), default="toml")
+    parser.add_argument("--check-compatible", nargs=2, metavar=("VERSION", "RANGES_JSON"),
+                        help="check a resolved package compatibility array without reading machine config")
     options = parser.parse_args()
+    if options.check_compatible:
+        version, ranges = options.check_compatible
+        sys.exit(0 if package_version_compatible(version, json.loads(ranges)) else 1)
+    validate_version_policy()
+    if options.format == "bootstrap-versions":
+        print(bootstrap_versions())
+        return
     native_packages = native_package_rows()
     if options.format == "native-packages":
         print(native_packages)
@@ -413,9 +544,14 @@ def main():
                 installer = tool.get("installer", "package")
                 if installer == "system" and not any(tool.get(key) for key in ("requires", f"requires_{host}")):
                     installer = "system-batch"
+                fallback = package_fallback(name, tool)
+                compatibility = ()
+                if "compatible" in tool and tool["compatible"] != [f">={tool['version']}"]:
+                    fallback = fallback or ("-", "-")
+                    compatibility = (json.dumps(tool["compatible"]),)
                 rows.append("\t".join((
                     name, installer, tool.get("package", name),
-                    tool.get("version", "-"), *package_fallback(name, tool),
+                    tool.get("version", "-"), *fallback, *compatibility,
                 )))
                 dependencies = tool_dependencies(name, tool, host, result["settings"]["zellij.source"], rocky8=rocky8)
                 steps.append(":".join([name, ",".join(dependencies),

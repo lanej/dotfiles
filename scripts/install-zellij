@@ -6,8 +6,11 @@ if [ "$#" -ne 0 ]; then
     exit 2
 fi
 
-zellij_revision=0f725319f5e586bab4aab7fd3d2ac7804b854256
-zellij_toolchain=1.95.0
+zellij_scripts=$(cd -- "$(dirname -- "$0")" && pwd)
+# shellcheck source=bootstrap/versions.sh
+source "$zellij_scripts/../bootstrap/versions.sh"
+zellij_revision=$BOOTSTRAP_ZELLIJ_PATCHED_REVISION
+zellij_toolchain=$BOOTSTRAP_ZELLIJ_TOOLCHAIN
 
 rustup toolchain install "$zellij_toolchain" --profile minimal --target wasm32-wasip1
 # Override inherited cross-compilation settings when installing a local runtime.
@@ -23,7 +26,6 @@ export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 
 # Installation evidence belongs with the binary, not in a restorable build cache.
 install_stamp="$HOME/.local/.dotfiles-zellij-install"
-zellij_scripts=$(cd -- "$(dirname -- "$0")" && pwd)
 fullscreen_patch="$zellij_scripts/../design-system/generated/zellij-fullscreen.patch"
 install_identity="immutable-runtime-v4:$zellij_revision:curated"
 if [ -x "$HOME/.local/bin/zellij" ] && [ "$(cat "$install_stamp" 2>/dev/null || true)" = "$install_identity" ]; then

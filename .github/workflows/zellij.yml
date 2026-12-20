@@ -37,6 +37,13 @@ on:
       - 'scripts/make/zellij-config.py'
       - 'scripts/make/require.sh'
       - 'scripts/install-zellij'
+      - 'bootstrap.sh'
+      - 'bootstrap/lib/packages.sh'
+      - 'bootstrap/lib/progress.sh'
+      - 'bootstrap/installers/terminal.sh'
+      - 'bootstrap/lib/versions.sh'
+      - 'bootstrap/ci/tree-sitter-cli.json'
+      - 'bootstrap/versions.sh'
       - 'scripts/build-zellij-activation.py'
       - 'scripts/zellij-artifacts.py'
       - 'scripts/install-zellij-navigation.py'
@@ -166,7 +173,7 @@ jobs:
       - name: Install locked Markdown and LaTeX parsers
         run: |
           mkdir -p "$RUNNER_TEMP/tree-sitter"
-          cli_version=$(python -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["tree-sitter-cli"]["version"])')
+          cli_version=$(python -c 'import json; print(json.load(open("bootstrap/ci/tree-sitter-cli.json"))["version"])')
           curl --fail --location --retry 3 "https://github.com/tree-sitter/tree-sitter/releases/download/v$cli_version/tree-sitter-linux-x64.gz" | gunzip > "$RUNNER_TEMP/tree-sitter/tree-sitter"
           chmod +x "$RUNNER_TEMP/tree-sitter/tree-sitter"
           export PATH="$RUNNER_TEMP/tree-sitter:$PATH"
@@ -234,11 +241,12 @@ jobs:
         run: |
           rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
           rustup default 1.100.1
-          rustup toolchain install 1.95.0 --profile minimal --target wasm32-wasip1
+          source bootstrap/versions.sh
+          rustup toolchain install "$BOOTSTRAP_ZELLIJ_TOOLCHAIN" --profile minimal --target wasm32-wasip1
           # Keep cache identity independent of the rolling runner-image compiler.
           while read -r toolchain _; do
             case "$toolchain" in
-              1.100.1-*|1.95.0-*) ;;
+              1.100.1-*|"$BOOTSTRAP_ZELLIJ_TOOLCHAIN"-*) ;;
               *) rustup toolchain uninstall "$toolchain" ;;
             esac
           done < <(rustup toolchain list --quiet)

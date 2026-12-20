@@ -1,0 +1,23 @@
+{
+  "compatible": [
+    ">=0.12.5"
+  ],
+  "post": [
+    "neovim",
+    "sql-formatters"
+  ],
+  "requires": [
+    "build",
+    "node",
+    "go",
+    "rust",
+    "tree-sitter-cli",
+    "shfmt"
+  ],
+  "setup": [
+    "vim-config",
+    "sql-formatters",
+    "ui-review"
+  ],
+  "version": "0.12.5"
+}

@@ -198,6 +198,34 @@ def test_compatibility(root):
             assert (result.returncode == 0) == success, result.stdout + result.stderr
             return result
 
+        # Early bootstrap has only Bash plus the generated minimum projection.
+        python_fixture = """\
+install_package_version() { test "$*" = 'uv 0.12.11'; }
+python3() { test "$1" = --version && printf '%s\\n' "$PYTHON_STATE"; }
+uv() {
+    test "$*" = 'python install 3.12 --default' || return 1
+    printf '%s\\n' 'python install' >> "$HOME/python-events"
+    PYTHON_STATE=$PYTHON_AFTER
+}
+configure_python_ca_trust() { :; }
+install_config_runtime
+"""
+        for before, after, should_install, success in (
+            ("Python 3.12.0", "", False, True),
+            ("Python 3.14.2", "", False, True),
+            ("Python 3.11.9", "Python 3.12.1", True, True),
+            ("", "Python 3.12.1", True, True),
+            ("Python 3.14.0rc1", "Python 3.12.1", True, True),
+            ("Python 3.11.9", "Python 3.11.9", True, False),
+        ):
+            events = home / "python-events"
+            events.unlink(missing_ok=True)
+            result = run(python_fixture, extra={"PYTHON_STATE": before, "PYTHON_AFTER": after}, success=success)
+            assert events.exists() == should_install, (before, after, result)
+            if should_install:
+                assert events.read_text() == "python install\n"
+        print("PASS bootstrap preserves qualifying Python, replaces older and prerelease versions, and verifies the result")
+
         failed_batch = run('''
 install_config_runtime() { :; }
 load_dotfiles_config() {
@@ -224,12 +252,14 @@ install_package_version fixture 1.2.3 1.2.3 npm fixture-package
         assert "Installed fixture 1.2.3" in local_package.stdout, local_package.stdout
         assert not local_package.stderr, local_package.stderr
 
-        # Exercise the real version selector and staged release installer.
-        direnv_version = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["direnv"]["version"]
+        # Exercise the resolved direnv recipe through the real installation loop.
+        direnv_version = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["direnv"]["preferred_version"]
         system_bin = home / "direnv-system-bin"
         system_bin.mkdir()
         local_bin = home / ".local/bin"
         local_bin.mkdir(parents=True, exist_ok=True)
+        machine_config = home / "direnv-machine.toml"
+        machine_config.write_text('[tools]\ndirenv = true\n')
 
         def write_direnv(path, version):
             path.write_text(f"#!/bin/sh\necho {version}\n")
@@ -243,33 +273,60 @@ uname() { [ "$1" = -m ] && echo x86_64; }
 curl() {
     [ "$*" = "-fsSL https://github.com/direnv/direnv/releases/download/v$VERSION/direnv.linux-amd64 -o $4" ] || return 1
     echo download >> "$HOME/direnv-downloads"
+    [ "${FAIL_DOWNLOAD:-0}" != 1 ] || return 1
     printf '#!/bin/sh\\necho %s\\n' "${RELEASE_VERSION:-$VERSION}" > "$4"
 }
-package_semver() { return 1; }
+package_semver() { [ -n "${NATIVE_VERSION:-}" ] && printf '%s\\n' "$NATIVE_VERSION"; }
+install_from_package_manager() {
+    echo native >> "$HOME/direnv-downloads"
+    printf '#!/bin/sh\\necho %s\\n' "${NATIVE_INSTALLED_VERSION:-$NATIVE_VERSION}" > "$HOME/.local/bin/direnv"
+    chmod +x "$HOME/.local/bin/direnv"
+}
 prepare_bootstrap_environment || exit
-install_tool direnv package direnv "$VERSION" - - "$(dirname "$1")" || exit
+load_dotfiles_config || exit
+DOTFILES_INSTALL_PLAN=$(awk -F '\t' '$1 == "direnv"' <<<"$DOTFILES_INSTALL_PLAN")
+DOTFILES_TOOLS=direnv
+load_dotfiles_config() { :; }
+install_config_runtime() { :; }
+install_dependencies || exit
 direnv version
 '''
-        direnv_env = {"VERSION": direnv_version, "PATH": f"{system_bin}:{env['PATH']}"}
-        for previous in ("2.35.0", "2.38.1"):
+        direnv_env = {"VERSION": direnv_version, "PATH": f"{system_bin}:{env['PATH']}",
+                      "DOTFILES_CONFIG": str(machine_config)}
+        events = home / "direnv-downloads"
+        for previous in ("2.35.0", "2.37.0", "2.38.0", "2.38.2", "2.38.10"):
+            write_direnv(system_direnv, previous)
+            assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == previous
+            assert not direnv.exists() and not events.exists(), "Reinstalled a compatible system version"
+        for previous in ("2.34.9", "2.38.1", "2.38.2-rc.1"):
             write_direnv(system_direnv, previous)
             if direnv.exists():
                 direnv.unlink()
             assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == direnv_version
             assert subprocess.check_output([direnv, "version"], text=True).strip() == direnv_version
             assert subprocess.check_output([system_direnv, "version"], text=True).strip() == previous
-        events = home / "direnv-downloads"
-        assert events.read_text().splitlines() == ["download", "download"]
+        assert events.read_text().splitlines() == ["download", "download", "download"]
         run(direnv_install, extra=direnv_env)
         write_direnv(direnv, "99.0.0")
         assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == "99.0.0"
-        assert events.read_text().splitlines() == ["download", "download"]
+        assert events.read_text().splitlines() == ["download", "download", "download"]
         write_direnv(direnv, "2.38.1")
         run(direnv_install, extra={**direnv_env, "RELEASE_VERSION": "2.38.1"}, success=False)
         assert subprocess.check_output([direnv, "version"], text=True).strip() == "2.38.1"
         assert not list(local_bin.glob(".direnv-*"))
         assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == direnv_version
-        print("PASS direnv upgrades outdated installations, retains suitable versions and rejects incorrect releases")
+
+        # Native fallback must apply the same ranges to candidate and installed version.
+        write_direnv(direnv, "2.38.1")
+        previous_events = events.read_text().splitlines()
+        native = {**direnv_env, "FAIL_DOWNLOAD": "1", "NATIVE_VERSION": "2.38.1"}
+        run(direnv_install, extra=native, success=False)
+        assert events.read_text().splitlines() == [*previous_events, "download"]
+        assert run(direnv_install, extra={**native, "NATIVE_VERSION": "2.35.0"}).stdout.splitlines()[-1] == "2.35.0"
+        write_direnv(direnv, "2.38.1")
+        run(direnv_install, extra={**native, "NATIVE_VERSION": "2.38.2",
+                                   "NATIVE_INSTALLED_VERSION": "2.38.1"}, success=False)
+        print("PASS direnv retains compatible versions, replaces excluded versions and verifies native fallback")
 
         build_packages = '''
 os=linux
@@ -1324,6 +1381,13 @@ elif name == "lumis":
         assert args[:4] == ["--data-dir", str(home / ".local/share/lumis"), "languages", "download"], args
         assert {"python", "typescript", "lua"} <= set(args[4:]), args
         record("lumis queries")
+elif name == "direnv":
+    assert args == ["version"], args
+    print("99.0.0")
+elif name == "stylua":
+    print("stylua 2.6.0")
+elif name == "shfmt":
+    print("v3.14.1")
 elif name == "gh" and args == ["auth", "status"]:
     sys.exit(1)
 else:
@@ -1339,7 +1403,7 @@ else:
         for tool in (
             "uname", "git", "sudo", "apt-get", "apt-cache", "dnf", "curl", "uv", "node", "npm", "bun",
             "make", "cmake", "cc", "cargo", "rustc", "rust-analyzer", "go", "glow",
-            "fzf", "starship", "atuin", "sk", "delta", "bat", "lumis",
+            "fzf", "atuin", "sk", "delta", "bat", "lumis",
             "zsh-autosuggestions", "cargo-sweep", "cargo-cache",
             "gh", "git-crypt", "jq", "rg", "stylua", "nvim", "shfmt",
             "bash-language-server", "typescript-language-server",
@@ -1519,15 +1583,22 @@ else:
         assert receipt.read_text().startswith("immutable-runtime-v4:")
         isolated_target = runtime_calls()[-1]["target_dir"]
         alternate_revision = "1" * 40
-        alternate = checkout / "scripts/install-zellij-other"
-        alternate.write_text((checkout / "scripts/install-zellij").read_text().replace(
-            "zellij_revision=" + revision, "zellij_revision=" + alternate_revision))
-        changed = subprocess.run(["/bin/bash", str(alternate)], env=runtime_env,
-                                 capture_output=True, text=True)
+        catalog = checkout / "bootstrap/tools.toml"
+        projection = checkout / "bootstrap/versions.sh"
+        original_catalog, original_projection = catalog.read_text(), projection.read_text()
+        catalog.write_text(original_catalog.replace(f'patched_revision = "{revision}"',
+                                                    f'patched_revision = "{alternate_revision}"'))
+        generated = subprocess.run([sys.executable, str(checkout / "scripts/dotfiles-config.py"),
+                                    "--format", "bootstrap-versions"], env=runtime_env,
+                                   capture_output=True, text=True, check=True)
+        projection.write_text(generated.stdout)
+        changed = subprocess.run(runtime_command, env=runtime_env, capture_output=True, text=True)
         assert changed.returncode == 0, changed.stdout + changed.stderr
         changed_call = runtime_calls()[-1]
         assert changed_call["revision"] == alternate_revision and changed_call["target_dir"] != isolated_target
         assert installed.resolve() != selected and selected.read_bytes() == previous
+        catalog.write_text(original_catalog)
+        projection.write_text(original_projection)
         restored = subprocess.run(runtime_command, env=runtime_env, capture_output=True, text=True)
         assert restored.returncode == 0, restored.stdout + restored.stderr
         assert installed.resolve() == selected and runtime_calls()[-1]["target_dir"] == isolated_target

@@ -2,8 +2,8 @@ name: EasyPost direnv
 on:
   pull_request:
     paths:
-      - 'bootstrap.sh'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/installers/direnv.sh'
+      - 'bootstrap/ci/direnv.json'
       - 'bin/ep-direnv'
       - 'direnv/**'
       - 'scripts/install-ep-direnv.sh'
@@ -14,8 +14,8 @@ on:
     branches:
       - master
     paths:
-      - 'bootstrap.sh'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/installers/direnv.sh'
+      - 'bootstrap/ci/direnv.json'
       - 'bin/ep-direnv'
       - 'direnv/**'
       - 'scripts/install-ep-direnv.sh'
@@ -34,13 +34,16 @@ jobs:
         with:
           python-version: '3.11'
       - run: sudo apt-get update && sudo apt-get install -y zsh
-      - name: Exercise the catalog release
+      - name: Exercise the compatible legacy and preferred releases
         shell: bash
         run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["direnv"]["version"])')
-          source ./bootstrap.sh
+          version=$(python3 -c 'import json; print(json.load(open("bootstrap/ci/direnv.json"))["version"])')
+          source ./bootstrap/installers/direnv.sh
           export HOME="$(mktemp -d)"
           trap 'rm -rf "$HOME"' EXIT
-          install_direnv_from_release "$version"
           export PATH="$HOME/.local/bin:$PATH"
-          python3 scripts/test-ep-direnv.py
+          # The legacy compatible release must also keep full Zsh coverage.
+          for release in 2.35.0 "$version"; do
+            install_direnv_from_release "$release"
+            python3 scripts/test-ep-direnv.py
+          done

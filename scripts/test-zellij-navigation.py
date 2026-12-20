@@ -13,6 +13,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import urllib.request
 
 
@@ -92,8 +93,7 @@ def main():
             subprocess.run(["git", "-C", str(client), "fetch", "-q", "--depth=1",
                             "https://github.com/lanej/zellij-client.nvim.git", client_revision], check=True, env=env)
             subprocess.run(["git", "-C", str(client), "checkout", "-q", "--detach", "FETCH_HEAD"], check=True, env=env)
-        runtime_revision = next(line.split("=", 1)[1] for line in (ROOT / "scripts/install-zellij").read_text().splitlines()
-                                if line.startswith("zellij_revision="))
+        runtime_revision = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())["tools"]["zellij"]["patched_revision"]
         check_client_contract(client, runtime_revision)
         env["ZELLIJ_CLIENT_RUNTIME"] = str(client)
         editing = work / "editing.txt"

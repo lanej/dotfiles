@@ -10,7 +10,7 @@ and development environment setup, portable across macOS and Linux. The
 directory. `make bootstrap` applies the built-in OS baseline and installs uv
 and Python; `make install` installs selected tools (Neovim, Rust, fzf, and
 others) via the installers in `bootstrap.sh`, then applies configuration.
-Primary shell is Zsh (`zsh-autosuggestions`, syntax-highlighting, starship
+Primary shell is Zsh (`zsh-autosuggestions`, syntax-highlighting, native transient
 prompt); primary editor is Neovim (Lua config in `nvim/`).
 
 ## Getting Started

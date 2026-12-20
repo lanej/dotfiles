@@ -119,6 +119,21 @@ runpy.run_path(script, run_name="__main__")
         schema = json.loads(run(*command, "--format", "schema").stdout)
         assert json.loads((ROOT / "config/schema.json").read_text()) == schema, "Regenerate config/schema.json from the runtime definitions."
         assert (ROOT / "config/targets.mk").read_text() == run(*command, "--format", "make-targets").stdout, "Regenerate config/targets.mk from the native sets and tool catalog."
+        assert (ROOT / "bootstrap/versions.sh").read_text() == run(*command, "--format", "bootstrap-versions").stdout, "Regenerate bootstrap/versions.sh from the tool catalog."
+        ci = [sys.executable, str(ROOT / "scripts/bootstrap-ci-inputs.py")]
+        run(*ci, "--check")
+        # A direnv-only policy change must invalidate only the direnv input.
+        ci_catalog = home / "ci-tools.toml"
+        ci_catalog.write_text((ROOT / "bootstrap/tools.toml").read_text().replace(
+            'preferred_version = "2.38.2"', 'preferred_version = "2.38.3"'))
+        ci_dir = home / "ci-inputs"
+        run(*ci, "--catalog", str(ci_catalog), "--output-dir", str(ci_dir))
+        unchanged = {file.name: file.read_bytes() for file in (ROOT / "bootstrap/ci").glob("*.json")}
+        changed = {file.name for file in ci_dir.glob("*.json") if file.read_bytes() != unchanged[file.name]}
+        assert changed == {"direnv.json"}, changed
+        stale = run(*ci, "--catalog", str(ci_catalog), "--output-dir", str(ROOT / "bootstrap/ci"), "--check", check=False)
+        assert stale.returncode != 0 and "direnv.json" in stale.stderr
+
         assert "beads" not in schema["properties"]["tools"]["properties"]
         chosen = home / "beads.toml"
         chosen.write_text('[tools]\nbeads = true\n')
@@ -148,6 +163,76 @@ runpy.run_path(script, run_name="__main__")
             rejected = run(sys.executable, str(fixture / "scripts/dotfiles-config.py"), "--format", "shell", check=False)
             assert rejected.returncode != 0 and "invalid apt-get native packages for go" in rejected.stderr, rejected.stderr
             assert not rejected.stdout, rejected.stdout
+            # A malformed or contradictory compatibility policy is rejected before any shell plan.
+            catalog = source.read_text()
+            compat = 'compatible = [">=2.35.0 <2.38.1", ">=2.38.2"]'
+            for invalid in ('compatible = []', 'compatible = ">=2.35.0"',
+                            'compatible = ["", ">=2.38.2"]',
+                            'compatible = [">=2.38.2", "^2.35"]',
+                            'compatible = ["<2.38.1"]'):
+                (fixture / "bootstrap/tools.toml").write_text(catalog.replace(compat, invalid))
+                rejected = run(sys.executable, str(fixture / "scripts/dotfiles-config.py"), "--format", "shell", check=False)
+                assert rejected.returncode != 0 and "direnv" in rejected.stderr and "compatible" in rejected.stderr, rejected.stderr
+                assert not rejected.stdout, rejected.stdout
+            config = fixture / "runtime.toml"
+            config.write_text("[tools]\nnode = true\n")
+            for changed, diagnostic in (
+                (catalog.replace('compatible = [">=24"]', 'compatible = [">=24 <26"]'), "single stable >= minimum"),
+                (catalog.replace('compatible = [">=14.1.0"]', 'version = "14.1.0"'), "pin_reasons"),
+                (catalog.replace('compatible = [">=24"]', 'compatible = [">=24"]\npreferred_version = "24"'), "already supplies the fallback"),
+                (catalog.replace('compatible = [">=1.4.7"]', 'compatible = [">=1.4.7 <2"]'), "preferred version"),
+                (catalog.replace('python_compatible = [">=3.12"]', 'python_compatible = [">=3.12 <4"]'), "bootstrap.python"),
+                (catalog.replace('require_pin_reasons = true', 'require_pin_reasons = false'), "require_pin_reasons"),
+                (catalog.replace('pin_reasons = { version = "Deterministic Lua formatting in CI and local tooling." }',
+                                 'pin_reasons = { version = "" }'), "pin_reasons"),
+            ):
+                assert changed != catalog
+                (fixture / "bootstrap/tools.toml").write_text(changed)
+                rejected = run(sys.executable, str(fixture / "scripts/dotfiles-config.py"),
+                               "--config", str(config), "--format", "shell", check=False)
+                assert rejected.returncode != 0 and diagnostic in rejected.stderr, rejected.stderr
+                assert not rejected.stdout, rejected.stdout
+            (fixture / "bootstrap/tools.toml").write_text(catalog.replace(
+                'runtime_minimums = { go = "1.26.5" }', 'runtime_minimums = { node = "24" }'))
+            config.write_text("[tools]\nglow = true\n")
+            rejected = run(sys.executable, str(fixture / "scripts/dotfiles-config.py"), "--config", str(config), "--format", "shell", check=False)
+            assert rejected.returncode != 0 and "runtime minimums must refer to declared dependencies" in rejected.stderr, rejected.stderr
+            assert not rejected.stdout, rejected.stdout
+        btop = next(tool for tool in baseline["tools"] if tool["name"] == "btop")
+        assert btop["version"] == "1.4.7" and btop["compatible"] == [">=1.4.7"]
+        assert "starship" not in schema["properties"]["tools"]["properties"]
+        chosen.write_text("[tools]\nstarship = true\n")
+        retired = json.loads(run(*command, "--config", str(chosen), "--format", "plan").stdout)
+        assert all(tool["name"] != "starship" for tool in retired["tools"])
+        assert chosen.read_text() == "[tools]\nstarship = true\n"
+        chosen.unlink()
+        chosen.write_text("[tools]\nfzf = true\nshfmt = true\n")
+        versioned = json.loads(run(*command, "--config", str(chosen), "--format", "plan").stdout)
+        policies = {tool["name"]: tool for tool in versioned["tools"]}
+        assert policies["fzf"]["compatible"] == [">=0.59.0"]
+        assert policies["shfmt"]["compatible"] == ["=3.14.1"]
+        chosen.write_text("[tools]\ngo = true\nglow = false\n")
+        without_glow = json.loads(run(*command, "--config", str(chosen), "--format", "plan").stdout)
+        assert next(tool for tool in without_glow["tools"] if tool["name"] == "go")["version"] == "1.26.2"
+        chosen.write_text("[tools]\ngo = true\nglow = true\n")
+        with_glow = json.loads(run(*command, "--config", str(chosen), "--format", "plan").stdout)
+        names = [tool["name"] for tool in with_glow["tools"]]
+        assert names.index("go") < names.index("glow")
+        assert with_glow["tools"][names.index("go")]["version"] == "1.26.5"
+        assert any(source["source"].endswith("tools.glow") for source in with_glow["runtime_requirements"]["go"]["sources"])
+        chosen.unlink()
+        assert next(tool for tool in baseline["tools"] if tool["name"] == "direnv")["compatible"] == [
+            ">=2.35.0 <2.38.1", ">=2.38.2"]
+        for version, ranges, approved in (
+            ("1.10.0", [">=1.9 <2"], True),
+            ("1.9.9", [">=1.10 <2"], False),
+            ("2.38.1", [">=2.35.0 <2.38.1", ">=2.38.2"], False),
+            ("2.38.2", ["=2.38.2"], True),
+            ("2.38.1", [">=2.38.1 !=2.38.1"], False),
+            ("2.38.2", ["<=2.38.2 >2.38.1"], True),
+        ):
+            result = run(*command, "--check-compatible", version, json.dumps(ranges), check=False)
+            assert (result.returncode == 0) == approved, (version, ranges, result.stderr)
         platform_set = "macos" if sys.platform == "darwin" else "linux"
         native_tools = {"chrome-theme", "git", "git-worktree-hooks", "build"} | ({"yabai", "skhd", "borders"} if platform_set == "macos" else {"x11", "polybar", "bspwm", "bsdtar"})
         disabled_native = "yabai" if platform_set == "macos" else "polybar"

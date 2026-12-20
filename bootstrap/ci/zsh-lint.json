@@ -1,0 +1,13 @@
+{
+  "fallback": {
+    "package": "github.com/z-shell/zsh-lint/cmd/zsh-lint",
+    "via": "go"
+  },
+  "pin_reasons": {
+    "version": "Deterministic Zsh lint rules and diagnostics used by CI."
+  },
+  "requires": [
+    "go"
+  ],
+  "version": "1.6.1"
+}

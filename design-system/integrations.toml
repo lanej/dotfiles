@@ -180,7 +180,7 @@ owner = "ANSI slots, named styles and owned CLI sample"
 mechanism = "terminal inheritance and generated shell settings"
 reload = "Reload Kitty and start a new shell; existing processes may cache settings"
 coverage = "Owned CLI sample checks labels and NO_COLOR behavior. Named colors inherit the terminal palette; truecolor output from other programs does not."
-sources = ["sh/profile", "design-system/adapters/starship.toml.in", "bin/dotfiles-theme"]
+sources = ["sh/profile", "bin/dotfiles-theme"]
 
 [[items]]
 id = "zsh-prompt"
@@ -189,14 +189,6 @@ mechanism = "generated surface roles and shared Powerline chevrons"
 reload = "Start a new interactive Zsh session."
 coverage = "A Powerline notch joins the unfilled workspace to the Git block. Ahead and behind counts stay with the branch, and file counts have a separate group. The Zsh startup fixture exercises the grouped prompt and its compact scrollback."
 sources = ["design-system/adapters/zsh-prompt.toml", "zsh/zsh-native-prompt.zsh"]
-
-[[items]]
-id = "starship"
-owner = "Semantic color roles and shared Git-state components; native prompt layout"
-mechanism = "generated native TOML with resolved foregrounds and literal symbol escaping"
-reload = "The next prompt reads the generated configuration; no shell initialization change is required."
-coverage = "Native Git fixtures exercise file states, stash, conflicts, counts, branch and tracking status. Git components generate semantic foregrounds and bold/dim flags; shared defaults use ANSI slots to preserve the original colors. Independent overrides of glyph, color and emphasis are exercised. Battery and SSH marks are generated. The insert-mode prompt character changes color when the previous command fails. Vi normal mode uses its mode marker. Language and product logos are module-specific."
-sources = ["design-system/adapters/starship.toml.in", "design-system/themes/sage.toml", "design-system/tokens.toml", "design-system/components.toml"]
 
 [[items]]
 id = "pi"

@@ -13,10 +13,12 @@ on:
       - 'config/**'
       - 'bootstrap/**'
       - 'scripts/dotfiles-config.py'
+      - 'scripts/bootstrap-ci-inputs.py'
       - 'scripts/dotfiles_project_config.py'
       - 'scripts/test-dotfiles-config.py'
       - 'scripts/dotfiles_project_config.py'
       - 'scripts/install-source-code.py'
+      - 'scripts/install-pi'
       - 'scripts/install-software-standard.py'
       - 'codex/AGENTS.md'
       - 'ai/skills/builder/**'
@@ -87,10 +89,12 @@ on:
       - 'config/**'
       - 'bootstrap/**'
       - 'scripts/dotfiles-config.py'
+      - 'scripts/bootstrap-ci-inputs.py'
       - 'scripts/dotfiles_project_config.py'
       - 'scripts/test-dotfiles-config.py'
       - 'scripts/dotfiles_project_config.py'
       - 'scripts/install-source-code.py'
+      - 'scripts/install-pi'
       - 'scripts/install-software-standard.py'
       - 'codex/AGENTS.md'
       - 'ai/skills/builder/**'
@@ -176,7 +180,8 @@ jobs:
           esac
           schema_tools="$RUNNER_TEMP/dotfiles-toml"
           mkdir -p "$schema_tools"
-          curl --fail --location --retry 3 "https://github.com/neovim/neovim/releases/download/v0.12.5/nvim-$nvim_platform.tar.gz" | tar --no-same-owner -xz -C "$schema_tools"
+          nvim_version=$(python3 -c 'import json; print(json.load(open("bootstrap/ci/neovim.json"))["version"])')
+          curl --fail --location --retry 3 "https://github.com/neovim/neovim/releases/download/v$nvim_version/nvim-$nvim_platform.tar.gz" | tar --no-same-owner -xz -C "$schema_tools"
           curl --fail --location --retry 3 "https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-$taplo_platform.gz" -o "$schema_tools/taplo.gz"
           gzip -dc "$schema_tools/taplo.gz" > "$schema_tools/taplo"
           chmod +x "$schema_tools/taplo"
@@ -193,3 +198,8 @@ jobs:
       - run: make test-zsh-startup
       - run: make test-zsh-completions
       - run: make test-ssh-agent
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Verify configuration on newer Python
+        run: python3 scripts/test-dotfiles-config.py

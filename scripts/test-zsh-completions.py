@@ -16,7 +16,6 @@ import subprocess
 import tempfile
 import termios
 import time
-import tomllib
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,7 +26,7 @@ def check_fzf_completion(capture_dir):
     for executable in ("zsh", "fzf", "fd"):
         if not shutil.which(executable):
             raise SystemExit(f"Native Ctrl-G check requires {executable} on PATH")
-    pinned = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())["tools"]["fzf"]["version"]
+    pinned = json.loads((ROOT / "bootstrap/ci/fzf.json").read_text())["version"]
     actual = subprocess.check_output(["fzf", "--version"], text=True).split()[0]
     if actual != pinned:
         raise SystemExit(f"Native Ctrl-G check requires pinned fzf {pinned}; found {actual}")
@@ -71,7 +70,7 @@ bindkey '^X^T' _fixture_buffer
         env = {"HOME": str(home), "ZDOTDIR": str(home), "TMPDIR": str(work),
                "PATH": str(tools), "SHELL": shutil.which("zsh"), "TERM": "xterm-256color",
                "COLORTERM": "truecolor", "LC_ALL": "C.UTF-8",
-               "DOTFILES_ZSH_PROMPT": "starship",
+               "DOTFILES_ZSH_PROMPT": "plain",
                "DOTFILES_THEME_DIR": str(ROOT / "design-system/generated")}
         pid, descriptor = pty.fork()
         if pid == 0:

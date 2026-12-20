@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import tomllib
 
+from runtime_requirements import catalog_install_version
+
 import theme_syntax_contract as contract
 
 
@@ -135,9 +137,9 @@ def codex_capture(executable, root, source, language, theme_path, env, metadata_
         raise CaptureUnavailable("Codex component capture is missing; supply --codex-capture-bin")
     package = root / "tools/codex-syntax-capture"
     pin = json.loads((package / "upstream.json").read_text())
-    installed = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["codex"]["version"]
+    installed = catalog_install_version(tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["codex"], "tools.codex")
     if pin["native"]["codex"] != installed:
-        raise CaptureUnavailable("Codex component release differs from the installation pin; update its pinned sources")
+        raise CaptureUnavailable("Codex component release differs from the bootstrap baseline; update its pinned sources")
     source_hashes = {}
     for item in pin["files"]:
         if _fingerprint(package / item["path"])["sha256"] != item["sha256"]:

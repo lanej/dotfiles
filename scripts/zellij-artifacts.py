@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tomllib
 import sys
 import tempfile
 
@@ -71,7 +72,8 @@ def plugin(name, source, target, destination):
     files.append(generated / "zellij-symbols.rs")
     if name == "lane-status":
         files.append(generated / "zellij-states.rs")
-    hasher = hashlib.sha256(b"zellij-plugin-image-v1:rust-1.95.0:wasm32-wasip1\0")
+    toolchain = tomllib.loads((Path(__file__).resolve().parents[1] / "bootstrap/tools.toml").read_text())["tools"]["zellij"]["rust_toolchain"]
+    hasher = hashlib.sha256(f"zellij-plugin-image-v1:rust-{toolchain}:wasm32-wasip1\0".encode())
     for file in sorted(set(files)):
         hasher.update(os.path.relpath(file, source.parent).encode())
         hasher.update(b"\0")
@@ -81,7 +83,7 @@ def plugin(name, source, target, destination):
     build_images = (target / "immutable").resolve()
     target = target / "activation-build"
     env = {**os.environ, "ZELLIJ_ACTIVATION_IMAGE_ID": image}
-    subprocess.run(["rustup", "run", "1.95.0", "cargo", "build", "--locked", "--release",
+    subprocess.run(["rustup", "run", toolchain, "cargo", "build", "--locked", "--release",
                     "--target", "wasm32-wasip1", "--target-dir", str(target),
                     "--manifest-path", str(source / "Cargo.toml")], env=env, check=True)
     built = target / "wasm32-wasip1/release" / (name + ".wasm")

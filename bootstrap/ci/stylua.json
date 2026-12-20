@@ -1,0 +1,12 @@
+{
+  "pin_reasons": {
+    "version": "Deterministic Lua formatting in CI and local tooling."
+  },
+  "requires": [
+    "node"
+  ],
+  "requires_linux": [
+    "rust"
+  ],
+  "version": "2.6.0"
+}

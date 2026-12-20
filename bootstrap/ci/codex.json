@@ -1,0 +1,23 @@
+{
+  "compatible": [
+    ">=0.164.0"
+  ],
+  "fallback": {
+    "package": "@openai/codex",
+    "via": "npm"
+  },
+  "requires": [
+    "node",
+    "jq",
+    "claude-code"
+  ],
+  "setup": [
+    "codex-config",
+    "codex-skills",
+    "codex-tmux-config",
+    "codex-worktree-hook",
+    "codex-agents",
+    "codex-worktree-exit-hook"
+  ],
+  "version": "0.164.0"
+}

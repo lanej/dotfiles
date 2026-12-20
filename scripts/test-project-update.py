@@ -509,6 +509,7 @@ class LifecycleTests(unittest.TestCase):
         (fixture / "bin").mkdir(parents=True)
         (fixture / "scripts/make").mkdir(parents=True)
         shutil.copyfile(ROOT / "bootstrap.sh", fixture / "bootstrap-real.sh")
+        shutil.copytree(ROOT / "bootstrap", fixture / "bootstrap")
         shutil.copyfile(ROOT / "scripts/make/project-update.sh", fixture / "scripts/make/project-update.sh")
         (fixture / "bootstrap.sh").write_text(r'''source "$(dirname "$0")/bootstrap-real.sh"
 prepare_bootstrap_environment() { :; }

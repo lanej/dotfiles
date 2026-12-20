@@ -52,13 +52,45 @@ Opt into Paseo with `project_updates.paseo = true` in machine TOML. It defaults 
 
 Each `[tools]` property enables or disables one catalog recipe. Shared tool dependencies are added once and installed first. Explicitly disabling a required dependency, selecting an unsupported platform tool, or naming an unknown property fails before the tool plan runs. `false` skips that recipe; it does not uninstall an existing application or change that application's own package/plugin management. GUI, mail, and Ruby entries retain the existing configuration-only behavior; those applications are installed separately.
 
-[`bootstrap/tools.toml`](../bootstrap/tools.toml) owns direct package pins, dependencies, installers, Make configuration targets, and preparation/post-install hooks. The checked-in [`config/targets.mk`](../config/targets.mk) is generated from that catalog and the built-in native sets, keeping `make base` independent of Python. This first-stage baseline links Git, shell helpers, and native OS configuration without installing software, and does not read machine settings or private sets. Default `make`, `make install`, and `make configure` resolve the full TOML configuration and respect individual overrides, including native platform tool disables. Use `make config` to inspect values and their sources, or `make plan` to inspect the resolved baseline, full tool selection, and execution phases without applying them.
+[`bootstrap/tools.toml`](../bootstrap/tools.toml) owns bootstrap version policy, dependencies, installers, Make configuration targets, and preparation/post-install hooks. The checked-in [`config/targets.mk`](../config/targets.mk) is generated from that catalog and the built-in native sets, keeping `make base` independent of Python. This first-stage baseline links Git, shell helpers, and native OS configuration without installing software, and does not read machine settings or private sets. Default `make`, `make install`, and `make configure` resolve the full TOML configuration and respect individual overrides, including native platform tool disables. Use `make config` to inspect values and their sources, or `make plan` to inspect the resolved baseline, full tool selection, and execution phases without applying them.
+
+Version policies default to inclusive stable compatibility ranges (for example,
+`compatible = [">=1.26.2"]`). Entries are alternatives; comparisons within
+one entry are conjunctive. A single minimum also supplies a deterministic
+fallback for fresh installs and CI fixtures, without forcing upgrades or
+downgrades of compatible machines. Complex ranges may specify
+`preferred_version` separately. Shared runtimes use a single minimum so project
+requirements may raise it; the initial bootstrap retains compatible Python and
+uv. Exact release or revision fields require a field-specific `pin_reasons`
+entry explaining the artifact, patched source, or deterministic output
+requirement. The catalog validator rejects unexplained pins even on unselected
+tools. CI consumes generated per-tool fixture inputs, not another version catalog.
+
 
 Use `make install DOTFILES_CONFIG=/path/to/machine.toml` or `DOTFILES_CONFIG=/path/to/machine.toml bash bootstrap.sh install` for an alternate configuration. The full stage rejects a missing explicitly selected file. Every catalog tool has a boolean `tools.<name>` property; `codex.github_enabled` controls Codex GitHub access and `zellij.source` selects `"patched"`, `"release"`, or `"main"`.
 
 For a versioned package recipe, the installer first checks the installed version, then prefers a catalog fallback or a custom release or source installer. A catalog entry such as `fallback = { via = "cargo", package = "fd-find" }` supplies that direct install path. npm fallbacks use `~/.local` or the active NVM installation under `~/.nvm` so upgrades replace older NVM launchers. If the direct install fails, the installer can try a sufficiently recent system package. `via` accepts `cargo`, `go`, or `npm`. The optional fallback `package` defaults to the recipe’s package name. Use the crate name for Cargo, the full install path for Go, and the registry package name for npm. Declare `rust`, `go`, or `node` in `requires` so the resolver schedules that runtime first. The fallback uses the recipe’s version and the installer verifies the resulting executable.
 
-Tools that need custom download verification, platform-specific steps, or integration use dedicated installers. A versioned package can use an `install_<package>_from_release` or `install_<package>_from_source` adapter in [`bootstrap.sh`](../bootstrap.sh), which can call a script under [`scripts/`](../scripts/). For example, Bun delegates to its runtime installer and Atuin handles archive verification before placing the executable. Each tool’s selection, version, and dependencies stay in the catalog.
+For ordinary non-runtime package recipes, use a range-only declaration when a minimum is sufficient:
+
+```toml
+[tools.btop]
+compatible = [">=1.4.7"]
+```
+
+A single inclusive minimum also supplies the deterministic fallback version (here, `1.4.7`). More complex compatible ranges require an explicit preferred installation release:
+
+```toml
+[tools.direnv]
+version = "2.38.2"
+compatible = [">=2.35.0 <2.38.1", ">=2.38.2"]
+```
+
+A range contains space-separated numeric comparisons (`<`, `<=`, `=`, `==`, `!=`, `>=`, `>`); every comparison within one range must match, and any range in the array may match. Versions have one to three numeric components (omitted components are zero). The preferred version must satisfy the array. Bootstrap uses it to check existing executables, system package candidates, and the resulting installed executable; without the field, `version` retains minimum-version behavior for ordinary package recipes. Specialized exact-artifact installers and shared runtimes retain their existing contracts. Tool compatibility does not authorize an unverified content-bound approval format.
+
+Tools that need custom download verification, platform-specific steps, or integration use dedicated installers. A versioned package can use an `install_<package>_from_release` or `install_<package>_from_source` adapter in [`bootstrap.sh`](../bootstrap.sh), which can call a script under [`scripts/`](../scripts/). For example, Bun delegates to its runtime installer and Atuin handles archive verification before placing the executable. Each tool’s selection, version, and dependencies stay in the catalog. Exact release and source identities are appropriate for verified artifacts, pinned native builds, and shared CI tool versions; do not use exact compatibility constraints without a known need. Selected tools can raise a declared shared runtime dependency via `runtime_minimums = { go = "1.26.5" }`; these combine with the catalog and installed-project minima before installation.
+
+The initial uv/Python versions, NVM release, Zellij runtime/compiler identities, CMake fallback, and font release are also defined in the catalog. `bootstrap/versions.sh` is a generated, checked-in shell projection for installers that cannot assume Python exists. Regenerate it after changing these settings using `python3 scripts/dotfiles-config.py --format bootstrap-versions > bootstrap/versions.sh`. Configuration tests check the projection for drift. Machine TOML continues to express selection, not version policy. The retired Starship tool no longer installs or initializes; a legacy boolean `tools.starship` is ignored, so existing machine files need not be rewritten.
 
 `native_packages` maps a package manager to the names it installs. For example, Go uses `{ apt-get = ["golang-go"], dnf = ["golang"] }`, with `go` as the default for other managers. Version lookup and installation use the same name. A versioned recipe declares one package per manager, while system recipes such as the build prerequisites can declare a list. Dedicated adapters handle steps such as verifying a Rocky Linux archive or running LuaRocks after installing its prerequisites.
 
@@ -98,3 +130,9 @@ the new handlers with `/hooks`. The shell's `codex` function uses `--no-daemon`
 inside tmux so hooks inherit the launching pane. See
 [tmux window status](tmux.md#claude-and-codex-window-status) for the states
 and event mapping.
+
+### Bootstrap implementation and CI inputs
+
+`bootstrap.sh` remains the executable and source-compatible entrypoint. The orchestration loads shared version, package and progress functions from `bootstrap/lib/`, and adapters from `bootstrap/installers/`. Independent feature workflows source only their installer (direnv, Lumis or Rasterminal) instead of the full bootstrap. Full setup and lint still cover the complete path.
+
+Feature workflows that consume one or a few catalog recipes track the generated per-tool inputs under `bootstrap/ci/` rather than the entire catalog. Regenerate this projection after changing the catalog with `python3 scripts/bootstrap-ci-inputs.py`; the configuration suite rejects stale inputs. These files are CI change selectors, not a second source of version policy. The full setup workflow still evaluates the actual TOML and runs the synthetic bootstrap acceptance suite.

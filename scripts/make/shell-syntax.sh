@@ -7,6 +7,6 @@ for file in "$dotfiles"/sh/alias "$dotfiles"/sh/functions "$dotfiles"/sh/profile
 	zsh -f -n -- "$file"
 done
 
-for file in "$dotfiles"/bash/*; do
+for file in "$dotfiles"/bash/* "$dotfiles"/bootstrap/lib/*.sh "$dotfiles"/bootstrap/installers/*.sh; do
 	bash -n -- "$file"
 done

@@ -14,6 +14,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="bootstrap-nvim-test-") as temporary:
         home = Path(temporary)
         checkout = home / ".files"
+        shutil.copytree(root / "bootstrap", checkout / "bootstrap")
         for name in ("bootstrap.sh", "scripts/bootstrap-nvim.lua"):
             target = checkout / name
             target.parent.mkdir(parents=True, exist_ok=True)
