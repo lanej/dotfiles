@@ -69,7 +69,7 @@ Neovim maps `FzfLuaFzfMatch` and `BlinkCmpLabelMatch` to `match`. [The FzfLua co
 
 The highlights, command-history, and search-history providers keep generated fzf colors enabled instead of supplying their own inverse match colors. Source providers such as buffer lines and grep use their real buffer/file metadata for syntax. When ripgrep is available, the configuration also enables native result syntax for `live_grep`. Its ripgrep options clear the usual match color with `match:none`, then add `match:style:underline`, preserving regex-match emphasis under the syntax layer. Those positions come from ripgrep; fuzzy-match underlines come from fzf. Selection retains its native background independently of either matcher.
 
-Blink has a shared highlight mapping; the fuzzy comparison profile does not capture a completion menu. Telescope is disabled in `nvim/init.lua`; its retained compatibility groups do not make it an active integration.
+Blink has a shared highlight mapping; the fuzzy comparison profile does not capture a completion menu. Telescope is disabled in `nvim/lua/dotfiles/plugins/navigation.lua`; its retained compatibility groups do not make it an active integration.
 
 Regenerate colors and open a new picker to apply changes. Existing shells need to source the regenerated `shell.sh`; Neovim can reload with `:colorscheme dotfiles`. Changes to the Rust component require rebuilding and installing the CLI. Explicit caller color arguments and later environment options can override the generated defaults.
 

@@ -1,7 +1,7 @@
 -- Dynamic picker for local *.duckdb files, wired into dadbod-grip.nvim.
 --
 -- NOTE ON PICKER CHOICE: nvim-telescope/telescope.nvim is currently
--- `enabled = false` in init.lua (require("telescope") fails at runtime --
+-- `enabled = false` in dotfiles.plugins.navigation (require("telescope") fails at runtime --
 -- verified headlessly), so it cannot back a working keymap right now.
 -- ibhagwan/fzf-lua is the fuzzy-finder actually wired up throughout this
 -- config (see fzfconfig.lua), so this picker is built on fzf_exec() to match
@@ -115,7 +115,7 @@ vim.api.nvim_create_autocmd("BufReadCmd", {
 	end,
 })
 
--- lanej/focus.nvim's autoresize/equalise (see nvim/init.lua's focus.nvim
+-- lanej/focus.nvim's autoresize/equalise (see dotfiles.plugins.interface's focus.nvim
 -- spec) ignores `winfixwidth` entirely -- it only preserves windows/buffers
 -- flagged with its own vim.w/vim.b.focus_disable (see focus.nvim's
 -- resizer.lua save_fixed_win_dims/restore_fixed_win_dims, used by both its
