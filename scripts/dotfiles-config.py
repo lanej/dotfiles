@@ -47,7 +47,8 @@ SETTINGS = {
     },
 }
 TOOL_FILE = ROOT / "bootstrap/tools.toml"
-TOOLS = tomllib.loads(TOOL_FILE.read_text())["tools"]
+CATALOG = tomllib.loads(TOOL_FILE.read_text())
+TOOLS = CATALOG["tools"]
 TOOL_SOURCES = {name: TOOL_FILE for name in TOOLS}
 INSTALLERS = {"source-code", "studio", "approval-cli", "package", "system", "config", "build", "rust", "go", "zellij", "rasterminal", "font", "git-worktree-hooks", "stagehand", "tectonic", "firstmate", "macos-window-tool", "npm", "publisher"}
 HOOKS = {"directory-picker", "github-auth", "bedrock-credentials", "bedrock-router", "agent-status-broker", "kitty-terminfo", "kitty-native-hints", "neovim", "lumis-queries", "atuin-sync", "sql-formatters", "zellij-status", "zellij-copy-hop"}
@@ -90,16 +91,61 @@ def package_version_compatible(version, ranges):
     return any(matches)
 
 
-def validate_package_compatibility(name, recipe):
+def package_install_version(name, recipe):
+    """A single inclusive minimum also identifies a deterministic fallback release."""
+    if "version" in recipe:
+        return recipe["version"]
+    if "compatible" not in recipe:
+        return "-"
+    ranges = recipe["compatible"]
+    if isinstance(ranges, list) and len(ranges) == 1 and isinstance(ranges[0], str):
+        match = re.fullmatch(r">=([0-9]+(?:\.[0-9]+){0,2})", ranges[0])
+        if match:
+            return match.group(1)
+    raise ValueError(f"{TOOL_SOURCES[name]}: {name}: complex compatible ranges require a preferred version")
+
+
+def validate_package_compatibility(name, recipe, version):
     if "compatible" not in recipe:
         return
     try:
         if recipe.get("installer", "package") != "package" or name in RUNTIMES:
             raise ValueError("compatible is only supported for non-runtime package recipes")
-        if not package_version_compatible(recipe["version"], recipe["compatible"]):
+        if not package_version_compatible(version, recipe["compatible"]):
             raise ValueError("preferred version must satisfy compatible ranges")
-    except (KeyError, ValueError) as error:
+    except ValueError as error:
         raise ValueError(f"{TOOL_SOURCES[name]}: {name}: {error}") from error
+
+
+def bootstrap_versions():
+    """Generate a checked projection for installers that run before Python exists."""
+    bootstrap = CATALOG["bootstrap"]
+    zellij = TOOLS["zellij"]
+    rasterminal = TOOLS["rasterminal"]
+    versions = {
+        "BOOTSTRAP_UV_VERSION": bootstrap["uv_version"],
+        "BOOTSTRAP_PYTHON_VERSION": bootstrap["python_version"],
+        "BOOTSTRAP_GO_MINIMUM": TOOLS["go"]["version"],
+        "BOOTSTRAP_NVM_VERSION": TOOLS["node"]["nvm_version"],
+        "BOOTSTRAP_ZELLIJ_RELEASE": zellij["release_version"],
+        "BOOTSTRAP_ZELLIJ_TOOLCHAIN": zellij["rust_toolchain"],
+        "BOOTSTRAP_CMAKE_MINIMUM": rasterminal["cmake_minimum"],
+        "BOOTSTRAP_CMAKE_VERSION": rasterminal["cmake_version"],
+        "BOOTSTRAP_FONT_VERSION": TOOLS["nerd-font"]["version"],
+    }
+    for value in versions.values():
+        version_key(value)
+    if version_key(versions["BOOTSTRAP_CMAKE_VERSION"]) < version_key(versions["BOOTSTRAP_CMAKE_MINIMUM"]):
+        raise ValueError("CMake fallback must satisfy its minimum")
+    for key, field in (("BOOTSTRAP_ZELLIJ_MAIN_REVISION", "main_revision"),
+                       ("BOOTSTRAP_ZELLIJ_PATCHED_REVISION", "patched_revision")):
+        revision = zellij[field]
+        if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise ValueError(f"invalid Zellij {field}")
+        versions[key] = revision
+    return "\n".join(["# Generated from bootstrap/tools.toml; do not edit.",
+                      "# Regenerate: python3 scripts/dotfiles-config.py --format bootstrap-versions",
+                      *(f"{key}={shlex.quote(value)}" for key, value in versions.items())])
 
 
 def package_fallback(name, recipe):
@@ -173,7 +219,7 @@ def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=Fal
         if recipe.get("installer", "package") not in INSTALLERS:
             raise ValueError(f"{TOOL_SOURCES[name]}: unknown installer for {name}")
         package = recipe.get("package", name)
-        version = recipe.get("version", "-")
+        version = package_install_version(name, recipe)
         package_pattern = NPM_PACKAGE if recipe.get("installer") == "npm" else SET_NAME.pattern
         if not isinstance(package, str) or not re.fullmatch(package_pattern, package):
             raise ValueError(f"{TOOL_SOURCES[name]}: invalid package name for {name}")
@@ -184,7 +230,7 @@ def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=Fal
             raise ValueError(f"{TOOL_SOURCES[name]}: invalid version for {name}")
         if recipe.get("installer", "package") in {"package", "rust", "go", "npm"} and version == "-":
             raise ValueError(f"{TOOL_SOURCES[name]}: missing version for {name}")
-        validate_package_compatibility(name, recipe)
+        validate_package_compatibility(name, recipe, version)
         package_fallback(name, recipe)
         for target in recipe.get("setup", []):
             if not isinstance(target, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", target):
@@ -214,8 +260,17 @@ def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=Fal
         if values[f"tools.{name}"]:
             enable(name)
     plan = [{"name": name, **TOOLS[name]} for name in ordered]
+    effective_requirements = requirements if requirements is not None else {}
     for tool in plan:
-        if requirement := (requirements or {}).get(tool["name"]):
+        if "compatible" in tool:
+            tool["version"] = package_install_version(tool["name"], tool)
+        minimums = tool.get("runtime_minimums", {})
+        if not isinstance(minimums, dict) or minimums.keys() - set(tool_dependencies(
+                tool["name"], tool, host, values["zellij.source"], rocky8=rocky8)):
+            raise ValueError(f"{tool['name']}: runtime minimums must refer to declared dependencies")
+        add_requirements(effective_requirements, minimums, f"{TOOL_FILE} tools.{tool['name']}")
+    for tool in plan:
+        if requirement := effective_requirements.get(tool["name"]):
             if version_key(requirement["minimum"]) > version_key(tool["version"]):
                 tool["version"] = requirement["minimum"]
 
@@ -386,13 +441,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, help="use an alternate machine configuration")
     parser.add_argument("--platform", help="native OS for the plan (macos or linux); defaults to this host")
-    parser.add_argument("--format", choices=("toml", "json", "plan", "make", "shell", "schema", "make-targets", "native-packages"), default="toml")
+    parser.add_argument("--format", choices=("toml", "json", "plan", "make", "shell", "schema", "make-targets", "native-packages", "bootstrap-versions"), default="toml")
     parser.add_argument("--check-compatible", nargs=2, metavar=("VERSION", "RANGES_JSON"),
                         help="check a resolved package compatibility array without reading machine config")
     options = parser.parse_args()
     if options.check_compatible:
         version, ranges = options.check_compatible
         sys.exit(0 if package_version_compatible(version, json.loads(ranges)) else 1)
+    if options.format == "bootstrap-versions":
+        print(bootstrap_versions())
+        return
     native_packages = native_package_rows()
     if options.format == "native-packages":
         print(native_packages)
@@ -458,7 +516,7 @@ def main():
                     installer = "system-batch"
                 fallback = package_fallback(name, tool)
                 compatibility = ()
-                if "compatible" in tool:
+                if "compatible" in tool and tool["compatible"] != [f">={tool['version']}"]:
                     fallback = fallback or ("-", "-")
                     compatibility = (json.dumps(tool["compatible"]),)
                 rows.append("\t".join((

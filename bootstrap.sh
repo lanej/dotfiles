@@ -520,13 +520,17 @@ install_go_from_release() (
 )
 
 install_glow_from_source() {
-	install_package_version go 1.26.5 || return 1
 	GOBIN="$HOME/.local/bin" go install "charm.land/glow/v3@v$1"
 }
 
 installed_semver() {
 	if [ "$1" = bun ]; then
 		bun_current_semver
+		return
+	fi
+	if [ "$1" = direnv ]; then
+		# Do not mistake a release candidate for a supported stable release.
+		direnv version 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$'
 		return
 	fi
 	if [ "$1" = mmdc ]; then
@@ -614,6 +618,14 @@ install_fzf_from_source() {
 	ln -fs ~/src/oss/fzf/bin/fzf "$HOME/.local/bin/fzf"
 }
 
+# A generated projection keeps the minimal bootstrap independent of TOML/Python.
+load_bootstrap_versions() {
+	local root
+	root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
+	# shellcheck source=bootstrap/versions.sh
+	source "$root/bootstrap/versions.sh"
+}
+
 load_native_packages() {
 	local root
 	root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
@@ -681,8 +693,9 @@ install_rasterminal() (
 			ee1f8383c03b10e259a418ecdaccdbadd0fe041cc5f26906b1346cd18f82d249 || exit 1
 		local cmake=(cmake) flags=() current compiler
 		current=$(cmake --version 2>/dev/null | parse_semver | head -n1) || current=
-		if [ -z "$current" ] || ! semver_ge "$current" 3.22.0; then
-			cmake=(uvx --from cmake==3.31.6 cmake)
+		load_bootstrap_versions || exit 1
+		if [ -z "$current" ] || ! semver_ge "$current" "$BOOTSTRAP_CMAKE_MINIMUM"; then
+			cmake=(uvx --from "cmake==$BOOTSTRAP_CMAKE_VERSION" cmake)
 		fi
 		if [ "$os" = linux ] && [[ "$(c++ -dumpversion)" == 8* ]]; then
 			if [ -z "${CXX:-}" ]; then
@@ -713,10 +726,11 @@ install_zellij_runtime() {
 	local dotfiles_root
 	dotfiles_root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
 	load_dotfiles_config || return 1
+	load_bootstrap_versions || return 1
 	case "$DOTFILES_ZELLIJ_SOURCE" in
 		patched) bash "$dotfiles_root/scripts/install-zellij" ;;
 		main) install_zellij_from_main ;;
-		release) install_zellij_from_release 0.45.1 ;;
+		release) install_zellij_from_release "$BOOTSTRAP_ZELLIJ_RELEASE" ;;
 	esac || return 1
 	make -C "$dotfiles_root" zellij-helpers || return 1
 	python3 "$dotfiles_root/scripts/install-zellij-navigation.py" || return 1
@@ -729,11 +743,12 @@ install_zellij_from_main() (
 	# OSC 7501 is merged on main but absent from stable 0.45.1:
 	# https://github.com/zellij-org/zellij/pull/5734
 	# This is an explicit experimental choice; the local native fixes are not applied.
-	local zellij_revision=bf517077c848d91f75091f66d1996cfeb84f4732
-	local zellij_prefix="$HOME/.local/share/zellij-build/$zellij_revision" zellij_stage
+	load_bootstrap_versions || exit 1
+	local zellij_revision=$BOOTSTRAP_ZELLIJ_MAIN_REVISION
+	local zellij_prefix="$HOME/.local/share/zellij-build/$zellij_revision-$BOOTSTRAP_ZELLIJ_TOOLCHAIN" zellij_stage
 	if [ ! -x "$zellij_prefix/bin/zellij" ]; then
-		rustup toolchain install 1.95.0 --profile minimal || exit 1
-		cargo +1.95.0 install --locked --git https://github.com/zellij-org/zellij.git \
+		rustup toolchain install "$BOOTSTRAP_ZELLIJ_TOOLCHAIN" --profile minimal || exit 1
+		cargo "+$BOOTSTRAP_ZELLIJ_TOOLCHAIN" install --locked --git https://github.com/zellij-org/zellij.git \
 			--rev "$zellij_revision" --root "$zellij_prefix" --bin zellij \
 			--no-default-features --features plugins_from_target,vendored_curl,web_server_capability \
 			zellij || exit 1
@@ -890,15 +905,15 @@ install_lumis_from_release() (
 )
 
 install_shfmt_from_release() {
-	install_package_version go 1.22
 	GOBIN="$HOME/.local/bin" go install "mvdan.cc/sh/v3/cmd/shfmt@v$1"
 }
 
 install_node_from_release() {
+	load_bootstrap_versions || return 1
 	# Download and install nvm:
 	local node_stage
 	node_stage=$(mktemp) || return 1
-	curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh -o "$node_stage" \
+	curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/v$BOOTSTRAP_NVM_VERSION/install.sh" -o "$node_stage" \
 		|| {
 			rm -f "$node_stage"
 			return 1
@@ -1007,7 +1022,6 @@ install_stylua_from_release() {
 		fi
 		hash -r
 	else
-		install_package_version node 24 || return 1
 		npm_install_user "@johnnymorganz/stylua-bin@$1"
 	fi
 }
@@ -1030,7 +1044,6 @@ install_luacheck_package() {
 }
 
 install_mmdc_from_release() (
-	install_package_version node 24 || exit 1
 	local managed="$HOME/.local/share/mermaid-cli" prefix mermaid_root
 	prefix="$managed/$1"
 	npm install --global --prefix "$prefix" --ignore-scripts "@mermaid-js/mermaid-cli@$1" || exit 1
@@ -1279,7 +1292,8 @@ prepare_bootstrap_environment() {
 		for go_binary in /opt/golang*/bin/go; do
 			[ -x "$go_binary" ] || continue
 			go_version=$("$go_binary" version | parse_semver | head -n1) || return 1
-			if semver_ge "$go_version" 1.26.2; then
+			load_bootstrap_versions || return 1
+			if semver_ge "$go_version" "$BOOTSTRAP_GO_MINIMUM"; then
 				ln -fs "$go_binary" "$HOME/.local/bin/go" || return 1
 				ln -fs "$(dirname "$go_binary")/gofmt" "$HOME/.local/bin/gofmt" || return 1
 				break
@@ -1376,7 +1390,8 @@ install_hack_nerd_font() (
 	staging=$(mktemp -d) || return 1
 	trap 'rm -rf "$staging"' EXIT
 	echo "Installing Hack Nerd Font Mono..."
-	curl -fL https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/Hack.zip -o "$staging/Hack.zip" || return 1
+	load_bootstrap_versions || exit 1
+	curl -fL "https://github.com/ryanoasis/nerd-fonts/releases/download/v$BOOTSTRAP_FONT_VERSION/Hack.zip" -o "$staging/Hack.zip" || return 1
 	unzip -q "$staging/Hack.zip" 'HackNerdFontMono-*.ttf' -d "$staging" || return 1
 	mkdir -p "$font_dir" || return 1
 	cp "$staging"/HackNerdFontMono-*.ttf "$font_dir/" || return 1
@@ -1437,8 +1452,9 @@ PY
 
 install_config_runtime() {
 	# The configuration parser needs Python 3.11+ even on older system images.
-	install_package_version uv 0.12.11 || return 1
-	uv python install 3.12 --default || return 1
+	load_bootstrap_versions || return 1
+	install_package_version uv "$BOOTSTRAP_UV_VERSION" || return 1
+	uv python install "$BOOTSTRAP_PYTHON_VERSION" --default || return 1
 	hash -r
 	configure_python_ca_trust
 }

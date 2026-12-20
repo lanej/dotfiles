@@ -37,6 +37,7 @@ on:
       - 'scripts/make/zellij-config.py'
       - 'scripts/make/require.sh'
       - 'scripts/install-zellij'
+      - 'bootstrap/versions.sh'
       - 'scripts/build-zellij-activation.py'
       - 'scripts/zellij-artifacts.py'
       - 'scripts/install-zellij-navigation.py'
@@ -234,11 +235,12 @@ jobs:
         run: |
           rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
           rustup default 1.100.1
-          rustup toolchain install 1.95.0 --profile minimal --target wasm32-wasip1
+          source bootstrap/versions.sh
+          rustup toolchain install "$BOOTSTRAP_ZELLIJ_TOOLCHAIN" --profile minimal --target wasm32-wasip1
           # Keep cache identity independent of the rolling runner-image compiler.
           while read -r toolchain _; do
             case "$toolchain" in
-              1.100.1-*|1.95.0-*) ;;
+              1.100.1-*|"$BOOTSTRAP_ZELLIJ_TOOLCHAIN"-*) ;;
               *) rustup toolchain uninstall "$toolchain" ;;
             esac
           done < <(rustup toolchain list --quiet)

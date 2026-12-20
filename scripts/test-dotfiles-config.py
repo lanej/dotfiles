@@ -119,6 +119,7 @@ runpy.run_path(script, run_name="__main__")
         schema = json.loads(run(*command, "--format", "schema").stdout)
         assert json.loads((ROOT / "config/schema.json").read_text()) == schema, "Regenerate config/schema.json from the runtime definitions."
         assert (ROOT / "config/targets.mk").read_text() == run(*command, "--format", "make-targets").stdout, "Regenerate config/targets.mk from the native sets and tool catalog."
+        assert (ROOT / "bootstrap/versions.sh").read_text() == run(*command, "--format", "bootstrap-versions").stdout, "Regenerate bootstrap/versions.sh from the tool catalog."
         assert "beads" not in schema["properties"]["tools"]["properties"]
         chosen = home / "beads.toml"
         chosen.write_text('[tools]\nbeads = true\n')
@@ -166,6 +167,29 @@ runpy.run_path(script, run_name="__main__")
             rejected = run(sys.executable, str(fixture / "scripts/dotfiles-config.py"), "--config", str(config), "--format", "shell", check=False)
             assert rejected.returncode != 0 and "non-runtime package" in rejected.stderr, rejected.stderr
             assert not rejected.stdout, rejected.stdout
+            (fixture / "bootstrap/tools.toml").write_text(catalog.replace(
+                'compatible = [">=1.25.0"]', 'compatible = [">=1.25.0 <2"]'))
+            rejected = run(sys.executable, str(fixture / "scripts/dotfiles-config.py"), "--format", "shell", check=False)
+            assert rejected.returncode != 0 and "starship" in rejected.stderr and "preferred version" in rejected.stderr, rejected.stderr
+            assert not rejected.stdout, rejected.stdout
+            (fixture / "bootstrap/tools.toml").write_text(catalog.replace(
+                'runtime_minimums = { go = "1.26.5" }', 'runtime_minimums = { node = "24" }'))
+            config.write_text("[tools]\nglow = true\n")
+            rejected = run(sys.executable, str(fixture / "scripts/dotfiles-config.py"), "--config", str(config), "--format", "shell", check=False)
+            assert rejected.returncode != 0 and "runtime minimums must refer to declared dependencies" in rejected.stderr, rejected.stderr
+            assert not rejected.stdout, rejected.stdout
+        starship = next(tool for tool in baseline["tools"] if tool["name"] == "starship")
+        assert starship["version"] == "1.25.0" and starship["compatible"] == [">=1.25.0"]
+        chosen.write_text("[tools]\ngo = true\nglow = false\n")
+        without_glow = json.loads(run(*command, "--config", str(chosen), "--format", "plan").stdout)
+        assert next(tool for tool in without_glow["tools"] if tool["name"] == "go")["version"] == "1.26.2"
+        chosen.write_text("[tools]\ngo = true\nglow = true\n")
+        with_glow = json.loads(run(*command, "--config", str(chosen), "--format", "plan").stdout)
+        names = [tool["name"] for tool in with_glow["tools"]]
+        assert names.index("go") < names.index("glow")
+        assert with_glow["tools"][names.index("go")]["version"] == "1.26.5"
+        assert any(source["source"].endswith("tools.glow") for source in with_glow["runtime_requirements"]["go"]["sources"])
+        chosen.unlink()
         assert next(tool for tool in baseline["tools"] if tool["name"] == "direnv")["compatible"] == [
             ">=2.35.0 <2.38.1", ">=2.38.2"]
         for version, ranges, approved in (
