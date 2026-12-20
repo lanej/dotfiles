@@ -53,7 +53,7 @@ jobs:
         run: |
           binary=$(sh .stagehand-source/stagehand/scripts/build-release.sh "$RUNNER_TEMP/stagehand")
           export STAGEHAND_INSTALL_BINARY="$binary" STUDIO_COLLECTION_DIR="$GITHUB_WORKSPACE/.stagehand-source"
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["stagehand"]["version"])')
+          version=$(python3 -c 'import json; print(json.load(open("bootstrap/ci/stagehand.json"))["version"])')
           sh scripts/install-stagehand "$version"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: shellcheck bin/codex-wrapper bin/claude-wrapper

@@ -408,7 +408,7 @@ token = "name"
             (package / "upstream.json").write_text(json.dumps(pin))
             (root / "bootstrap").mkdir()
             install_pin = root / "bootstrap/tools.toml"
-            install_pin.write_text('[tools.codex]\nversion = "0.164.0"\n')
+            install_pin.write_text('[tools.codex]\ncompatible = [">=0.164.0"]\n')
             payload = {
                 "schema": 1, "mode": "native-component", "component": "codex-tui", "surface": "codeblock",
                 "language": "toml", "width": 112,
@@ -439,10 +439,10 @@ token = "name"
                 self.assertEqual(json.loads(metadata.read_text()), {**payload, **update})
             with self.assertRaisesRegex(native_review.CaptureUnavailable, "capture failed"):
                 invoke(payload, code=1)
-            install_pin.write_text('[tools.codex]\nversion = "0.165.0"\n')
-            with self.assertRaisesRegex(native_review.CaptureUnavailable, "installation pin"):
+            install_pin.write_text('[tools.codex]\ncompatible = [">=0.165.0"]\n')
+            with self.assertRaisesRegex(native_review.CaptureUnavailable, "bootstrap baseline"):
                 invoke(payload)
-            install_pin.write_text('[tools.codex]\nversion = "0.164.0"\n')
+            install_pin.write_text('[tools.codex]\ncompatible = [">=0.164.0"]\n')
             production.write_text("changed production renderer")
             with self.assertRaisesRegex(native_review.CaptureUnavailable, "production source differs"):
                 invoke(payload)

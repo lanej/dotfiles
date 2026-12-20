@@ -1,4 +1,7 @@
 {
+  "compatible": [
+    ">=0.8.12"
+  ],
   "description": "Tree-sitter source viewer for the interactive shell and file previews.",
   "post": [
     "lumis-queries"

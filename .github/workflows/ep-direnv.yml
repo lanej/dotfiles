@@ -37,7 +37,7 @@ jobs:
       - name: Exercise the compatible legacy and preferred releases
         shell: bash
         run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["direnv"]["version"])')
+          version=$(python3 -c 'import json; print(json.load(open("bootstrap/ci/direnv.json"))["version"])')
           source ./bootstrap/installers/direnv.sh
           export HOME="$(mktemp -d)"
           trap 'rm -rf "$HOME"' EXIT

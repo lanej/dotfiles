@@ -45,7 +45,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y zsh
       - name: Install picker fixture dependencies
         run: |
-          version=$(python -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml","rb"))["tools"]["fzf"]["version"])')
+          version=$(python -c 'import json; print(json.load(open("bootstrap/ci/fzf.json"))["version"])')
           go install github.com/junegunn/fzf@v"$version"
           python -m pip install pyte==0.8.2
       - run: go -C tools/directory-picker test -race ./...

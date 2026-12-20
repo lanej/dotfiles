@@ -1,6 +1,10 @@
 {
   "description": "Repository-local agent worktrees with task protection, global tracking and safe pruning.",
   "installer": "stagehand",
+  "pin_reasons": {
+    "revision": "Exact source used by the managed installer and lifecycle tests.",
+    "version": "Release identity for the repository-owned worktree integration."
+  },
   "requires": [
     "git",
     "lsof",

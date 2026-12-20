@@ -1,4 +1,7 @@
 {
+  "compatible": [
+    ">=18.21.0"
+  ],
   "post": [
     "atuin-sync"
   ],

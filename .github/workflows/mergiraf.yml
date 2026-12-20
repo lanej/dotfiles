@@ -46,7 +46,7 @@ jobs:
       - name: Download the catalog's Mergiraf release
         shell: bash
         run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["mergiraf"]["version"])')
+          version=$(python3 -c 'import json; print(json.load(open("bootstrap/ci/mergiraf.json"))["version"])')
           case "$(uname -s)-$(uname -m)" in
             Linux-x86_64) platform=x86_64-unknown-linux-musl ;;
             *) exit 1 ;;

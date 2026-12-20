@@ -77,7 +77,7 @@ jobs:
           python-version: '3.11'
       - name: Install standalone Pi
         run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["pi"]["version"])')
+          version=$(python3 -c 'import json; print(json.load(open("bootstrap/ci/pi.json"))["version"])')
           sh scripts/install-pi "$version"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Discover the shared catalog through native Pi

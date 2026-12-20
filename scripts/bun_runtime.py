@@ -13,7 +13,7 @@ import tempfile
 import tomllib
 import zipfile
 
-from runtime_requirements import combined_requirements, project_requirements, version_key
+from runtime_requirements import catalog_minimum, combined_requirements, project_requirements, version_key
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,7 +60,8 @@ def required_bun(source, home=None):
     minimum = combined["bun"]["minimum"]
     catalog = ROOT / "bootstrap/tools.toml"
     if catalog.is_file():
-        baseline = tomllib.loads(catalog.read_text())["tools"].get("bun", {}).get("version")
+        recipe = tomllib.loads(catalog.read_text())["tools"].get("bun")
+        baseline = catalog_minimum(recipe["compatible"], "tools.bun") if recipe else None
         if baseline and version_key(baseline) > version_key(minimum):
             minimum = baseline
     return minimum

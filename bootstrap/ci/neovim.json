@@ -1,4 +1,7 @@
 {
+  "compatible": [
+    ">=0.12.5"
+  ],
   "post": [
     "neovim",
     "sql-formatters"

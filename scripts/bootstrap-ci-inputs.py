@@ -6,10 +6,12 @@ import json
 from pathlib import Path
 import tomllib
 
+from runtime_requirements import catalog_install_version
+
 ROOT = Path(__file__).resolve().parents[1]
 # Only recipes directly consumed by a feature's independent CI fixtures.
 CI_TOOLS = (
-    "atuin", "direnv", "fzf", "git-worktree-hooks", "go", "lumis",
+    "atuin", "codex", "direnv", "fzf", "git-worktree-hooks", "go", "lumis",
     "mergiraf", "neovim", "pi", "rasterminal", "ripgrep", "shfmt",
     "skim", "stagehand", "stylua", "tree-sitter-cli", "zsh-lint",
 )
@@ -17,7 +19,7 @@ CI_TOOLS = (
 
 def projections(catalog):
     tools = tomllib.loads(catalog.read_text())["tools"]
-    return {f"{name}.json": json.dumps(tools[name], sort_keys=True, indent=2) + "\n"
+    return {f"{name}.json": json.dumps({**tools[name], "version": catalog_install_version(tools[name], name)}, sort_keys=True, indent=2) + "\n"
             for name in CI_TOOLS}
 
 

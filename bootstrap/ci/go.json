@@ -1,4 +1,7 @@
 {
+  "compatible": [
+    ">=1.26.2"
+  ],
   "installer": "go",
   "native_packages": {
     "apt-get": [

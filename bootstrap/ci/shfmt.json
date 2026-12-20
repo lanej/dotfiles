@@ -1,4 +1,7 @@
 {
+  "pin_reasons": {
+    "version": "Deterministic shell formatting; make shell-format-check requires this release."
+  },
   "requires": [
     "go"
   ],

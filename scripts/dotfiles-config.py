@@ -11,7 +11,8 @@ import re
 import shlex
 import sys
 
-from runtime_requirements import RUNTIMES, add_requirements, combined_requirements, version_key
+from runtime_requirements import (RUNTIMES, add_requirements, catalog_install_version, catalog_minimum,
+                                  combined_requirements, version_key)
 
 try:
     import tomllib
@@ -92,29 +93,54 @@ def package_version_compatible(version, ranges):
 
 
 def package_install_version(name, recipe):
-    """A single inclusive minimum also identifies a deterministic fallback release."""
-    if "version" in recipe:
-        return recipe["version"]
-    if "compatible" not in recipe:
-        return "-"
-    ranges = recipe["compatible"]
-    if isinstance(ranges, list) and len(ranges) == 1 and isinstance(ranges[0], str):
-        match = re.fullmatch(r">=([0-9]+(?:\.[0-9]+){0,2})", ranges[0])
-        if match:
-            return match.group(1)
-    raise ValueError(f"{TOOL_SOURCES[name]}: {name}: complex compatible ranges require a preferred version")
+    return catalog_install_version(recipe, f"{TOOL_FILE}: {name}")
 
 
-def validate_package_compatibility(name, recipe, version):
-    if "compatible" not in recipe:
-        return
-    try:
-        if recipe.get("installer", "package") != "package" or name in RUNTIMES:
-            raise ValueError("compatible is only supported for non-runtime package recipes")
-        if not package_version_compatible(version, recipe["compatible"]):
-            raise ValueError("preferred version must satisfy compatible ranges")
-    except ValueError as error:
-        raise ValueError(f"{TOOL_SOURCES[name]}: {name}: {error}") from error
+def validate_version_policy():
+    """Validate every recipe, including disabled tools, before producing an install plan."""
+    if CATALOG.get("version_policy") != {"require_pin_reasons": True}:
+        raise ValueError(f"{TOOL_FILE}: version_policy.require_pin_reasons must be true")
+    for name, recipe in [("bootstrap", CATALOG["bootstrap"]), *TOOLS.items()]:
+        source = f"{TOOL_FILE}: {name}"
+        pins = {key for key in recipe if key != "preferred_version" and (
+            key in {"version", "revision", "rust_toolchain"} or key.endswith(("_version", "_revision"))
+        )}
+        reasons = recipe.get("pin_reasons", {})
+        if not isinstance(reasons, dict) or reasons.keys() != pins or any(
+                not isinstance(reason, str) or not reason.strip() for reason in reasons.values()):
+            raise ValueError(f"{source}: pin_reasons must justify every exact version or revision: {', '.join(sorted(pins))}")
+        if "version" in recipe and "compatible" in recipe:
+            raise ValueError(f"{source}: use compatible with preferred_version, or a justified exact version")
+        if "compatible" not in recipe:
+            if "preferred_version" in recipe:
+                raise ValueError(f"{source}: preferred_version requires compatible ranges")
+            if name in RUNTIMES:
+                raise ValueError(f"{source}: runtime compatible policy must be a single minimum")
+            continue
+        if name in RUNTIMES:
+            catalog_minimum(recipe["compatible"], source)
+            if "preferred_version" in recipe:
+                raise ValueError(f"{source}: runtime minimum already supplies the fallback")
+        elif recipe.get("installer", "package") != "package":
+            raise ValueError(f"{source}: compatible ranges require a package or runtime installer")
+        if "preferred_version" in recipe:
+            try:
+                catalog_minimum(recipe["compatible"], source)
+            except ValueError:
+                pass
+            else:
+                raise ValueError(f"{source}: no preferred_version needed for a single minimum")
+        version = package_install_version(name, recipe)
+        try:
+            if not package_version_compatible(version, recipe["compatible"]):
+                raise ValueError("preferred version must satisfy compatible ranges")
+            if any(re.search(r"(?:^|\s)==?\d", clause) for clause in recipe["compatible"]):
+                raise ValueError("exact compatible comparisons require a justified version pin")
+        except ValueError as error:
+            raise ValueError(f"{source}: {error}") from error
+    for key in ("uv", "python"):
+        catalog_minimum(CATALOG["bootstrap"][f"{key}_compatible"], f"{TOOL_FILE}: bootstrap.{key}")
+
 
 
 def bootstrap_versions():
@@ -123,13 +149,13 @@ def bootstrap_versions():
     zellij = TOOLS["zellij"]
     rasterminal = TOOLS["rasterminal"]
     versions = {
-        "BOOTSTRAP_UV_VERSION": bootstrap["uv_version"],
-        "BOOTSTRAP_PYTHON_VERSION": bootstrap["python_version"],
-        "BOOTSTRAP_GO_MINIMUM": TOOLS["go"]["version"],
+        "BOOTSTRAP_UV_MINIMUM": catalog_minimum(bootstrap["uv_compatible"], "bootstrap.uv"),
+        "BOOTSTRAP_PYTHON_MINIMUM": catalog_minimum(bootstrap["python_compatible"], "bootstrap.python"),
+        "BOOTSTRAP_GO_MINIMUM": package_install_version("go", TOOLS["go"]),
         "BOOTSTRAP_NVM_VERSION": TOOLS["node"]["nvm_version"],
         "BOOTSTRAP_ZELLIJ_RELEASE": zellij["release_version"],
         "BOOTSTRAP_ZELLIJ_TOOLCHAIN": zellij["rust_toolchain"],
-        "BOOTSTRAP_CMAKE_MINIMUM": rasterminal["cmake_minimum"],
+        "BOOTSTRAP_CMAKE_MINIMUM": catalog_minimum(rasterminal["cmake_compatible"], "tools.rasterminal.cmake"),
         "BOOTSTRAP_CMAKE_VERSION": rasterminal["cmake_version"],
         "BOOTSTRAP_FONT_VERSION": TOOLS["nerd-font"]["version"],
     }
@@ -230,7 +256,6 @@ def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=Fal
             raise ValueError(f"{TOOL_SOURCES[name]}: invalid version for {name}")
         if recipe.get("installer", "package") in {"package", "rust", "go", "npm"} and version == "-":
             raise ValueError(f"{TOOL_SOURCES[name]}: missing version for {name}")
-        validate_package_compatibility(name, recipe, version)
         package_fallback(name, recipe)
         for target in recipe.get("setup", []):
             if not isinstance(target, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", target):
@@ -264,6 +289,9 @@ def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=Fal
     for tool in plan:
         if "compatible" in tool:
             tool["version"] = package_install_version(tool["name"], tool)
+        elif "version" in tool and tool.get("installer", "package") == "package":
+            # A justified exact package pin is not silently treated as a minimum.
+            tool["compatible"] = [f"={tool['version']}"]
         minimums = tool.get("runtime_minimums", {})
         if not isinstance(minimums, dict) or minimums.keys() - set(tool_dependencies(
                 tool["name"], tool, host, values["zellij.source"], rocky8=rocky8)):
@@ -273,6 +301,7 @@ def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=Fal
         if requirement := effective_requirements.get(tool["name"]):
             if version_key(requirement["minimum"]) > version_key(tool["version"]):
                 tool["version"] = requirement["minimum"]
+                tool["compatible"] = [f">={tool['version']}"]
 
     def phase(key):
         return list(dict.fromkeys(value for tool in plan for value in tool.get(key, [])))
@@ -361,7 +390,7 @@ def resolve(path, environment, explicit=False, host="linux", *, rocky8=False):
     plan, setup, prepare, post = tool_plan(values, origins, specified, host, runtime_requirements, rocky8=rocky8)
     for tool in plan:
         if tool["name"] in RUNTIMES:
-            add_requirements(runtime_requirements, {tool["name"]: TOOLS[tool["name"]]["version"]},
+            add_requirements(runtime_requirements, {tool["name"]: package_install_version(tool["name"], TOOLS[tool["name"]])},
                              f"{TOOL_FILE} tools.{tool['name']}")
     all_setup = list(dict.fromkeys(target for recipe in TOOLS.values() for target in recipe.get("setup", [])))
     if any(not isinstance(target, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", target) for target in all_setup):
@@ -448,6 +477,7 @@ def main():
     if options.check_compatible:
         version, ranges = options.check_compatible
         sys.exit(0 if package_version_compatible(version, json.loads(ranges)) else 1)
+    validate_version_policy()
     if options.format == "bootstrap-versions":
         print(bootstrap_versions())
         return

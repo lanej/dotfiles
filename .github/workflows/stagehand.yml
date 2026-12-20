@@ -78,7 +78,7 @@ jobs:
         run: |
           binary=$(sh .stagehand-source/stagehand/scripts/build-release.sh "$RUNNER_TEMP/stagehand")
           export STAGEHAND_INSTALL_BINARY="$binary" STUDIO_COLLECTION_DIR="$GITHUB_WORKSPACE/.stagehand-source"
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml","rb"))["tools"]["stagehand"]["version"])')
+          version=$(python3 -c 'import json; print(json.load(open("bootstrap/ci/stagehand.json"))["version"])')
           HOME="$RUNNER_TEMP/manager" sh scripts/install-stagehand "$version"
           python3 - "$RUNNER_TEMP/manager/.local/bin/stagehand" <<'PY'
           import hashlib,sys

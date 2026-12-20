@@ -16,7 +16,6 @@ import subprocess
 import tempfile
 import termios
 import time
-import tomllib
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,7 +26,7 @@ def check_fzf_completion(capture_dir):
     for executable in ("zsh", "fzf", "fd"):
         if not shutil.which(executable):
             raise SystemExit(f"Native Ctrl-G check requires {executable} on PATH")
-    pinned = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())["tools"]["fzf"]["version"]
+    pinned = json.loads((ROOT / "bootstrap/ci/fzf.json").read_text())["version"]
     actual = subprocess.check_output(["fzf", "--version"], text=True).split()[0]
     if actual != pinned:
         raise SystemExit(f"Native Ctrl-G check requires pinned fzf {pinned}; found {actual}")

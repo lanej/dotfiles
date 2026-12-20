@@ -198,6 +198,34 @@ def test_compatibility(root):
             assert (result.returncode == 0) == success, result.stdout + result.stderr
             return result
 
+        # Early bootstrap has only Bash plus the generated minimum projection.
+        python_fixture = """\
+install_package_version() { test "$*" = 'uv 0.12.11'; }
+python3() { test "$1" = --version && printf '%s\\n' "$PYTHON_STATE"; }
+uv() {
+    test "$*" = 'python install 3.12 --default' || return 1
+    printf '%s\\n' 'python install' >> "$HOME/python-events"
+    PYTHON_STATE=$PYTHON_AFTER
+}
+configure_python_ca_trust() { :; }
+install_config_runtime
+"""
+        for before, after, should_install, success in (
+            ("Python 3.12.0", "", False, True),
+            ("Python 3.14.2", "", False, True),
+            ("Python 3.11.9", "Python 3.12.1", True, True),
+            ("", "Python 3.12.1", True, True),
+            ("Python 3.14.0rc1", "Python 3.12.1", True, True),
+            ("Python 3.11.9", "Python 3.11.9", True, False),
+        ):
+            events = home / "python-events"
+            events.unlink(missing_ok=True)
+            result = run(python_fixture, extra={"PYTHON_STATE": before, "PYTHON_AFTER": after}, success=success)
+            assert events.exists() == should_install, (before, after, result)
+            if should_install:
+                assert events.read_text() == "python install\n"
+        print("PASS bootstrap preserves qualifying Python, replaces older and prerelease versions, and verifies the result")
+
         failed_batch = run('''
 install_config_runtime() { :; }
 load_dotfiles_config() {
@@ -225,7 +253,7 @@ install_package_version fixture 1.2.3 1.2.3 npm fixture-package
         assert not local_package.stderr, local_package.stderr
 
         # Exercise the resolved direnv recipe through the real installation loop.
-        direnv_version = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["direnv"]["version"]
+        direnv_version = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["direnv"]["preferred_version"]
         system_bin = home / "direnv-system-bin"
         system_bin.mkdir()
         local_bin = home / ".local/bin"
@@ -1356,6 +1384,10 @@ elif name == "lumis":
 elif name == "direnv":
     assert args == ["version"], args
     print("99.0.0")
+elif name == "stylua":
+    print("stylua 2.6.0")
+elif name == "shfmt":
+    print("v3.14.1")
 elif name == "gh" and args == ["auth", "status"]:
     sys.exit(1)
 else:

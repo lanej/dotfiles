@@ -1,4 +1,7 @@
 {
+  "compatible": [
+    ">=0.20.0"
+  ],
   "description": "Install and activate syntax-aware merging for supported file types.",
   "fallback": {
     "via": "cargo"
