@@ -29,7 +29,7 @@ on:
       - 'scripts/dotfiles_project_config.py'
       - 'bootstrap.sh'
       - 'bootstrap/lib/**'
-      - 'bootstrap/installers/runtimes.sh'
+      - 'bootstrap/installers/bun.sh'
       - 'bootstrap/versions.sh'
       - 'bootstrap/tools.toml'
       - 'config/sets/*.toml'

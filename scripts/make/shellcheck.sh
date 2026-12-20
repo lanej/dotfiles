@@ -6,6 +6,7 @@ shellcheck -x \
 	"$dotfiles"/scripts/make/*.sh \
 	"$dotfiles/.github/scripts/install-file-selection-tools.sh" \
 	"$dotfiles/bootstrap.sh" \
+	"$dotfiles"/bootstrap/installers/*.sh \
 	"$dotfiles/install.sh" \
 	"$dotfiles/claude/evals/skill-maintenance/check_size.sh" \
 	"$dotfiles/scripts/setup-checklist.sh" \

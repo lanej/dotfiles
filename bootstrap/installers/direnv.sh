@@ -34,3 +34,8 @@ install_direnv_from_release() (
 	}
 	mv -f "$stage/direnv" "$bin/direnv"
 )
+
+direnv_installed_semver() {
+	# Do not mistake a release candidate for a supported stable release.
+	direnv version 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$'
+}

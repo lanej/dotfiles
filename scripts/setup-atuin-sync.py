@@ -88,7 +88,7 @@ def install(program, version, bootstrap):
             raise RuntimeError("{} is newer than {}; update the Mac client first.".format(program, version))
         if current_tuple == requested_tuple:
             return found
-    call(["bash", "-c", 'source "$1"; install_atuin_from_release "$2" "$3"',
+    call(["bash", "-c", 'source "$1" || exit; if ! declare -F install_atuin_from_release >/dev/null; then bootstrap_load_adapter atuin || exit; fi; install_atuin_from_release "$2" "$3"',
           "bash", str(bootstrap), version, program])
     if program == "atuin":
         return str(Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "bin/atuin")
