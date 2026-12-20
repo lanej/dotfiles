@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import operator
 import os
 from pathlib import Path
 import platform
@@ -63,6 +64,42 @@ for tool, recipe in TOOLS.items():
         "type": bool,
         "description": recipe.get("description", f"Enable the {tool} bootstrap recipe."),
     }
+
+
+COMPARATORS = {"<": operator.lt, "<=": operator.le, "=": operator.eq,
+               "==": operator.eq, "!=": operator.ne, ">=": operator.ge, ">": operator.gt}
+
+
+def package_version_compatible(version, ranges):
+    """Each range is a conjunction of numeric comparisons; the array is a union."""
+    candidate = version_key(version)
+    if not isinstance(ranges, list) or not ranges:
+        raise ValueError("compatible must be a nonempty array of comparison ranges")
+    matches = []
+    for clause in ranges:
+        if not isinstance(clause, str) or not clause.split():
+            raise ValueError("compatible ranges must be nonempty strings")
+        comparisons = []
+        for token in clause.split():
+            match = re.fullmatch(r"(<=|>=|==|!=|<|>|=)([0-9]+(?:\.[0-9]+){0,2})", token)
+            if not match:
+                raise ValueError(f"invalid compatible comparison {token!r}")
+            op, bound = match.groups()
+            comparisons.append(COMPARATORS[op](candidate, version_key(bound)))
+        matches.append(all(comparisons))
+    return any(matches)
+
+
+def validate_package_compatibility(name, recipe):
+    if "compatible" not in recipe:
+        return
+    try:
+        if recipe.get("installer", "package") != "package" or name in RUNTIMES:
+            raise ValueError("compatible is only supported for non-runtime package recipes")
+        if not package_version_compatible(recipe["version"], recipe["compatible"]):
+            raise ValueError("preferred version must satisfy compatible ranges")
+    except (KeyError, ValueError) as error:
+        raise ValueError(f"{TOOL_SOURCES[name]}: {name}: {error}") from error
 
 
 def package_fallback(name, recipe):
@@ -147,6 +184,7 @@ def tool_plan(values, origins, specified, host, requirements=None, *, rocky8=Fal
             raise ValueError(f"{TOOL_SOURCES[name]}: invalid version for {name}")
         if recipe.get("installer", "package") in {"package", "rust", "go", "npm"} and version == "-":
             raise ValueError(f"{TOOL_SOURCES[name]}: missing version for {name}")
+        validate_package_compatibility(name, recipe)
         package_fallback(name, recipe)
         for target in recipe.get("setup", []):
             if not isinstance(target, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", target):
@@ -349,7 +387,12 @@ def main():
     parser.add_argument("--config", type=Path, help="use an alternate machine configuration")
     parser.add_argument("--platform", help="native OS for the plan (macos or linux); defaults to this host")
     parser.add_argument("--format", choices=("toml", "json", "plan", "make", "shell", "schema", "make-targets", "native-packages"), default="toml")
+    parser.add_argument("--check-compatible", nargs=2, metavar=("VERSION", "RANGES_JSON"),
+                        help="check a resolved package compatibility array without reading machine config")
     options = parser.parse_args()
+    if options.check_compatible:
+        version, ranges = options.check_compatible
+        sys.exit(0 if package_version_compatible(version, json.loads(ranges)) else 1)
     native_packages = native_package_rows()
     if options.format == "native-packages":
         print(native_packages)
@@ -413,9 +456,14 @@ def main():
                 installer = tool.get("installer", "package")
                 if installer == "system" and not any(tool.get(key) for key in ("requires", f"requires_{host}")):
                     installer = "system-batch"
+                fallback = package_fallback(name, tool)
+                compatibility = ()
+                if "compatible" in tool:
+                    fallback = fallback or ("-", "-")
+                    compatibility = (json.dumps(tool["compatible"]),)
                 rows.append("\t".join((
                     name, installer, tool.get("package", name),
-                    tool.get("version", "-"), *package_fallback(name, tool),
+                    tool.get("version", "-"), *fallback, *compatibility,
                 )))
                 dependencies = tool_dependencies(name, tool, host, result["settings"]["zellij.source"], rocky8=rocky8)
                 steps.append(":".join([name, ",".join(dependencies),

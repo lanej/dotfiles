@@ -58,6 +58,16 @@ Use `make install DOTFILES_CONFIG=/path/to/machine.toml` or `DOTFILES_CONFIG=/pa
 
 For a versioned package recipe, the installer first checks the installed version, then prefers a catalog fallback or a custom release or source installer. A catalog entry such as `fallback = { via = "cargo", package = "fd-find" }` supplies that direct install path. npm fallbacks use `~/.local` or the active NVM installation under `~/.nvm` so upgrades replace older NVM launchers. If the direct install fails, the installer can try a sufficiently recent system package. `via` accepts `cargo`, `go`, or `npm`. The optional fallback `package` defaults to the recipe’s package name. Use the crate name for Cargo, the full install path for Go, and the registry package name for npm. Declare `rust`, `go`, or `node` in `requires` so the resolver schedules that runtime first. The fallback uses the recipe’s version and the installer verifies the resulting executable.
 
+For versioned non-runtime package recipes, an optional `compatible` array separates acceptable installed versions from the preferred installation release:
+
+```toml
+[tools.direnv]
+version = "2.38.2"
+compatible = [">=2.35.0 <2.38.1", ">=2.38.2"]
+```
+
+A range contains space-separated numeric comparisons (`<`, `<=`, `=`, `==`, `!=`, `>=`, `>`); every comparison within one range must match, and any range in the array may match. Versions have one to three numeric components (omitted components are zero). The preferred version must satisfy the array. Bootstrap uses it to check existing executables, system package candidates, and the resulting installed executable; without the field, the existing minimum-version behavior applies. Shared runtimes retain their separate combined-minimum contract. Tool compatibility does not authorize an unverified content-bound approval format.
+
 Tools that need custom download verification, platform-specific steps, or integration use dedicated installers. A versioned package can use an `install_<package>_from_release` or `install_<package>_from_source` adapter in [`bootstrap.sh`](../bootstrap.sh), which can call a script under [`scripts/`](../scripts/). For example, Bun delegates to its runtime installer and Atuin handles archive verification before placing the executable. Each tool’s selection, version, and dependencies stay in the catalog.
 
 `native_packages` maps a package manager to the names it installs. For example, Go uses `{ apt-get = ["golang-go"], dnf = ["golang"] }`, with `go` as the default for other managers. Version lookup and installation use the same name. A versioned recipe declares one package per manager, while system recipes such as the build prerequisites can declare a list. Dedicated adapters handle steps such as verifying a Rocky Linux archive or running LuaRocks after installing its prerequisites.

@@ -267,35 +267,35 @@ install_package() {
 	local package=$1
 	local version=$2
 	local fallback=${3:--} fallback_package=${4:--} tried_direct=0
-	local minimum=${5:-$version} installed
+	local minimum=${5:-$version} compatible=${6:-} installed
 	if [ "$fallback" != - ] || declare -F "install_${package}_from_release" >/dev/null \
 		|| declare -F "install_${package}_from_source" >/dev/null; then
 		if install_explicitly "$package" "$version" "$fallback" "$fallback_package"; then
 			hash -r
 			installed=$(installed_semver "$package") || installed=""
-			if [ -n "$installed" ] && semver_ge "$installed" "$minimum"; then
+			if [ -n "$installed" ] && package_version_satisfies "$installed" "$minimum" "$compatible"; then
 				return 0
 			fi
 		fi
 		tried_direct=1
-		printf 'Direct install did not provide %s >= %s. Checking system packages.\n' "$package" "$minimum" >&2
+		printf 'Direct install did not provide %s compatible with %s. Checking system packages.\n' "$package" "${compatible:->=$minimum}" >&2
 	fi
 	local package_version
 	package_version=$(package_semver "$package") || package_version=""
 
 	if [ -z "$package_version" ]; then
 		echo "$package is not found in package manager"
-	elif semver_ge "$package_version" "$version"; then
+	elif package_version_satisfies "$package_version" "$version" "$compatible"; then
 		echo "$package $package_version is available in package manager"
 		if install_from_package_manager "$package" "$version"; then
 			hash -r
 			installed=$(installed_semver "$package") || installed=""
-			if [ -n "$installed" ] && semver_ge "$installed" "$version"; then
+			if [ -n "$installed" ] && package_version_satisfies "$installed" "$version" "$compatible"; then
 				return 0
 			fi
 		fi
 	else
-		echo "$package needs to be explicitly upgraded '$package_version' < '$version'"
+		echo "$package needs a compatible version (system candidate $package_version; required ${compatible:->=$version})"
 	fi
 
 	[ "$tried_direct" -eq 0 ] || return 1
@@ -562,30 +562,40 @@ explicit_current_semver() {
 	fi
 }
 
+# Explicit package ranges use the same evaluator as catalog validation.
+# Keep the minimum-only path independent of Python for the initial runtime install.
+package_version_satisfies() {
+	if [ -z "${3:-}" ]; then
+		semver_ge "$1" "$2"
+		return
+	fi
+	local root
+	root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
+	python3 "$root/scripts/dotfiles-config.py" --check-compatible "$1" "$3"
+}
+
 install_package_version() {
 	local package=$1
 	local min_version=$2
 	local preferred_version=${3:-$min_version}
-	local current_version
+	local compatible=${6:-} current_version
 	current_version=$(installed_semver "$package") || current_version=""
 
 	if [ -n "$current_version" ]; then
-		echo "Package $package is already installed at version $current_version <=> $min_version"
+		echo "Package $package is already installed at version $current_version"
 
-		# check if current version is greater than or equal to min version
-		if semver_ge "$current_version" "$min_version"; then
-			# if current version is greater than or equal to min version, return
-			echo "$package $current_version >= $min_version"
+		if package_version_satisfies "$current_version" "$min_version" "$compatible"; then
+			echo "$package $current_version satisfies ${compatible:->=$min_version}"
 			return 0
 		fi
 	fi
 
 	# install package to preferred version
-	install_package "$package" "$preferred_version" "${4:--}" "${5:--}" "$min_version" || return 1
+	install_package "$package" "$preferred_version" "${4:--}" "${5:--}" "$min_version" "$compatible" || return 1
 	hash -r
 	current_version=$(installed_semver "$package") || current_version=""
-	if [ -z "$current_version" ] || ! semver_ge "$current_version" "$min_version"; then
-		echo "Failed to install $package >= $min_version (found ${current_version:-none})" >&2
+	if [ -z "$current_version" ] || ! package_version_satisfies "$current_version" "$min_version" "$compatible"; then
+		echo "Failed to install $package compatible with ${compatible:->=$min_version} (found ${current_version:-none})" >&2
 		return 1
 	fi
 	echo "Installed $package $current_version"
@@ -1469,7 +1479,7 @@ failed_tool_dependency() {
 
 install_tool() {
 	local tool=$1 installer=$2 package=$3 version=$4 fallback=$5 fallback_package=$6 dotfiles_root=$7
-	local current_npm_version go_bin
+	local current_npm_version go_bin compatible=${8:-}
 	case "$installer" in
 		npm)
 			current_npm_version=$(npm list --global --prefix "$HOME/.local" "$package" --depth=0 --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).dependencies?.[process.argv[1]]?.version || ""))' "$package") || current_npm_version=
@@ -1477,7 +1487,7 @@ install_tool() {
 				npm install --global --prefix "$HOME/.local" "$package@$version" || return 1
 			fi
 			;;
-		package) install_package_version "$package" "$version" "$version" "$fallback" "$fallback_package" || return 1 ;;
+		package) install_package_version "$package" "$version" "$version" "$fallback" "$fallback_package" "$compatible" || return 1 ;;
 		system | system-batch)
 			if ! command -v "$package" >/dev/null; then
 				install_from_package_manager "$package" || return 1
@@ -1556,7 +1566,7 @@ install_dependencies() {
 	failed_tools=''
 	bootstrap_install_task "Failed to install uv or Python" install_config_runtime || return 1
 	load_dotfiles_config || return 1
-	local tool installer package version fallback fallback_package dotfiles_root requirements dependency preparation_failures
+	local tool installer package version fallback fallback_package compatible dotfiles_root requirements dependency preparation_failures
 	local system_packages=() system_tools=()
 	dotfiles_root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
 	if dotfiles_has_tool studio || dotfiles_has_tool publisher; then
@@ -1574,7 +1584,7 @@ install_dependencies() {
 		failed_tools="${preparation_failures//$'\n'/ }"
 	fi
 	install_plan_ready=1
-	while IFS=$'\t' read -r tool installer package version fallback fallback_package <&8; do
+	while IFS=$'\t' read -r tool installer package version fallback fallback_package compatible <&8; do
 		[ -n "$tool" ] || continue
 		tool_failed "$tool" && continue
 		if [ "$installer" = system-batch ] && ! declare -f "install_${package}_package" >/dev/null; then
@@ -1594,7 +1604,7 @@ install_dependencies() {
 		if [ "${DOTFILES_BOOTSTRAP_VERBOSE:-0}" = 1 ]; then
 			printf 'Configuring tool: %s\n' "$tool"
 		fi
-		if ! bootstrap_install_task "Failed to install $tool" install_tool "$tool" "$installer" "$package" "$version" "$fallback" "$fallback_package" "$dotfiles_root"; then
+		if ! bootstrap_install_task "Failed to install $tool" install_tool "$tool" "$installer" "$package" "$version" "$fallback" "$fallback_package" "$dotfiles_root" "$compatible"; then
 			failed_tools="${failed_tools:-} $tool"
 		fi
 	done 8<<<"$DOTFILES_INSTALL_PLAN"
