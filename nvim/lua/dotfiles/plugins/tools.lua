@@ -16,13 +16,6 @@ return {
 		},
 	},
 	{
-		"esensar/nvim-dev-container",
-		dependencies = "nvim-treesitter/nvim-treesitter",
-		config = function()
-			require("devcontainerconfig")
-		end,
-	},
-	{
 		"lanej/vim-prosession",
 		dependencies = "tpope/vim-obsession",
 		init = function()
@@ -88,17 +81,6 @@ return {
 				vim.cmd("TestNearest")
 				vim.cmd("unlet g:test_go_runner")
 			end
-		end,
-	},
-	{
-		"subnut/nvim-ghost.nvim",
-		cond = vim.env.SSH_TTY == nil,
-		event = "VeryLazy",
-		init = function()
-			vim.g.nvim_ghost_autostart = 1
-
-			-- SEE: https://github.com/subnut/nvim-ghost.nvim/issues/38
-			vim.g.nvim_ghost_super_quiet = 1
 		end,
 	},
 	{

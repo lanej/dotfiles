@@ -173,14 +173,6 @@ return {
 		opts = {},
 	},
 	{
-		"RRethy/vim-illuminate",
-		config = function()
-			require("illuminate").configure({
-				under_cursor = false,
-			})
-		end,
-	},
-	{
 		"lanej/focus.nvim",
 		config = function()
 			require("focus").setup({

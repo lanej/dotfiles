@@ -21,6 +21,7 @@ require("tag-index").setup()
 vim.g.gutentags_cache_dir = temp .. "/cache"
 vim.cmd("runtime plugin/gutentags.vim")
 require("fzfconfig")
+require("lsp")
 require("dotfiles-theme").setup()
 local fzf = require("fzf-lua")
 local function themed_picker()
@@ -86,6 +87,7 @@ local function server(root, respond, name)
 						response = {
 							capabilities = {
 								definitionProvider = true,
+								documentHighlightProvider = true,
 								documentSymbolProvider = true,
 								workspaceSymbolProvider = true,
 								referencesProvider = true,
@@ -187,7 +189,12 @@ local function workflow()
 	local workspace_query
 	transport = server(project, function(method, params, callback)
 		table.insert(requests, method)
-		if method == "textDocument/definition" then
+		if method == "textDocument/documentHighlight" then
+			return {
+				{ range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 11 } } },
+				{ range = { start = { line = 1, character = 0 }, ["end"] = { line = 1, character = 7 } }, kind = 2 },
+			}
+		elseif method == "textDocument/definition" then
 			return { location(target), location(target, 1) }
 		elseif method == "textDocument/documentSymbol" then
 			return {
@@ -261,6 +268,24 @@ local function workflow()
 		assert(method == "textDocument/implementation")
 		return {}
 	end)
+	vim.api.nvim_win_set_cursor(0, { 1, 0 })
+	local function references()
+		return vim.api.nvim_buf_get_extmarks(
+			source_buf,
+			vim.api.nvim_get_namespaces()["nvim.lsp.references"],
+			0,
+			-1,
+			{}
+		)
+	end
+	vim.api.nvim_exec_autocmds("CursorHold", { buffer = source_buf })
+	wait(function()
+		return #references() > 0
+	end, "No reference highlighted")
+	local marks = references()
+	assert(#marks == 1 and marks[1][2] == 1, "Reference under cursor was shaded")
+	vim.api.nvim_exec_autocmds("CursorMoved", { buffer = source_buf })
+	assert(#references() == 0, "Reference remained after moving")
 	keys(",cd")
 	picker("library file.lua")
 	assert(#vim.api.nvim_list_wins() >= 3, "Definitions lost native file preview")

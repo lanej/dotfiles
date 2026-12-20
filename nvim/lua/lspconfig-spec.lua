@@ -5,7 +5,6 @@ return {
 	dependencies = {
 		"saghen/blink.cmp",
 		"nvim-tree/nvim-web-devicons",
-		"onsails/lspkind.nvim",
 		"Decodetalkers/csharpls-extended-lsp.nvim",
 		"williamboman/mason-lspconfig.nvim",
 	},

@@ -17,7 +17,6 @@ configure("dotfiles.markdown")
 configure("dotfiles.autocmds")
 configure("dotfiles.environment")
 require("dotfiles.filetypes")
-configure("dotfiles.legacy")
 
 -- Machine-specific overrides run before plugins read their settings.
 pcall(require, "local")

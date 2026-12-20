@@ -67,36 +67,26 @@ function M.setup()
 			M.flush(true)
 		end,
 	})
-	-- Keep the browsers' native editing/navigation intact. Their scoped file
-	-- searches use the same modes as the normal editor picker.
+	-- Scope searches to the selected tree node while opening results in the editor.
 	vim.api.nvim_create_autocmd("FileType", {
 		group = group,
-		pattern = { "oil", "NvimTree" },
+		pattern = "NvimTree",
 		callback = function(event)
 			local function browse(mode)
-				local cwd
-				if vim.bo[event.buf].filetype == "oil" then
-					cwd = require("oil").get_current_dir(event.buf)
-				else
-					local node = require("nvim-tree.api").tree.get_node_under_cursor()
-					if node then
-						cwd = vim.fn.isdirectory(node.absolute_path) == 1 and node.absolute_path
-							or vim.fs.dirname(node.absolute_path)
-					end
-				end
-				if not cwd then
+				local node = require("nvim-tree.api").tree.get_node_under_cursor()
+				if not node then
 					vim.notify("No local directory selected", vim.log.levels.WARN)
 					return
 				end
-				if vim.bo[event.buf].filetype == "NvimTree" then
-					for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-						if
-							vim.api.nvim_win_get_config(win).relative == ""
-							and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ""
-						then
-							vim.api.nvim_set_current_win(win)
-							break
-						end
+				local cwd = vim.fn.isdirectory(node.absolute_path) == 1 and node.absolute_path
+					or vim.fs.dirname(node.absolute_path)
+				for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+					if
+						vim.api.nvim_win_get_config(win).relative == ""
+						and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ""
+					then
+						vim.api.nvim_set_current_win(win)
+						break
 					end
 				end
 				M.files({ cwd = cwd, mode = mode })

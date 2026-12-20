@@ -12,11 +12,6 @@ return {
 		dependencies = { "nvim-treesitter/nvim-treesitter" },
 	},
 	{
-		"nvim-treesitter/playground",
-		enabled = false,
-		dependencies = { "nvim-treesitter/nvim-treesitter" },
-	},
-	{
 		"nvim-treesitter/nvim-treesitter-context",
 		enabled = true, -- Enable this plugin (Can be enabled/disabled later via commands) # broken for v12
 		opts = {
@@ -41,7 +36,6 @@ return {
 			vim.keymap.set("n", "gS", require("treesj").split)
 		end,
 	},
-	{ "norcalli/nvim-colorizer.lua", dependencies = "nvim-treesitter/nvim-treesitter" },
 	{
 		"brenoprata10/nvim-highlight-colors",
 		opts = {
@@ -51,8 +45,8 @@ return {
 			enable_rgb = true,
 			enable_hsl = true,
 			enable_var_usage = true,
-			enable_named = true,
-			enable_tailwind = "normal",
+			enable_named_colors = true,
+			enable_tailwind = true,
 		},
 	},
 }

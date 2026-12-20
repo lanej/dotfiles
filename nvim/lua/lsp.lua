@@ -43,3 +43,46 @@ vim.keymap.set("n", "<leader>lr", function()
 		vim.notify("lsp: restarted", vim.log.levels.INFO)
 	end, 300)
 end, { noremap = true, silent = true, desc = "Restart LSP clients for buffer" })
+
+-- Let the server resolve symbols. Ignore late replies after the cursor moves.
+local group = vim.api.nvim_create_augroup("DotfilesReferences", { clear = true })
+local pending
+local function clear(event)
+	if pending and pending.buf == event.buf then
+		pending = nil
+		vim.lsp.util.buf_clear_references(event.buf)
+	end
+end
+
+vim.api.nvim_create_autocmd({ "CursorMoved", "InsertEnter", "BufLeave", "LspDetach", "TextChanged" }, {
+	group = group,
+	callback = clear,
+})
+vim.api.nvim_create_autocmd("CursorHold", {
+	group = group,
+	callback = function(event)
+		clear(event)
+		local method = "textDocument/documentHighlight"
+		local client = vim.lsp.get_clients({ bufnr = event.buf, method = method })[1]
+		if not client then
+			return
+		end
+		local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+		pending = event
+		client:request(method, params, function(err, refs)
+			if err or not refs or pending ~= event then
+				return
+			end
+			-- Keep the occurrence under the cursor unshaded.
+			local others = vim.tbl_filter(function(ref)
+				local range = ref.range
+				local pos = params.position
+				return range.start.line > pos.line
+					or range["end"].line < pos.line
+					or (range.start.line == pos.line and range.start.character > pos.character)
+					or (range["end"].line == pos.line and range["end"].character <= pos.character)
+			end, refs)
+			vim.lsp.util.buf_highlight_references(event.buf, others, client.offset_encoding)
+		end, event.buf)
+	end,
+})

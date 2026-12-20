@@ -1392,13 +1392,7 @@ return {
 ["fg"] = "#D7DFD9",
 ["bg"] = "#0D1513",
 },
-["TelescopeNormal"] = {
-["link"] = "NormalFloat",
-},
 ["FzfLuaBorder"] = {
-["link"] = "FloatBorder",
-},
-["TelescopeBorder"] = {
 ["link"] = "FloatBorder",
 },
 ["FzfLuaTitle"] = {
@@ -1407,16 +1401,10 @@ return {
 ["FzfLuaPreviewTitle"] = {
 ["link"] = "FloatTitle",
 },
-["TelescopeTitle"] = {
-["link"] = "FloatTitle",
-},
 ["FzfLuaCursorLine"] = {
 ["fg"] = "#EEF1EE",
 ["bg"] = "#26352D",
 ["bold"] = true,
-},
-["TelescopeSelection"] = {
-["link"] = "Visual",
 },
 ["FzfLuaHeaderText"] = {
 ["link"] = "Title",
@@ -1424,13 +1412,7 @@ return {
 ["FzfLuaHeaderBind"] = {
 ["link"] = "Title",
 },
-["TelescopePromptPrefix"] = {
-["link"] = "Title",
-},
 ["FzfLuaSearch"] = {
-["link"] = "Search",
-},
-["TelescopeMatching"] = {
 ["link"] = "Search",
 },
 ["FzfLuaPathColNr"] = {
