@@ -6,7 +6,7 @@ if [ "$#" -ne 0 ]; then
     exit 2
 fi
 
-zellij_revision=81386cb69e37046e6ab4014529ea79cbc87a03a3
+zellij_revision=4b4a0b6daf28c6827a4d67f03300d788e3844ea6
 zellij_toolchain=1.95.0
 
 rustup toolchain install "$zellij_toolchain" --profile minimal --target wasm32-wasip1
