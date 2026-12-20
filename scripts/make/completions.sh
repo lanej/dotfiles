@@ -107,7 +107,7 @@ install_completion() {
 
 # Use the caller's PATH, including bootstrap's additions, without sourcing a
 # profile (which can start an SSH agent or load credentials in noninteractive setup).
-# shellcheck disable=SC2329 # Invoked by the local and built-in catalog callbacks.
+# shellcheck disable=SC2317,SC2329 # Invoked by the local and built-in catalog callbacks.
 generate() {
     local name=${1:-}
     if [[ $# -lt 2 || ! $name =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$ ]]; then
@@ -215,7 +215,7 @@ builtin_completions() {
     "$callback" tree-sitter tree-sitter complete --shell zsh
 }
 
-# shellcheck disable=SC2329 # Invoked by the local and built-in catalog callbacks.
+# shellcheck disable=SC2317,SC2329 # Invoked by the local and built-in catalog callbacks.
 choose_generator() {
     if [[ $1 == "$add_name" && -z ${add_command[0]:-} ]]; then
         shift

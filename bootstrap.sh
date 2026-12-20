@@ -13,20 +13,10 @@ bootstrap_load_modules() {
 	source "$bootstrap_root/bootstrap/lib/versions.sh" || return 1
 	# shellcheck source=bootstrap/lib/packages.sh
 	source "$bootstrap_root/bootstrap/lib/packages.sh" || return 1
-	# shellcheck source=bootstrap/installers/direnv.sh
-	source "$bootstrap_root/bootstrap/installers/direnv.sh" || return 1
-	# shellcheck source=bootstrap/installers/lumis.sh
-	source "$bootstrap_root/bootstrap/installers/lumis.sh" || return 1
-	# shellcheck source=bootstrap/installers/rasterminal.sh
-	source "$bootstrap_root/bootstrap/installers/rasterminal.sh" || return 1
-	# shellcheck source=bootstrap/installers/runtimes.sh
-	source "$bootstrap_root/bootstrap/installers/runtimes.sh" || return 1
-	# shellcheck source=bootstrap/installers/terminal.sh
-	source "$bootstrap_root/bootstrap/installers/terminal.sh" || return 1
-	# shellcheck source=bootstrap/installers/development.sh
-	source "$bootstrap_root/bootstrap/installers/development.sh" || return 1
-	# shellcheck source=bootstrap/installers/native-packages.sh
-	source "$bootstrap_root/bootstrap/installers/native-packages.sh" || return 1
+	# shellcheck source=bootstrap/lib/adapters.sh
+	source "$bootstrap_root/bootstrap/lib/adapters.sh" || return 1
+	bootstrap_adapters_dir="$bootstrap_root/bootstrap/installers"
+	bootstrap_loaded_adapters=''
 	# shellcheck source=bootstrap/lib/progress.sh
 	source "$bootstrap_root/bootstrap/lib/progress.sh" || return 1
 }
@@ -108,7 +98,7 @@ failed_tool_dependency() {
 
 install_tool() {
 	local tool=$1 installer=$2 package=$3 version=$4 fallback=$5 fallback_package=$6 dotfiles_root=$7
-	local current_npm_version go_bin compatible=${8:-}
+	local current_npm_version compatible=${8:-}
 	case "$installer" in
 		npm)
 			current_npm_version=$(npm list --global --prefix "$HOME/.local" "$package" --depth=0 --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).dependencies?.[process.argv[1]]?.version || ""))' "$package") || current_npm_version=
@@ -123,22 +113,13 @@ install_tool() {
 			fi
 			;;
 		config) ;;
-		build) install_build_dependencies || return 1 ;;
-		rust) install_rust_runtime "$version" || return 1 ;;
-		go)
-			install_package_version go "$version" || return 1
-			go_bin=$(go env GOBIN) || return 1
-			if [ -z "$go_bin" ]; then
-				go_bin=$(go env GOPATH) || return 1
-				go_bin="${go_bin%%:*}/bin"
-			fi
-			# Keep the selected Node runtime and dotfiles tools ahead of older Go binaries.
-			export PATH="${NVM_BIN:+$NVM_BIN:}$HOME/.local/bin:$go_bin:$PATH"
-			;;
-		rasterminal) install_rasterminal "$version" || return 1 ;;
-		zellij) install_zellij_runtime || return 1 ;;
-		tectonic) install_tectonic "$version" || return 1 ;;
-		font) install_hack_nerd_font || return 1 ;;
+		build) bootstrap_load_adapter build && install_build_dependencies || return 1 ;;
+		rust) bootstrap_load_adapter rust && install_rust_runtime "$version" || return 1 ;;
+		go) bootstrap_load_adapter go && install_go_runtime "$version" || return 1 ;;
+		rasterminal) bootstrap_load_adapter rasterminal && install_rasterminal "$version" || return 1 ;;
+		zellij) bootstrap_load_adapter zellij && install_zellij_runtime || return 1 ;;
+		tectonic) bootstrap_load_adapter tectonic && install_tectonic "$version" || return 1 ;;
+		font) bootstrap_load_adapter nerd-font && install_hack_nerd_font || return 1 ;;
 		stagehand)
 			sh "$dotfiles_root/scripts/install-stagehand" "$version" || return 1
 			;;
@@ -161,7 +142,7 @@ install_tool() {
 		publisher)
 			python3 "$dotfiles_root/scripts/install-publisher.py" || return 1
 			;;
-		macos-window-tool) install_macos_window_tool "$tool" || return 1 ;;
+		macos-window-tool) bootstrap_load_adapter macos-window-tool && install_macos_window_tool "$tool" || return 1 ;;
 		*)
 			echo "Unknown tool installer: $installer" >&2
 			return 1
@@ -190,6 +171,25 @@ flush_system_packages() {
 	system_tools=()
 }
 
+install_config_runtime() {
+	# Retain a stable interpreter meeting the catalog minimum, including system Python.
+	local current
+	bootstrap_load_adapter python || return 1
+	load_bootstrap_versions || return 1
+	install_package_version uv "$BOOTSTRAP_UV_MINIMUM" || return 1
+	current=$(python_current_semver) || current=
+	if [ -z "$current" ] || ! semver_ge "$current" "$BOOTSTRAP_PYTHON_MINIMUM"; then
+		uv python install "$BOOTSTRAP_PYTHON_MINIMUM" --default || return 1
+		hash -r
+		current=$(python_current_semver) || current=
+		if [ -z "$current" ] || ! semver_ge "$current" "$BOOTSTRAP_PYTHON_MINIMUM"; then
+			printf 'Python >= %s required after installation (found %s)\n' "$BOOTSTRAP_PYTHON_MINIMUM" "${current:-none}" >&2
+			return 1
+		fi
+	fi
+	configure_python_ca_trust
+}
+
 install_dependencies() {
 	install_plan_ready=0
 	failed_tools=''
@@ -216,6 +216,10 @@ install_dependencies() {
 	while IFS=$'\t' read -r tool installer package version fallback fallback_package compatible <&8; do
 		[ -n "$tool" ] || continue
 		tool_failed "$tool" && continue
+		if [ "$installer" = system-batch ] && ! bootstrap_load_adapter "$package"; then
+			failed_tools="${failed_tools:-} $tool"
+			continue
+		fi
 		if [ "$installer" = system-batch ] && ! declare -f "install_${package}_package" >/dev/null; then
 			if ! command -v "$package" >/dev/null; then
 				system_packages+=("$package")
@@ -241,19 +245,6 @@ install_dependencies() {
 	[ -z "${failed_tools:-}" ]
 }
 
-setup_atuin_sync() {
-	if [ -z "${ATUIN_SYNC_HOST:-}" ] \
-		&& [ ! -s "$HOME/.local/state/atuin-sync/host" ] \
-		&& [ ! -f "$HOME/.local/share/atuin/self-hosted-account.json" ]; then
-		echo "No Atuin sync host configured; skipping sync setup. Set ATUIN_SYNC_HOST to enable it."
-		return 0
-	fi
-	local atuin_uv
-	atuin_uv=$(command -v uv) || atuin_uv="$HOME/.local/bin/uv"
-	make -C "${1:-$HOME/.files}" atuin-sync \
-		ATUIN_SYNC_HOST="${ATUIN_SYNC_HOST:-}" UV="$atuin_uv" || return 1
-}
-
 setup_bedrock_credentials() {
 	local root
 	root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
@@ -264,15 +255,15 @@ run_install_hook() {
 	local hook=$1 configuration_root=$2
 	case "$hook" in
 		directory-picker) make -C "$configuration_root" directory-picker || return 1 ;;
-		github-auth) setup_gh_auth || return 1 ;;
+		github-auth) bootstrap_load_adapter gh && setup_gh_auth || return 1 ;;
 		bedrock-credentials) setup_bedrock_credentials || return 1 ;;
 		bedrock-router) make -C "$configuration_root" bedrock-router UV="$(command -v uv)" || return 1 ;;
 		agent-status-broker) make -C "$configuration_root" agent-status-broker || return 1 ;;
-		kitty-terminfo) setup_kitty_terminfo || return 1 ;;
+		kitty-terminfo) bootstrap_load_adapter kitty && setup_kitty_terminfo || return 1 ;;
 		kitty-native-hints) make -C "$configuration_root" kitty-native-hints || return 1 ;;
-		neovim) setup_neovim || return 1 ;;
+		neovim) bootstrap_load_adapter neovim && setup_neovim || return 1 ;;
 		lumis-queries) python3 "$configuration_root/scripts/lumis-queries.py" --download || return 1 ;;
-		atuin-sync) setup_atuin_sync "$configuration_root" || return 1 ;;
+		atuin-sync) bootstrap_load_adapter atuin && setup_atuin_sync "$configuration_root" || return 1 ;;
 		zellij-status)
 			if [ "$DOTFILES_ZELLIJ_SOURCE" != release ]; then
 				make -C "$configuration_root" zellij-status || return 1
@@ -446,7 +437,7 @@ bootstrap_dotfiles() {
 	return "$update_status"
 }
 
-# Sourcing this file exposes installers without starting either stage.
+# Sourcing exposes common helpers. Package-specific functions load on demand.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
 	set -eo pipefail
 	bootstrap_log=''

@@ -183,6 +183,66 @@ else:
         print("PASS Bedrock setup activates stopped services, preserves private state, avoids healthy restarts, installs fresh hosts and rejects failures")
 
 
+def test_adapter_loading(root):
+    # Run the real loader in a fresh shell, without preloading or touching host tools.
+    script = r"""
+set -e
+reject() {
+    if "$@"; then
+        echo "Unexpected success: $*" >&2
+        return 1
+    fi
+}
+source "$1"
+[ -z "$bootstrap_loaded_adapters" ]
+reject declare -F install_zellij_runtime >/dev/null
+reject declare -F install_direnv_from_release >/dev/null
+cd "$HOME"
+bootstrap_load_adapter git
+[ -z "$bootstrap_loaded_adapters" ]
+reject bootstrap_load_adapter ../lib/packages
+bootstrap_load_adapter cargo
+declare -F install_rust_runtime >/dev/null
+bootstrap_load_adapter rust
+[ "$bootstrap_loaded_adapters" = ' rust' ]
+bootstrap_load_adapter mmdc
+declare -F install_mmdc_from_release >/dev/null
+reject declare -F install_direnv_from_release >/dev/null
+# The alias must use the managed launcher check rather than a PATH fallback.
+mmdc() { echo '11.12.0'; }
+reject installed_semver mmdc
+direnv() { echo '2.38.1-rc1'; }
+reject installed_semver direnv
+# Exercise the plan's batch boundary: custom native installs must not be batched.
+install_config_runtime() { :; }
+load_dotfiles_config() {
+    DOTFILES_TOOLS=imagemagick,fixture-command
+    DOTFILES_INSTALL_PLAN=$'imagemagick\tsystem-batch\timagemagick\t-\t-\t-\nfixture-command\tsystem-batch\tfixture-command\t-\t-\t-'
+}
+install_tool() {
+    [ "$1" = imagemagick ] || return 1
+    declare -F install_imagemagick_package >/dev/null || return 1
+    echo custom >> "$HOME/adapter-events"
+}
+install_system_batch() {
+    [ "$*" = fixture-command ] || return 1
+    echo batch >> "$HOME/adapter-events"
+}
+install_dependencies
+reject declare -F install_zellij_runtime >/dev/null
+reject declare -F install_neovim_from_source >/dev/null
+"""
+    with tempfile.TemporaryDirectory(prefix="dotfiles-bootstrap-adapters-") as temporary:
+        result = subprocess.run(
+            ["/bin/bash", "-c", script, "bootstrap-adapters", str(root / "bootstrap.sh")],
+            env={**os.environ, "HOME": temporary, "BASH_ENV": "/dev/null"},
+            capture_output=True, text=True, timeout=10,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert (Path(temporary) / "adapter-events").read_text() == "custom\nbatch\n"
+    print("PASS adapters load only when selected, aliases and strict probes work, and custom native installs stay outside batches")
+
+
 def test_compatibility(root):
     with tempfile.TemporaryDirectory(prefix="dotfiles-bootstrap-compatibility-") as temporary:
         home = Path(temporary)
@@ -192,7 +252,7 @@ def test_compatibility(root):
 
         def run(script, *, extra=None, success=True):
             result = subprocess.run(
-                ["/bin/bash", "-c", 'source "$1"\n' + script, "bootstrap-test", str(root / "bootstrap.sh")],
+                ["/bin/bash", "-c", 'source "$1"\nfor adapter in "$bootstrap_adapters_dir"/*.sh; do adapter=${adapter##*/}; bootstrap_load_adapter "${adapter%.sh}" || exit; done\n' + script, "bootstrap-test", str(root / "bootstrap.sh")],
                 env={**env, **(extra or {})}, capture_output=True, text=True, timeout=30,
             )
             assert (result.returncode == 0) == success, result.stdout + result.stderr
@@ -900,6 +960,7 @@ def main():
         return
     if not options.compatibility_only:
         test_bedrock(root)
+    test_adapter_loading(root)
     test_compatibility(root)
     test_go_path_precedence(root)
     test_bootstrap_output(root)
@@ -1437,6 +1498,7 @@ else:
         env.pop("GOPATH", None)
         env.pop("GOBIN", None)
         env.pop("DOTFILES_CONFIG", None)
+        env.pop("CODEX_HOME", None)
         env.pop("XDG_CONFIG_HOME", None)
         env.pop("IS_EASYPOST", None)
         env.pop("BOOTSTRAP_MERMAID", None)
@@ -1613,7 +1675,7 @@ else:
         assert (font_dir / "HackNerdFontMono-Regular.ttf").read_bytes() == b"fixture font"
         assert not (font_dir / "HackNerdFont-Regular.ttf").exists()
         font_rerun = subprocess.run(
-            ["bash", "-ec", 'source "$1"; install_hack_nerd_font', "bash", str(checkout / "bootstrap.sh")],
+            ["bash", "-ec", 'source "$1"; bootstrap_load_adapter nerd-font && install_hack_nerd_font', "bash", str(checkout / "bootstrap.sh")],
             env=env, capture_output=True, text=True,
         )
         assert font_rerun.returncode == 0, font_rerun.stdout + font_rerun.stderr

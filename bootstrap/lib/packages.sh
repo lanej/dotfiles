@@ -99,6 +99,7 @@ install_system_batch() {
 
 install_from_package_manager() {
 	local package=$1 manager
+	bootstrap_load_adapter "$1" || return 1
 	if declare -f "install_${package}_package" >/dev/null; then
 		"install_${package}_package" "${2:-}"
 		return
@@ -129,6 +130,7 @@ apt_package_semver() {
 }
 
 package_semver() {
+	bootstrap_load_adapter "$1" || return 1
 	if declare -f "$1_package_semver" >/dev/null; then
 		"$1_package_semver" || (echo "Failed to get semver for based on custom script: $1" >&2 && return 1)
 	else
@@ -141,6 +143,7 @@ package_semver() {
 
 install_explicitly() {
 	local fallback=${3:--} fallback_package=${4:--}
+	bootstrap_load_adapter "$1" || return 1
 	if [ "$fallback" != - ]; then
 		echo "Installing $1 $2 via $fallback ($fallback_package)"
 		case "$fallback" in
@@ -171,6 +174,7 @@ install_package() {
 	local version=$2
 	local fallback=${3:--} fallback_package=${4:--} tried_direct=0
 	local minimum=${5:-$version} compatible=${6:-} installed
+	bootstrap_load_adapter "$1" || return 1
 	if [ "$fallback" != - ] || declare -F "install_${package}_from_release" >/dev/null \
 		|| declare -F "install_${package}_from_source" >/dev/null; then
 		if install_explicitly "$package" "$version" "$fallback" "$fallback_package"; then
@@ -210,28 +214,9 @@ current_heuristic_semver() {
 }
 
 installed_semver() {
-	if [ "$1" = bun ]; then
-		bun_current_semver
-		return
-	fi
-	if [ "$1" = direnv ]; then
-		# Do not mistake a release candidate for a supported stable release.
-		direnv version 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$'
-		return
-	fi
-	if [ "$1" = mmdc ]; then
-		# Bootstrap and the launcher can see different Node installations on PATH.
-		local managed="$HOME/.local/share/mermaid-cli/bin/mmdc"
-		[ -x "$managed" ] || return 1
-		current_heuristic_semver "$managed"
-		return
-	fi
-	if [ "$1" = pi ]; then
-		# Only a launcher installed from the standalone release satisfies bootstrap.
-		local launcher="$HOME/.local/bin/pi" target
-		target=$(readlink "$launcher") || return 1
-		case "$target" in "$HOME"/.local/share/pi-standalone/*/pi/pi) ;; *) return 1 ;; esac
-		"$launcher" --version 2>/dev/null | parse_semver | head -n1
+	bootstrap_load_adapter "$1" || return 1
+	if declare -F "${1}_installed_semver" >/dev/null; then
+		"${1}_installed_semver"
 		return
 	fi
 	explicit_current_semver "$1" || current_heuristic_semver "$1" || go_binary_semver "$1"
@@ -245,6 +230,7 @@ go_binary_semver() {
 }
 
 explicit_current_semver() {
+	bootstrap_load_adapter "$1" || return 1
 	if declare -f "$1_current_semver" >/dev/null; then
 		"$1_current_semver"
 	else
@@ -269,6 +255,7 @@ install_package_version() {
 	local min_version=$2
 	local preferred_version=${3:-$min_version}
 	local compatible=${6:-} current_version
+	bootstrap_load_adapter "$1" || return 1
 	current_version=$(installed_semver "$package") || current_version=""
 
 	if [ -n "$current_version" ]; then

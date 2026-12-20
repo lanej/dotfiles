@@ -102,6 +102,7 @@ if sys.argv[-1:] == ["zellij-helpers"]:
         make.chmod(0o755)
         script = r'''
 source "$1/bootstrap.sh"
+bootstrap_load_adapter zellij
 prepare_bootstrap_environment() { :; }
 install_config_runtime() { :; }
 load_dotfiles_config() {

@@ -24,5 +24,6 @@ fi
 source "$root/bootstrap.sh"
 load_native_packages
 install_package_version go "$go_version"
+bootstrap_load_adapter shfmt
 install_shfmt_from_release "$version"
 printf 'Installed shfmt %s in %s/.local/bin\n' "$version" "$HOME"

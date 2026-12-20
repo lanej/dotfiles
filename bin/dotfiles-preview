@@ -102,12 +102,14 @@ source_preview() {
     language=
     target=
     if [ "${1:-}" = --language ]; then
-        [ "$#" -ge 2 ] && [ -n "$2" ] || usage
+        [ "$#" -ge 2 ] || usage
+        [ -n "$2" ] || usage
         language=$2
         shift 2
     fi
     if [ "$#" -gt 0 ]; then
-        [ "$#" -eq 2 ] && [ "$1" = -- ] || usage
+        [ "$#" -eq 2 ] || usage
+        [ "$1" = -- ] || usage
         [ "$2" != - ] || set -- -- ./-
         target=$2
     fi
@@ -134,7 +136,8 @@ kind=$1
 shift
 case "$kind" in
     path|selection)
-        [ "$#" -eq 2 ] && [ "$1" = -- ] || usage
+        [ "$#" -eq 2 ] || usage
+        [ "$1" = -- ] || usage
         target=$2
         [ "$target" != - ] || target=./-
         if [ -d "$target" ]; then
@@ -153,7 +156,8 @@ case "$kind" in
         DOTFILES_PREVIEW_COLOR=$color exec python3 "$bin/../scripts/clone-picker.py" preview "$@"
         ;;
     item)
-        [ "$#" -eq 2 ] && [ "$1" = -- ] || usage
+        [ "$#" -eq 2 ] || usage
+        [ "$1" = -- ] || usage
         DOTFILES_PREVIEW_COLOR=$color exec python3 "$bin/../scripts/onepassword-picker.py" preview "$2"
         ;;
     process)

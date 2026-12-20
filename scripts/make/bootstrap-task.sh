@@ -9,8 +9,9 @@ source "$dotfiles/bootstrap.sh"
 case "$task" in
     zellij-runtime)
         prepare_bootstrap_environment
+        bootstrap_load_adapter zellij
         install_zellij_runtime
         ;;
-    kitty-terminfo) setup_kitty_terminfo ;;
+    kitty-terminfo) bootstrap_load_adapter kitty && setup_kitty_terminfo ;;
     *) printf 'Unknown bootstrap task: %s\n' "$task" >&2; exit 1 ;;
 esac

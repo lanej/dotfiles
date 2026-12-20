@@ -82,7 +82,7 @@ package.preload["mason-core.package"] = function() return { Parse = function(nam
         (binary / "nvim").symlink_to(nvim)
         env = dict(os.environ, HOME=str(home), PATH=f"{binary}:/usr/bin:/bin", BASH_ENV="/dev/null")
         result = subprocess.run(
-            ["/bin/bash", "-c", 'source "$1"; setup_neovim', "bash", str(checkout / "bootstrap.sh")],
+            ["/bin/bash", "-c", 'source "$1"; bootstrap_load_adapter neovim && setup_neovim', "bash", str(checkout / "bootstrap.sh")],
             env=env, capture_output=True, text=True, timeout=30,
         )
         assert result.returncode == 0, result.stdout + result.stderr

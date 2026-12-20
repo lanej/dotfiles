@@ -82,6 +82,7 @@ class SetupWorkflow(unittest.TestCase):
                 # Real Bash bootstrap flow; package installation and make's process boundary are fixtures.
                 script = '''
 source "$1"
+bootstrap_load_adapter atuin
 os=macos
 install_package_version() {
     if [ "$1" = uv ]; then
