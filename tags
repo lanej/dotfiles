@@ -436,7 +436,6 @@ install_package_version	bootstrap.sh	/^install_package_version() {$/;"	f
 install_ripgrep_from_release	bootstrap.sh	/^install_ripgrep_from_release() {$/;"	f
 install_shfmt_from_release	bootstrap.sh	/^install_shfmt_from_release() {$/;"	f
 install_skim_from_release	bootstrap.sh	/^install_skim_from_release() {$/;"	f
-install_starship_from_release	bootstrap.sh	/^install_starship_from_release() {$/;"	f
 install_stylua_from_release	bootstrap.sh	/^install_stylua_from_release() {$/;"	f
 installed_semver	bootstrap.sh	/^installed_semver() {$/;"	f
 is_pair_interesting	bin/diff-highlight	/^sub is_pair_interesting {$/;"	s

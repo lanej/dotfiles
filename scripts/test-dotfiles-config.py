@@ -198,8 +198,14 @@ runpy.run_path(script, run_name="__main__")
             rejected = run(sys.executable, str(fixture / "scripts/dotfiles-config.py"), "--config", str(config), "--format", "shell", check=False)
             assert rejected.returncode != 0 and "runtime minimums must refer to declared dependencies" in rejected.stderr, rejected.stderr
             assert not rejected.stdout, rejected.stdout
-        starship = next(tool for tool in baseline["tools"] if tool["name"] == "starship")
-        assert starship["version"] == "1.25.0" and starship["compatible"] == [">=1.25.0"]
+        btop = next(tool for tool in baseline["tools"] if tool["name"] == "btop")
+        assert btop["version"] == "1.4.7" and btop["compatible"] == [">=1.4.7"]
+        assert "starship" not in schema["properties"]["tools"]["properties"]
+        chosen.write_text("[tools]\nstarship = true\n")
+        retired = json.loads(run(*command, "--config", str(chosen), "--format", "plan").stdout)
+        assert all(tool["name"] != "starship" for tool in retired["tools"])
+        assert chosen.read_text() == "[tools]\nstarship = true\n"
+        chosen.unlink()
         chosen.write_text("[tools]\nfzf = true\nshfmt = true\n")
         versioned = json.loads(run(*command, "--config", str(chosen), "--format", "plan").stdout)
         policies = {tool["name"]: tool for tool in versioned["tools"]}

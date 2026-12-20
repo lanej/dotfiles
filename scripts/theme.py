@@ -567,7 +567,6 @@ def compile_theme(source, theme_name, symbols="unicode"):
     if type(glow["heading"]["bold"]) is not bool or type(glow["h1"]["bold"]) is not bool:
         raise ValueError("Glow heading emphasis must be boolean")
     output("glow.json", json.dumps(glow, indent=2, ensure_ascii=False))
-    starship = (source / "adapters/starship.toml.in").read_text()
     git_states = {}
     declarations = read(source / "components.toml")
     for name, style in components.items():
@@ -577,36 +576,17 @@ def compile_theme(source, theme_name, symbols="unicode"):
             foreground = "dim_fg" if style.get("dim") else "fg"
             if not isinstance(declarations[name].get(foreground), str) or not declarations[name][foreground].startswith("@"):
                 raise ValueError(f"{name}: {foreground} must reference a semantic color role")
-            git_states[name] = {"bold": False, "dim": False, **style, "color_role": declarations[name][foreground], "consumer": "starship" if name.startswith("git.file.") else "neovim"}
+            consumer = "neovim"
+            if name.startswith("git.file."):
+                # Eza consumes these foreground roles; the native prompt
+                # uses selected file glyphs. Other file states are references.
+                state = name.removeprefix("git.file.")
+                consumer = ("eza" if state in {"staged", "modified", "deleted", "renamed", "conflicted"}
+                            else "zsh-prompt" if state in {"ahead", "behind"} else None)
+            git_states[name] = {"bold": False, "dim": False, **style, "color_role": declarations[name][foreground], "consumer": consumer}
         if name.startswith("git.file."):
             if set(style) != {"symbol", "fg", "dim_fg", "bold", "dim"} or not HEX.fullmatch(style["fg"]) or not HEX.fullmatch(style["dim_fg"]):
                 raise ValueError(f"{name}: Git file component requires symbol, normal/dim foregrounds, bold and dim")
-            expand(declarations[name], value, tokens, "starship")
-
-    def starship_placeholder(match):
-        name = match[1]
-        if name.startswith("color."):
-            return c[name.removeprefix("color.")]
-        if name.startswith("git.file."):
-            component = name.removesuffix(".style").removesuffix(".diverged").removesuffix(".symbol")
-            style = git_states[component]
-            native_style = " ".join([style["fg"], *(["bold"] if style["bold"] else [])])
-            if name.endswith(".style"):
-                return native_style
-            count = component.rsplit(".", 1)[1] + "_count" if name.endswith(".diverged") else "count"
-            symbol = style["symbol"]
-        else:
-            symbol = tokens.get(name, "starship", "string")
-        escaped = re.sub(r"([\\$\[\]()])", r"\\\1", symbol)
-        if name.startswith("git.file.") and not name.endswith(".symbol"):
-            escaped = "[${" + count + "}" + escaped + "](" + native_style + ") "
-        return json.dumps(escaped, ensure_ascii=False)[1:-1]
-
-    starship = re.sub(r"\{\{([a-z.]+)\}\}", starship_placeholder, starship)
-    if "{{" in starship:
-        raise ValueError("unresolved Starship template placeholder")
-    tomllib.loads(starship)
-    output("starship.toml", starship)
     markers = tokens.get("diff.markers", "delta", "boolean")
     marker_option = "\n    keep-plus-minus-markers = true" if markers else ""
     explicit_gutter = tokens.get("gutter.explicit", "delta", "boolean")

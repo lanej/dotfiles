@@ -148,6 +148,9 @@ def test_transient_prompt(temporary, env, executables):
     (project / "another\nline.md").write_text("New\n")
     other = home / "other"
     git_run("init", "-qb", "other", str(other))
+    retired_prompt = executables / "starship"
+    retired_prompt.write_text('#!/bin/sh\ntouch "$HOME/starship-invoked"\nexit 1\n')
+    retired_prompt.chmod(0o755)
     shell = shutil.which("zsh")
     child, terminal = pty.fork()
     if child == 0:
@@ -155,6 +158,7 @@ def test_transient_prompt(temporary, env, executables):
         os.execve(shell, [shell, "-d", "-i"], {
             **env, "HOME": str(home), "ZDOTDIR": str(home), "TERM": "xterm-256color",
             "DOTFILES_THEME_DIR": str(ROOT / "design-system/generated"),
+            "DOTFILES_ZSH_PROMPT": "starship",
         })
 
     escape = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\([A-Za-z0-9])")
@@ -373,6 +377,7 @@ def test_transient_prompt(temporary, env, executables):
         except ProcessLookupError:
             pass
         os.waitpid(child, 0)
+    assert not (home / "starship-invoked").exists(), "Retired prompt was invoked"
 
 
 def test_completion_cache(temporary, env):

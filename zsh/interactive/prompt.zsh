@@ -1,9 +1,10 @@
-local load_zsh_autosuggestions=true
+local load_zsh_autosuggestions=true prompt_mode=${DOTFILES_ZSH_PROMPT-transient}
+[[ $prompt_mode == starship ]] && prompt_mode=transient # Retired override.
 
-if [[ ${DOTFILES_ZSH_PROMPT-transient} == transient && -o interactive && -t 1 && ${TERM:-dumb} != dumb ]] &&
+if [[ $prompt_mode == transient && -o interactive && -t 1 && ${TERM:-dumb} != dumb ]] &&
    source "$_dotfiles_zsh_dir/zsh-native-prompt.zsh"; then
 	:
-elif [[ ${DOTFILES_ZSH_PROMPT-} != starship ]] && command -v purs >/dev/null; then
+elif command -v purs >/dev/null; then
 	function zle-line-init zle-keymap-select {
 	  PROMPT=$(purs prompt -k "$KEYMAP" -r "$?" --venv "${${VIRTUAL_ENV:t}%-*}")
 	  zle reset-prompt
@@ -17,7 +18,7 @@ elif [[ ${DOTFILES_ZSH_PROMPT-} != starship ]] && command -v purs >/dev/null; th
 	  purs precmd -s "$SSH_TTY" -h "$HOST"
 	}
 	add-zsh-hook precmd _prompt_purs_precmd
-elif [[ ${DOTFILES_ZSH_PROMPT-} != starship && -r "${HOME}/.oh-my-zsh/oh-my-zsh.sh" ]] &&
+elif [[ -r "${HOME}/.oh-my-zsh/oh-my-zsh.sh" ]] &&
      command -v git >/dev/null 2>&1; then
 	ZSH_THEME=''
 	plugins=()
@@ -31,9 +32,6 @@ elif [[ ${DOTFILES_ZSH_PROMPT-} != starship && -r "${HOME}/.oh-my-zsh/oh-my-zsh.
 	(( ${plugins[(Ie)zsh-autosuggestions]} )) && load_zsh_autosuggestions=false
 
 	source "${HOME}/.oh-my-zsh/oh-my-zsh.sh"
-elif command -v starship >/dev/null 2>&1 && (( $+functions[_cache_shell_init] )) && \
-     _cache_shell_init "$HOME/.zsh/cache/starship-init.zsh" starship init zsh; then
-	[[ -r "${HOME}/.z.zsh" ]] && source "${HOME}/.z.zsh"
 else
 	export PS1='%F{cyan}%n@%m %F{green}%1~ %F{yellow}➜ %f'
 fi

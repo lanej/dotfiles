@@ -322,7 +322,7 @@ def validate(document, path):
             key = f"{section}.{name}"
             if key == "tools.paseo":
                 continue  # The project resolver validates this legacy machine option.
-            if key == "tools.treehouse" and type(value) is bool:
+            if key in {"tools.treehouse", "tools.starship"} and type(value) is bool:
                 continue  # A retired machine option must not block setup.
             if section == "tools" and name in {"worktree-manager", "worktree-policy"}:
                 if type(value) is not bool:

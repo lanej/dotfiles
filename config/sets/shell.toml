@@ -2,7 +2,6 @@
 zsh = true
 fzf = true
 directory-picker = true
-starship = true
 atuin = true
 skim = true
 git-delta = true

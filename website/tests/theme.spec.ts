@@ -68,7 +68,7 @@ test('inspect native theme examples and follow atomic composition', async ({ pag
   await expect(page.locator('#component-heading')).toBeVisible();
   const gitToken = page.locator('#token-symbol-git-file-modified');
   await page.locator('details').filter({ has: gitToken }).locator('summary').click();
-  await expect(gitToken).toContainText('starship');
+  await expect(gitToken).toContainText('components');
   await expect(gitToken).toContainText('string');
   await expect(gitToken).toContainText('symbol.diff.change');
   await expect(gitToken).toContainText('U+F459');
@@ -80,8 +80,8 @@ test('inspect native theme examples and follow atomic composition', async ({ pag
   const gitStyle = page.locator('#git-style-git-file-modified');
   await expect(gitStyle).toBeVisible();
   await expect(gitStyle).toContainText('@git.file.modified');
-  await gitStyle.getByRole('link', { name: 'starship', exact: true }).click();
-  await expect(page.locator('#integration-starship')).toBeVisible();
+  await gitStyle.getByRole('link', { name: 'eza', exact: true }).click();
+  await expect(page.locator('#integration-eza')).toBeVisible();
   await expect(page.locator('#component-status')).toContainText('Diagnostic*');
   await page.locator('details').filter({ has: page.locator('#component-tab-label') }).locator('summary').click();
   await page.locator('#component-tab-label').getByRole('link', { name: 'status', exact: true }).click();

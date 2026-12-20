@@ -29,12 +29,6 @@ entries:
     icon: zsh.svg
     rationale: |-
       My interactive shell, with shared aliases, completion, autosuggestions, and fuzzy navigation.
-  - id: starship
-    name: Starship
-    ring: adopt
-    icon: starship.svg
-    rationale: |-
-      Shared shell prompt showing directory, repository, runtime, and command context.
   - id: atuin
     name: Atuin
     ring: adopt
