@@ -39,6 +39,7 @@ class SetupWorkflow(unittest.TestCase):
             homes = [Path(temporary) / "mac", Path(temporary) / "dev"]
             for home in homes:
                 root = home / ".files"
+                shutil.copytree(ROOT / "bootstrap", root / "bootstrap")
                 for name in ("bootstrap.sh", "scripts/setup-atuin-sync.py", "sh/atuin.toml",
                              "sh/atuin-server.toml.template", "rc/systemd/atuin-server.service",
                              "rc/launchd/com.joshlane.atuin-sync-tunnel.plist.template"):

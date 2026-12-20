@@ -117,3 +117,9 @@ the new handlers with `/hooks`. The shell's `codex` function uses `--no-daemon`
 inside tmux so hooks inherit the launching pane. See
 [tmux window status](tmux.md#claude-and-codex-window-status) for the states
 and event mapping.
+
+### Bootstrap implementation and CI inputs
+
+`bootstrap.sh` remains the executable and source-compatible entrypoint. The orchestration loads shared version, package and progress functions from `bootstrap/lib/`, and adapters from `bootstrap/installers/`. Independent feature workflows source only their installer (direnv, Lumis or Rasterminal) instead of the full bootstrap. Full setup and lint still cover the complete path.
+
+Feature workflows that consume one or a few catalog recipes track the generated per-tool inputs under `bootstrap/ci/` rather than the entire catalog. Regenerate this projection after changing the catalog with `python3 scripts/bootstrap-ci-inputs.py`; the configuration suite rejects stale inputs. These files are CI change selectors, not a second source of version policy. The full setup workflow still evaluates the actual TOML and runs the synthetic bootstrap acceptance suite.

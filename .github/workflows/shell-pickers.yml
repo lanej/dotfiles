@@ -24,6 +24,9 @@ on:
       - 'scripts/test-git-picker-screen.py'
       - 'scripts/test-theme-native.py'
       - 'scripts/theme-ci-tools.py'
+      - 'bootstrap/ci/lumis.json'
+      - 'bootstrap/ci/fzf.json'
+      - 'bootstrap/installers/lumis.sh'
       - 'scripts/theme_review.py'
       - 'scripts/theme_review_contract.py'
       - 'zsh/fzf-options.zsh'
@@ -72,7 +75,7 @@ jobs:
         run: |
           python3 -m pip install pyte==0.8.2
           python3 scripts/theme-ci-tools.py "$RUNNER_TEMP/picker-tools" --tools fzf
-          source ./bootstrap.sh
+          source ./bootstrap/installers/lumis.sh
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["lumis"]["version"])')
           install_lumis_from_release "$version" "$RUNNER_TEMP/picker-tools/bin"
           export PATH="$RUNNER_TEMP/picker-tools/bin:$PATH" LUMIS_DATA_DIR="$RUNNER_TEMP/lumis"

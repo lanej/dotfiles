@@ -1,0 +1,14 @@
+{
+  "description": "Repository-local agent worktrees with task protection, global tracking and safe pruning.",
+  "installer": "stagehand",
+  "requires": [
+    "git",
+    "lsof",
+    "go"
+  ],
+  "revision": "e94362319df327ae97291cb24af2c30132f9c95d",
+  "setup": [
+    "git"
+  ],
+  "version": "0.4.0"
+}

@@ -1,0 +1,10 @@
+{
+  "fallback": {
+    "package": "github.com/z-shell/zsh-lint/cmd/zsh-lint",
+    "via": "go"
+  },
+  "requires": [
+    "go"
+  ],
+  "version": "1.6.1"
+}

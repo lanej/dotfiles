@@ -11,7 +11,7 @@ on:
       - 'scripts/theme.py'
       - 'design-system/generated/colors.json'
       - 'design-system/tokens.toml'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/ci/fzf.json'
       - 'sh/alias'
       - 'sh/interactive/pickers.sh'
       - 'zsh/zsh-native-prompt.zsh'
