@@ -224,12 +224,14 @@ install_package_version fixture 1.2.3 1.2.3 npm fixture-package
         assert "Installed fixture 1.2.3" in local_package.stdout, local_package.stdout
         assert not local_package.stderr, local_package.stderr
 
-        # Exercise the real version selector and staged release installer.
+        # Exercise the resolved direnv recipe through the real installation loop.
         direnv_version = tomllib.loads((root / "bootstrap/tools.toml").read_text())["tools"]["direnv"]["version"]
         system_bin = home / "direnv-system-bin"
         system_bin.mkdir()
         local_bin = home / ".local/bin"
         local_bin.mkdir(parents=True, exist_ok=True)
+        machine_config = home / "direnv-machine.toml"
+        machine_config.write_text('[tools]\ndirenv = true\n')
 
         def write_direnv(path, version):
             path.write_text(f"#!/bin/sh\necho {version}\n")
@@ -243,22 +245,38 @@ uname() { [ "$1" = -m ] && echo x86_64; }
 curl() {
     [ "$*" = "-fsSL https://github.com/direnv/direnv/releases/download/v$VERSION/direnv.linux-amd64 -o $4" ] || return 1
     echo download >> "$HOME/direnv-downloads"
+    [ "${FAIL_DOWNLOAD:-0}" != 1 ] || return 1
     printf '#!/bin/sh\\necho %s\\n' "${RELEASE_VERSION:-$VERSION}" > "$4"
 }
-package_semver() { return 1; }
+package_semver() { [ -n "${NATIVE_VERSION:-}" ] && printf '%s\\n' "$NATIVE_VERSION"; }
+install_from_package_manager() {
+    echo native >> "$HOME/direnv-downloads"
+    printf '#!/bin/sh\\necho %s\\n' "${NATIVE_INSTALLED_VERSION:-$NATIVE_VERSION}" > "$HOME/.local/bin/direnv"
+    chmod +x "$HOME/.local/bin/direnv"
+}
 prepare_bootstrap_environment || exit
-install_tool direnv package direnv "$VERSION" - - "$(dirname "$1")" || exit
+load_dotfiles_config || exit
+DOTFILES_INSTALL_PLAN=$(awk -F '\t' '$1 == "direnv"' <<<"$DOTFILES_INSTALL_PLAN")
+DOTFILES_TOOLS=direnv
+load_dotfiles_config() { :; }
+install_config_runtime() { :; }
+install_dependencies || exit
 direnv version
 '''
-        direnv_env = {"VERSION": direnv_version, "PATH": f"{system_bin}:{env['PATH']}"}
-        for previous in ("2.35.0", "2.38.1"):
+        direnv_env = {"VERSION": direnv_version, "PATH": f"{system_bin}:{env['PATH']}",
+                      "DOTFILES_CONFIG": str(machine_config)}
+        events = home / "direnv-downloads"
+        for previous in ("2.35.0", "2.37.0", "2.38.0", "2.38.2", "2.38.10"):
+            write_direnv(system_direnv, previous)
+            assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == previous
+            assert not direnv.exists() and not events.exists(), "Reinstalled a compatible system version"
+        for previous in ("2.34.9", "2.38.1"):
             write_direnv(system_direnv, previous)
             if direnv.exists():
                 direnv.unlink()
             assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == direnv_version
             assert subprocess.check_output([direnv, "version"], text=True).strip() == direnv_version
             assert subprocess.check_output([system_direnv, "version"], text=True).strip() == previous
-        events = home / "direnv-downloads"
         assert events.read_text().splitlines() == ["download", "download"]
         run(direnv_install, extra=direnv_env)
         write_direnv(direnv, "99.0.0")
@@ -269,7 +287,18 @@ direnv version
         assert subprocess.check_output([direnv, "version"], text=True).strip() == "2.38.1"
         assert not list(local_bin.glob(".direnv-*"))
         assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == direnv_version
-        print("PASS direnv upgrades outdated installations, retains suitable versions and rejects incorrect releases")
+
+        # Native fallback must apply the same ranges to candidate and installed version.
+        write_direnv(direnv, "2.38.1")
+        previous_events = events.read_text().splitlines()
+        native = {**direnv_env, "FAIL_DOWNLOAD": "1", "NATIVE_VERSION": "2.38.1"}
+        run(direnv_install, extra=native, success=False)
+        assert events.read_text().splitlines() == [*previous_events, "download"]
+        assert run(direnv_install, extra={**native, "NATIVE_VERSION": "2.35.0"}).stdout.splitlines()[-1] == "2.35.0"
+        write_direnv(direnv, "2.38.1")
+        run(direnv_install, extra={**native, "NATIVE_VERSION": "2.38.2",
+                                   "NATIVE_INSTALLED_VERSION": "2.38.1"}, success=False)
+        print("PASS direnv retains compatible versions, replaces excluded versions and verifies native fallback")
 
         build_packages = '''
 os=linux

@@ -251,6 +251,8 @@ version = "0.16.0"
 
 [tools.direnv]
 version = "2.38.2"
+# 2.38.1 skips legitimate Zsh hook execution; fixed in 2.38.2.
+compatible = [">=2.35.0 <2.38.1", ">=2.38.2"]
 
 [tools.just]
 fallback = { via = "cargo" }

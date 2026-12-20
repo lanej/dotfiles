@@ -148,6 +148,36 @@ runpy.run_path(script, run_name="__main__")
             rejected = run(sys.executable, str(fixture / "scripts/dotfiles-config.py"), "--format", "shell", check=False)
             assert rejected.returncode != 0 and "invalid apt-get native packages for go" in rejected.stderr, rejected.stderr
             assert not rejected.stdout, rejected.stdout
+            # A malformed or contradictory compatibility policy is rejected before any shell plan.
+            catalog = source.read_text()
+            compat = 'compatible = [">=2.35.0 <2.38.1", ">=2.38.2"]'
+            for invalid in ('compatible = []', 'compatible = ">=2.35.0"',
+                            'compatible = ["", ">=2.38.2"]',
+                            'compatible = [">=2.38.2", "^2.35"]',
+                            'compatible = ["<2.38.1"]'):
+                (fixture / "bootstrap/tools.toml").write_text(catalog.replace(compat, invalid))
+                rejected = run(sys.executable, str(fixture / "scripts/dotfiles-config.py"), "--format", "shell", check=False)
+                assert rejected.returncode != 0 and "direnv" in rejected.stderr and "compatible" in rejected.stderr, rejected.stderr
+                assert not rejected.stdout, rejected.stdout
+            (fixture / "bootstrap/tools.toml").write_text(catalog.replace(
+                '[tools.node]\nversion = "24"', '[tools.node]\nversion = "24"\ncompatible = [">=24"]'))
+            config = fixture / "runtime.toml"
+            config.write_text("[tools]\nnode = true\n")
+            rejected = run(sys.executable, str(fixture / "scripts/dotfiles-config.py"), "--config", str(config), "--format", "shell", check=False)
+            assert rejected.returncode != 0 and "non-runtime package" in rejected.stderr, rejected.stderr
+            assert not rejected.stdout, rejected.stdout
+        assert next(tool for tool in baseline["tools"] if tool["name"] == "direnv")["compatible"] == [
+            ">=2.35.0 <2.38.1", ">=2.38.2"]
+        for version, ranges, approved in (
+            ("1.10.0", [">=1.9 <2"], True),
+            ("1.9.9", [">=1.10 <2"], False),
+            ("2.38.1", [">=2.35.0 <2.38.1", ">=2.38.2"], False),
+            ("2.38.2", ["=2.38.2"], True),
+            ("2.38.1", [">=2.38.1 !=2.38.1"], False),
+            ("2.38.2", ["<=2.38.2 >2.38.1"], True),
+        ):
+            result = run(*command, "--check-compatible", version, json.dumps(ranges), check=False)
+            assert (result.returncode == 0) == approved, (version, ranges, result.stderr)
         platform_set = "macos" if sys.platform == "darwin" else "linux"
         native_tools = {"chrome-theme", "git", "git-worktree-hooks", "build"} | ({"yabai", "skhd", "borders"} if platform_set == "macos" else {"x11", "polybar", "bspwm", "bsdtar"})
         disabled_native = "yabai" if platform_set == "macos" else "polybar"
