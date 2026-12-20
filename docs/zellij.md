@@ -21,7 +21,7 @@ If a first-use permission prompt appears in the top bar, focus it with **Ctrl-f 
 
 ## Familiar keys
 
-Press **Ctrl-f**, release it, then press the next key. While Zellij waits for the next key, an orange line frames the window and the tab bar stays visible. Entering copy mode with **[** or **e** moves the orange outline to the focused pane. Uppercase letters need Shift. **Esc**, **Enter**, or **Ctrl-c** cancels the prefix. Most shortcuts immediately return control to the application.
+Press **Ctrl-f**, release it, then press the next key. While Zellij waits for the next key, orange edges mark the window and the tab bar stays visible. Entering copy mode with **[** or **e** shows the copy prompt and highlights the focused pane’s frame in a split. Uppercase letters need Shift. **Esc**, **Enter**, or **Ctrl-c** cancels the prefix. Most shortcuts immediately return control to the application.
 
 ![Normal focus, the orange window outline after Ctrl-f, and the orange pane border in copy mode](images/zellij-mode-frames.png)
 
@@ -43,7 +43,7 @@ The [keybinding map](zellij-keybinds.mdx) lists shortcuts, aliases, and keys ins
 
 ## Pane arrangement
 
-The patched runtime shows one [app or shell glyph](zellij/status-bar.mdx) in each terminal frame. Inactive panes use a subtle gray border from the theme's `border.passive` role. The focused pane keeps its focus color, and prefix and copy modes keep their existing indicators.
+A single pane fills the tab below the status bar. Split the tab to see a border and an [app or shell glyph](zellij/status-bar.mdx) on each pane. The focused pane uses the theme’s focus color and inactive panes have subtle gray borders. Closing the last split returns the space to the remaining pane.
 
 | Feature | Use it to… |
 | --- | --- |

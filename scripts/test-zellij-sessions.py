@@ -150,12 +150,15 @@ def open_popup(terminal):
     terminal.until("host tab shows keyboard focus in the popup", lambda:
                    tab_is_dimmed(terminal, host_tab, rendered) is True)
     pane = next(p for p in terminal.terminals() if p["is_floating"])
-    assert (pane["pane_content_x"], pane["pane_content_y"],
-            pane["pane_content_columns"], pane["pane_content_rows"]) == (
-                pane["pane_x"] + 1, pane["pane_y"] + 1,
-                pane["pane_columns"] - 2, pane["pane_rows"] - 2), \
-        "The shared popup must have a one-cell border on all four sides"
+    check_frame(pane, 1)
     return pane
+
+
+def check_frame(pane, inset):
+    content = tuple(pane["pane_content_" + key] for key in ("x", "y", "columns", "rows"))
+    expected = (pane["pane_x"] + inset, pane["pane_y"] + inset,
+                pane["pane_columns"] - 2 * inset, pane["pane_rows"] - 2 * inset)
+    assert content == expected, f"Pane {pane['id']} expected {inset}-cell frame, got {content} vs {expected}"
 
 
 def check_popup_colors(terminal, pane):
@@ -163,7 +166,9 @@ def check_popup_colors(terminal, pane):
     screen = native.ZellijScreen(SESSION_COLUMNS, 32)
     native.NativeStream(screen).feed(terminal.output.decode(errors="replace"))
     row = screen.buffer[pane["pane_y"] + pane["pane_rows"] // 2]
-    outer, inner = row[pane["pane_x"]], row[pane["pane_content_x"]]
+    # The new split on the right has focus.
+    right = pane["pane_x"] + pane["pane_columns"] - 1
+    outer, inner = row[right], row[right - 1]
     generated = ROOT / "design-system/generated"
     focus = json.loads((generated / "colors.json").read_text())["roles"]["focus"].lstrip("#").lower()
     theme = (generated / "zellij.kdl").read_text()
@@ -316,8 +321,9 @@ def popup_workflow(first, second, home):
     first.send(b"popup-origin\r")
     first.until("distinct host tab label", lambda: first.tabs()[0]["name"] == "popup-origin")
     first.send(b"outer_token=untouched\r")
+    check_frame(first.terminals()[0], 0)
     popup = open_popup(first)
-    check_popup_colors(first, popup)
+    check_frame(popup_panes(first)[0], 0)
     first.send(b"mkdir -p \"$HOME/scratch\"; cd \"$HOME/scratch\"; popup_token=live-memory; "
                b"printf '%s\\n' \"$$\" > \"$HOME/popup-pid\"\r")
     first.until("record scratch shell PID", lambda: (home / "popup-pid").exists())
@@ -332,9 +338,12 @@ def popup_workflow(first, second, home):
     left, right = sorted(popup_panes(first), key=lambda pane: pane["pane_x"])
     assert left["id"] == original and left["pane_x"] < right["pane_x"]
     assert not left["is_floating"] and not right["is_floating"]
+    check_frame(left, 1)
+    check_frame(right, 1)
     first.until("split shell is ready", lambda:
                 "zellij-ready>" in first.action("dump-screen", "--pane-id", str(right["id"]),
                                               session=POPUP))
+    check_popup_colors(first, popup)
     first.send(b"popup_token=split-memory; printf '%s|%s|%s\\n' \"$popup_token\" \"$$\" \"$PWD\" "
                b"> \"$HOME/popup-split-state\"\r")
     first.until("split inherits scratch cwd", lambda:
@@ -445,6 +454,7 @@ def popup_workflow(first, second, home):
     second.prefix(b"x")
     second.until("closing a surviving split keeps the original shell", lambda:
                  {pane["id"] for pane in popup_panes(second)} == {original})
+    check_frame(popup_panes(second)[0], 0)
     prove_popup(second, home, expected, "popup-after-split-close")
     hide_popup(second)
     print("Popup: native splits, bare navigation, scroll/search, scrollback editing and tab keys "

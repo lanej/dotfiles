@@ -151,14 +151,17 @@ def main():
 
         attention = roles["status.attention"]
 
-        def window_frame(client):
+        def window_frame(client, *, split=False):
             screen = display(client)
             right, bottom = screen.columns - 1, screen.lines - 1
-            return (all(screen.buffer[0][x].underscore and screen.buffer[0][x].underline_color == attention
-                        for x in range(screen.columns))
-                    and all(screen.buffer[y][x].fg == attention
-                            for y in range(2, bottom) for x in (0, right))
-                    and all(screen.buffer[bottom][x].fg == attention for x in range(screen.columns)))
+            def underlined(row):
+                return all(screen.buffer[row][x].underscore and screen.buffer[row][x].underline_color == attention
+                           for x in range(screen.columns))
+            sides = [screen.buffer[y][x] for y in range(2, bottom) for x in (0, right)]
+            if split:
+                return (underlined(0) and all(cell.fg == attention for cell in sides)
+                        and all(screen.buffer[bottom][x].fg == attention for x in range(screen.columns)))
+            return underlined(0) and underlined(bottom) and all(cell.bg == attention for cell in sides)
 
         terminal = StatusTerminal(binary, env, first)
         clients.append(terminal)
@@ -191,9 +194,27 @@ def main():
             terminal.send(b"\x1b")
             terminal.until("Escape clears the frame", lambda:
                            not display(terminal).buffer[0][5].underscore
-                           and display(terminal).buffer[8][0].fg == roles["focus"]
+                           and display(terminal).buffer[8][0].bg != attention
+                           and display(terminal).display[1].startswith(PROMPT.decode())
                            and "0:Tab #0" in top_line(terminal))
             resize(terminal, 120)
+            terminal.prefix(b"/")
+            terminal.send(b"zellij")
+            terminal.until("the search prompt and first-row match remain visible together", lambda:
+                           "SEARCHING: zellij" in display(terminal).display[1]
+                           and display(terminal).display[2].startswith(PROMPT.decode()))
+            terminal.send(b"\r")
+            terminal.send(b"q")
+            terminal.until("leaving search returns the prompt row to the shell", lambda:
+                           display(terminal).display[1].startswith(PROMPT.decode()))
+            terminal.prefix(b"[")
+            terminal.send(b"0vll")
+            terminal.until("copy navigation keeps the selection label above the first row", lambda:
+                           "VISUAL" in display(terminal).display[1]
+                           and display(terminal).display[2].startswith(PROMPT.decode()))
+            terminal.send(b"q")
+            terminal.until("leaving copy returns the prompt row to the shell", lambda:
+                           display(terminal).display[1].startswith(PROMPT.decode()))
             terminal.send(b"\x06")
             terminal.until("prefix waiting can be entered again", lambda: window_frame(terminal))
             terminal.send(b"\x12")
@@ -212,7 +233,7 @@ def main():
             split = max(pane["pane_x"] for pane in terminal.terminals())
             terminal.send(b"\x06")
             terminal.until("prefix surrounds both panes and leaves the divider alone", lambda:
-                           window_frame(terminal) and display(terminal).buffer[8][split].fg != attention)
+                           window_frame(terminal, split=True) and display(terminal).buffer[8][split].fg != attention)
             terminal.send(b"[")
             terminal.until("copy frames only the right-hand pane", lambda:
                            display(terminal).buffer[8][split].fg == attention
@@ -224,6 +245,8 @@ def main():
                            display(terminal).buffer[8][split].fg == roles["focus"])
             terminal.prefix(b"x")
             terminal.until("original pane focused again", lambda: len(terminal.terminals()) == 1)
+            terminal.until("closing the split returns the top left cell to the shell", lambda:
+                           display(terminal).display[1].startswith(PROMPT.decode()))
             first_pane = terminal.terminals()[0]["id"]
             first_pid = home / "first-agent-pid"
             terminal.send((shlex.join(["python3", str(program), str(first_pid)]) + "\r").encode())

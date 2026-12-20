@@ -27,6 +27,7 @@ BOX_LINES = {
 }
 # Known one-cell glyphs in the native fixtures. Keep the recorded
 # codepoint in the SVG metadata and draw a portable semantic outline.
+LOCK_PATH = "M2.5 9V6a2 2 0 0 1 4 0V9M1.5 9h6v7h-6zM4.5 12v1.5"
 GLYPH_PATHS = {
     "\uf467": "M2 7l5 6m0-6-5 6",
     "\uf49c": "M1 5H8v8H5l-3 3v-3H1ZM3 9l1 1 2-2",
@@ -34,7 +35,8 @@ GLYPH_PATHS = {
     "\U000f015a": "M4.5 4a6 6 0 1 0 0.01 0M2.5 8l4 4m0-4l-4 4",
     "\U000f002a": "M4.5 3L8.3 16H0.7ZM4.5 7V11m0 2v1",
     "\ue712": "M4.5 3Q7 3 7 8L8 15 6 17H3L1 15 2 8Q2 3 4.5 3ZM3 7h.5m2 0H6M3 10Q4.5 11 6 10M3 17l-2 1m5-1 2 1",
-    "\uf023": "M2.5 9V6a2 2 0 0 1 4 0V9M1.5 9h6v7h-6zM4.5 12v1.5",
+    "\uf023": LOCK_PATH,
+    "\uf456": LOCK_PATH,
 }
 FILLED = {
     "\ue0b0": "M0 0L9 10L0 20Z", "\ue0b2": "M9 0L0 10L9 20Z",

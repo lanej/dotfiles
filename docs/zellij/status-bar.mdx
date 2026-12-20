@@ -15,9 +15,11 @@ To give a tab a lasting name, press **Ctrl-f r**, type a name such as `review`, 
 
 A lock at the left of a tab means its name is fixed and automatic naming will preserve it. After restoring a session, a tab whose saved name uniquely matches a recorded automatic title resumes naming from its live panes; other names stay fixed. Run `zellij-auto-title --clear` inside a pane to return its tab to automatic naming, or `zellij-auto-title --clear --all` to clear fixed names across the current session. Existing automatic names keep their providers.
 
-The patched runtime shows a glyph in the terminal frame in place of the pane name and scroll counter. A shell shows `❯`, Codex shows `󰚩`, and Claude shows `✳`. Vim, Git and SSH have dedicated glyphs. Other foreground commands use `◆`. The focused pane has a purple glyph and border. Other panes keep a readable glyph on a gray border.
+A tab with one tiled pane has no pane border or glyph. Split the tab and each terminal frame shows a glyph in place of the pane name and scroll counter. A shell shows `❯`, Codex shows `󰚩`, and Claude shows `✳`. Vim, Git and SSH have dedicated glyphs. Other foreground commands use `◆`. The focused pane has a purple glyph and border. Other panes keep a readable glyph on a gray border.
 
-Tabs and pickers still use pane names. Renaming a pane temporarily shows the name in the frame, and search and copy prompts remain visible.
+Zooming a split keeps the focused pane’s frame because the other panes are still open. Closing the last split removes the frame.
+
+Tabs and pickers still use pane names. In a single pane, rename, search and copy prompts temporarily take one row above the application. Leaving the mode returns that row.
 
 ![Numbered Zellij tabs with interlocking chevrons, local battery, SSH lock, and a gold zoomed tab](../images/zellij-status.png)
 
