@@ -518,7 +518,7 @@ def compile_theme(source, theme_name, symbols="unicode"):
                 "states": state_symbols, "components": components, "separators": separators}))
 
     def rgb(role):
-        color = value("@" + role)
+        color = value("@" + role if isinstance(role, str) else role)
         return " ".join(str(int(color[i:i+2], 16)) for i in (1, 3, 5))
 
     styles = read(source / "adapters/zellij.toml")

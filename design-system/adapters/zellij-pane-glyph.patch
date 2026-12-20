@@ -127,3 +127,30 @@ diff --git a/zellij-server/src/panes/terminal_pane.rs b/zellij-server/src/panes/
              pane_name: pane_name.clone(),
              prev_pane_name: pane_name,
              borderless: false,
+diff --git a/zellij-server/src/ui/pane_contents_and_ui.rs b/zellij-server/src/ui/pane_contents_and_ui.rs
+--- a/zellij-server/src/ui/pane_contents_and_ui.rs
++++ b/zellij-server/src/ui/pane_contents_and_ui.rs
+@@ -8,6 +8,7 @@
+ use std::collections::{HashMap, HashSet};
+ use zellij_utils::data::{client_slot_to_colors, BorderStyle, InputMode, PaletteColor, Style};
+ use zellij_utils::errors::prelude::*;
++use zellij_utils::input::layout::Run;
+ use zellij_utils::pane_size::PaneGeom;
+
+ pub fn dim_character_chunks(character_chunks: &mut Vec<CharacterChunk>) {
+@@ -571,7 +572,14 @@
+             match mode {
+                 InputMode::Normal | InputMode::Locked | InputMode::Tmux => {
+                     if session_is_mirrored || !self.multiple_users_exist_in_session {
+-                        Some((self.style.colors.frame_selected.base, 3))
++                        let frame = self.style.colors.frame_selected;
++                        let color = match self.pane.invoked_with() {
++                            Some(Run::Command(cmd)) if cmd.command.ends_with("zellij-popup") => {
++                                frame.emphasis_3
++                            },
++                            _ => frame.base,
++                        };
++                        Some((color, 3))
+                     } else {
+                         let colors = client_slot_to_colors(
+                             self.display_slot_of(client_id),

@@ -106,7 +106,6 @@ keybinds clear-defaults=true {
         bind "P" {
             Run "zellij-popup" {
                 floating true
-                borderless true
                 close_on_exit true
                 width "90%"
                 height "90%"

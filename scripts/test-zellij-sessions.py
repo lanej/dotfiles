@@ -2,6 +2,7 @@
 """Observe popup state, selected-client detach, and shutdown through installed keys."""
 
 import argparse
+import importlib
 import json
 import os
 from pathlib import Path
@@ -149,8 +150,29 @@ def open_popup(terminal):
     terminal.until("host tab shows keyboard focus in the popup", lambda:
                    tab_is_dimmed(terminal, host_tab, rendered) is True)
     pane = next(p for p in terminal.terminals() if p["is_floating"])
-    assert pane["pane_x"] == pane["pane_content_x"] and pane["pane_y"] == pane["pane_content_y"], \
-        "The shared popup must have no outer frame or title row"
+    assert (pane["pane_content_x"], pane["pane_content_y"],
+            pane["pane_content_columns"], pane["pane_content_rows"]) == (
+                pane["pane_x"] + 1, pane["pane_y"] + 1,
+                pane["pane_columns"] - 2, pane["pane_rows"] - 2), \
+        "The shared popup must have a one-cell border on all four sides"
+    return pane
+
+
+def check_popup_colors(terminal, pane):
+    native = importlib.import_module("test-theme-native")
+    screen = native.ZellijScreen(SESSION_COLUMNS, 32)
+    native.NativeStream(screen).feed(terminal.output.decode(errors="replace"))
+    row = screen.buffer[pane["pane_y"] + pane["pane_rows"] // 2]
+    outer, inner = row[pane["pane_x"]], row[pane["pane_content_x"]]
+    generated = ROOT / "design-system/generated"
+    focus = json.loads((generated / "colors.json").read_text())["roles"]["focus"].lstrip("#").lower()
+    theme = (generated / "zellij.kdl").read_text()
+    popup_rgb = re.search(r"\bframe_selected\s*\{[^}]*\bemphasis_3\s+(\d+)\s+(\d+)\s+(\d+)", theme)
+    assert popup_rgb, "Missing shared popup shade in the generated Zellij theme"
+    shade = bytes(map(int, popup_rgb.groups())).hex()
+    assert outer.data == inner.data == "│", (outer, inner)
+    assert shade != focus and (outer.fg, inner.fg) == (shade, focus), \
+        f"Expected distinct popup and pane borders ({shade}, {focus}), got ({outer.fg}, {inner.fg})"
 
 
 def hide_popup(terminal, key=b"P"):
@@ -294,7 +316,8 @@ def popup_workflow(first, second, home):
     first.send(b"popup-origin\r")
     first.until("distinct host tab label", lambda: first.tabs()[0]["name"] == "popup-origin")
     first.send(b"outer_token=untouched\r")
-    open_popup(first)
+    popup = open_popup(first)
+    check_popup_colors(first, popup)
     first.send(b"mkdir -p \"$HOME/scratch\"; cd \"$HOME/scratch\"; popup_token=live-memory; "
                b"printf '%s\\n' \"$$\" > \"$HOME/popup-pid\"\r")
     first.until("record scratch shell PID", lambda: (home / "popup-pid").exists())
