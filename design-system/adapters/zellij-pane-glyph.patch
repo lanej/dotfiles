@@ -11,6 +11,17 @@ diff --git a/zellij-server/src/tab/mod.rs b/zellij-server/src/tab/mod.rs
      fn set_title(&mut self, title: String);
      fn update_loading_indication(&mut self, _loading_indication: LoadingIndication) {} // only relevant for plugins
      fn start_loading_indication(&mut self, _loading_indication: LoadingIndication) {} // only relevant for plugins
+@@ -7737,6 +7740,10 @@
+     }
+
+     pub fn start_copy_mode(&mut self, client_id: ClientId) -> bool {
++        // Reserve the prompt before copy takes its snapshot. Resizing later cancels selection.
++        if !self.floating_panes.panes_are_visible() {
++            self.tiled_panes.set_single_pane_prompt(true);
++        }
+         self.get_active_pane_or_floating_pane_mut(client_id)
+             .is_some_and(|pane| pane.start_copy_mode(client_id))
+     }
 diff --git a/zellij-server/src/screen.rs b/zellij-server/src/screen.rs
 --- a/zellij-server/src/screen.rs
 +++ b/zellij-server/src/screen.rs
@@ -154,3 +165,132 @@ diff --git a/zellij-server/src/ui/pane_contents_and_ui.rs b/zellij-server/src/ui
                      } else {
                          let colors = client_slot_to_colors(
                              self.display_slot_of(client_id),
+diff --git a/zellij-server/src/panes/tiled_panes/mod.rs b/zellij-server/src/panes/tiled_panes/mod.rs
+--- a/zellij-server/src/panes/tiled_panes/mod.rs
++++ b/zellij-server/src/panes/tiled_panes/mod.rs
+@@ -87,6 +87,7 @@
+     session_is_mirrored: bool,
+     active_panes: ActivePanes,
+     pane_frame_style: PaneFrameStyle,
++    single_pane_prompt: bool,
+     panes_to_hide: PanesToHide,
+     fullscreen_is_active: Option<PaneId>,
+     fullscreen_covers_ui: Rc<RefCell<bool>>,
+@@ -139,6 +140,7 @@
+             session_is_mirrored,
+             active_panes: ActivePanes::new(&os_api),
+             pane_frame_style,
++            single_pane_prompt: false,
+             panes_to_hide: PanesToHide::default(),
+             fullscreen_is_active: None,
+             fullscreen_covers_ui,
+@@ -664,16 +666,41 @@
+             .filter_map(|(id, count)| (count > 1).then_some(id))
+             .collect()
+     }
+-    pub fn set_pane_frames(&mut self, pane_frame_style: PaneFrameStyle) {
+-        self.pane_frame_style = pane_frame_style;
+-        let draws_full_frames = pane_frame_style.draws_full_frames();
+-        let draws_titles = pane_frame_style.draws_titles();
+-        let single_selectable_tiled_pane = self
++    pub fn set_single_pane_prompt(&mut self, show: bool) {
++        if self.single_pane_prompt == show {
++            return;
++        }
++        self.single_pane_prompt = show;
++        if self.pane_frame_style.draws_full_frames() && self.tiled_frame_style().0.draws_titles() {
++            self.reapply_pane_frames();
++            self.set_force_render();
++        }
++    }
++    fn tiled_frame_style(&self) -> (PaneFrameStyle, bool) {
++        let single = self
+             .panes
+             .values()
+             .filter(|p| p.selectable() && !p.borderless())
++            .take(2)
+             .count()
+             == 1;
++        if single
++            && self.pane_frame_style.draws_full_frames()
++            && self.reserved_top_rows.borrow().is_empty()
++        {
++            (PaneFrameStyle::Titles, !self.single_pane_prompt)
++        } else {
++            (
++                self.pane_frame_style,
++                single && self.pane_frame_style.draws_titles(),
++            )
++        }
++    }
++    pub fn set_pane_frames(&mut self, pane_frame_style: PaneFrameStyle) {
++        self.pane_frame_style = pane_frame_style;
++        let (style, omit_title) = self.tiled_frame_style();
++        let draws_full_frames = style.draws_full_frames();
++        let draws_titles = style.draws_titles();
+         let viewport = *self.viewport.borrow();
+         let no_ui_fullscreen_pane_id = if *self.fullscreen_covers_ui.borrow() {
+             self.fullscreen_is_active
+@@ -747,7 +774,7 @@
+                 let (pane_columns_offset, pane_rows_offset) =
+                     pane_content_offset(&position_and_size, pane_viewport);
+                 let reserve_title_row = if draws_titles {
+-                    !pane_is_borderless && !single_selectable_tiled_pane && !is_one_liner_in_stack
++                    !pane_is_borderless && !omit_title && !is_one_liner_in_stack
+                 } else {
+                     is_stacked
+                         && is_flexible
+@@ -1285,12 +1312,20 @@
+         };
+         let multi_member_stack_ids = self.multi_member_stack_ids();
+         let selectable_pane_count = self.panes.iter().filter(|(_, p)| p.selectable()).count();
+-        let content_pane_count = self
+-            .panes
+-            .iter()
+-            .filter(|(_, p)| p.selectable() && !p.borderless())
+-            .count();
+-        let omit_pane_title = self.pane_frame_style.draws_titles() && content_pane_count == 1;
++        let show_prompt = !floating_panes_are_visible
++            && self.connected_clients.borrow().iter().any(|id| {
++                self.mode_info.borrow().get(id).is_some_and(|info| {
++                    matches!(
++                        info.mode,
++                        InputMode::Copy
++                            | InputMode::RenamePane
++                            | InputMode::EnterSearch
++                            | InputMode::Search
++                    )
++                })
++            });
++        self.set_single_pane_prompt(show_prompt);
++        let (frame_style, omit_pane_title) = self.tiled_frame_style();
+         macro_rules! log_render_error {
+             ($logged:expr, $failed:ident, $pane_id:expr, $err_context:expr, $result:expr) => {
+                 if let Err(e) = $result {
+@@ -1348,7 +1383,7 @@
+                 let pane_is_no_ui_fullscreen = *self.fullscreen_covers_ui.borrow()
+                     && self.fullscreen_is_active == Some(pane.pid());
+                 let should_draw_pane_frames =
+-                    self.pane_frame_style.draws_full_frames() && !pane_is_no_ui_fullscreen;
++                    frame_style.draws_full_frames() && !pane_is_no_ui_fullscreen;
+                 let pane_is_stacked = pane
+                     .current_geom()
+                     .stacked
+@@ -1431,7 +1466,7 @@
+                     }
+                     let is_floating = false;
+                     if pane_is_no_ui_fullscreen {
+-                    } else if self.pane_frame_style.draws_full_frames() {
++                    } else if frame_style.draws_full_frames() {
+                         log_render_error!(
+                             self.panes_with_logged_render_errors,
+                             panes_that_failed_to_render,
+@@ -1445,7 +1480,7 @@
+                                 pane_is_selectable,
+                             )
+                         );
+-                    } else if (self.pane_frame_style.draws_titles() || pane_is_stacked)
++                    } else if (frame_style.draws_titles() || pane_is_stacked)
+                         && reserved_rows_for_pane == 0
+                     {
+                         log_render_error!(

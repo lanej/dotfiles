@@ -53,42 +53,10 @@
   ],
   [
     {
-      "bg": "default",
-      "bold": true,
-      "data": "\u2502",
-      "fg": "dda783",
-      "italics": false,
-      "reverse": false,
-      "underline_color": "default",
-      "underscore": false
-    },
-    {
-      "bg": "default",
-      "bold": true,
-      "data": " \u276f \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
-      "fg": "c4b2d9",
-      "italics": false,
-      "reverse": false,
-      "underline_color": "default",
-      "underscore": false
-    },
-    {
-      "bg": "default",
-      "bold": true,
-      "data": "\u2502",
-      "fg": "dda783",
-      "italics": false,
-      "reverse": false,
-      "underline_color": "default",
-      "underscore": false
-    }
-  ],
-  [
-    {
-      "bg": "default",
-      "bold": true,
-      "data": "\u2502",
-      "fg": "dda783",
+      "bg": "dda783",
+      "bold": false,
+      "data": "z",
+      "fg": "0d1513",
       "italics": false,
       "reverse": false,
       "underline_color": "default",
@@ -97,7 +65,7 @@
     {
       "bg": "default",
       "bold": false,
-      "data": "zellij-ready>             ",
+      "data": "ellij-ready>              ",
       "fg": "default",
       "italics": false,
       "reverse": false,
@@ -105,10 +73,10 @@
       "underscore": false
     },
     {
-      "bg": "default",
-      "bold": true,
-      "data": "\u2502",
-      "fg": "dda783",
+      "bg": "dda783",
+      "bold": false,
+      "data": " ",
+      "fg": "0d1513",
       "italics": false,
       "reverse": false,
       "underline_color": "default",
@@ -117,10 +85,10 @@
   ],
   [
     {
-      "bg": "default",
-      "bold": true,
-      "data": "\u2502",
-      "fg": "dda783",
+      "bg": "dda783",
+      "bold": false,
+      "data": " ",
+      "fg": "0d1513",
       "italics": false,
       "reverse": false,
       "underline_color": "default",
@@ -137,10 +105,10 @@
       "underscore": false
     },
     {
-      "bg": "default",
-      "bold": true,
-      "data": "\u2502",
-      "fg": "dda783",
+      "bg": "dda783",
+      "bold": false,
+      "data": " ",
+      "fg": "0d1513",
       "italics": false,
       "reverse": false,
       "underline_color": "default",
@@ -149,10 +117,10 @@
   ],
   [
     {
-      "bg": "default",
-      "bold": true,
-      "data": "\u2502",
-      "fg": "dda783",
+      "bg": "dda783",
+      "bold": false,
+      "data": " ",
+      "fg": "0d1513",
       "italics": false,
       "reverse": false,
       "underline_color": "default",
@@ -169,10 +137,10 @@
       "underscore": false
     },
     {
-      "bg": "default",
-      "bold": true,
-      "data": "\u2502",
-      "fg": "dda783",
+      "bg": "dda783",
+      "bold": false,
+      "data": " ",
+      "fg": "0d1513",
       "italics": false,
       "reverse": false,
       "underline_color": "default",
@@ -181,10 +149,10 @@
   ],
   [
     {
-      "bg": "default",
-      "bold": true,
-      "data": "\u2502",
-      "fg": "dda783",
+      "bg": "dda783",
+      "bold": false,
+      "data": " ",
+      "fg": "0d1513",
       "italics": false,
       "reverse": false,
       "underline_color": "default",
@@ -201,10 +169,10 @@
       "underscore": false
     },
     {
-      "bg": "default",
-      "bold": true,
-      "data": "\u2502",
-      "fg": "dda783",
+      "bg": "dda783",
+      "bold": false,
+      "data": " ",
+      "fg": "0d1513",
       "italics": false,
       "reverse": false,
       "underline_color": "default",
@@ -213,10 +181,10 @@
   ],
   [
     {
-      "bg": "default",
-      "bold": true,
-      "data": "\u2502",
-      "fg": "dda783",
+      "bg": "dda783",
+      "bold": false,
+      "data": " ",
+      "fg": "0d1513",
       "italics": false,
       "reverse": false,
       "underline_color": "default",
@@ -233,10 +201,42 @@
       "underscore": false
     },
     {
+      "bg": "dda783",
+      "bold": false,
+      "data": " ",
+      "fg": "0d1513",
+      "italics": false,
+      "reverse": false,
+      "underline_color": "default",
+      "underscore": false
+    }
+  ],
+  [
+    {
+      "bg": "dda783",
+      "bold": false,
+      "data": " ",
+      "fg": "0d1513",
+      "italics": false,
+      "reverse": false,
+      "underline_color": "default",
+      "underscore": false
+    },
+    {
       "bg": "default",
-      "bold": true,
-      "data": "\u2502",
-      "fg": "dda783",
+      "bold": false,
+      "data": "                          ",
+      "fg": "default",
+      "italics": false,
+      "reverse": false,
+      "underline_color": "default",
+      "underscore": false
+    },
+    {
+      "bg": "dda783",
+      "bold": false,
+      "data": " ",
+      "fg": "0d1513",
       "italics": false,
       "reverse": false,
       "underline_color": "default",
@@ -246,13 +246,13 @@
   [
     {
       "bg": "default",
-      "bold": true,
-      "data": "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
-      "fg": "dda783",
+      "bold": false,
+      "data": "                            ",
+      "fg": "default",
       "italics": false,
       "reverse": false,
-      "underline_color": "default",
-      "underscore": false
+      "underline_color": "dda783",
+      "underscore": true
     }
   ]
 ]

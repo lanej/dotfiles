@@ -605,9 +605,10 @@ print(json.dumps({name: str(getattr(opts, name)) for name in ("foreground", "bac
         def ready():
             update_screen()
             return ("0:Shell" in screen.display[0] and "!?" not in screen.display[0]
-                    and screen.display[2].strip("│ ") == workflow.PROMPT.decode().strip()
+                    and screen.display[1].rstrip() == workflow.PROMPT.decode().rstrip()
                     and all(screen.buffer[0][x].underscore for x in range(columns))
-                    and screen.buffer[lines - 1][columns - 1].fg == screen.buffer[0][5].underline_color
+                    and screen.buffer[lines - 1][columns - 1].underline_color == screen.buffer[0][5].underline_color
+                    and screen.buffer[1][0].bg == screen.buffer[0][5].underline_color
                     and (not review or all(name in screen.display[0] for name in ("Editor", "Publisher"))))
         try:
             client.grant_status_permissions()
