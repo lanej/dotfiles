@@ -39,7 +39,6 @@ if ! bootstrap_load_modules; then
 	fi
 fi
 
-
 load_native_packages() {
 	local root
 	root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
