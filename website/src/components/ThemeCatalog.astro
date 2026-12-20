@@ -12,7 +12,7 @@ const tokenGroups = [
   ['symbol.git.branch_hunk.', 'Git branch comparison'],
 ];
 const display = (value: unknown) => value === '' ? '(empty)' : JSON.stringify(value);
-const gitGroups = [['git.file.', 'File status · Starship'], ['git.hunk.', 'Unstaged hunks · Neovim'], ['git.staged_hunk.', 'Staged hunks · Neovim'], ['git.branch_hunk.', 'Branch comparison · Neovim']];
+const gitGroups = [['git.file.', 'File status · shared roles'], ['git.hunk.', 'Unstaged hunks · Neovim'], ['git.staged_hunk.', 'Staged hunks · Neovim'], ['git.branch_hunk.', 'Branch comparison · Neovim']];
 const componentTarget = (name: string) => name.includes('.git.') ? `#git-style-${name.replace(/^(symbol|emphasis)\./, '').replace(/\.(bold|dim)$/, '').replaceAll('.', '-')}` : '#component-heading';
 ---
 
@@ -31,7 +31,7 @@ const componentTarget = (name: string) => name.includes('.git.') ? `#git-style-$
         <h3><code>{name}</code></h3>
         <p><a href={`#role-${state.color_role.slice(1).replaceAll('.', '-')}`}><code>{state.color_role}</code></a> · <code>{state.fg}</code></p>
         <p>{state.bold ? 'Bold' : 'Normal weight'} · {state.dim ? 'Dimmed' : 'Full intensity'}{state.symbol === '' ? ' · Count only' : ''}</p>
-        <p>Consumer: <a href={`#integration-${state.consumer}`}>{state.consumer}</a></p>
+        {state.consumer && <p>Mapped by: <a href={`#integration-${state.consumer}`}>{state.consumer}</a></p>}
       </article>
     ))}
       </div>
@@ -52,7 +52,7 @@ const componentTarget = (name: string) => name.includes('.git.') ? `#git-style-$
 <section aria-labelledby="presentation-tokens">
   <h2 id="presentation-tokens">Presentation tokens</h2>
   <p>Inspect defaults, selected preset overrides and direct consumers. File status icons and gutter signs retain their own meanings. Native adapters own units and supported mappings.</p>
-  <p>Selected glyph representation: <strong>{tokens.symbols}</strong>. Git counts and ahead/behind composition stay in Starship’s native adapter. The bundled font previews shared and preset symbols. Unicode values identify the resolved glyph.</p>
+  <p>Selected glyph representation: <strong>{tokens.symbols}</strong>. The native Zsh prompt and file-listing tools own their Git-state layout. The bundled font previews shared and preset symbols. Unicode values identify the resolved glyph.</p>
   {tokenGroups.map(([prefix, title]) => (
     <details class="component token-group">
       <summary>{title}</summary>

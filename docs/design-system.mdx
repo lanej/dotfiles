@@ -49,9 +49,9 @@ Presets can override presentation without changing native adapters. Boolean emph
 
 Add this optional table to a preset. Override values retain the shared declaration’s type and unit; aliases use `{ token = "another.declared.token" }`. Component/native references use the same explicit token object. A cell dimension becomes native text padding only through `{ token = "space.inline", as = "spaces" }`. Missing references, cycles, incompatible types or units, and unsupported native syntax fail before generated files are written.
 
-Heading emphasis reaches Neovim and Glow; Glow’s sixth-level heading stays subdued. Inline padding reaches Glow code spans and tmux’s session label. Powerline separators reach tmux and lualine. Git file status icons feed Starship’s native modules, preserving counts and ahead/behind composition. Unstaged, staged and branch-comparison gutter signs have separate token names and preserve their existing defaults. Empty symbol strings are allowed, including Starship’s count-only staged indicator. Each managed symbol also declares an `ascii` fallback in the shared token source. Nerd Font availability and native glyph widths remain host constraints; Neovim rejects gutter symbols wider than two display cells.
+Heading emphasis reaches Neovim and Glow; Glow’s sixth-level heading stays subdued. Inline padding reaches Glow code spans and tmux’s session label. Powerline separators reach tmux and lualine. The native Zsh prompt consumes selected Git glyphs and owns its counts and ahead/behind composition; eza consumes file-state foreground roles. Unstaged, staged and branch-comparison gutter signs have separate token names and preserve their existing defaults. Empty symbol strings are allowed, including count-only state references. Each managed symbol also declares an `ascii` fallback in the shared token source. Nerd Font availability and native glyph widths remain host constraints; Neovim rejects gutter symbols wider than two display cells.
 
-Starship’s complete configuration is generated from a native template; its existing configuration path remains stable. Other prompt-module symbols stay application specific. The catalog lists direct consumers and exceptions. Generated `tokens.json` records defaults, overrides and resolved values; existing `colors.json` consumers retain their color interface. Neovim and Python exports also expose resolved presentation values.
+Native prompt layout and application-owned symbols remain separate from the shared tokens. The catalog lists direct consumers and exceptions. Generated `tokens.json` records defaults, overrides and resolved values; existing `colors.json` consumers retain their color interface. Neovim and Python exports also expose resolved presentation values.
 
 ### ASCII representation
 
@@ -61,11 +61,11 @@ Glyph representation is independent of the palette preset. Select it in `design-
 python3 scripts/theme.py --theme sage --symbols ascii --output-dir /tmp/my-theme-ascii
 ```
 
-The default is `unicode`. ASCII mode selects each managed symbol’s declared fallback, including Git status, gutter signs and separators. It takes precedence over a preset’s Unicode symbol override; edit the token’s `ascii` declaration to change that fallback. Color, emphasis and spacing retain their selected values. Other Starship modules, application-owned icons, border characters and document content keep their native behavior; this is a managed-glyph presentation, not an ASCII-only terminal or monochrome mode. Generation and native reload remain separate steps.
+The default is `unicode`. ASCII mode selects each managed symbol’s declared fallback, including Git status, gutter signs and separators. It takes precedence over a preset’s Unicode symbol override; edit the token’s `ascii` declaration to change that fallback. Color, emphasis and spacing retain their selected values. Application-owned icons, border characters and document content keep their native behavior; this is a managed-glyph presentation, not an ASCII-only terminal or monochrome mode. Generation and native reload remain separate steps.
 
 ## Symbols and color
 
-A symbol token supplies a character; a semantic component pairs it with a foreground role and supported emphasis. For example, `git.file.modified` combines `symbol.git.file.modified`, the `git.file.modified` color role, and its bold/dim tokens. The Starship adapter puts the count before its icon and leaves a space between states, giving Kitty room to render a wide icon. A preset can change the glyph, color, or emphasis independently without editing the adapter.
+A symbol token supplies a character; a semantic component pairs it with a foreground role and supported emphasis. For example, `git.file.modified` combines `symbol.git.file.modified`, the `git.file.modified` color role, and its bold/dim tokens. Native consumers control count placement, spacing and supported glyphs. A preset can change the glyph, color, or emphasis independently without editing the adapter.
 
 ```toml
 [roles]
@@ -76,7 +76,7 @@ A symbol token supplies a character; a semantic component pairs it with a foregr
 "emphasis.git.file.modified.bold" = true
 ```
 
-Shared Git foreground defaults reference ANSI slots, preserving the existing prompt palette while giving each state its own semantic role. The component always refers to that role. Unstaged, staged and branch-comparison components pair their sign tokens with separate diff foregrounds; the native editor adapter turns those components into sign text and highlight groups. Dim file status selects its `dim_fg` role before native output is generated; Starship receives the resulting RGB without a faint attribute. Staged/branch colors retain their separate muted diff roles. Shared recipes blend each semantic hue toward the preset surface; presets can supply a different shade through role overrides. Other symbols, such as separators, inherit the style of their enclosing component.
+Shared Git foreground defaults reference ANSI slots, preserving the existing prompt palette while giving each state its own semantic role. The component always refers to that role. Unstaged, staged and branch-comparison components pair their sign tokens with separate diff foregrounds; the native editor adapter turns those components into sign text and highlight groups. Dim file status selects its `dim_fg` role in the resolved reference; native adapters choose supported emphasis. Staged/branch colors retain their separate muted diff roles. Shared recipes blend each semantic hue toward the preset surface; presets can supply a different shade through role overrides. Other symbols, such as separators, inherit the style of their enclosing component.
 
 ### Git summaries and terminal status bars
 
@@ -133,7 +133,7 @@ make test-theme-presentation
 make test-zellij-status test-zellij
 ```
 
-The first check validates definitions, composition, deterministic generation, wiring, failures and plain output. Native checks require Kitty’s CLI, Neovim, tmux, fzf, bat, delta, Glow, bottom, the pinned Zellij runtime and built status artifact, and the three pinned Neovim plugins from `nvim/lazy-lock.json`; `--surface` can run a single integration. The fixture runner uses uv and pyte. Presentation checks additionally require Starship 1.27.0 and exercise disposable Git repositories and native reloads. The full Zellij workflow checks additionally need the pane-navigation artifact described in the [Zellij guide](./zellij.md).
+The first check validates definitions, composition, deterministic generation, wiring, failures and plain output. Native checks require Kitty’s CLI, Neovim, tmux, fzf, bat, delta, Glow, bottom, the pinned Zellij runtime and built status artifact, and the three pinned Neovim plugins from `nvim/lazy-lock.json`; `--surface` can run a single integration. The fixture runner uses uv and pyte. Presentation checks exercise disposable Git repositories and native reloads; the Zsh startup fixture exercises the native prompt. The full Zellij workflow checks additionally need the pane-navigation artifact described in the [Zellij guide](./zellij.md).
 
 Regression baselines are named for their preset; the native runner selects the baseline directory from generated theme metadata. Unicode retains the preset’s root directory; ASCII recordings go into its `ascii/` subdirectory in both baselines and saved captures, so recording a fallback cannot replace the Unicode reference. That metadata records provenance, not runtime dispatch. `theme-generate` never changes regression baselines.
 

@@ -34,9 +34,9 @@ implementations = { Neovim = "Title, FloatTitle and linked markup/plugin heading
 id = "git-state"
 level = "atom"
 composes = ["theme"]
-sources = ["design-system/components.toml", "design-system/tokens.toml", "design-system/adapters/starship.toml.in", "nvim/lua/gitsignsconfig.lua", "nvim/lua/git-branch-signs.lua"]
+sources = ["design-system/components.toml", "design-system/tokens.toml", "design-system/adapters/eza.toml", "design-system/adapters/shell-symbols.toml", "nvim/lua/gitsignsconfig.lua", "nvim/lua/git-branch-signs.lua"]
 description = "Git state components pair symbols, semantic colors and supported emphasis without conflating file status and hunk meanings."
-implementations = { Starship = "file counts, branch, stash, conflicts and ahead/behind symbols", Neovim = "unstaged, staged and branch-comparison gutter symbols" }
+implementations = { Eza = "file status foreground roles", Zsh = "selected Git state glyphs and native counts", Neovim = "unstaged, staged and branch-comparison gutter symbols" }
 
 [[items]]
 id = "status"
@@ -148,5 +148,5 @@ level = "interface"
 composes = ["code-and-diff", "git-state", "file-listing"]
 sources = ["sh/interactive/display.sh", "git/gitconfig", "design-system/adapters/jq.toml"]
 description = "Pagers, Markdown rendering and ordinary command output."
-implementations = { CLI = "Lumis, delta, Glow, bottom, btop, jq JSON output and shell inheritance; Starship Git modules; eza native file metadata and Git status" }
+implementations = { CLI = "Lumis, delta, Glow, bottom, btop, jq JSON output and shell inheritance; native Zsh Git prompt; eza native file metadata and Git status" }
 

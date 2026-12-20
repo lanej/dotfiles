@@ -41,7 +41,6 @@ def main():
         ("BurntSushi/ripgrep", ripgrep_version, f"ripgrep-{ripgrep_version}-{musl_triple}.tar.gz", "rg"),
         ("skim-rs/skim", f"v{skim_version}", f"skim-{musl_triple}.tgz", "sk"),
         ("neovim/neovim", "v0.12.6", f"nvim-{nvim_platform}.tar.gz", "nvim"),
-        ("starship/starship", "v1.27.0", f"starship-{triple}.tar.gz", "starship"),
     ]
     if args.tools:
         unknown = set(args.tools) - {release[3] for release in releases} - {"shfmt"}

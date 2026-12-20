@@ -278,6 +278,9 @@ def main():
         fd.chmod(0o755)
         completion_cache = home / ".zcompdump"
         completion_cache.write_text("stale completion cache")
+        legacy_prompt = home / ".config/starship.toml"
+        legacy_prompt.parent.mkdir(parents=True, exist_ok=True)
+        legacy_prompt.symlink_to(repo / "sh/starship.toml")
         configure = [*command, "configure"]
         before_preview = snapshot(home)
         selected_preview = subprocess.run([*configure, "-n"], cwd=repo, env=env,
@@ -288,6 +291,11 @@ def main():
         selected_only = subprocess.run(configure, cwd=repo, env=env,
                                        capture_output=True, text=True, timeout=30)
         assert (home / ".bashrc").is_symlink(), selected_only.stdout + selected_only.stderr
+        assert not legacy_prompt.is_symlink(), "Retired managed link was not removed"
+        legacy_prompt.write_text("# unmanaged fixture\n")
+        rerun = subprocess.run([*command, "shell"], cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+        assert rerun.returncode == 0, rerun.stdout + rerun.stderr
+        assert legacy_prompt.read_text() == "# unmanaged fixture\n"
         assert "Installed fd completion" in (home / ".zsh/completions/_fd").read_text()
         assert not completion_cache.exists(), "configuration left a stale completion cache"
         assert not (home / ".config/nvim").exists()

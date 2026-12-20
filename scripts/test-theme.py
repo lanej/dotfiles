@@ -720,7 +720,7 @@ vim.cmd.qa()
                 self.assertIn(f'animation-charging-0 = {ui["symbols"]["battery.empty"]}', outputs["polybar-modules.ini"])
                 eza = json.loads(outputs["eza.yml"].split("\n", 1)[1])
                 self.assertEqual(eza["filenames"]["README.md"]["icon"]["glyph"], ui["symbols"]["file.regular"])
-                self.assertIn(f'ssh_symbol = "{ui["symbols"]["terminal.ssh"]} "', outputs["starship.toml"])
+                self.assertIn(f'DOTFILES_SSH_SYMBOL={shlex.quote(ui["symbols"]["terminal.ssh"])}', outputs["shell-symbols.sh"])
 
     def test_macos_window_colors_reach_the_linked_configurations(self):
         with tempfile.TemporaryDirectory() as directory:

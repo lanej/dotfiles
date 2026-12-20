@@ -74,11 +74,11 @@ For a versioned package recipe, the installer first checks the installed version
 For ordinary non-runtime package recipes, use a range-only declaration when a minimum is sufficient:
 
 ```toml
-[tools.starship]
-compatible = [">=1.25.0"]
+[tools.btop]
+compatible = [">=1.4.7"]
 ```
 
-A single inclusive minimum also supplies the deterministic fallback version (here, `1.25.0`). More complex compatible ranges require an explicit preferred installation release:
+A single inclusive minimum also supplies the deterministic fallback version (here, `1.4.7`). More complex compatible ranges require an explicit preferred installation release:
 
 ```toml
 [tools.direnv]
@@ -90,7 +90,7 @@ A range contains space-separated numeric comparisons (`<`, `<=`, `=`, `==`, `!=`
 
 Tools that need custom download verification, platform-specific steps, or integration use dedicated installers. A versioned package can use an `install_<package>_from_release` or `install_<package>_from_source` adapter in [`bootstrap.sh`](../bootstrap.sh), which can call a script under [`scripts/`](../scripts/). For example, Bun delegates to its runtime installer and Atuin handles archive verification before placing the executable. Each tool’s selection, version, and dependencies stay in the catalog. Exact release and source identities are appropriate for verified artifacts, pinned native builds, and shared CI tool versions; do not use exact compatibility constraints without a known need. Selected tools can raise a declared shared runtime dependency via `runtime_minimums = { go = "1.26.5" }`; these combine with the catalog and installed-project minima before installation.
 
-The initial uv/Python versions, NVM release, Zellij runtime/compiler identities, CMake fallback, and font release are also defined in the catalog. `bootstrap/versions.sh` is a generated, checked-in shell projection for installers that cannot assume Python exists. Regenerate it after changing these settings using `python3 scripts/dotfiles-config.py --format bootstrap-versions > bootstrap/versions.sh`. Configuration tests check the projection for drift. Machine TOML continues to express selection, not version policy.
+The initial uv/Python versions, NVM release, Zellij runtime/compiler identities, CMake fallback, and font release are also defined in the catalog. `bootstrap/versions.sh` is a generated, checked-in shell projection for installers that cannot assume Python exists. Regenerate it after changing these settings using `python3 scripts/dotfiles-config.py --format bootstrap-versions > bootstrap/versions.sh`. Configuration tests check the projection for drift. Machine TOML continues to express selection, not version policy. The retired Starship tool no longer installs or initializes; a legacy boolean `tools.starship` is ignored, so existing machine files need not be rewritten.
 
 `native_packages` maps a package manager to the names it installs. For example, Go uses `{ apt-get = ["golang-go"], dnf = ["golang"] }`, with `go` as the default for other managers. Version lookup and installation use the same name. A versioned recipe declares one package per manager, while system recipes such as the build prerequisites can declare a list. Dedicated adapters handle steps such as verifying a Rocky Linux archive or running LuaRocks after installing its prerequisites.
 

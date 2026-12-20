@@ -137,11 +137,6 @@ installer = "config"
 requires = ["go", "fzf"]
 post = ["directory-picker"]
 
-[tools.starship]
-fallback = { via = "cargo" }
-requires = ["rust"]
-compatible = [">=1.25.0"]
-
 [tools.atuin]
 compatible = [">=18.21.0"]
 post = ["atuin-sync"]

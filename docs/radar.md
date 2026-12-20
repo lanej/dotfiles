@@ -31,10 +31,6 @@ Version control for the dotfiles and development work, with shared aliases, diff
 
 My interactive shell, with shared aliases, completion, autosuggestions, and fuzzy navigation.
 
-### Starship
-
-Shared shell prompt showing directory, repository, runtime, and command context.
-
 ### Atuin
 
 Searchable shell history integrated with the interactive shell.

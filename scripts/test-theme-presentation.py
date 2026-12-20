@@ -49,7 +49,7 @@ class PresentationTests(unittest.TestCase):
         shutil.copytree(ROOT / "design-system", self.source, ignore=shutil.ignore_patterns("generated", "baselines"))
         self.home = self.work / "home"
         self.home.mkdir()
-        self.env = {**os.environ, "HOME": str(self.home), "XDG_CONFIG_HOME": str(self.home / ".config"), "STARSHIP_CACHE": str(self.work / "cache"), "STARSHIP_CONFIG": str(self.output / "starship.toml"), "STARSHIP_LOG": "error", "DOTFILES_THEME_DIR": str(self.output), "TERM": "xterm-256color", "COLORTERM": "truecolor", "CLICOLOR_FORCE": "1", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+        self.env = {**os.environ, "HOME": str(self.home), "XDG_CONFIG_HOME": str(self.home / ".config"), "DOTFILES_THEME_DIR": str(self.output), "TERM": "xterm-256color", "COLORTERM": "truecolor", "CLICOLOR_FORCE": "1", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
         for key in ("TMUX", "TMUX_PANE", "NO_COLOR", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
             self.env.pop(key, None)
         self.generate({})
@@ -79,96 +79,10 @@ class PresentationTests(unittest.TestCase):
         self.git(path, "commit", "-qm", "base")
         return path
 
-    def module(self, path, name="git_status", raw=False):
-        result = subprocess.run(["starship", "module", name, "--path", str(path)], env=self.env, stdin=subprocess.DEVNULL, check=True, capture_output=True, text=True)
-        self.assertEqual(result.stderr, "")
-        return result.stdout if raw else ANSI.sub("", result.stdout)
-
-    def test_git_file_states_counts_and_literal_symbols(self):
-        path = self.repository()
-        self.assertEqual(self.module(path), "")
-        (path / "modified").write_text("changed\n")
-        (path / "deleted").unlink()
-        self.git(path, "mv", "renamed", "new-name")
-        (path / "typechanged").unlink()
-        (path / "typechanged").symlink_to("modified")
-        (path / "staged").write_text("new\n")
-        self.git(path, "add", "staged")
-        (path / "untracked").write_text("new\n")
-        status = self.module(path)
-        for expected in ("1", "1", "1", "1", " 1"):
-            self.assertIn(expected, status)
-        self.assertRegex(status, r"(?:^| )1(?: |$)")
-        default_cells = native.ansi_cells(self.module(path, raw=True), columns=256)
-        modified = next(cell for row in default_cells for cell in row if cell["data"] == "")
-        self.assertEqual(modified["fg"], self.foreground("git.file.modified"))
-        self.assertFalse(modified["bold"])
-        self.assertIn(" main", self.module(path, "git_branch"))
-        components = tomllib.loads((self.source / "components.toml").read_text())
-        components["git.file.branch"]["symbol"] = {"token": "symbol.git.file.modified"}
-        write_definition(self.source / "components.toml", components)
-        self.generate({"symbol.git.file.untracked": '$[]()\\"', "symbol.git.file.modified": "M>", "symbol.git.file.staged": "+", "symbol.git.file.branch": "B", "emphasis.git.file.modified.bold": True}, roles={"git.file.modified": "@status.error"})
-        variant = self.module(path)
-        self.assertIn('$[]()\\" 1', variant)
-        self.assertIn("1M>", variant)
-        self.assertIn("1+", variant)
-        self.assertNotIn("", variant)
-        changed_cells = native.ansi_cells(self.module(path, raw=True), columns=256)
-        modified = next(cell for row in changed_cells for cell in row if cell["data"] == "M")
-        self.assertEqual(modified["fg"], self.foreground("status.error"))
-        self.assertTrue(modified["bold"])
-        self.assertIn("M> main", self.module(path, "git_branch"))
-
-    def test_git_stash_conflict_and_tracking_states(self):
-        path = self.repository()
-        (path / "modified").write_text("stashed\n")
-        self.git(path, "stash", "push", "-qm", "fixture")
-        self.assertIn("1", self.module(path))
-        stashed = next(cell for row in native.ansi_cells(self.module(path, raw=True), columns=256) for cell in row if cell["data"] == "")
-        self.assertEqual(stashed["fg"], self.foreground("git.file.stashed.dim"))
-        self.assertNotIn(";2m", self.module(path, raw=True))
-        self.git(path, "checkout", "-qb", "other")
-        (path / "conflict").write_text("other\n")
-        self.git(path, "commit", "-qam", "other")
-        self.git(path, "checkout", "-q", "main")
-        (path / "conflict").write_text("main\n")
-        self.git(path, "commit", "-qam", "main")
-        self.assertNotEqual(self.git(path, "merge", "other", check=False).returncode, 0)
-        self.assertIn("1", self.module(path))
-        remote = self.work / "remote.git"
-        self.git(path, "init", "--bare", "-q", str(remote))
-        tracked = self.repository("tracked")
-        self.git(tracked, "remote", "add", "origin", str(remote))
-        self.git(tracked, "push", "-qu", "origin", "main")
-        peer = self.work / "peer"
-        self.git(tracked, "clone", "-q", "-b", "main", str(remote), str(peer))
-        self.git(peer, "config", "user.name", "Theme fixture")
-        self.git(peer, "config", "user.email", "fixture@example.invalid")
-        (peer / "remote-file").write_text("remote\n")
-        self.git(peer, "add", ".")
-        self.git(peer, "commit", "-qm", "remote")
-        self.git(peer, "push", "-q")
-        self.git(tracked, "fetch", "-q")
-        self.assertIn("1", self.module(tracked))
-        (tracked / "local-file").write_text("local\n")
-        self.git(tracked, "add", ".")
-        self.git(tracked, "commit", "-qm", "local")
-        diverged = self.module(tracked)
-        self.assertIn("1", diverged)
-        self.assertIn("1", diverged)
-        self.git(tracked, "merge", "--no-edit", "origin/main")
-        self.assertIn("2", self.module(tracked))
-        self.assertNotIn("", self.module(tracked))
-
     def test_ascii_representation_reaches_native_git_consumers(self):
         self.generate({}, symbols="ascii")
         path = self.repository()
         (path / "modified").write_text("changed\n")
-        (path / "deleted").unlink()
-        (path / "untracked").write_text("new\n")
-        for expected in ("1~", "1-", "? 1"):
-            self.assertIn(expected, self.module(path))
-        self.assertIn("@ main", self.module(path, "git_branch"))
         script = self.work / "ascii.lua"
         script.write_text('''
 vim.opt.rtp:prepend(vim.env.THEME_ROOT .. "/nvim")

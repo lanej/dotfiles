@@ -102,7 +102,10 @@ case "$target" in
         mkdir -p "${setup_home}/.local/share/z"
         touch "${setup_home}/.z"
         ln -fs "${dotfiles}/share/z.sh" "${setup_home}/.local/share/z/z.sh"
-        ln -fs "${dotfiles}/sh/starship.toml" "${setup_home}/.config/starship.toml"
+        # Retire only the symlink previously owned by this repository.
+        if [[ -L "$setup_home/.config/starship.toml" && "$(readlink "$setup_home/.config/starship.toml")" == "$dotfiles/sh/starship.toml" ]]; then
+            rm -- "$setup_home/.config/starship.toml"
+        fi
         mkdir -p "${setup_home}/.config/atuin"
         ln -fs "${dotfiles}/sh/atuin.toml" "${setup_home}/.config/atuin/config.toml"
         mkdir -p "${setup_home}/.config/atuin/themes"

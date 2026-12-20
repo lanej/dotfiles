@@ -70,7 +70,7 @@ bindkey '^X^T' _fixture_buffer
         env = {"HOME": str(home), "ZDOTDIR": str(home), "TMPDIR": str(work),
                "PATH": str(tools), "SHELL": shutil.which("zsh"), "TERM": "xterm-256color",
                "COLORTERM": "truecolor", "LC_ALL": "C.UTF-8",
-               "DOTFILES_ZSH_PROMPT": "starship",
+               "DOTFILES_ZSH_PROMPT": "plain",
                "DOTFILES_THEME_DIR": str(ROOT / "design-system/generated")}
         pid, descriptor = pty.fork()
         if pid == 0:

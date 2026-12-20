@@ -1,8 +1,8 @@
 # Lazy loading functions for expensive shell integrations
 # Source this early in .zshrc to defer expensive initialization
 
-# Cache the stdout of a slow shell-integration generator ($@, e.g. `starship
-# init zsh`) to a file and source the file instead of re-running the
+# Cache the stdout of a slow shell-integration generator ($@, e.g. `fzf
+# --zsh`) to a file and source the file instead of re-running the
 # generator every startup. Refresh after 24 hours so tool upgrades are
 # picked up without a version check on every shell.
 _cache_shell_init() {

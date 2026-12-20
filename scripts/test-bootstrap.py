@@ -1403,7 +1403,7 @@ else:
         for tool in (
             "uname", "git", "sudo", "apt-get", "apt-cache", "dnf", "curl", "uv", "node", "npm", "bun",
             "make", "cmake", "cc", "cargo", "rustc", "rust-analyzer", "go", "glow",
-            "fzf", "starship", "atuin", "sk", "delta", "bat", "lumis",
+            "fzf", "atuin", "sk", "delta", "bat", "lumis",
             "zsh-autosuggestions", "cargo-sweep", "cargo-cache",
             "gh", "git-crypt", "jq", "rg", "stylua", "nvim", "shfmt",
             "bash-language-server", "typescript-language-server",
