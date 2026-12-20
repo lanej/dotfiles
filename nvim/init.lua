@@ -77,19 +77,6 @@ vim.api.nvim_create_autocmd("VimEnter", {
 	end,
 })
 
--- Highlight active window by dimming inactive ones
-vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter" }, {
-	callback = function()
-		vim.wo.winhighlight = ""
-	end,
-})
-
-vim.api.nvim_create_autocmd("WinLeave", {
-	callback = function()
-		vim.wo.winhighlight = "Normal:NormalNC,NormalFloat:NormalNC"
-	end,
-})
-
 vim.opt.updatetime = 300
 vim.opt.spell = false
 vim.opt.shortmess:append("c")
