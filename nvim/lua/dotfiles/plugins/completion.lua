@@ -6,13 +6,6 @@ return {
 			"rafamadriz/friendly-snippets",
 			"xzbdmw/colorful-menu.nvim",
 			"mikavilpas/blink-ripgrep.nvim",
-			{
-				"Kaiser-Yang/blink-cmp-dictionary",
-				dependencies = { "nvim-lua/plenary.nvim" },
-			},
-			{
-				"moyiz/blink-emoji.nvim",
-			},
 		},
 		-- use a release tag to download pre-built binaries
 		version = "*",
@@ -93,7 +86,6 @@ return {
 											["snippets"] = "[" .. tokens["symbol.completion.source.snippet"] .. "]",
 											["ripgrep"] = "[" .. tokens["symbol.search"] .. "]",
 											["buffer"] = "[" .. tokens["symbol.completion.source.buffer"] .. "]",
-											["emoji"] = "[]",
 										}
 
 										-- return the override or the item source
@@ -139,8 +131,6 @@ return {
 					default = {
 						"lazydev",
 						"lsp",
-						"dictionary",
-						"emoji",
 						"path",
 						"snippets",
 						"buffer",
@@ -163,24 +153,6 @@ return {
 										return vim.bo[bufnr].buftype == ""
 									end, vim.api.nvim_list_bufs())
 								end,
-							},
-						},
-						dictionary = {
-							module = "blink-cmp-dictionary",
-							name = "Dict",
-							-- Make sure this is at least 2.
-							-- 3 is recommended
-							min_keyword_length = 5,
-							opts = {
-								-- options for blink-cmp-dictionary
-							},
-						},
-						emoji = {
-							module = "blink-emoji",
-							name = "Emoji",
-							score_offset = 15,
-							opts = {
-								insert = true,
 							},
 						},
 						ripgrep = {

@@ -97,7 +97,7 @@ return function()
 	vim.keymap.set("n", "<Leader>m", ":make!<CR>", { silent = true })
 
 	-- Highlight captures under cursor
-	vim.keymap.set("n", "<space>th", ":TSHighlightCapturesUnderCursor<CR>", { silent = true })
+	vim.keymap.set("n", "<space>th", ":Inspect<CR>", { silent = true })
 
 	vim.keymap.set("n", "<leader>tj", ":TestFile --no-keep-going<CR>", { silent = true })
 

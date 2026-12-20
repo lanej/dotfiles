@@ -1418,13 +1418,7 @@ fg = "@syntax.receiver"
 fg = "@text"
 bg = "@surface"
 
-[TelescopeNormal]
-link = "NormalFloat"
-
 [FzfLuaBorder]
-link = "FloatBorder"
-
-[TelescopeBorder]
 link = "FloatBorder"
 
 [FzfLuaTitle]
@@ -1433,15 +1427,9 @@ link = "FloatTitle"
 [FzfLuaPreviewTitle]
 link = "FloatTitle"
 
-[TelescopeTitle]
-link = "FloatTitle"
-
 [FzfLuaCursorLine]
 component = "selection"
 bold = true
-
-[TelescopeSelection]
-link = "Visual"
 
 [FzfLuaHeaderText]
 link = "Title"
@@ -1449,13 +1437,7 @@ link = "Title"
 [FzfLuaHeaderBind]
 link = "Title"
 
-[TelescopePromptPrefix]
-link = "Title"
-
 [FzfLuaSearch]
-link = "Search"
-
-[TelescopeMatching]
 link = "Search"
 
 [FzfLuaPathColNr]

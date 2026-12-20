@@ -114,5 +114,4 @@ return {
 			require("pr-reviews").setup()
 		end,
 	},
-	"cedarbaum/fugitive-azure-devops.vim",
 }

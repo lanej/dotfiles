@@ -1,13 +1,4 @@
 -- Dynamic picker for local *.duckdb files, wired into dadbod-grip.nvim.
---
--- NOTE ON PICKER CHOICE: nvim-telescope/telescope.nvim is currently
--- `enabled = false` in dotfiles.plugins.navigation (require("telescope") fails at runtime --
--- verified headlessly), so it cannot back a working keymap right now.
--- ibhagwan/fzf-lua is the fuzzy-finder actually wired up throughout this
--- config (see fzfconfig.lua), so this picker is built on fzf_exec() to match
--- what's really live, following the same prompt/preview/action conventions
--- fzfconfig.lua already uses for its other custom pickers (e.g. <leader>gw,
--- <leader>cf, <leader>sf).
 local M = {}
 
 -- Connects `path` as a dadbod-grip DuckDB connection. Shared by the

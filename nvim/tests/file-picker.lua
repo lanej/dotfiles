@@ -2,7 +2,7 @@
 local checkout = vim.fn.getcwd()
 local plugins = assert(vim.env.NVIM_TEST_PLUGIN_ROOT)
 vim.opt.rtp:prepend(checkout .. "/nvim")
-for _, name in ipairs({ "fzf-lua", "nvim-web-devicons", "oil.nvim", "nvim-tree.lua" }) do
+for _, name in ipairs({ "fzf-lua", "nvim-web-devicons", "nvim-tree.lua" }) do
 	vim.opt.rtp:append(plugins .. "/" .. name)
 end
 vim.g.mapleader = " "
@@ -259,29 +259,23 @@ vim.cmd.cd(checkout)
 mapped("fc")
 assert(terminal():find("Makefile", 1, true), "global history lost the visited file")
 close()
--- Both installed browsers enter the shared picker with their own directory scope.
-require("oil").setup({})
-require("oil").open(root .. "/a")
-wait(function()
-	return vim.bo.filetype == "oil"
-end, "Oil did not open")
-mapped("ff")
-assert(terminal():find("Workspace❯", 1, true), terminal())
-assert(terminal():find("local/Makefile", 1, true), terminal())
-assert(not terminal():find("ignored/Makefile", 1, true), terminal())
-close()
-vim.cmd.enew()
+-- Both picker modes should stay scoped to the selected tree node.
 require("nvim-tree").setup({})
-require("nvim-tree.api").tree.open({ path = root .. "/a" })
-wait(function()
-	return vim.bo.filetype == "NvimTree"
-end, "nvim-tree did not open")
-vim.api.nvim_win_set_cursor(0, { 1, 0 })
-mapped("fa")
-assert(terminal():find("local/Makefile", 1, true), terminal())
-assert(not terminal():find("ignored/Makefile", 1, true), terminal())
-close()
-require("nvim-tree.api").tree.close()
+for _, binding in ipairs({ "ff", "fa" }) do
+	require("nvim-tree.api").tree.open({ path = root .. "/a" })
+	wait(function()
+		return vim.bo.filetype == "NvimTree"
+	end, "nvim-tree did not open")
+	vim.api.nvim_win_set_cursor(0, { 1, 0 })
+	mapped(binding)
+	if binding == "ff" then
+		assert(terminal():find("Workspace❯", 1, true), terminal())
+	end
+	assert(terminal():find("local/Makefile", 1, true), terminal())
+	assert(not terminal():find("ignored/Makefile", 1, true), terminal())
+	close()
+	require("nvim-tree.api").tree.close()
+end
 require("file-picker").flush(true)
 vim.fn.delete(root, "rf")
 print("file picker: FzfLua, smart case, depth, visits, global history, Ctrl-G, confirm and narrow layout passed")

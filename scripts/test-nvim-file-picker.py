@@ -180,7 +180,7 @@ def main():
     args = parser.parse_args()
     plugins = Path(os.environ.get("NVIM_TEST_PLUGIN_ROOT", Path.home() / ".local/share/nvim/lazy"))
     if args.check != "history":
-        for name in ("fzf-lua", "nvim-web-devicons", "oil.nvim", "nvim-tree.lua"):
+        for name in ("fzf-lua", "nvim-web-devicons", "nvim-tree.lua"):
             if not (plugins / name / "lua").is_dir():
                 raise SystemExit(f"Missing installed plugin: {plugins / name}")
     # Keep Neovim's Unix socket paths below macOS's short sockaddr_un limit.
