@@ -1,6 +1,7 @@
 -- From the checkout: nvim --headless -u NONE -i NONE -l nvim/tests/startup.lua
 local root = vim.fn.getcwd() .. "/nvim"
 vim.opt.runtimepath:prepend(root)
+vim.opt.runtimepath:append(root .. "/after")
 vim.env.MYVIMRC = root .. "/init.lua"
 
 -- Exercise editor setup without cloning plugins or loading machine overrides.
@@ -38,5 +39,27 @@ assert(updated, "evr reused the previous editor options")
 
 vim.cmd("setfiletype ruby")
 assert(vim.fn.maparg(",tn", "n") == ":TestLast -n<CR>", "Missing Ruby test mapping after reload")
-vim.cmd.enew()
-assert(vim.fn.maparg(",tn", "n") == "", "Ruby mapping leaked into another buffer")
+vim.bo.filetype = "rust"
+assert(vim.fn.maparg(",tn", "n") == "", "Ruby mapping survived a filetype change")
+assert(vim.bo.makeprg == "cargo run" and vim.wo.colorcolumn == "100")
+vim.bo.filetype = "xml"
+assert(vim.bo.makeprg == "" and vim.wo.colorcolumn == "", "Rust settings survived a filetype change")
+assert(vim.wo.foldexpr == "v:lua.vim.treesitter.foldexpr()")
+vim.bo.filetype = "python"
+assert(vim.wo.foldmethod == vim.go.foldmethod and vim.bo.shiftwidth == 4)
+
+for filename, expected in pairs({
+	[".alias"] = "sh",
+	[".eslintrc"] = "json",
+	["events.jsonl"] = "json",
+	["draft.typ"] = "typst",
+	["sales.dashboard.lookml"] = "yaml",
+}) do
+	assert(vim.filetype.match({ filename = filename }) == expected, "Wrong filetype for " .. filename)
+end
+
+local directory = vim.fn.tempname()
+local target = directory .. "/new folder/note.txt"
+vim.cmd("silent write " .. vim.fn.fnameescape(target))
+assert(vim.fn.filereadable(target) == 1, "Write did not create parent directories")
+vim.fn.delete(directory, "rf")

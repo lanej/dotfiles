@@ -16,7 +16,7 @@ local zellij_clipboard = configure("dotfiles.clipboard")
 configure("dotfiles.markdown")
 configure("dotfiles.autocmds")
 configure("dotfiles.environment")
-configure("dotfiles.filetypes")
+require("dotfiles.filetypes")
 configure("dotfiles.legacy")
 
 -- Machine-specific overrides run before plugins read their settings.
