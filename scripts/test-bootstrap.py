@@ -270,18 +270,18 @@ direnv version
             write_direnv(system_direnv, previous)
             assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == previous
             assert not direnv.exists() and not events.exists(), "Reinstalled a compatible system version"
-        for previous in ("2.34.9", "2.38.1"):
+        for previous in ("2.34.9", "2.38.1", "2.38.2-rc.1"):
             write_direnv(system_direnv, previous)
             if direnv.exists():
                 direnv.unlink()
             assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == direnv_version
             assert subprocess.check_output([direnv, "version"], text=True).strip() == direnv_version
             assert subprocess.check_output([system_direnv, "version"], text=True).strip() == previous
-        assert events.read_text().splitlines() == ["download", "download"]
+        assert events.read_text().splitlines() == ["download", "download", "download"]
         run(direnv_install, extra=direnv_env)
         write_direnv(direnv, "99.0.0")
         assert run(direnv_install, extra=direnv_env).stdout.splitlines()[-1] == "99.0.0"
-        assert events.read_text().splitlines() == ["download", "download"]
+        assert events.read_text().splitlines() == ["download", "download", "download"]
         write_direnv(direnv, "2.38.1")
         run(direnv_install, extra={**direnv_env, "RELEASE_VERSION": "2.38.1"}, success=False)
         assert subprocess.check_output([direnv, "version"], text=True).strip() == "2.38.1"
@@ -1548,15 +1548,22 @@ else:
         assert receipt.read_text().startswith("immutable-runtime-v4:")
         isolated_target = runtime_calls()[-1]["target_dir"]
         alternate_revision = "1" * 40
-        alternate = checkout / "scripts/install-zellij-other"
-        alternate.write_text((checkout / "scripts/install-zellij").read_text().replace(
-            "zellij_revision=" + revision, "zellij_revision=" + alternate_revision))
-        changed = subprocess.run(["/bin/bash", str(alternate)], env=runtime_env,
-                                 capture_output=True, text=True)
+        catalog = checkout / "bootstrap/tools.toml"
+        projection = checkout / "bootstrap/versions.sh"
+        original_catalog, original_projection = catalog.read_text(), projection.read_text()
+        catalog.write_text(original_catalog.replace(f'patched_revision = "{revision}"',
+                                                    f'patched_revision = "{alternate_revision}"'))
+        generated = subprocess.run([sys.executable, str(checkout / "scripts/dotfiles-config.py"),
+                                    "--format", "bootstrap-versions"], env=runtime_env,
+                                   capture_output=True, text=True, check=True)
+        projection.write_text(generated.stdout)
+        changed = subprocess.run(runtime_command, env=runtime_env, capture_output=True, text=True)
         assert changed.returncode == 0, changed.stdout + changed.stderr
         changed_call = runtime_calls()[-1]
         assert changed_call["revision"] == alternate_revision and changed_call["target_dir"] != isolated_target
         assert installed.resolve() != selected and selected.read_bytes() == previous
+        catalog.write_text(original_catalog)
+        projection.write_text(original_projection)
         restored = subprocess.run(runtime_command, env=runtime_env, capture_output=True, text=True)
         assert restored.returncode == 0, restored.stdout + restored.stderr
         assert installed.resolve() == selected and runtime_calls()[-1]["target_dir"] == isolated_target

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tomllib
 import tempfile
 
 
@@ -15,7 +16,8 @@ def main():
     cache = Path(os.environ.get("XDG_CACHE_HOME", home / ".cache"))
     cache = cache / "dotfiles/zellij-command-prompt"
     cache.mkdir(parents=True, exist_ok=True)
-    toolchain, target = "1.95.0", "wasm32-wasip1"
+    toolchain = tomllib.loads((Path(__file__).resolve().parents[1] / "bootstrap/tools.toml").read_text())["tools"]["zellij"]["rust_toolchain"]
+    target = "wasm32-wasip1"
     subprocess.run(["rustup", "toolchain", "install", toolchain, "--profile", "minimal"],
                    check=True)
     subprocess.run(["rustup", "target", "add", "--toolchain", toolchain, target], check=True)
