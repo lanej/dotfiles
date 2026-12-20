@@ -1,0 +1,15 @@
+{
+  "description": "Install and activate syntax-aware merging for supported file types.",
+  "fallback": {
+    "via": "cargo"
+  },
+  "requires": [
+    "git",
+    "rust"
+  ],
+  "setup": [
+    "git",
+    "mergiraf-config"
+  ],
+  "version": "0.20.0"
+}

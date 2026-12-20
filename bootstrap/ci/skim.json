@@ -1,0 +1,9 @@
+{
+  "fallback": {
+    "via": "cargo"
+  },
+  "requires": [
+    "rust"
+  ],
+  "version": "0.16.0"
+}

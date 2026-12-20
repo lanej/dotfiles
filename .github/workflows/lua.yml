@@ -10,7 +10,7 @@ on:
       - '**/.stylua.toml'
       - 'scripts/lua-quality.py'
       - 'scripts/test-lua-quality.py'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/ci/stylua.json'
       - 'Makefile'
       - '.github/workflows/lua.yml'
   push:

@@ -11,7 +11,7 @@ on:
       - 'sh/interactive/agents.sh'
       - 'scripts/test-agent-worktree.py'
       - 'scripts/install-stagehand'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/ci/stagehand.json'
       - '.github/workflows/agent-worktree.yml'
   push:
     branches:
@@ -25,7 +25,7 @@ on:
       - 'sh/interactive/agents.sh'
       - 'scripts/test-agent-worktree.py'
       - 'scripts/install-stagehand'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/ci/stagehand.json'
       - '.github/workflows/agent-worktree.yml'
 permissions:
   contents: read

@@ -1,0 +1,15 @@
+{
+  "installer": "go",
+  "native_packages": {
+    "apt-get": [
+      "golang-go"
+    ],
+    "dnf": [
+      "golang"
+    ]
+  },
+  "setup": [
+    "go"
+  ],
+  "version": "1.26.2"
+}

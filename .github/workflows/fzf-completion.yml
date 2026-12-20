@@ -19,7 +19,7 @@ on:
       - 'design-system/generated/shell.sh'
       - 'design-system/generated/shell-symbols.sh'
       - 'design-system/generated/colors.json'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/ci/fzf.json'
       - '.github/scripts/install-file-selection-tools.sh'
       - '.github/workflows/fzf-completion.yml'
   push:

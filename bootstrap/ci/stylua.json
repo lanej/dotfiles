@@ -1,0 +1,9 @@
+{
+  "requires": [
+    "node"
+  ],
+  "requires_linux": [
+    "rust"
+  ],
+  "version": "2.6.0"
+}

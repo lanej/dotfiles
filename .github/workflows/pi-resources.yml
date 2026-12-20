@@ -13,13 +13,11 @@ on:
       - 'ai/skills/project-only.json'
       - 'scripts/install-software-standard.py'
       - 'scripts/test-pi-resources.py'
-      - 'scripts/test-bootstrap.py'
       - 'design-system/generated/chrome-sage-midnight/manifest.json'
       - 'ai/agents/**'
       - 'ai/skills/builder/**'
       - 'Makefile'
-      - 'bootstrap.sh'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/ci/pi.json'
       - 'scripts/dotfiles-config.py'
       - 'scripts/dotfiles_project_config.py'
       - 'scripts/runtime_requirements.py'
@@ -36,13 +34,11 @@ on:
       - 'ai/skills/project-only.json'
       - 'scripts/install-software-standard.py'
       - 'scripts/test-pi-resources.py'
-      - 'scripts/test-bootstrap.py'
       - 'design-system/generated/chrome-sage-midnight/manifest.json'
       - 'ai/agents/**'
       - 'ai/skills/builder/**'
       - 'Makefile'
-      - 'bootstrap.sh'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/ci/pi.json'
       - 'scripts/dotfiles-config.py'
       - 'scripts/dotfiles_project_config.py'
       - 'scripts/runtime_requirements.py'
@@ -89,6 +85,3 @@ jobs:
       - name: Tested merge ${{ github.sha }}
         if: runner.os == 'macOS' && github.event_name == 'pull_request'
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Exercise the opt-in bootstrap workflow
-        if: runner.os == 'Linux'
-        run: python3 scripts/test-bootstrap.py

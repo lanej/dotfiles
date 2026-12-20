@@ -2,8 +2,8 @@ name: EasyPost direnv
 on:
   pull_request:
     paths:
-      - 'bootstrap.sh'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/installers/direnv.sh'
+      - 'bootstrap/ci/direnv.json'
       - 'bin/ep-direnv'
       - 'direnv/**'
       - 'scripts/install-ep-direnv.sh'
@@ -14,8 +14,8 @@ on:
     branches:
       - master
     paths:
-      - 'bootstrap.sh'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/installers/direnv.sh'
+      - 'bootstrap/ci/direnv.json'
       - 'bin/ep-direnv'
       - 'direnv/**'
       - 'scripts/install-ep-direnv.sh'
@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["direnv"]["version"])')
-          source ./bootstrap.sh
+          source ./bootstrap/installers/direnv.sh
           export HOME="$(mktemp -d)"
           trap 'rm -rf "$HOME"' EXIT
           export PATH="$HOME/.local/bin:$PATH"

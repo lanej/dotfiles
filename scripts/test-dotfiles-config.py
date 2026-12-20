@@ -120,6 +120,20 @@ runpy.run_path(script, run_name="__main__")
         assert json.loads((ROOT / "config/schema.json").read_text()) == schema, "Regenerate config/schema.json from the runtime definitions."
         assert (ROOT / "config/targets.mk").read_text() == run(*command, "--format", "make-targets").stdout, "Regenerate config/targets.mk from the native sets and tool catalog."
         assert (ROOT / "bootstrap/versions.sh").read_text() == run(*command, "--format", "bootstrap-versions").stdout, "Regenerate bootstrap/versions.sh from the tool catalog."
+        ci = [sys.executable, str(ROOT / "scripts/bootstrap-ci-inputs.py")]
+        run(*ci, "--check")
+        # A direnv-only policy change must invalidate only the direnv input.
+        ci_catalog = home / "ci-tools.toml"
+        ci_catalog.write_text((ROOT / "bootstrap/tools.toml").read_text().replace(
+            'version = "2.38.2"', 'version = "2.38.3"'))
+        ci_dir = home / "ci-inputs"
+        run(*ci, "--catalog", str(ci_catalog), "--output-dir", str(ci_dir))
+        unchanged = {file.name: file.read_bytes() for file in (ROOT / "bootstrap/ci").glob("*.json")}
+        changed = {file.name for file in ci_dir.glob("*.json") if file.read_bytes() != unchanged[file.name]}
+        assert changed == {"direnv.json"}, changed
+        stale = run(*ci, "--catalog", str(ci_catalog), "--output-dir", str(ROOT / "bootstrap/ci"), "--check", check=False)
+        assert stale.returncode != 0 and "direnv.json" in stale.stderr
+
         assert "beads" not in schema["properties"]["tools"]["properties"]
         chosen = home / "beads.toml"
         chosen.write_text('[tools]\nbeads = true\n')

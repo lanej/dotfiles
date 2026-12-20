@@ -1,0 +1,10 @@
+{
+  "cmake_minimum": "3.22.0",
+  "cmake_version": "3.31.6",
+  "description": "Render interactive 3D previews in Kitty and Zellij.",
+  "installer": "rasterminal",
+  "requires": [
+    "build"
+  ],
+  "version": "0.1.0-alpha.2"
+}

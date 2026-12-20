@@ -32,7 +32,7 @@ case $mode in
 esac
 # Adopt formatting for this runtime and its touched shell entrypoints first.
 if [[ $# == 0 ]]; then
-	set -- bootstrap.sh \
+	set -- bootstrap.sh bootstrap/lib/*.sh bootstrap/installers/*.sh \
 		scripts/build-git-worktree-hooks.sh \
 		scripts/extract-git-runtime.sh \
 		scripts/install-git-worktree-hooks.sh \

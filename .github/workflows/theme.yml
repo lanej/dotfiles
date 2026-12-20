@@ -18,8 +18,14 @@ on:
       - 'scripts/theme-nvim-tools.py'
       - 'scripts/theme-markview-review.lua'
       - 'scripts/lumis-queries.py'
-      - 'bootstrap.sh'
-      - 'bootstrap/tools.toml'
+      - 'bootstrap/installers/lumis.sh'
+      - 'bootstrap/ci/atuin.json'
+      - 'bootstrap/ci/skim.json'
+      - 'bootstrap/ci/ripgrep.json'
+      - 'bootstrap/ci/neovim.json'
+      - 'bootstrap/ci/lumis.json'
+      - 'bootstrap/ci/fzf.json'
+      - 'bootstrap/ci/shfmt.json'
       - 'scripts/theme_review.py'
       - 'scripts/theme_review_contract.py'
       - 'scripts/theme_syntax_*.py'
@@ -163,7 +169,7 @@ jobs:
       - name: Install pinned Lumis and configure native syntax queries
         shell: bash
         run: |
-          source ./bootstrap.sh
+          source ./bootstrap/installers/lumis.sh
           lumis_version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["lumis"]["version"])')
           install_lumis_from_release "$lumis_version" "$RUNNER_TEMP/theme-tools/bin"
           PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/lumis-queries.py --data-dir "$RUNNER_TEMP/lumis" --download

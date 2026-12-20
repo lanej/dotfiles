@@ -7,6 +7,10 @@ on:
       - 'kitty/launch_hints.py'
       - 'kitty/native-hints/**'
       - 'scripts/build-kitty-native-hints.sh'
+      - 'bootstrap/ci/rasterminal.json'
+      - 'bootstrap/installers/rasterminal.sh'
+      - 'bootstrap/lib/versions.sh'
+      - 'bootstrap/versions.sh'
       - 'scripts/benchmark-kitty-hints.py'
       - 'design-system/**'
       - 'scripts/theme.py'
@@ -73,7 +77,7 @@ jobs:
           python -m pip install Pillow
       - name: Install the model viewer selected by the terminal bundle
         run: |
-          source bootstrap.sh
+          source bootstrap/installers/rasterminal.sh
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["rasterminal"]["version"])')
           install_rasterminal "$version"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
