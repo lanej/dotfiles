@@ -1353,6 +1353,9 @@ elif name == "lumis":
         assert args[:4] == ["--data-dir", str(home / ".local/share/lumis"), "languages", "download"], args
         assert {"python", "typescript", "lua"} <= set(args[4:]), args
         record("lumis queries")
+elif name == "direnv":
+    assert args == ["version"], args
+    print("99.0.0")
 elif name == "gh" and args == ["auth", "status"]:
     sys.exit(1)
 else:
