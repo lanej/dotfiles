@@ -37,6 +37,6 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y lua-check
-          python3 -c 'import subprocess, tomllib; version = tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["stylua"]["version"]; subprocess.run(["npm", "install", "--global", "@johnnymorganz/stylua-bin@" + version], check=True)'
+          python3 -c 'import subprocess, json; version = json.load(open("bootstrap/ci/stylua.json"))["version"]; subprocess.run(["npm", "install", "--global", "@johnnymorganz/stylua-bin@" + version], check=True)'
       - run: make lua-check
       - run: python3 scripts/test-lua-quality.py

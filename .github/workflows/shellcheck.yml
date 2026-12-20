@@ -97,7 +97,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y shellcheck zsh
       - name: Read pinned Go version
         id: tools
-        run: python3 -c 'import os,tomllib; version=tomllib.load(open("bootstrap/tools.toml","rb"))["tools"]["go"]["version"]; open(os.environ["GITHUB_OUTPUT"],"a").write("go="+version+"\n")'
+        run: python3 -c 'import os,json; version=json.load(open("bootstrap/ci/go.json"))["version"]; open(os.environ["GITHUB_OUTPUT"],"a").write("go="+version+"\n")'
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ steps.tools.outputs.go }}

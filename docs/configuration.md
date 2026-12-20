@@ -54,6 +54,19 @@ Each `[tools]` property enables or disables one catalog recipe. Shared tool depe
 
 [`bootstrap/tools.toml`](../bootstrap/tools.toml) owns bootstrap version policy, dependencies, installers, Make configuration targets, and preparation/post-install hooks. The checked-in [`config/targets.mk`](../config/targets.mk) is generated from that catalog and the built-in native sets, keeping `make base` independent of Python. This first-stage baseline links Git, shell helpers, and native OS configuration without installing software, and does not read machine settings or private sets. Default `make`, `make install`, and `make configure` resolve the full TOML configuration and respect individual overrides, including native platform tool disables. Use `make config` to inspect values and their sources, or `make plan` to inspect the resolved baseline, full tool selection, and execution phases without applying them.
 
+Version policies default to inclusive stable compatibility ranges (for example,
+`compatible = [">=1.26.2"]`). Entries are alternatives; comparisons within
+one entry are conjunctive. A single minimum also supplies a deterministic
+fallback for fresh installs and CI fixtures, without forcing upgrades or
+downgrades of compatible machines. Complex ranges may specify
+`preferred_version` separately. Shared runtimes use a single minimum so project
+requirements may raise it; the initial bootstrap retains compatible Python and
+uv. Exact release or revision fields require a field-specific `pin_reasons`
+entry explaining the artifact, patched source, or deterministic output
+requirement. The catalog validator rejects unexplained pins even on unselected
+tools. CI consumes generated per-tool fixture inputs, not another version catalog.
+
+
 Use `make install DOTFILES_CONFIG=/path/to/machine.toml` or `DOTFILES_CONFIG=/path/to/machine.toml bash bootstrap.sh install` for an alternate configuration. The full stage rejects a missing explicitly selected file. Every catalog tool has a boolean `tools.<name>` property; `codex.github_enabled` controls Codex GitHub access and `zellij.source` selects `"patched"`, `"release"`, or `"main"`.
 
 For a versioned package recipe, the installer first checks the installed version, then prefers a catalog fallback or a custom release or source installer. A catalog entry such as `fallback = { via = "cargo", package = "fd-find" }` supplies that direct install path. npm fallbacks use `~/.local` or the active NVM installation under `~/.nvm` so upgrades replace older NVM launchers. If the direct install fails, the installer can try a sufficiently recent system package. `via` accepts `cargo`, `go`, or `npm`. The optional fallback `package` defaults to the recipe’s package name. Use the crate name for Cargo, the full install path for Go, and the registry package name for npm. Declare `rust`, `go`, or `node` in `requires` so the resolver schedules that runtime first. The fallback uses the recipe’s version and the installer verifies the resulting executable.

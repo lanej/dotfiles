@@ -1,13 +1,20 @@
-# Installation recipes. Single minimum ranges select their lower bound for fallback installs.
-# Exact release and source identities remain pinned when needed for artifacts or CI.
+# Compatibility is the default: retain any supported installed stable version.
+# Each array entry is an alternative; comparisons within an entry are ANDed.
+# A single inclusive minimum supplies a deterministic fallback release.
+# Use preferred_version only when a complex range needs a concrete fallback.
+# Exact source, artifact and deterministic-tool versions require field-specific rationales.
 # Machine files select tools; sets group them.
 # installer = "config" delegates configuration/integration to Make and hooks.
 # requires_linux and requires_macos add prerequisites only on the named platform.
 
 # The initial bootstrap cannot depend on Python or the full TOML resolver.
+[version_policy]
+# The validator rejects unannotated exact version fields and unnecessary fallback versions.
+require_pin_reasons = true
+
 [bootstrap]
-uv_version = "0.12.11"
-python_version = "3.12"
+uv_compatible = [">=0.12.11"]
+python_compatible = [">=3.12"]
 
 [tools.build]
 installer = "build"
@@ -31,21 +38,22 @@ native_packages.pacman = [
 installer = "rust"
 requires = ["build"]
 setup = ["cargo"]
-version = "1.93.1"
+compatible = [">=1.93.1"]
 
 [tools.node]
-version = "24"
+compatible = [">=24"]
 nvm_version = "0.40.1"
+pin_reasons = { nvm_version = "Versioned installer script executed before Node can be provisioned." }
 
 [tools.bun]
 description = "Shared Bun runtime; project requirements may raise its minimum version."
-version = "1.4.5"
+compatible = [">=1.4.5"]
 
 [tools.go]
 installer = "go"
 native_packages = { apt-get = ["golang-go"], dnf = ["golang"] }
 setup = ["go"]
-version = "1.26.2"
+compatible = [">=1.26.2"]
 
 [tools.git]
 installer = "system"
@@ -63,6 +71,7 @@ requires = ["git", "lsof", "go"]
 setup = ["git"]
 version = "0.4.0"
 revision = "e94362319df327ae97291cb24af2c30132f9c95d"
+pin_reasons = { version = "Release identity for the repository-owned worktree integration.", revision = "Exact source used by the managed installer and lifecycle tests." }
 
 [tools.lsof]
 installer = "system"
@@ -75,6 +84,7 @@ requires_linux = ["bsdtar"]
 setup = ["shell"]
 version = "2.56.0"
 runtime_version = "2.56.0.worktree-hooks.1"
+pin_reasons = { version = "Upstream source version for the worktree hook patch.", runtime_version = "Identity of the patched binary and its installation receipt." }
 
 [tools.bsdtar]
 installer = "system"
@@ -98,25 +108,28 @@ rust_toolchain = "1.95.0"
 requires = ["rust", "jq"]
 setup = ["zellij-config"]
 post = ["zellij-status", "zellij-copy-hop"]
+pin_reasons = { release_version = "Known upstream release for the selectable release artifact.", main_revision = "Exact upstream source for the main runtime build.", patched_revision = "Exact fork source carrying repository-required patches.", rust_toolchain = "Reproduce the native and WASM builds of the pinned runtime." }
 
 [tools.rasterminal]
 description = "Render interactive 3D previews in Kitty and Zellij."
 installer = "rasterminal"
 version = "0.1.0-alpha.2"
-cmake_minimum = "3.22.0"
+cmake_compatible = [">=3.22.0"]
 cmake_version = "3.31.6"
 requires = ["build"]
+pin_reasons = { version = "Prerelease binary and source archives are verified against release-specific SHA-256 digests.", cmake_version = "Known working CMake fallback for the pinned source build; installed CMake is checked against cmake_compatible." }
 
 [tools.nerd-font]
 installer = "font"
 version = "3.5.1"
 requires = ["unzip"]
+pin_reasons = { version = "Known Hack Nerd Font Mono glyph and archive identity for the terminal theme." }
 
 [tools.btop]
 compatible = [">=1.4.7"]
 
 [tools.fzf]
-version = "0.59.0"
+compatible = [">=0.59.0"]
 
 [tools.directory-picker]
 description = "Build the Charmed directory and worktree picker for zz and zw."
@@ -130,13 +143,13 @@ requires = ["rust"]
 compatible = [">=1.25.0"]
 
 [tools.atuin]
-version = "18.21.0"
+compatible = [">=18.21.0"]
 post = ["atuin-sync"]
 
 [tools.skim]
 fallback = { via = "cargo" }
 requires = ["rust"]
-version = "0.16.0"
+compatible = [">=0.16.0"]
 
 [tools.git-delta]
 fallback = { via = "cargo" }
@@ -148,7 +161,7 @@ description = "Install and activate syntax-aware merging for supported file type
 fallback = { via = "cargo" }
 requires = ["git", "rust"]
 setup = ["git", "mergiraf-config"]
-version = "0.20.0"
+compatible = [">=0.20.0"]
 
 [tools.glow]
 requires = ["go"]
@@ -166,7 +179,7 @@ compatible = [">=0.25.0"]
 description = "Tree-sitter source viewer for the interactive shell and file previews."
 setup = ["lumis-queries"]
 post = ["lumis-queries"]
-version = "0.8.12"
+compatible = [">=0.8.12"]
 
 [tools.fd]
 fallback = { via = "cargo", package = "fd-find" }
@@ -200,12 +213,13 @@ compatible = [">=4.45.4"]
 [tools.ripgrep]
 fallback = { via = "cargo" }
 requires = ["rust"]
-version = "14.1.0"
+compatible = [">=14.1.0"]
 
 [tools.stylua]
 requires = ["node"]
 requires_linux = ["rust"]
 version = "2.6.0"
+pin_reasons = { version = "Deterministic Lua formatting in CI and local tooling." }
 
 [tools.luacheck]
 installer = "system"
@@ -214,11 +228,13 @@ native_packages = { apt-get = ["lua-check"], dnf = ["luarocks", "lua-devel"] }
 [tools.shfmt]
 requires = ["go"]
 version = "3.14.1"
+pin_reasons = { version = "Deterministic shell formatting; make shell-format-check requires this release." }
 
 [tools.zsh-lint]
 fallback = { via = "go", package = "github.com/z-shell/zsh-lint/cmd/zsh-lint" }
 requires = ["go"]
 version = "1.6.1"
+pin_reasons = { version = "Deterministic Zsh lint rules and diagnostics used by CI." }
 
 [tools.bash-language-server]
 fallback = { via = "npm" }
@@ -257,7 +273,7 @@ compatible = [">=0.6.1"]
 [tools.tree-sitter-cli]
 fallback = { via = "cargo" }
 requires = ["rust"]
-version = "0.27.0"
+compatible = [">=0.27.0"]
 
 [tools.hexyl]
 fallback = { via = "cargo" }
@@ -265,7 +281,7 @@ requires = ["rust"]
 compatible = [">=0.16.0"]
 
 [tools.direnv]
-version = "2.38.2"
+preferred_version = "2.38.2"
 # 2.38.1 skips legitimate Zsh hook execution; fixed in 2.38.2.
 compatible = [">=2.35.0 <2.38.1", ">=2.38.2"]
 
@@ -304,6 +320,7 @@ native_packages = { brew = ["ghostscript"], apt-get = ["ghostscript"], dnf = ["g
 [tools.tectonic]
 installer = "tectonic"
 version = "0.17.0"
+pin_reasons = { version = "Linux fallback archive is verified using release-specific SHA-256 digests." }
 
 [tools.pdflatex]
 installer = "system"
@@ -327,7 +344,7 @@ post = ["kitty-terminfo", "kitty-native-hints"]
 requires = ["build", "node", "go", "rust", "tree-sitter-cli", "shfmt"]
 setup = ["vim-config", "sql-formatters", "ui-review"]
 post = ["neovim", "sql-formatters"]
-version = "0.12.5"
+compatible = [">=0.12.5"]
 
 [tools.python]
 description = "Link Python configuration; bootstrap provides the interpreter."
@@ -380,7 +397,7 @@ compatible = [">=2.1.295"]
 fallback = { via = "npm", package = "@openai/codex" }
 requires = ["node", "jq", "claude-code"]
 setup = ["codex-config", "codex-skills", "codex-tmux-config", "codex-worktree-hook", "codex-agents", "codex-worktree-exit-hook"]
-version = "0.164.0"
+compatible = [">=0.164.0"]
 
 [tools.studio]
 description = "Install Indie, Producer, Publisher, Copydesk, Stagehand, and OneSheet from one Studio checkout."
@@ -392,6 +409,7 @@ description = "Opt-in Publisher service with Codex session, PR tracking and rece
 installer = "publisher"
 requires = ["git", "gh", "go", "bun"]
 revision = "9d746dfd8fd0238b2325c68aa78d769e8d876b4c"
+pin_reasons = { revision = "Exact source revision for delegated release and service installation." }
 
 [tools.firstmate]
 description = "Retire the former Firstmate integration; preserve saved work."
@@ -402,7 +420,7 @@ setup = ["firstmate-retire"]
 [tools.pi]
 installer = "package"
 package = "pi"
-version = "1.4.0"
+compatible = [">=1.4.0"]
 setup = ["pi-config"]
 
 [tools.firstmate-mobile]

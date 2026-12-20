@@ -78,7 +78,7 @@ jobs:
       - name: Install the model viewer selected by the terminal bundle
         run: |
           source bootstrap/installers/rasterminal.sh
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["rasterminal"]["version"])')
+          version=$(python3 -c 'import json; print(json.load(open("bootstrap/ci/rasterminal.json"))["version"])')
           install_rasterminal "$version"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build Go hint picker

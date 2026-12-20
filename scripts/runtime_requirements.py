@@ -20,6 +20,30 @@ def version_key(version):
     return parts + (0,) * (3 - len(parts))
 
 
+def catalog_minimum(ranges, source):
+    """Read a single inclusive stable minimum without guessing a runtime constraint."""
+    if isinstance(ranges, list) and len(ranges) == 1 and isinstance(ranges[0], str):
+        match = re.fullmatch(r">=([0-9]+(?:\.[0-9]+){0,2})", ranges[0])
+        if match:
+            version_key(match[1])
+            return match[1]
+    raise ValueError(f"{source}: compatible must contain a single stable >= minimum")
+
+
+def catalog_install_version(recipe, source):
+    """Select a deterministic fallback without imposing it on compatible installations."""
+    if "version" in recipe:
+        return recipe["version"]
+    if "preferred_version" in recipe:
+        return recipe["preferred_version"]
+    if "compatible" not in recipe:
+        return "-"
+    try:
+        return catalog_minimum(recipe["compatible"], source)
+    except ValueError as error:
+        raise ValueError(f"{source}: complex compatible ranges require a preferred version") from error
+
+
 def minimum(requirement, source):
     if not isinstance(requirement, str) or not requirement.startswith(">="):
         raise ValueError(f"{source}: runtime requirement must be a minimum such as >=1.4.5")

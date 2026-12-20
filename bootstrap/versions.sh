@@ -1,7 +1,7 @@
 # Generated from bootstrap/tools.toml; do not edit.
 # Regenerate: python3 scripts/dotfiles-config.py --format bootstrap-versions
-BOOTSTRAP_UV_VERSION=0.12.11
-BOOTSTRAP_PYTHON_VERSION=3.12
+BOOTSTRAP_UV_MINIMUM=0.12.11
+BOOTSTRAP_PYTHON_MINIMUM=3.12
 BOOTSTRAP_GO_MINIMUM=1.26.2
 BOOTSTRAP_NVM_VERSION=0.40.1
 BOOTSTRAP_ZELLIJ_RELEASE=0.45.1

@@ -173,7 +173,7 @@ jobs:
       - name: Install locked Markdown and LaTeX parsers
         run: |
           mkdir -p "$RUNNER_TEMP/tree-sitter"
-          cli_version=$(python -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["tree-sitter-cli"]["version"])')
+          cli_version=$(python -c 'import json; print(json.load(open("bootstrap/ci/tree-sitter-cli.json"))["version"])')
           curl --fail --location --retry 3 "https://github.com/tree-sitter/tree-sitter/releases/download/v$cli_version/tree-sitter-linux-x64.gz" | gunzip > "$RUNNER_TEMP/tree-sitter/tree-sitter"
           chmod +x "$RUNNER_TEMP/tree-sitter/tree-sitter"
           export PATH="$RUNNER_TEMP/tree-sitter:$PATH"

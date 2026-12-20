@@ -1,6 +1,10 @@
 {
   "description": "Install the default patched Git runtime with worktree lifecycle hooks; disable to keep system Git.",
   "installer": "git-worktree-hooks",
+  "pin_reasons": {
+    "runtime_version": "Identity of the patched binary and its installation receipt.",
+    "version": "Upstream source version for the worktree hook patch."
+  },
   "requires": [
     "git",
     "build"

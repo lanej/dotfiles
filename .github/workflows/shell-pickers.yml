@@ -76,7 +76,7 @@ jobs:
           python3 -m pip install pyte==0.8.2
           python3 scripts/theme-ci-tools.py "$RUNNER_TEMP/picker-tools" --tools fzf
           source ./bootstrap/installers/lumis.sh
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("bootstrap/tools.toml", "rb"))["tools"]["lumis"]["version"])')
+          version=$(python3 -c 'import json; print(json.load(open("bootstrap/ci/lumis.json"))["version"])')
           install_lumis_from_release "$version" "$RUNNER_TEMP/picker-tools/bin"
           export PATH="$RUNNER_TEMP/picker-tools/bin:$PATH" LUMIS_DATA_DIR="$RUNNER_TEMP/lumis"
           lumis languages download diff python markdown markdown_inline

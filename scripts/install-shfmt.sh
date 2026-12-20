@@ -2,14 +2,13 @@
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 values=$(
-	python3 - "$root/bootstrap/tools.toml" <<'PY'
+	python3 - "$root/bootstrap/ci" <<'PYTHON'
+import json
+from pathlib import Path
 import sys
-import tomllib
-with open(sys.argv[1], 'rb') as stream:
-    tools = tomllib.load(stream)['tools']
-print(tools['shfmt']['version'])
-print(tools['go']['version'])
-PY
+for name in ("shfmt", "go"):
+    print(json.loads((Path(sys.argv[1]) / f"{name}.json").read_text())["version"])
+PYTHON
 )
 version=${values%%$'\n'*}
 go_version=${values##*$'\n'}

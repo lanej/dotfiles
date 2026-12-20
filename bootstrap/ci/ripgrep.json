@@ -1,4 +1,7 @@
 {
+  "compatible": [
+    ">=14.1.0"
+  ],
   "fallback": {
     "via": "cargo"
   },

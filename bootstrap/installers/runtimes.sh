@@ -160,12 +160,25 @@ PY
 	fi
 }
 
+python_current_semver() {
+	python3 --version 2>/dev/null | sed -nE 's/^Python ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p'
+}
+
 install_config_runtime() {
-	# The configuration parser needs Python 3.11+ even on older system images.
+	# Retain a stable interpreter meeting the catalog minimum, including system Python.
+	local current
 	load_bootstrap_versions || return 1
-	install_package_version uv "$BOOTSTRAP_UV_VERSION" || return 1
-	uv python install "$BOOTSTRAP_PYTHON_VERSION" --default || return 1
-	hash -r
+	install_package_version uv "$BOOTSTRAP_UV_MINIMUM" || return 1
+	current=$(python_current_semver) || current=
+	if [ -z "$current" ] || ! semver_ge "$current" "$BOOTSTRAP_PYTHON_MINIMUM"; then
+		uv python install "$BOOTSTRAP_PYTHON_MINIMUM" --default || return 1
+		hash -r
+		current=$(python_current_semver) || current=
+		if [ -z "$current" ] || ! semver_ge "$current" "$BOOTSTRAP_PYTHON_MINIMUM"; then
+			printf 'Python >= %s required after installation (found %s)\n' "$BOOTSTRAP_PYTHON_MINIMUM" "${current:-none}" >&2
+			return 1
+		fi
+	fi
 	configure_python_ca_trust
 }
 
