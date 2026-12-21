@@ -36,7 +36,8 @@ return function()
 	vim.opt.ttimeoutlen = 50
 	vim.opt.updatetime = 300
 	vim.cmd("set cedit=<C-v>")
-	vim.opt.makeprg = "make -j9"
+	local makeflags = vim.env.MAKEFLAGS or ""
+	vim.opt.makeprg = makeflags:find("-j", 1, true) and "make" or "make -j" .. vim.uv.available_parallelism()
 
 	-- Windows and scrolling
 	vim.opt.tabpagemax = 15

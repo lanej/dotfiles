@@ -12,4 +12,4 @@ zellij-tile = { git = "https://github.com/lanej/zellij", rev = "aa0d5678823b323c
 [profile.release]
 strip = true
 opt-level = "s"
-lto = true
+lto = "thin"

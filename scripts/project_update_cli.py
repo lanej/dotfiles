@@ -23,7 +23,7 @@ ACTIONS = {
     "verify": "Check installed and running artifacts without changing them.",
     "wait": "Follow a run or read its saved result by RUN_ID.",
 }
-DEFAULT_JOBS = 4
+DEFAULT_JOBS = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
 
 
 def argument_parser():

@@ -30,7 +30,9 @@ install_zellij_from_main() (
 	local zellij_prefix="$HOME/.local/share/zellij-build/$zellij_revision-$BOOTSTRAP_ZELLIJ_TOOLCHAIN" zellij_stage
 	if [ ! -x "$zellij_prefix/bin/zellij" ]; then
 		rustup toolchain install "$BOOTSTRAP_ZELLIJ_TOOLCHAIN" --profile minimal || exit 1
-		cargo "+$BOOTSTRAP_ZELLIJ_TOOLCHAIN" install --locked --git https://github.com/zellij-org/zellij.git \
+		CARGO_PROFILE_RELEASE_LTO="${CARGO_PROFILE_RELEASE_LTO:-thin}" \
+			CARGO_PROFILE_RELEASE_CODEGEN_UNITS="${CARGO_PROFILE_RELEASE_CODEGEN_UNITS:-16}" \
+			cargo "+$BOOTSTRAP_ZELLIJ_TOOLCHAIN" install --locked --git https://github.com/zellij-org/zellij.git \
 			--rev "$zellij_revision" --root "$zellij_prefix" --bin zellij \
 			--no-default-features --features plugins_from_target,vendored_curl,web_server_capability \
 			zellij || exit 1

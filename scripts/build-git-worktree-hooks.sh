@@ -9,7 +9,7 @@ Build a selected stable Git checkout (or shallow clone the catalog baseline), ap
 checked-in worktree hook patches, test its runtime and write a local archive and checksum.
 Requires Python 3.11+, a C toolchain, make, Git, Perl, tar, and development libraries
 for zlib, libcurl and expat. Does not install Git or change PATH.
-Set JOBS to control build parallelism (default: 4).
+Set JOBS to override the number of available CPUs for builds and tests.
 HELP
 }
 
@@ -30,7 +30,7 @@ git_runtime_catalog
 selected_source=${3:-}
 if [[ -n $selected_source ]]; then git_runtime_source "$selected_source"; fi
 source_url="https://github.com/git/git.git"
-jobs=${JOBS:-4}
+jobs=${JOBS:-$(nproc 2>/dev/null || sysctl -n hw.activecpu)}
 if [[ ! $jobs =~ ^[1-9][0-9]*$ ]]; then
 	printf 'JOBS must be a positive integer\n' >&2
 	exit 2

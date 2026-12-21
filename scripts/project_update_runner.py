@@ -208,7 +208,7 @@ def stage_batches(step, names, projects, git_directories, jobs):
         batch = []
         for name in pending:
             project = projects[name]
-            if step == "build" and jobs > 1 and any(dep in pending for dep in project.get("depends_on", [])):
+            if step == "build" and any(dep in pending for dep in project.get("depends_on", [])):
                 continue
             exclusive = (jobs == 1 or (step == "pull" and project.get("pull_sources"))
                          or (step == "build" and not (project.get("parallel_build") or project.get("build_deferred"))))

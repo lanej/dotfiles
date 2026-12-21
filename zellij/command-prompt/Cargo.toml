@@ -15,4 +15,4 @@ zellij-utils = { git = "https://github.com/lanej/zellij", rev = "6647ab291f68c51
 [profile.release]
 strip = true
 opt-level = "s"
-lto = true
+lto = "thin"
