@@ -195,6 +195,12 @@ return {
 ["bold"] = false,
 ["italic"] = false,
 },
+["pythonOperator"] = {
+["link"] = "Keyword",
+},
+["@keyword.operator.python"] = {
+["link"] = "Keyword",
+},
 ["pythonEscape"] = {
 ["link"] = "SpecialChar",
 },

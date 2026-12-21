@@ -194,6 +194,13 @@ fg = "@syntax.symbol"
 bold = false
 italic = false
 
+# Python groups word operators separately from symbols such as == and +.
+[pythonOperator]
+link = "Keyword"
+
+["@keyword.operator.python"]
+link = "Keyword"
+
 [pythonEscape]
 link = "SpecialChar"
 
