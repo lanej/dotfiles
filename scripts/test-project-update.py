@@ -38,6 +38,7 @@ class LifecycleTests(unittest.TestCase):
         self.base = Path(self.temporary.name)
         self.env = {**os.environ, "HOME": str(self.base), "XDG_CACHE_HOME": str(self.base / "cache"),
                     "XDG_CONFIG_HOME": str(self.base / ".config"),
+                    "XDG_STATE_HOME": str(self.base / ".local/state"),
                     "ZELLIJ_SOCKET_DIR": str(self.base / "zellij-sockets"),
                     "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
                     "GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.test",
@@ -210,6 +211,9 @@ class LifecycleTests(unittest.TestCase):
             output, errors = process.communicate(timeout=10)
             self.assertEqual(process.returncode, 0, errors)
             self.assertEqual([row["project"] for row in json.loads(output)], [name for name, _ in projects])
+        # One available CPU must not turn caller order into dependency order.
+        (self.base / "first.completed").unlink()
+        self.invoke("build", "dependent", "first", "--jobs", "1")
         failed = subprocess.run([*command, "first", "second", "--jobs", "2"],
                                 env={**self.env, "FAIL_SECOND": "1"}, capture_output=True, text=True, timeout=8)
         self.assertEqual(failed.returncode, 1, failed.stderr)

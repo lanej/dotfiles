@@ -445,6 +445,7 @@ install_build_dependencies
 
         rasterminal = r'''
 os=linux
+nproc() { printf '12\n'; }
 c++() { printf '%s\n' "${TEST_CXX_VERSION:-8}"; }
 rasterminal_gcc_toolset() {
     [ "${TEST_NO_TOOLSET:-0}" != 1 ] || return 1
@@ -465,6 +466,7 @@ cmake() {
     if [ "$1" = --version ]; then
         printf 'cmake version 3.31.6\n'
     elif [ "$1" = --build ]; then
+        printf '%s\n' "$@" > "$HOME/rasterminal-build-args"
         mkdir -p "$2"
         printf '#!/bin/sh\nprintf "rasterminal 0.1.0-alpha.2\\nfixture\\n"\n' > "$2/rasterminal"
         chmod +x "$2/rasterminal"
@@ -477,11 +479,13 @@ install_rasterminal 0.1.0-alpha.2
         viewer = home / ".local/bin/rasterminal"
         for extra, expected_compiler in (
             ({"CXX": "", "TEST_CXX_VERSION": "8"}, "-DCMAKE_CXX_COMPILER=/fixture/gcc-toolset/bin/g++"),
-            ({"CXX": "/custom/c++", "TEST_CXX_VERSION": "8"}, None),
+            ({"CXX": "/custom/c++", "TEST_CXX_VERSION": "8", "CMAKE_BUILD_PARALLEL_LEVEL": "3"}, None),
             ({"CXX": "", "TEST_CXX_VERSION": "15"}, None),
         ):
             viewer.unlink(missing_ok=True)
-            run(rasterminal, extra=extra)
+            run(rasterminal, extra={"CMAKE_BUILD_PARALLEL_LEVEL": "", **extra})
+            build = (home / "rasterminal-build-args").read_text().splitlines()
+            assert build[build.index("--parallel") + 1] == extra.get("CMAKE_BUILD_PARALLEL_LEVEL", "12"), build
             arguments = (home / "rasterminal-cmake-args").read_text().splitlines()
             selected = [arg for arg in arguments if arg.startswith("-DCMAKE_CXX_COMPILER=")]
             assert selected == ([expected_compiler] if expected_compiler else []), arguments

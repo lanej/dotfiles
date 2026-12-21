@@ -42,7 +42,8 @@ package.preload["treesitter"] = function() return {} end
 package.preload["treesitter-parsers"] = function() return { "lua" } end
 local parsed = false
 package.preload["nvim-treesitter"] = function()
-  return { install = function()
+  return { install = function(_, opts)
+    assert(opts.max_jobs == vim.uv.available_parallelism())
     vim.defer_fn(function() parsed = true; saved("parser") end, 100)
     return { pwait = function(_, timeout)
       return vim.wait(timeout, function() return parsed end), parsed

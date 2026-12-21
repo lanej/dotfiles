@@ -78,7 +78,9 @@ install_rasterminal() (
 			fi
 		fi
 		"${cmake[@]}" -S "$stage" -B "$stage/build" -DRASTERMINAL_BUILD_TESTS=OFF "${flags[@]}" || exit 1
-		"${cmake[@]}" --build "$stage/build" --target rasterminal --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}" || exit 1
+		local jobs
+		jobs=${CMAKE_BUILD_PARALLEL_LEVEL:-$(nproc 2>/dev/null || sysctl -n hw.activecpu)} || exit 1
+		"${cmake[@]}" --build "$stage/build" --target rasterminal --parallel "$jobs" || exit 1
 		binary=$stage/build/rasterminal
 	fi
 	[[ "$("$binary" --version)" == "rasterminal $version"$'\n'* ]] || exit 1

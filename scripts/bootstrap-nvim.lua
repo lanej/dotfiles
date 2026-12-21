@@ -8,7 +8,8 @@ local function install()
 
 	require("treesitter")
 	local languages = require("treesitter-parsers")
-	local finished, success = require("nvim-treesitter").install(languages, { max_jobs = 4 }):pwait(300000)
+	local jobs = vim.uv.available_parallelism()
+	local finished, success = require("nvim-treesitter").install(languages, { max_jobs = jobs }):pwait(300000)
 	assert(finished and success, "Treesitter installation failed or timed out: " .. tostring(success))
 	for _, language in ipairs(languages) do
 		assert(vim.treesitter.language.add(language), "Treesitter parser unavailable: " .. language)

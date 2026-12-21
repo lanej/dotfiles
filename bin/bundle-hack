@@ -7,7 +7,7 @@ elif [[ ! -s $(which bundle 2>/dev/null) ]]; then
 	gem install bundler --no-document -qq
 fi
 
-if ! ($BUNDLE check --dry-run 1>/dev/null || $BUNDLE install --local --jobs 5 || $BUNDLE install --jobs 5); then
+if ! ($BUNDLE check --dry-run 1>/dev/null || $BUNDLE install --local || $BUNDLE install); then
 	exit 1
 fi
 

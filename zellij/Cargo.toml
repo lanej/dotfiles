@@ -6,4 +6,4 @@ resolver = "2"
 [profile.release]
 strip = true
 opt-level = "s"
-lto = true
+lto = "thin"

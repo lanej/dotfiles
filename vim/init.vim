@@ -212,7 +212,9 @@ let g:clang_format#style_options = {
       \ "AlwaysBreakTemplateDeclarations" : "true",
       \ "Standard" : "C++11"}
 
-set makeprg="make -j9"
+if $MAKEFLAGS !~# '-j'
+  let &makeprg = 'make -j' . max([1, str2nr(system('nproc 2>/dev/null || sysctl -n hw.activecpu'))])
+endif
 nnoremap <Leader>m :make!<CR>
 
 " create parent directories on write
