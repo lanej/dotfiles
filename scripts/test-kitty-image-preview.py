@@ -268,7 +268,7 @@ signal.pause()
 
             red, green = (245, 35, 40), (21, 231, 37)
             until("the source worktree's red image pixels", lambda: pixel_count(screenshot(), red) >= 200)
-            until("the image viewer controls", lambda: "q / Esc / Enter  close" in remote("get-text"))
+            until("the image viewer controls", lambda: "+/- zoom" in remote("get-text"))
             until("the source image dimensions", lambda: "120×96 px" in remote("get-text"))
             # Inspect actual Kitty pixels, not merely an icat exit status. The
             # solid-color source is 120x96 and must never be auto-upscaled.
@@ -289,6 +289,21 @@ signal.pause()
                 return bounds
 
             before = bounded(until("bounded image pixels", image_bounds))
+
+            def image_size():
+                bounds = image_bounds()
+                if bounds:
+                    x0, y0, x1, y1 = bounds
+                    return x1 - x0, y1 - y0
+
+            key("equal")
+            until("125% image pixels", lambda: image_size() == (150, 120))
+            key("minus")
+            until("native pixels after zooming out", lambda: image_bounds() == before)
+            key("f")
+            until("image fitted across the pane", lambda: (image_size() or (0, 0))[0] > 150)
+            key("0")
+            until("native size and position after reset", lambda: image_bounds() == before)
             geometry = dict(line.split("=", 1) for line in command(
                 "xdotool", "getwindowgeometry", "--shell", xid).splitlines())
             original_width, original_height = (int(geometry[k]) for k in ("WIDTH", "HEIGHT"))

@@ -1,11 +1,16 @@
-//! Pane-aware image preview for Kitty hints. Kitty decodes and transfers the image;
-//! this module owns only terminal layout, input, and resize handling.
+//! Pane-aware image preview. Kitty handles normal previews and all transfers.
+//! Decode locally only for explicit zoom, which can show part of the image.
 use crate::{
     image_hints::{Preview, Renderer},
     model_view::Model,
 };
 use anyhow::{bail, Context, Result};
-use std::fs::{self, File};
+use image::{
+    codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder},
+    imageops::FilterType,
+    DynamicImage,
+};
+use std::fs;
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -21,7 +26,8 @@ one preview per tab without moving focus. Outside a verified calling pane,
 specify the session and tab. The pane command prints its pane ID.
 Rerun to reload a changed file. Reopening a model resets the camera.
 
-Images (Kitty icat) fit the window without upscaling. Resize to refit.
+Images start centered and shrink to fit. Press +/= or - to zoom, hjkl to pan,
+f to fit the pane, 1 for actual pixels, and 0 or r to reset.
 Models (Rasterminal) support GLB, glTF, STL, OBJ and PLY by default.
 Focus the viewer to use hjkl to orbit, +/- to zoom, r to reset the camera,
 and 1/2/3 for wireframe, flat or Phong shading. Press q to close either view.
@@ -65,121 +71,167 @@ fn terminal_size() -> Result<Screen> {
     })
 }
 
-/// Fit within the image body, not beyond source pixels; center in cell-sized
-/// bounds. Kitty's --scale-up=no retains sub-cell image pixel sizes.
-fn placement(screen: Screen, dimensions: Option<(u32, u32)>) -> Placement {
-    let chrome = screen.rows >= 3;
-    let body_top = if chrome { 1 } else { 0 };
-    let body_rows = if chrome { screen.rows - 2 } else { screen.rows };
-    let (pixel_width, pixel_height) = screen
-        .pixels
-        .unwrap_or((u32::from(screen.cols) * 8, u32::from(screen.rows) * 16));
-    let cell_width = f64::from(pixel_width) / f64::from(screen.cols);
-    let cell_height = f64::from(pixel_height) / f64::from(screen.rows);
+type Size = (u32, u32);
 
-    let (cols, rows) = match dimensions.filter(|&(w, h)| w > 0 && h > 0) {
-        Some((width, height)) => {
-            let scale = (f64::from(screen.cols) * cell_width / f64::from(width))
-                .min(f64::from(body_rows) * cell_height / f64::from(height))
-                .min(1.0);
-            let width = (f64::from(width) * scale / cell_width).ceil();
-            let height = (f64::from(height) * scale / cell_height).ceil();
-            (
-                (width as u16).clamp(1, screen.cols),
-                (height as u16).clamp(1, body_rows),
-            )
-        }
-        None => (screen.cols, body_rows),
-    };
-    Placement {
-        cols,
-        rows,
-        left: (screen.cols - cols) / 2,
-        top: body_top + (body_rows - rows) / 2,
-    }
-}
-
-fn dimensions_from_bytes(bytes: &[u8]) -> Option<(u32, u32)> {
-    let be32 = |i: usize| Some(u32::from_be_bytes(bytes.get(i..i + 4)?.try_into().ok()?));
-    let le32 = |i: usize| Some(u32::from_le_bytes(bytes.get(i..i + 4)?.try_into().ok()?));
-    let le16 = |i: usize| Some(u16::from_le_bytes(bytes.get(i..i + 2)?.try_into().ok()?));
-    let be16 = |i: usize| Some(u16::from_be_bytes(bytes.get(i..i + 2)?.try_into().ok()?));
-
-    let dimensions =
-        if bytes.starts_with(b"\x89PNG\r\n\x1a\n") && bytes.get(12..16) == Some(b"IHDR") {
-            (be32(16)?, be32(20)?)
-        } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
-            (u32::from(le16(6)?), u32::from(le16(8)?))
-        } else if bytes.starts_with(b"BM") {
-            (le32(18)?, (le32(22)? as i32).unsigned_abs())
-        } else if bytes.starts_with(b"\xff\xd8") {
-            // Walk JPEG segments to a frame header, not a thumbnail or EXIF width.
-            let mut offset = 2;
-            loop {
-                if *bytes.get(offset)? != 0xff {
-                    return None;
-                }
-                while bytes.get(offset) == Some(&0xff) {
-                    offset += 1;
-                }
-                let marker = *bytes.get(offset)?;
-                offset += 1;
-                if marker == 0xda || marker == 0xd9 {
-                    return None;
-                }
-                if matches!(marker, 0x01 | 0xd0..=0xd8) {
-                    continue;
-                }
-                let length = usize::from(be16(offset)?);
-                if length < 2 || offset.checked_add(length)? > bytes.len() {
-                    return None;
-                }
-                if matches!(marker, 0xc0..=0xc3 | 0xc5..=0xc7 | 0xc9..=0xcb | 0xcd..=0xcf) {
-                    if length < 7 {
-                        return None;
-                    }
-                    return Some((u32::from(be16(offset + 5)?), u32::from(be16(offset + 3)?)));
-                }
-                offset += length;
-            }
-        } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-            match bytes.get(12..16)? {
-                b"VP8X" if bytes.len() >= 30 => {
-                    let read24 = |i: usize| {
-                        u32::from(bytes[i])
-                            | (u32::from(bytes[i + 1]) << 8)
-                            | (u32::from(bytes[i + 2]) << 16)
-                    };
-                    (read24(24) + 1, read24(27) + 1)
-                }
-                b"VP8L" if bytes.len() >= 25 && bytes[20] == 0x2f => (
-                    1 + u32::from(bytes[21]) + (u32::from(bytes[22] & 0x3f) << 8),
-                    1 + u32::from(bytes[22] >> 6)
-                        + (u32::from(bytes[23]) << 2)
-                        + (u32::from(bytes[24] & 0x0f) << 10),
-                ),
-                b"VP8 " if bytes.len() >= 30 && bytes.get(23..26) == Some(b"\x9d\x01\x2a") => {
-                    (u32::from(le16(26)? & 0x3fff), u32::from(le16(28)? & 0x3fff))
-                }
-                _ => return None,
-            }
+impl Screen {
+    fn body_rows(self) -> u16 {
+        if self.rows >= 3 {
+            self.rows - 2
         } else {
-            return None;
+            self.rows
+        }
+    }
+
+    fn pixels(self) -> Size {
+        self.pixels
+            .unwrap_or((u32::from(self.cols) * 8, u32::from(self.rows) * 16))
+    }
+
+    fn body(self) -> Size {
+        let (w, h) = self.pixels();
+        (
+            w,
+            ((u64::from(h) * u64::from(self.body_rows()) / u64::from(self.rows)) as u32).max(1),
+        )
+    }
+
+    fn placement(self, (width, height): Size) -> Placement {
+        let (w, h) = self.pixels();
+        let cells = |px, total: u32, count: u16| {
+            (u64::from(px) * u64::from(count))
+                .div_ceil(u64::from(total))
+                .clamp(1, u64::from(count)) as u16
         };
-    (dimensions.0 > 0 && dimensions.1 > 0).then_some(dimensions)
+        let cols = cells(width, w, self.cols);
+        let rows = cells(height, h, self.rows).min(self.body_rows());
+        Placement {
+            cols,
+            rows,
+            left: (self.cols - cols) / 2,
+            top: (self.rows - rows) / 2,
+        }
+    }
 }
 
-fn dimensions(path: &Path) -> Option<(u32, u32)> {
-    // Headers are small; avoid reading a multi-megabyte image into memory.
-    let mut bytes = Vec::new();
-    File::open(path)
-        .ok()?
-        .take(1024 * 1024)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    if let Some(size) = dimensions_from_bytes(&bytes) {
-        return Some(size);
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Zoom {
+    #[default]
+    Auto,
+    Fit,
+    Manual(f64),
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct View {
+    zoom: Zoom,
+    // Displacement from the image center, measured in source pixels.
+    offset: (f64, f64),
+}
+
+impl View {
+    fn scale(self, (w, h): Size, (width, height): Size) -> f64 {
+        let fit = (f64::from(w) / f64::from(width)).min(f64::from(h) / f64::from(height));
+        match self.zoom {
+            Zoom::Auto => fit.min(1.0),
+            Zoom::Fit => fit,
+            Zoom::Manual(scale) => scale,
+        }
     }
+
+    fn constrain(&mut self, body: Size, size: Size) {
+        let scale = self.scale(body, size);
+        let clamp = |offset: f64, pixels, source| {
+            let limit = ((f64::from(source) - f64::from(pixels) / scale) / 2.0).max(0.0);
+            offset.clamp(-limit, limit)
+        };
+        self.offset.0 = clamp(self.offset.0, body.0, size.0);
+        self.offset.1 = clamp(self.offset.1, body.1, size.1);
+    }
+
+    fn key(&mut self, key: u8, body: Size, size: Size) {
+        let scale = self.scale(body, size);
+        match key {
+            b'0' | b'r' => *self = Self::default(),
+            b'f' => {
+                *self = Self {
+                    zoom: Zoom::Fit,
+                    ..Self::default()
+                }
+            }
+            b'1' => self.zoom = Zoom::Manual(1.0),
+            b'+' | b'=' => {
+                // Stop when one source pixel spans the shorter pane dimension.
+                let limit = f64::from(body.0.min(body.1));
+                self.zoom = Zoom::Manual((scale * 1.25).min(limit.max(scale)));
+            }
+            b'-' => {
+                self.zoom = Zoom::Manual((scale / 1.25).max(1.0 / f64::from(size.0.max(size.1))))
+            }
+            b'h' => self.offset.0 -= f64::from(body.0) / (4.0 * scale),
+            b'l' => self.offset.0 += f64::from(body.0) / (4.0 * scale),
+            b'k' => self.offset.1 -= f64::from(body.1) / (4.0 * scale),
+            b'j' => self.offset.1 += f64::from(body.1) / (4.0 * scale),
+            _ => return,
+        }
+        self.constrain(body, size);
+    }
+
+    fn visible(self, body: Size, size: Size) -> Region {
+        let scale = self.scale(body, size);
+        let axis = |pixels: u32, source: u32, offset: f64| {
+            let length = ((f64::from(pixels) / scale).round() as u32).clamp(1, source);
+            let start =
+                ((f64::from(source - length) / 2.0 + offset).round() as u32).min(source - length);
+            let shown = ((f64::from(source) * scale).round() as u32).clamp(1, pixels);
+            (start, length, shown)
+        };
+        let (x, width, w) = axis(body.0, size.0, self.offset.0);
+        let (y, height, h) = axis(body.1, size.1, self.offset.1);
+        Region {
+            x,
+            y,
+            width,
+            height,
+            output: (w, h),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+struct Region {
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+    output: Size,
+}
+
+impl Region {
+    // Crop first so even a very deep zoom only allocates a pane-sized output.
+    fn render(&self, source: &DynamicImage) -> DynamicImage {
+        let resize = |image: &DynamicImage| {
+            image.resize_exact(self.output.0, self.output.1, FilterType::Triangle)
+        };
+        if (self.width, self.height) == (source.width(), source.height()) {
+            return resize(source);
+        }
+        let region = source.crop_imm(self.x, self.y, self.width, self.height);
+        if (self.width, self.height) == self.output {
+            region
+        } else {
+            resize(&region)
+        }
+    }
+}
+
+fn reader(path: &Path) -> Option<image::ImageReader<io::BufReader<fs::File>>> {
+    image::ImageReader::open(path)
+        .ok()?
+        .with_guessed_format()
+        .ok()
+}
+
+fn identify(path: &Path) -> Option<Size> {
     // ImageMagick is already optional for Kitty's less common image formats.
     let output = Command::new("identify")
         .args(["-ping", "-format", "%w %h", "--"])
@@ -194,6 +246,86 @@ fn dimensions(path: &Path) -> Option<(u32, u32)> {
     let width: u32 = fields.next()?.parse().ok()?;
     let height: u32 = fields.next()?.parse().ok()?;
     (width > 0 && height > 0).then_some((width, height))
+}
+
+#[derive(Default)]
+struct Image {
+    size: Option<Size>,
+    body: Size,
+    view: View,
+    source: Option<DynamicImage>,
+    fit_only: bool,
+}
+
+impl Image {
+    fn open(path: &Path) -> Self {
+        let size = reader(path)
+            .and_then(|r| r.into_dimensions().ok())
+            .filter(|&(w, h)| w > 0 && h > 0);
+        Self {
+            size: size.or_else(|| identify(path)),
+            fit_only: size.is_none(),
+            ..Self::default()
+        }
+    }
+
+    fn keys(&mut self, keys: &[u8]) -> bool {
+        let previous = self.view;
+        for &key in keys {
+            if !self.fit_only || matches!(key, b'f' | b'0' | b'r') {
+                self.view
+                    .key(key, self.body, self.size.unwrap_or(self.body));
+            }
+        }
+        if !matches!(self.view.zoom, Zoom::Manual(_)) {
+            self.source = None;
+        }
+        self.view != previous
+    }
+
+    fn prepare(&mut self, path: &Path, body: Size) -> (Size, Option<DynamicImage>) {
+        self.body = body;
+        let Some(size) = self.size else {
+            return (body, None);
+        };
+        if matches!(self.view.zoom, Zoom::Manual(_)) && self.source.is_none() {
+            self.source = reader(path).and_then(|r| r.decode().ok());
+            if self.source.is_none() {
+                // Keep Kitty's normal preview available if our decoder rejects the file.
+                self.view = View::default();
+                self.fit_only = true;
+            }
+        }
+        self.view.constrain(body, size);
+        let region = self.view.visible(body, size);
+        let frame = self.source.as_ref().map(|source| region.render(source));
+        (region.output, frame)
+    }
+
+    fn label(&self) -> String {
+        let mode = if self.view.zoom == Zoom::Fit {
+            "fit "
+        } else {
+            ""
+        };
+        let Some(size) = self.size else {
+            return mode.to_owned();
+        };
+        let percent = self.view.scale(self.body, size) * 100.0;
+        format!("{mode}{percent:.0}%  {}×{} px  ", size.0, size.1)
+    }
+
+    fn controls(&self, cols: u16) -> &'static str {
+        if self.fit_only {
+            " f fit  0 reset  q close"
+        } else if cols >= 70 {
+            " +/- zoom  f fit  1 actual  0 reset  hjkl pan  q / Esc / Enter  close"
+        } else if cols >= 46 {
+            " +/- zoom  f fit  0 reset  hjkl pan  q close"
+        } else {
+            " +/- zoom  f fit  0 reset  q"
+        }
+    }
 }
 
 impl Preview {
@@ -233,33 +365,58 @@ impl Preview {
             .then_some((width, height))
     }
 
-    fn render(&self, path: &Path, screen: Screen, dims: Option<(u32, u32)>) -> Result<()> {
-        let pixels = self.pixels(screen);
-        let screen = Screen { pixels, ..screen };
-        let place = placement(screen, dims);
+    fn render(&self, path: &Path, screen: Screen, image: &mut Image) -> Result<()> {
+        let screen = Screen {
+            pixels: self.pixels(screen),
+            ..screen
+        };
+        let (output, frame) = image.prepare(path, screen.body());
+        let place = screen.placement(output);
         print!("\x1b[2J\x1b[H");
         io::stdout().flush()?;
 
         let mut command = self.command();
         command
             .args([
-                "--stdin=no",
                 "--transfer-mode=stream",
                 "--detection-timeout=2",
+                "--align=center",
+                "--place",
             ])
-            .args(["--scale-up=no", "--align=center", "--place"])
-            .arg(place.to_string());
-        if let Some((width, height)) = pixels {
+            .arg(place.to_string())
+            .arg(if image.view.zoom == Zoom::Fit {
+                "--scale-up=yes"
+            } else {
+                "--scale-up=no"
+            });
+        if let Some((width, height)) = screen.pixels {
             command.arg(format!(
                 "--use-window-size={},{},{},{}",
                 screen.cols, screen.rows, width, height
             ));
         }
-        let status = command
-            .arg("--")
-            .arg(path)
-            .status()
-            .context("Cannot launch icat")?;
+        let status = if let Some(frame) = frame {
+            let mut child = command
+                .arg("--stdin=yes")
+                .stdin(Stdio::piped())
+                .spawn()
+                .context("Cannot launch icat")?;
+            let pipe = child.stdin.take().context("Missing icat input")?;
+            let encoded = frame.write_with_encoder(PngEncoder::new_with_quality(
+                pipe,
+                CompressionType::Fast,
+                PngFilter::NoFilter,
+            ));
+            let status = child.wait()?;
+            encoded.context("Cannot stream the zoomed image")?;
+            status
+        } else {
+            command
+                .args(["--stdin=no", "--"])
+                .arg(path)
+                .status()
+                .context("Cannot launch icat")?
+        };
         if !status.success() {
             bail!("icat failed with {status}");
         }
@@ -268,11 +425,11 @@ impl Preview {
                 .file_name()
                 .map(|file| file.to_string_lossy().into_owned())
                 .unwrap_or_else(|| path.display().to_string());
-            let details = dims
-                .map(|(w, h)| format!("  {}×{} px", w, h))
-                .unwrap_or_default();
-            let header = clip(&format!(" {name}{details}"), usize::from(screen.cols));
-            let footer = clip(" q / Esc / Enter  close", usize::from(screen.cols));
+            let header = clip(
+                &format!(" {}{name}", image.label()),
+                usize::from(screen.cols),
+            );
+            let footer = clip(image.controls(screen.cols), usize::from(screen.cols));
             print!(
                 "\x1b[1;1H\x1b[2m{header}\x1b[0m\x1b[{};1H\x1b[2m{footer}\x1b[0m",
                 screen.rows
@@ -359,19 +516,22 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
     let mut last_screen = None;
     let mut model = None;
     let mut image_screen = None;
-    let mut image_size = None;
+    let mut image = Image::default();
+    let mut redraw = false;
     loop {
         if let Some(slot) = slot {
             let next: Preview = serde_json::from_slice(&fs::read(slot)?)?;
             if preview != next {
                 model = None;
+                image = Image::default();
                 preview = next;
                 last_screen = None;
             }
         }
         let screen = terminal_size()?;
         if last_screen.is_none()
-            || (preview.renderer != Renderer::Rasterminal && last_screen != Some(screen))
+            || (preview.renderer != Renderer::Rasterminal
+                && (redraw || last_screen != Some(screen)))
         {
             let result = if preview.renderer == Renderer::Rasterminal {
                 image_screen = None;
@@ -382,9 +542,10 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                 }
                 let path = Path::new(&preview.path);
                 if last_screen.is_none() {
-                    image_size = dimensions(path);
+                    image = Image::open(path);
                 }
-                preview.render(path, screen, image_size)
+                redraw = false;
+                preview.render(path, screen, &mut image)
             };
             if let Err(error) = result {
                 if slot.is_none() {
@@ -437,6 +598,8 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                 viewer.send(&mut bytes[..count])?;
             } else if close_key(&bytes[..count]) {
                 break;
+            } else {
+                redraw = image.keys(&bytes[..count]);
             }
         }
     }
@@ -453,6 +616,14 @@ mod tests {
             rows,
             pixels: Some((width, height)),
         }
+    }
+
+    fn placement(screen: Screen, size: Option<Size>) -> Placement {
+        let body = screen.body();
+        screen.placement(
+            size.map(|size| View::default().visible(body, size).output)
+                .unwrap_or(body),
+        )
     }
 
     #[test]
@@ -524,22 +695,74 @@ mod tests {
     }
 
     #[test]
-    fn reads_native_dimensions_without_decoding_full_images() {
-        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
-        png.extend_from_slice(&4u32.to_be_bytes());
-        png.extend_from_slice(&10u32.to_be_bytes());
-        assert_eq!(dimensions_from_bytes(&png), Some((4, 10)));
-        assert_eq!(dimensions_from_bytes(b"GIF89a\x04\0\x0a\0"), Some((4, 10)));
-        let mut bmp = vec![0u8; 26];
-        bmp[0..2].copy_from_slice(b"BM");
-        bmp[18..22].copy_from_slice(&4u32.to_le_bytes());
-        bmp[22..26].copy_from_slice(&10u32.to_le_bytes());
-        assert_eq!(dimensions_from_bytes(&bmp), Some((4, 10)));
-        bmp[22..26].copy_from_slice(&(-10i32).to_le_bytes());
-        assert_eq!(dimensions_from_bytes(&bmp), Some((4, 10)));
-        let jpeg = b"\xff\xd8\xff\xe0\0\x04\0\0\xff\xc0\0\x08\x08\0\x0a\0\x04\x03";
-        assert_eq!(dimensions_from_bytes(jpeg), Some((4, 10)));
-        assert_eq!(dimensions_from_bytes(b"not an image"), None);
+    fn zoom_and_fit_start_from_the_displayed_size_and_reset_to_native() {
+        let mut image = Image {
+            size: Some((720, 405)),
+            body: (1545, 1500),
+            ..Image::default()
+        };
+        let shown = |image: &Image| image.view.visible(image.body, image.size.unwrap()).output;
+        assert_eq!(shown(&image), (720, 405));
+        assert!(image.keys(b"+"));
+        assert_eq!(shown(&image), (900, 506));
+        assert!(image.keys(b"-"));
+        assert_eq!(shown(&image), (720, 405));
+        assert!(image.keys(b"f"));
+        assert_eq!(shown(&image), (1545, 869));
+        image.body = (640, 450);
+        assert_eq!(shown(&image), (640, 360));
+        assert!(image.keys(b"="));
+        assert_eq!(shown(&image), (640, 450));
+        assert!(image.keys(b"0"));
+        image.body = (1545, 1500);
+        assert_eq!(shown(&image), (720, 405));
+    }
+
+    #[test]
+    fn pan_at_native_resolution_stops_at_edges_and_resets() {
+        let mut image = Image {
+            size: Some((800, 600)),
+            body: (400, 300),
+            ..Image::default()
+        };
+        let visible = |image: &Image| image.view.visible(image.body, image.size.unwrap());
+        assert!(!image.keys(b"hjkl"));
+        assert!(image.keys(b"1"));
+        assert_eq!(
+            visible(&image),
+            Region {
+                x: 200,
+                y: 150,
+                width: 400,
+                height: 300,
+                output: (400, 300)
+            }
+        );
+        assert!(image.keys(b"hhhkkk"));
+        assert_eq!((visible(&image).x, visible(&image).y), (0, 0));
+        assert!(!image.keys(b"h"));
+        assert!(image.keys(b"llllljjjjj"));
+        assert_eq!((visible(&image).x, visible(&image).y), (400, 300));
+        assert!(image.keys(b"r"));
+        assert_eq!(image.view, View::default());
+    }
+
+    #[test]
+    fn panning_changes_visible_pixels_and_reopening_drops_the_old_view() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("preview.png");
+        let pixels = image::RgbImage::from_fn(8, 4, |x, y| image::Rgb([x as u8, y as u8, 10]));
+        pixels.save(&path).unwrap();
+        let mut image = Image::open(&path);
+        assert_eq!(image.prepare(&path, (4, 4)).0, (4, 2));
+        assert!(image.keys(b"1ll"));
+        let (_, frame) = image.prepare(&path, (4, 4));
+        assert_eq!(frame.unwrap().to_rgb8().get_pixel(0, 0).0, [4, 0, 10]);
+        image::RgbImage::new(2, 3).save(&path).unwrap();
+        image = Image::open(&path);
+        let (size, frame) = image.prepare(&path, (4, 4));
+        assert_eq!(size, (2, 3));
+        assert!(frame.is_none());
     }
 
     #[test]
