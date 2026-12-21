@@ -373,10 +373,24 @@ impl Preview {
             ..screen
         };
         let (output, frame) = image.prepare(path, screen.body());
-        let place = screen.placement(output);
-        print!("\x1b[2J\x1b[H");
+        // Keep the clear, graphics placement and controls in one synchronized
+        // update. Otherwise Zellij can present an empty pane while icat starts.
+        print!("\x1b[?2026h\x1b[2J\x1b[H");
         io::stdout().flush()?;
+        let result = self.draw(path, screen, image, screen.placement(output), frame);
+        print!("\x1b[?2026l");
+        io::stdout().flush()?;
+        result
+    }
 
+    fn draw(
+        &self,
+        path: &Path,
+        screen: Screen,
+        image: &Image,
+        place: Placement,
+        frame: Option<DynamicImage>,
+    ) -> Result<()> {
         let mut command = self.command();
         command
             .args([
@@ -438,7 +452,6 @@ impl Preview {
                 screen.rows
             );
         }
-        io::stdout().flush()?;
         Ok(())
     }
 }

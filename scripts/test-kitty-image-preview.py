@@ -483,8 +483,13 @@ signal.pause()
             stream = work / "terminal.bin"
             if stream.is_file():
                 # Keep only placement and transfer headers, never graphics payloads.
-                headers = re.findall(rb"\x1b_G([^;\x1b]+)", stream.read_bytes())
+                data = stream.read_bytes()
+                headers = re.findall(rb"\x1b_G([^;\x1b]+)", data)
                 print("Kitty graphics commands:", headers[-30:], file=sys.stderr)
+                last = data.rfind(b"\x1b_Ga=p")
+                if last >= 0:
+                    controls = re.findall(rb"\x1b\[[?0-9;:]*[HJhl]", data[last:])
+                    print("After last placement:", controls[:40], file=sys.stderr)
             try:
                 if destination := os.environ.get("KITTY_HINT_ARTIFACTS"):
                     Path(destination).mkdir(parents=True, exist_ok=True)
