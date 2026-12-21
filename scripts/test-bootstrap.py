@@ -1035,10 +1035,10 @@ def main():
             "revision,toolchain,host,patch=sys.argv[1:]\n"
             "patch_digest=hashlib.sha256(pathlib.Path(patch).read_bytes()).hexdigest()\n"
             "assert toolchain=='1.95.0' and host=='aarch64-unknown-linux-gnu'\n"
-            "assert os.environ['CARGO_PROFILE_RELEASE_LTO']=='true'\n"
-            "assert os.environ['CARGO_PROFILE_RELEASE_CODEGEN_UNITS']=='1'\n"
+            "profile=[os.environ.get('CARGO_'+key) for key in ('PROFILE_RELEASE_LTO','PROFILE_RELEASE_CODEGEN_UNITS','BUILD_JOBS')]\n"
             "target=home/'.cache/dotfiles/zellij/target'/f'{revision}-{patch_digest}'\n"
-            "with (home/'zellij-installs').open('a') as log:log.write(json.dumps({'revision':revision,'target_dir':str(target),'patch':patch_digest})+'\\n')\n"
+            "build={'revision':revision,'target_dir':str(target),'patch':patch_digest,'profile':profile}\n"
+            "with (home/'zellij-installs').open('a') as log:log.write(json.dumps(build)+'\\n')\n"
             "if os.environ.get('FIXTURE_FAIL_ZELLIJ_INSTALL'):sys.exit('fixture native build failed')\n"
             "with tempfile.TemporaryDirectory() as stage:\n"
             " out=pathlib.Path(stage)/'zellij'\n"
@@ -1502,6 +1502,8 @@ else:
         env.pop("XDG_CONFIG_HOME", None)
         env.pop("IS_EASYPOST", None)
         env.pop("BOOTSTRAP_MERMAID", None)
+        for key in ("CARGO_PROFILE_RELEASE_LTO", "CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "CARGO_BUILD_JOBS"):
+            env.pop(key, None)
         # Stage one provides the native baseline and configuration runtime,
         # without installing the selected workstation or work integrations.
         result = subprocess.run(
@@ -1589,8 +1591,9 @@ else:
         # Repeated setup observes the selected image rather than overwriting a mapped file.
         runtime_command = ["/bin/bash", str(checkout / "scripts/install-zellij")]
         runtime_env = {**env, "PATH": f"{home / '.cargo/bin'}:{home / '.local/bin'}:{env['PATH']}",
-                       "CARGO_PROFILE_RELEASE_LTO": "false",
-                       "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "16"}
+                       "CARGO_PROFILE_RELEASE_LTO": "true",
+                       "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+                       "CARGO_BUILD_JOBS": "4"}
         installed = home / ".local/bin/zellij"
         previous = installed.read_bytes()
         selected = installed.resolve()
@@ -1598,6 +1601,7 @@ else:
         def runtime_calls():
             return [json.loads(line) for line in (home / "zellij-installs").read_text().splitlines()]
         first_call, = runtime_calls()
+        assert first_call["profile"] == ["thin", "16", None], first_call
         revision = first_call["revision"]
         patch_digest = hashlib.sha256(fullscreen_patch.read_bytes()).hexdigest()
         assert first_call["target_dir"] == str(home / ".cache/dotfiles/zellij/target" / f"{revision}-{patch_digest}")
@@ -1621,6 +1625,7 @@ else:
         assert installed.resolve() == selected and selected.read_bytes() == previous
         assert other_image.read_bytes() == foreign.read_bytes(), "Correction overwrote a foreign immutable image"
         assert len(runtime_calls()) == 2, "A stale curated stamp hid a changed immutable selection"
+        assert runtime_calls()[-1]["profile"] == ["true", "1", "4"], "Lost explicit Cargo settings"
         receipt.unlink()
         failed = subprocess.run(runtime_command,
                                 env={**runtime_env, "FIXTURE_FAIL_ZELLIJ_INSTALL": "1"},

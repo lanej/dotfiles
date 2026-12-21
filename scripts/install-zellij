@@ -20,10 +20,6 @@ if [ -z "$zellij_host" ]; then
     exit 1
 fi
 
-export CARGO_PROFILE_RELEASE_LTO=true
-export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
-
 # Installation evidence belongs with the binary, not in a restorable build cache.
 install_stamp="$HOME/.local/.dotfiles-zellij-install"
 fullscreen_patch="$zellij_scripts/../design-system/generated/zellij-fullscreen.patch"
@@ -36,6 +32,11 @@ if [ -x "$HOME/.local/bin/zellij" ] && [ "$(cat "$install_stamp" 2>/dev/null || 
         exit 0
     fi
 fi
+
+# The fork defaults to fat LTO and one codegen unit. Let Cargo schedule the
+# available CPUs (or honor build.jobs) even when only the final crate remains.
+export CARGO_PROFILE_RELEASE_LTO="${CARGO_PROFILE_RELEASE_LTO:-thin}"
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="${CARGO_PROFILE_RELEASE_CODEGEN_UNITS:-16}"
 python3 "$zellij_scripts/build-zellij-activation.py" "$zellij_revision" \
     "$zellij_toolchain" "$zellij_host" "$fullscreen_patch"
 
