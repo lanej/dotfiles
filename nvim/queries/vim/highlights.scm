@@ -253,12 +253,15 @@
 
 (pattern) @string.special
 
-(pattern_multi) @string.regexp
-
-; :syntax excludes the delimiters. Keep nested operators such as * in the regex.
+; Only these parents isolate the regex body. A :substitute pattern includes
+; the replacement and flags. Keep nested operators like * in the body color.
 ([
   (syntax_statement (pattern) @string.regexp)
   (syntax_argument (pattern) @string.regexp)
+  (global_statement (pattern) @string.regexp)
+  (range (pattern) @string.regexp)
+  (range_statement (pattern) @string.regexp)
+  (plus_cmd (pattern) @string.regexp)
 ]
   (#set! priority 110))
 
