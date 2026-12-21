@@ -73,7 +73,9 @@ Focus the agent pane containing the filename and press **Cmd+Shift+U**. Pick a h
 
 References such as `src/main.rs:42:7` open at line 42, column 7. Absolute paths, `~/` paths, quoted paths with spaces, and `file://` hyperlinks work too. File-link fragments accept `#42`, `#L42`, `#L42C7`, and line ranges such as `#L42-L50`, which open at their first line. Common extensionless names such as `README` and `Makefile` are recognized.
 
-Images open in a preview split on the right. The preview is centered, never automatically enlarged beyond its source resolution, and refits when the Zellij pane or terminal resizes. Press **q**, **Escape**, or **Enter** to close it. From a floating source pane, a new editor or preview opens in another floating pane. The same picker opens ordinary hyperlinks with Kitty.
+Images open in a preview split on the right. The preview starts centered and shrinks large images to fit. Focus the preview and press **f** to fill the available space while preserving aspect ratio, **+** or **=** to zoom in, **-** to zoom out, and **hjkl** to pan. **1** shows actual pixels and **0** or **r** restores the initial view. Manual zoom holds its scale on resize. Opening or reloading an image resets the view. Press **q**, **Escape**, or **Enter** to close it. From a floating source pane, a new editor or preview opens in another floating pane. The same picker opens ordinary hyperlinks with Kitty.
+
+Manual zoom shows a still frame for PNG, JPEG, WebP, GIF, BMP, ICO and TIFF. Images that require external codecs retain the default and **f** views.
 
 GLB, glTF, STL, OBJ and PLY files open in the same preview pane as images. Focus the model and press **h/l** to orbit left/right or **j/k** to tilt down/up. Use **+** or **=** to zoom in, **-** to zoom out, **r** to reset, **1/2/3** for wireframe, flat or Phong shading, **Space** to spin and **q** to close. Uppercase **K** toggles backface culling and **L** cycles lighting.
 

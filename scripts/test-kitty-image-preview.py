@@ -231,7 +231,8 @@ signal.pause()
 
     log = work / "kitty.log"
     with log.open("w") as output:
-        app = subprocess.Popen(["kitty", "--listen-on", socket, "-o", "allow_remote_control=socket-only",
+        app = subprocess.Popen(["kitty", "--dump-bytes", str(work / "terminal.bin"),
+                                "--listen-on", socket, "-o", "allow_remote_control=socket-only",
                                 "-o", "linux_display_server=x11", "-o", "allow_hyperlinks=yes",
                                 "-o", "open_url_with=" + str(opener), "-o", "initial_window_width=100c",
                                 "-o", "initial_window_height=32c", "-o", "remember_window_size=no",
@@ -268,7 +269,7 @@ signal.pause()
 
             red, green = (245, 35, 40), (21, 231, 37)
             until("the source worktree's red image pixels", lambda: pixel_count(screenshot(), red) >= 200)
-            until("the image viewer controls", lambda: "q / Esc / Enter  close" in remote("get-text"))
+            until("the image viewer controls", lambda: "+/- zoom" in remote("get-text"))
             until("the source image dimensions", lambda: "120×96 px" in remote("get-text"))
             # Inspect actual Kitty pixels, not merely an icat exit status. The
             # solid-color source is 120x96 and must never be auto-upscaled.
@@ -289,19 +290,40 @@ signal.pause()
                 return bounds
 
             before = bounded(until("bounded image pixels", image_bounds))
+
+            def image_size():
+                bounds = image_bounds()
+                if bounds:
+                    x0, y0, x1, y1 = bounds
+                    return x1 - x0, y1 - y0
+
+            key("equal")
+            until("125% image pixels", lambda: image_size() == (150, 120))
+            key("minus")
+            until("native pixels after zooming out", lambda: image_bounds() == before)
+            key("f")
+            until("image fitted across the pane", lambda: (image_size() or (0, 0))[0] > 150)
+            key("0")
+            until("native size and position after reset", lambda: image_bounds() == before)
             geometry = dict(line.split("=", 1) for line in command(
                 "xdotool", "getwindowgeometry", "--shell", xid).splitlines())
             original_width, original_height = (int(geometry[k]) for k in ("WIDTH", "HEIGHT"))
             resized_width = original_width - 100 if original_width > 700 else original_width + 100
             resized_height = original_height - 80 if original_height > 500 else original_height + 80
             command("xdotool", "windowsize", xid, str(resized_width), str(resized_height))
-            after = bounded(until("image to recenter after terminal resize",
-                                  lambda: (new if (new := image_bounds()) and new != before else None)))
+
+            def recentered():
+                bounds = image_bounds()
+                if not bounds:
+                    return False
+                x0, y0, x1, y1 = bounds
+                return (x1 - x0, y1 - y0) == (120, 96) and x0 != before[0] and y0 != before[1]
+
+            until("image to recenter after terminal resize", recentered)
             # Subsequent hint labels depend on line wrapping. Restore the Kitty
             # window before testing hyperlink selection and editor integration.
             command("xdotool", "windowsize", xid, str(original_width), str(original_height))
-            bounded(until("image to recenter after restoring terminal dimensions",
-                          lambda: (new if (new := image_bounds()) and new != after else None)))
+            until("original image bounds after restoring terminal dimensions", lambda: image_bounds() == before)
             initial = panes()
             original = next(p for p in initial if str(fixture) in (p.get("terminal_command") or ""))
             preview = next(p for p in initial if "image-view --slot" in (p.get("terminal_command") or ""))
@@ -458,6 +480,42 @@ signal.pause()
             print("PASS: Cmd+Shift+U previews worktree images, opens web links, and reuses the right-hand Neovim at the selected source position.")
         except Exception:
             print(log.read_text()[-3200:], file=sys.stderr)
+            stream = work / "terminal.bin"
+            if stream.is_file():
+                # Keep only placement and transfer headers, never graphics payloads.
+                data = stream.read_bytes()
+                headers = re.findall(rb"\x1b_G([^;\x1b]+)", data)
+                print("Kitty graphics commands:", headers[-30:], file=sys.stderr)
+                placements = re.findall(rb"\x1b_Ga=p,[^;\x1b]*?i=(\d+)", data)
+                if placements:
+                    probe = work / "graphics_state.py"
+                    probe.write_text("""
+from kittens.tui.handler import result_handler
+
+def main(args):
+    pass
+
+@result_handler(no_ui=True)
+def handle_result(args, answer, target_window_id, boss):
+    screen = boss.window_id_map[target_window_id].screen
+    manager = screen.grman
+    count = manager.image_count
+    image = manager.image_for_client_id(int(args[1]))
+    if image:
+        pixels = image.pop('data')
+        return str((count, image['width'], image['height'], image['refs.count'], image['texture_id'], len(pixels), pixels[:4]))
+    return f'{count} images, placement target missing'
+""")
+                    try:
+                        print("Kitty image state:", remote("kitten", str(probe), placements[-1].decode()), file=sys.stderr)
+                    except subprocess.SubprocessError as error:
+                        print("Cannot inspect Kitty image state:", error, file=sys.stderr)
+            try:
+                if destination := os.environ.get("KITTY_HINT_ARTIFACTS"):
+                    Path(destination).mkdir(parents=True, exist_ok=True)
+                    ImageGrab.grab().save(Path(destination) / "preview-failure.png")
+            except OSError as error:
+                print("Unable to capture the preview:", error, file=sys.stderr)
             try:
                 print("Zellij panes:", command("zellij", "--session", session, "action", "list-panes", "--json"), file=sys.stderr)
             except subprocess.SubprocessError:

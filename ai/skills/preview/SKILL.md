@@ -27,7 +27,7 @@ From a verified source pane, `zellij-pane preview ./layout.png` uses the same ta
 
 ## Inspect the result
 
-**Images** use Kitty's `icat`. Large images shrink proportionally to fit and recenter on resize. Small images stay at native size. A 4 × 4 PNG should remain tiny. For pixel inspection, offer a separately labeled magnified crop. Close with `q`, Escape or Enter.
+**Images** use Kitty's `icat`. Large images shrink proportionally to fit and recenter on resize. Small images stay at native size. A 4 × 4 PNG should remain tiny. Focus the preview and press `f` to fit including enlargement, `+` or `=` and `-` to zoom, `hjkl` to pan, `1` for actual pixels, or `0` or `r` to reset. Manual zoom shows a still frame. Files that require external codecs support fit and reset only. Close with `q`, Escape or Enter.
 
 **Models** use Rasterminal. Zoom changes the camera view and leaves the mesh dimensions intact.
 
