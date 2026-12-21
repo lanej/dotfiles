@@ -47,6 +47,7 @@ on:
       - 'nvim/lua/markdown-fenced-languages.lua'
       - 'nvim/lua/shell-command-position.lua'
       - 'nvim/tests/legacy-shell-commands.lua'
+      - 'nvim/tests/vimscript.lua'
       - 'nvim/lua/markview-config.lua'
       - 'nvim/queries/**'
       - 'nvim/after/queries/**'

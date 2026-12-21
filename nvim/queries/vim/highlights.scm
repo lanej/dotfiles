@@ -16,8 +16,11 @@
   "catch"
   "finally"
   "endtry"
-  "throw"
 ] @keyword.exception
+
+; Words declared by :syntax keyword are literals, even when they name exits.
+(return_statement "return" @keyword.exit)
+(throw_statement "throw" @keyword.exit)
 
 [
   "for"
@@ -37,6 +40,10 @@
 ; Function related
 (function_declaration
   name: (_) @function)
+
+(function_declaration
+  name: (scoped_identifier
+    (identifier) @function))
 
 (call_expression
   function: (identifier) @function.call)
@@ -63,11 +70,11 @@
   (option_name)
 ] @variable.builtin
 
-[
-  (scope)
-  "a:"
-  "$"
-] @module
+(option (option_name) @variable.reference)
+
+[(scope) "a:"] @punctuation.delimiter
+
+"$" @module
 
 ; Commands and user defined commands
 [
@@ -88,7 +95,6 @@
   "echoerr"
   "autocmd"
   "augroup"
-  "return"
   "syntax"
   "filetype"
   "source"
@@ -171,6 +177,11 @@
 (syntax_argument
   name: _ @keyword)
 
+; Only key=value arguments have keys. Flags such as keepend stay structural.
+(syntax_argument
+  name: _ @variable.member
+  "=")
+
 [
   "<buffer>"
   "<nowait>"
@@ -242,7 +253,17 @@
 
 (pattern) @string.special
 
-(pattern_multi) @string.regexp
+; Only these parents isolate the regex body. A :substitute pattern includes
+; the replacement and flags. Keep nested operators like * in the body color.
+([
+  (syntax_statement (pattern) @string.regexp)
+  (syntax_argument (pattern) @string.regexp)
+  (global_statement (pattern) @string.regexp)
+  (range (pattern) @string.regexp)
+  (range_statement (pattern) @string.regexp)
+  (plus_cmd (pattern) @string.regexp)
+]
+  (#set! priority 110))
 
 (filename) @string.special.path
 
@@ -260,12 +281,18 @@
 (literal_dictionary
   (literal_key) @property)
 
-((scoped_identifier
-  (scope) @_scope
-  .
-  (identifier) @boolean)
-  (#eq? @_scope "v:")
-  (#any-of? @boolean "true" "false"))
+; Color the complete literal over its scope and identifier captures.
+((scoped_identifier) @boolean.true
+  (#eq? @boolean.true "v:true")
+  (#set! priority 110))
+
+((scoped_identifier) @boolean.false
+  (#eq? @boolean.false "v:false")
+  (#set! priority 110))
+
+((scoped_identifier) @constant.null
+  (#eq? @constant.null "v:null")
+  (#set! priority 110))
 
 ; Operators
 [

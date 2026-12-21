@@ -1470,6 +1470,13 @@ vim.cmd('qa!')
                         self.assertTrue(all(cell[flag] in ("", "0") for flag in ("bold", "italic", "underline")))
 
     @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
+    def test_vimscript_on_the_native_grid(self):
+        result = subprocess.run(
+            ["nvim", "--headless", "-u", "NONE", "-i", "NONE", "-n", "-l", "nvim/tests/vimscript.lua"],
+            cwd=ROOT, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(shutil.which("nvim"), "native Neovim is not installed")
     def test_legacy_shell_command_positions_on_the_native_grid(self):
         for mode in ("legacy", "missing-shfmt", "treesitter"):
             with self.subTest(mode=mode):

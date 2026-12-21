@@ -611,6 +611,9 @@ return {
 ["@string.special"] = {
 ["link"] = "Special",
 },
+["@string.regexp.vim"] = {
+["link"] = "String",
+},
 ["@string.special.symbol"] = {
 ["link"] = "DotfilesSyntaxSymbol",
 },
@@ -798,6 +801,9 @@ return {
 ["fg"] = "#8FB9A8",
 },
 ["@variable.member.typescript"] = {
+["fg"] = "#8FB9A8",
+},
+["@variable.member.vim"] = {
 ["fg"] = "#8FB9A8",
 },
 ["@variable.member.ruby"] = {
