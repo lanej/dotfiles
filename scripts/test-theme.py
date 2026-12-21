@@ -1362,6 +1362,7 @@ done
                 ('member = instance.int', [("int", "syntax.variable")]),
                 ('ok = x is not None and (x in keys or x == y)', [("is", "syntax.keyword"), ("not", "syntax.keyword"), ("and", "syntax.keyword"), ("in", "syntax.keyword"), ("or", "syntax.keyword"), ("==", "syntax.operator")]),
                 ('type Pair[T] = tuple[T, T]', [("type", "syntax.keyword"), ("Pair", "syntax.type")]),
+                ('if type in [str, bytes] and flags[0] == 1:', [("type", "syntax.type"), ("in", "syntax.keyword")]),
                 ('kind = type(value)', [("type", "syntax.type")]),
                 ('field = value.type', [("type", "syntax.variable")]),
                 ('mapping = {key: Value}', [("Value", "syntax.variable")]),

@@ -9,8 +9,10 @@ syntax match DotfilesPythonCall /\<\h\w*\ze\s*(/ containedin=pythonAttribute
 " A member named int or list is not the builtin type. Keep native attribute containment.
 if !exists('python_no_builtin_highlight')
   syntax keyword DotfilesPythonBuiltinType bool bytearray bytes complex dict float frozenset int list memoryview object range set slice str tuple
-  " Let native pythonStatement handle 'type Name = ...' and generic aliases.
-  syntax match DotfilesPythonBuiltinType /\<type\>\%(\s\+\h\w*\s*\%(\[.*\]\s*\)\?=\)\@!/
+  syntax match DotfilesPythonBuiltinType /\<type\>/
+  " Only an alias statement can introduce a type name. In 'if type in ...',
+  " even a later subscript and comparison must leave 'in' as an operator.
+  syntax match pythonStatement /\v%(^|[;:])\s*\zstype\ze\s+\h\w*\s*%(\[.*\]\s*)?[=][^=]/ nextgroup=pythonType skipwhite
   syntax clear pythonAttribute
   syntax match pythonAttribute /\.\h\w*/hs=s+1 contains=ALLBUT,pythonBuiltin,pythonClass,pythonFunction,pythonType,pythonAsync,DotfilesPythonBuiltinType transparent
 endif
