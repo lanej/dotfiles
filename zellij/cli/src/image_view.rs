@@ -14,9 +14,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use unicode_width::UnicodeWidthChar;
 
 pub const HELP: &str = "\
@@ -373,9 +371,9 @@ impl Preview {
             ..screen
         };
         let (output, frame) = image.prepare(path, screen.body());
-        // Keep the clear, graphics placement and controls in one synchronized
-        // update. Otherwise Zellij can present an empty pane while icat starts.
-        print!("\x1b[?2026h\x1b[2J\x1b[H");
+        // Clear text from the home position. A full erase (ED 2) also
+        // deletes graphics. Let icat replace our image by ID in one update.
+        print!("\x1b[?2026h\x1b[H\x1b[0J");
         io::stdout().flush()?;
         let result = self.draw(path, screen, image, screen.placement(output), frame);
         print!("\x1b[?2026l");
@@ -497,25 +495,18 @@ impl Drop for Terminal {
 }
 
 // Rasterminal owns the alternate screen for the lifetime of each model.
-struct ImageScreen {
-    resized: Arc<AtomicBool>,
-    signal: signal_hook::SigId,
-}
+struct ImageScreen;
 
 impl ImageScreen {
     fn enter() -> Result<Self> {
-        let resized = Arc::new(AtomicBool::new(false));
-        let signal = signal_hook::flag::register(libc::SIGWINCH, Arc::clone(&resized))?;
-        let active = Self { resized, signal };
         print!("\x1b[?1049h\x1b[?25l");
         io::stdout().flush()?;
-        Ok(active)
+        Ok(Self)
     }
 }
 
 impl Drop for ImageScreen {
     fn drop(&mut self) {
-        signal_hook::low_level::unregister(self.signal);
         print!("\x1b[?25h\x1b[?1049l");
         let _ = io::stdout().flush();
     }
@@ -538,8 +529,7 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
     let _terminal = Terminal::enter()?;
     let mut last_screen = None;
     let mut model = None;
-    let mut image_screen: Option<ImageScreen> = None;
-    let mut repaint_after = None;
+    let mut image_screen = None;
     let mut image = Image::default();
     let mut redraw = false;
     loop {
@@ -548,26 +538,11 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
             if preview != next {
                 model = None;
                 image = Image::default();
-                repaint_after = None;
-                redraw = false;
                 preview = next;
                 last_screen = None;
             }
         }
         let screen = terminal_size()?;
-        // A resize can wipe graphics even when the pane returns to its
-        // original size between polls. Restore the placement once more after
-        // the terminal finishes repainting, coalescing repeated notifications.
-        if let Some(active) = &image_screen {
-            let notified = active.resized.swap(false, Ordering::Relaxed);
-            if notified || last_screen.is_some_and(|old| old != screen) {
-                repaint_after = Some(Instant::now() + Duration::from_millis(300));
-            }
-        }
-        if repaint_after.is_some_and(|deadline| Instant::now() >= deadline) {
-            repaint_after = None;
-            redraw = true;
-        }
         if last_screen.is_none()
             || (preview.renderer != Renderer::Rasterminal
                 && (redraw || last_screen != Some(screen)))
@@ -592,8 +567,8 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                 }
                 show_error(screen, &format!("{error:#}"))?;
             }
+            last_screen = Some(screen);
         }
-        last_screen = Some(screen);
         if let Some(viewer) = &mut model {
             if let Some(status) = viewer.status()? {
                 if status.success() {
@@ -637,9 +612,8 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                 viewer.send(&mut bytes[..count])?;
             } else if close_key(&bytes[..count]) {
                 break;
-            } else if image.keys(&bytes[..count]) {
-                repaint_after = None;
-                redraw = true;
+            } else {
+                redraw = image.keys(&bytes[..count]);
             }
         }
     }

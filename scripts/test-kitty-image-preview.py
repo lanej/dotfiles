@@ -486,10 +486,30 @@ signal.pause()
                 data = stream.read_bytes()
                 headers = re.findall(rb"\x1b_G([^;\x1b]+)", data)
                 print("Kitty graphics commands:", headers[-30:], file=sys.stderr)
-                last = data.rfind(b"\x1b_Ga=p")
-                if last >= 0:
-                    controls = re.findall(rb"\x1b\[[?0-9;:]*[HJhl]", data[last:])
-                    print("After last placement:", controls[:40], file=sys.stderr)
+                placements = re.findall(rb"\x1b_Ga=p,[^;\x1b]*?i=(\d+)", data)
+                if placements:
+                    probe = work / "graphics_state.py"
+                    probe.write_text("""
+from kittens.tui.handler import result_handler
+
+def main(args):
+    pass
+
+@result_handler(no_ui=True)
+def handle_result(args, answer, target_window_id, boss):
+    screen = boss.window_id_map[target_window_id].screen
+    manager = screen.grman
+    count = manager.image_count
+    image = manager.image_for_client_id(int(args[1]))
+    if image:
+        pixels = image.pop('data')
+        return str((count, image['width'], image['height'], image['refs.count'], image['texture_id'], len(pixels), pixels[:4]))
+    return f'{count} images, placement target missing'
+""")
+                    try:
+                        print("Kitty image state:", remote("kitten", str(probe), placements[-1].decode()), file=sys.stderr)
+                    except subprocess.SubprocessError as error:
+                        print("Cannot inspect Kitty image state:", error, file=sys.stderr)
             try:
                 if destination := os.environ.get("KITTY_HINT_ARTIFACTS"):
                     Path(destination).mkdir(parents=True, exist_ok=True)
