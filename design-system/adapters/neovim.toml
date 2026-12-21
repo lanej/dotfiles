@@ -605,6 +605,9 @@ link = "SpecialChar"
 ["@string.special"]
 link = "Special"
 
+["@string.regexp.vim"]
+link = "String"
+
 ["@string.special.symbol"]
 link = "DotfilesSyntaxSymbol"
 
@@ -797,6 +800,9 @@ fg = "@syntax.member"
 fg = "@syntax.member"
 
 ["@variable.member.typescript"]
+fg = "@syntax.member"
+
+["@variable.member.vim"]
 fg = "@syntax.member"
 
 ["@variable.member.ruby"]
