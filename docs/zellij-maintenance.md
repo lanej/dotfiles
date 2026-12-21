@@ -6,7 +6,9 @@ This repository-only guide covers installation, implementation boundaries, and v
 
 The selected runtime recipe is defined in [the tool catalog](../bootstrap/tools.toml); its patched revision and native build settings live in [the runtime installer](../scripts/install-zellij). The patched runtime carries the CLI completion, shutdown flush, initial-client registration, concurrent permission-cache, and nested-session cycle fixes needed by the supported workflows. Upstream release and main selections do not imply those fixes are present.
 
-Native builds use Rust 1.95.0 and revision-isolated artifacts under `${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles/zellij/target/<revision>`. The installation stamp sits beside the managed executable rather than in the restorable cache. The first build from a revision's isolated cache replaces stale binaries; subsequent verified installs can reuse Cargo's ownership checks.
+Patched builds use Rust 1.95.0 and cache artifacts under `${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles/zellij/target/<revision>-<patch-digest>`. The installer reuses a verified runtime when the revision, patch, toolchain and host match. Changing compiler settings alone leaves it installed.
+
+New builds default to ThinLTO and 16 codegen units so the last crate can use multiple cores. Cargo chooses the job count. Set `CARGO_BUILD_JOBS=2` on a memory-constrained host. To favor a smaller executable on the next build, set `CARGO_PROFILE_RELEASE_LTO=true` and `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`. Use `DOTFILES_BOOTSTRAP_VERBOSE=1 make` to see compiler progress during setup.
 
 ```sh
 make config
