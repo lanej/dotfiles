@@ -231,7 +231,8 @@ signal.pause()
 
     log = work / "kitty.log"
     with log.open("w") as output:
-        app = subprocess.Popen(["kitty", "--listen-on", socket, "-o", "allow_remote_control=socket-only",
+        app = subprocess.Popen(["kitty", "--dump-bytes", str(work / "terminal.bin"),
+                                "--listen-on", socket, "-o", "allow_remote_control=socket-only",
                                 "-o", "linux_display_server=x11", "-o", "allow_hyperlinks=yes",
                                 "-o", "open_url_with=" + str(opener), "-o", "initial_window_width=100c",
                                 "-o", "initial_window_height=32c", "-o", "remember_window_size=no",
@@ -479,6 +480,11 @@ signal.pause()
             print("PASS: Cmd+Shift+U previews worktree images, opens web links, and reuses the right-hand Neovim at the selected source position.")
         except Exception:
             print(log.read_text()[-3200:], file=sys.stderr)
+            stream = work / "terminal.bin"
+            if stream.is_file():
+                # Keep only placement and transfer headers, never graphics payloads.
+                headers = re.findall(rb"\x1b_G([^;\x1b]+)", stream.read_bytes())
+                print("Kitty graphics commands:", headers[-30:], file=sys.stderr)
             try:
                 if destination := os.environ.get("KITTY_HINT_ARTIFACTS"):
                     Path(destination).mkdir(parents=True, exist_ok=True)

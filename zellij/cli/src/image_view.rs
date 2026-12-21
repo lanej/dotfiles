@@ -14,7 +14,9 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 use unicode_width::UnicodeWidthChar;
 
 pub const HELP: &str = "\
@@ -384,6 +386,7 @@ impl Preview {
                 "--place",
             ])
             .arg(place.to_string())
+            .arg(format!("--image-id={}", std::process::id()))
             .arg(if image.view.zoom == Zoom::Fit {
                 "--scale-up=yes"
             } else {
@@ -481,18 +484,25 @@ impl Drop for Terminal {
 }
 
 // Rasterminal owns the alternate screen for the lifetime of each model.
-struct ImageScreen;
+struct ImageScreen {
+    resized: Arc<AtomicBool>,
+    signal: signal_hook::SigId,
+}
 
 impl ImageScreen {
     fn enter() -> Result<Self> {
+        let resized = Arc::new(AtomicBool::new(false));
+        let signal = signal_hook::flag::register(libc::SIGWINCH, Arc::clone(&resized))?;
+        let active = Self { resized, signal };
         print!("\x1b[?1049h\x1b[?25l");
         io::stdout().flush()?;
-        Ok(Self)
+        Ok(active)
     }
 }
 
 impl Drop for ImageScreen {
     fn drop(&mut self) {
+        signal_hook::low_level::unregister(self.signal);
         print!("\x1b[?25h\x1b[?1049l");
         let _ = io::stdout().flush();
     }
@@ -515,7 +525,8 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
     let _terminal = Terminal::enter()?;
     let mut last_screen = None;
     let mut model = None;
-    let mut image_screen = None;
+    let mut image_screen: Option<ImageScreen> = None;
+    let mut repaint_after = None;
     let mut image = Image::default();
     let mut redraw = false;
     loop {
@@ -524,17 +535,30 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
             if preview != next {
                 model = None;
                 image = Image::default();
+                repaint_after = None;
+                redraw = false;
                 preview = next;
                 last_screen = None;
             }
         }
         let screen = terminal_size()?;
-        // A terminal resize can clear Kitty graphics while Zellij is still
-        // repainting the pane. Coalesce geometry changes until a stable poll.
-        let resized = last_screen.is_some_and(|old| old != screen);
-        if resized && preview.renderer != Renderer::Rasterminal {
+        // A resize can wipe graphics even when the pane returns to its
+        // original size between polls. Restore the placement once more after
+        // the terminal finishes repainting, coalescing repeated notifications.
+        if let Some(active) = &image_screen {
+            let notified = active.resized.swap(false, Ordering::Relaxed);
+            if notified || last_screen.is_some_and(|old| old != screen) {
+                repaint_after = Some(Instant::now() + Duration::from_millis(300));
+            }
+        }
+        if repaint_after.is_some_and(|deadline| Instant::now() >= deadline) {
+            repaint_after = None;
             redraw = true;
-        } else if last_screen.is_none() || (redraw && preview.renderer != Renderer::Rasterminal) {
+        }
+        if last_screen.is_none()
+            || (preview.renderer != Renderer::Rasterminal
+                && (redraw || last_screen != Some(screen)))
+        {
             let result = if preview.renderer == Renderer::Rasterminal {
                 image_screen = None;
                 Model::start(&preview).map(|viewer| model = Some(viewer))
@@ -600,8 +624,9 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                 viewer.send(&mut bytes[..count])?;
             } else if close_key(&bytes[..count]) {
                 break;
-            } else {
-                redraw |= image.keys(&bytes[..count]);
+            } else if image.keys(&bytes[..count]) {
+                repaint_after = None;
+                redraw = true;
             }
         }
     }

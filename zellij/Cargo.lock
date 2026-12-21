@@ -983,6 +983,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "signal-hook",
  "skim",
  "socket2 0.5.10",
  "tempfile",
