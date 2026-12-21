@@ -529,10 +529,12 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
             }
         }
         let screen = terminal_size()?;
-        if last_screen.is_none()
-            || (preview.renderer != Renderer::Rasterminal
-                && (redraw || last_screen != Some(screen)))
-        {
+        // A terminal resize can clear Kitty graphics while Zellij is still
+        // repainting the pane. Coalesce geometry changes until a stable poll.
+        let resized = last_screen.is_some_and(|old| old != screen);
+        if resized && preview.renderer != Renderer::Rasterminal {
+            redraw = true;
+        } else if last_screen.is_none() || (redraw && preview.renderer != Renderer::Rasterminal) {
             let result = if preview.renderer == Renderer::Rasterminal {
                 image_screen = None;
                 Model::start(&preview).map(|viewer| model = Some(viewer))
@@ -553,8 +555,8 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                 }
                 show_error(screen, &format!("{error:#}"))?;
             }
-            last_screen = Some(screen);
         }
+        last_screen = Some(screen);
         if let Some(viewer) = &mut model {
             if let Some(status) = viewer.status()? {
                 if status.success() {
@@ -599,7 +601,7 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
             } else if close_key(&bytes[..count]) {
                 break;
             } else {
-                redraw = image.keys(&bytes[..count]);
+                redraw |= image.keys(&bytes[..count]);
             }
         }
     }

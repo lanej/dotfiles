@@ -310,13 +310,19 @@ signal.pause()
             resized_width = original_width - 100 if original_width > 700 else original_width + 100
             resized_height = original_height - 80 if original_height > 500 else original_height + 80
             command("xdotool", "windowsize", xid, str(resized_width), str(resized_height))
-            after = bounded(until("image to recenter after terminal resize",
-                                  lambda: (new if (new := image_bounds()) and new != before else None)))
+
+            def recentered():
+                bounds = image_bounds()
+                if not bounds:
+                    return False
+                x0, y0, x1, y1 = bounds
+                return (x1 - x0, y1 - y0) == (120, 96) and x0 != before[0] and y0 != before[1]
+
+            until("image to recenter after terminal resize", recentered)
             # Subsequent hint labels depend on line wrapping. Restore the Kitty
             # window before testing hyperlink selection and editor integration.
             command("xdotool", "windowsize", xid, str(original_width), str(original_height))
-            bounded(until("image to recenter after restoring terminal dimensions",
-                          lambda: (new if (new := image_bounds()) and new != after else None)))
+            until("original image bounds after restoring terminal dimensions", lambda: image_bounds() == before)
             initial = panes()
             original = next(p for p in initial if str(fixture) in (p.get("terminal_command") or ""))
             preview = next(p for p in initial if "image-view --slot" in (p.get("terminal_command") or ""))
@@ -473,6 +479,12 @@ signal.pause()
             print("PASS: Cmd+Shift+U previews worktree images, opens web links, and reuses the right-hand Neovim at the selected source position.")
         except Exception:
             print(log.read_text()[-3200:], file=sys.stderr)
+            try:
+                if destination := os.environ.get("KITTY_HINT_ARTIFACTS"):
+                    Path(destination).mkdir(parents=True, exist_ok=True)
+                    ImageGrab.grab().save(Path(destination) / "preview-failure.png")
+            except OSError as error:
+                print("Unable to capture the preview:", error, file=sys.stderr)
             try:
                 print("Zellij panes:", command("zellij", "--session", session, "action", "list-panes", "--json"), file=sys.stderr)
             except subprocess.SubprocessError:
