@@ -43,6 +43,8 @@ return {
 ["syntax.branch"] = "#95B5D3",
 ["syntax.abort"] = "#F18C96",
 ["syntax.function"] = "#8CC5CC",
+["syntax.function.imported"] = "#44B9CC",
+["syntax.module"] = "#8EA3BB",
 ["syntax.string"] = "#B7CB91",
 ["syntax.type"] = "#B7BDE3",
 ["syntax.variant"] = "#A4A5EB",

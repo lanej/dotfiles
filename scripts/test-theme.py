@@ -58,13 +58,14 @@ class ThemeTests(unittest.TestCase):
         before_variants = copy.deepcopy(data)
         before_variants.pop("palette_variants")
         before_variants["roles"]["syntax.variant"] = "$periwinkle"
+        before_variants["roles"]["syntax.function.imported"] = "$cyan"
         before_variants["roles"]["syntax.constant"] = "$text"
         before_variants["roles"]["syntax.number"] = "$lavender"
         old_roles, _ = theme.resolve(before_variants, shared)
         self.assertEqual({name: value for name, value in colors.items()
-                          if name not in ("syntax.variant", "syntax.number", "syntax.constant")},
+                          if name not in ("syntax.variant", "syntax.number", "syntax.constant", "syntax.function.imported")},
                          {name: value for name, value in old_roles.items()
-                          if name not in ("syntax.variant", "syntax.number", "syntax.constant")})
+                          if name not in ("syntax.variant", "syntax.number", "syntax.constant", "syntax.function.imported")})
         self.assertEqual(set(palette), set(data["palette"]) | {f + ".variant" for f in families})
         self.assertEqual(palette, json.loads(theme.compile_theme(theme.SOURCE, "sage")["colors.json"])["palette"])
         for family in families:
@@ -120,7 +121,9 @@ class ThemeTests(unittest.TestCase):
                             refinements["true-vs-false"]["to_color"])
         self.assertEqual([x["channel"] for x in report["precedence"]],
                          ["foreground", "background", "marker"])
-        self.assertEqual(len(report["role_slots"]), 47)
+        self.assertEqual(len(report["role_slots"]), 49)
+        self.assertEqual(report["role_slots"]["syntax.module"], "slate")
+        self.assertEqual(report["role_slots"]["syntax.function.imported"], "cyan.variant")
         self.assertEqual(report["role_slots"]["syntax.variant"], "periwinkle.variant")
         self.assertEqual(report["role_slots"]["syntax.boolean.true"], "blue")
         self.assertEqual(report["role_slots"]["syntax.boolean.false"], "lavender")

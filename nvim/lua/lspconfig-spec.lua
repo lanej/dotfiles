@@ -142,7 +142,7 @@ return {
 					typescript.tsdk = sdk
 				end,
 			},
-			pylsp = { on_attach = require("python-imports") },
+			pylsp = {},
 			html = {},
 			yamlls = {},
 			bashls = {

@@ -18,7 +18,7 @@ structural_modifiers = ["controlFlow.rust"]
 # Shared semantic roles. Classifications, not colors, are the contract.
 # The native adapter decides whether a provider can express a distinction.
 [types]
-namespace = "syntax.type"
+namespace = "syntax.module"
 type = "syntax.type"
 class = "syntax.type"
 enum = "syntax.type"
