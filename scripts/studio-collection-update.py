@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Update the tools installed from one Studio checkout."""
+import argparse
 import io
 import json
 import os
@@ -11,6 +12,7 @@ import tempfile
 import tomllib
 
 from bun_runtime import ensure_runtime
+from dotfiles_project_config import project_installation
 from project_update_operations import read_json, write_json
 from runtime_requirements import version_key
 from publisher_installation import retire_legacy_launcher
@@ -210,16 +212,20 @@ def invoke(source, component, action, env, target):
     return result.returncode, value
 
 
-def main(action):
+def main(action, source=None):
     if action not in ACTIONS:
         raise ValueError(f"Unknown Studio collection action: {action}")
-    source = Path.cwd()
+    if source is None:
+        project, _ = project_installation("studio", "studio")
+        source = project["path"]
+    if not source.is_absolute():
+        raise ValueError("Studio checkout path must be absolute")
     env = {**os.environ, "STUDIO_COLLECTION_DIR": str(source)}
     if action == "pull":
         return subprocess.call([*adapter("stagehand"), "pull"], cwd=ROOT, env=env)
 
     if not all((source / component).is_dir() for component in INSTALL_COMPONENTS):
-        raise ValueError("The Studio checkout does not contain the five collection projects")
+        raise ValueError(f"{source}: Studio checkout does not contain the five collection projects")
 
     if action == "build":
         catalog = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())
@@ -279,7 +285,11 @@ def main(action):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, help="absolute checkout path (defaults to the registered Studio checkout)")
+    parser.add_argument("action", choices=ACTIONS)
+    args = parser.parse_args()
     try:
-        sys.exit(main(sys.argv[1] if len(sys.argv) == 2 else ""))
+        sys.exit(main(args.action, args.source))
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         sys.exit(f"studio collection: {error}")

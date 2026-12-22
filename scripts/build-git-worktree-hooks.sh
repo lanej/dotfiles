@@ -75,6 +75,11 @@ fi
 mkdir "$scratch/patches"
 cp "$repo_root"/patches/git-worktree-hooks/*.patch "$scratch/patches/"
 for patch in "$scratch"/patches/*.patch; do
+	if [[ ${patch##*/} == 0004-upstream-prune-test-path.patch ]] \
+		&& git -C "$source_dir" apply --reverse --check "$patch" >/dev/null 2>&1; then
+		rm "$patch"
+		continue
+	fi
 	git -C "$source_dir" apply --check "$patch"
 	git -C "$source_dir" apply "$patch"
 done

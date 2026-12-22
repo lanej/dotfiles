@@ -1616,7 +1616,10 @@ command = {json.dumps([sys.executable, str(adapter)])}
         from dotfiles_project_config import load_projects
 
         projects = load_projects(registry)
-        self.assertEqual(projects["studio"]["command"][-1], str(ROOT / "scripts/studio-collection-update.py"))
+        studio = projects["studio"]
+        self.assertEqual(studio["command"], [
+            sys.executable, str(ROOT / "scripts/studio-collection-update.py"), "--source", str(studio["path"]),
+        ])
         self.assertTrue(projects["studio"]["pull_sources"])
         self.assertTrue({"octo-manager", "copydesk", "worktree-manager", "producer", "indie"}.isdisjoint(projects))
         for component in adapter.INSTALL_COMPONENTS:
@@ -1633,21 +1636,62 @@ command = {json.dumps([sys.executable, str(adapter)])}
                 }],
             }
 
-        with patch.object(adapter.Path, "cwd", return_value=self.checkout), \
-             patch.object(adapter, "invoke", side_effect=component_result) as invoked, \
+        with patch.object(adapter, "invoke", side_effect=component_result) as invoked, \
              patch.dict(os.environ, {"PROJECT_UPDATE_TARGET": ""}):
             output = io.StringIO()
             with redirect_stdout(output):
-                self.assertEqual(adapter.main("inventory"), 0)
+                self.assertEqual(adapter.main("inventory", self.checkout), 0)
             self.assertEqual([target["target"] for target in json.loads(output.getvalue())["targets"]],
                              ["local" if component == "indie" else f"{component}/local"
                               for component in adapter.INSTALL_COMPONENTS])
             invoked.reset_mock()
             output = io.StringIO()
             with patch.dict(os.environ, {"PROJECT_UPDATE_TARGET": "publisher/local"}), redirect_stdout(output):
-                self.assertEqual(adapter.main("restart"), 3)
+                self.assertEqual(adapter.main("restart", self.checkout), 3)
             self.assertEqual(invoked.call_count, 1)
             self.assertEqual(json.loads(output.getvalue())["targets"][0]["target"], "publisher/local")
+
+    def test_studio_collection_uses_registered_checkout_from_another_checkout(self):
+        for source in (self.checkout, self.source):
+            for component in ("stagehand", "publisher", "indie", "producer", "copydesk"):
+                (source / component).mkdir()
+            (source / "producer/identity").write_text(source.name)
+            self.git(source, "add", "producer")
+            self.git(source, "commit", "-m", "Identify Producer source")
+        selected = self.git(self.checkout, "rev-parse", "HEAD:producer")
+        machine = self.base / "machine.toml"
+        machine.write_text(
+            'sets = ["studio"]\n[projects.studio]\nbranch = "trunk"\n'
+            f'path = {json.dumps(str(self.checkout))}\n'
+        )
+        command = [sys.executable, str(ROOT / "scripts/studio-collection-update.py"), "status"]
+        env = {**self.env, "DOTFILES_CONFIG": str(machine), "PROJECT_UPDATE_TARGET": "producer/local",
+               "STUDIO_COLLECTION_DIR": str(self.source)}
+        result = subprocess.check_output(command, cwd=self.source, env=env, text=True)
+        self.assertEqual(json.loads(result)["components"]["producer"]["selected_revision"], selected)
+        result = subprocess.check_output([*command, "--source", str(self.source)],
+                                         cwd=self.checkout, env=env, text=True)
+        other = self.git(self.source, "rev-parse", "HEAD:producer")
+        self.assertEqual(json.loads(result)["components"]["producer"]["selected_revision"], other)
+        registry = self.base / "standalone.toml"
+        registry.write_text(
+            '[projects.studio]\nbranch = "trunk"\n'
+            f'path = {json.dumps(str(self.source))}\n'
+            'command = ["{python}", "{dotfiles}/scripts/studio-collection-update.py"]\n'
+        )
+        result = subprocess.check_output(
+            [sys.executable, str(COMMAND), "--config", str(registry), "status", "studio", "--format", "json"],
+            cwd=self.checkout, env=env, text=True,
+        )
+        self.assertEqual(json.loads(result)[0]["runtime"]["components"]["producer"]["selected_revision"], other)
+        result = subprocess.run([*command, "--source", "."], cwd=self.source, env=env,
+                                text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Studio checkout path must be absolute", result.stderr)
+        machine.write_text('sets = ["studio"]\n[projects.studio]\npath = "source"\n')
+        result = subprocess.run(command, cwd=self.base, env=env, text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("requires an absolute checkout path", result.stderr)
 
     def test_studio_collection_binds_publisher_replacement_to_frozen_process(self):
         adapter = importlib.import_module("studio-collection-update")
@@ -1711,23 +1755,23 @@ command = {json.dumps([sys.executable, str(adapter)])}
             if fail_cargo:
                 raise subprocess.CalledProcessError(1, command)
 
-        with patch.dict(os.environ, env, clear=True), patch.object(adapter.Path, "cwd", return_value=self.checkout), \
+        with patch.dict(os.environ, env, clear=True), \
              patch.object(adapter, "invoke", side_effect=install), patch.object(adapter.subprocess, "run", side_effect=run):
             with self.assertRaisesRegex(ValueError, "project-update pull studio"):
-                adapter.main("build")
+                adapter.main("build", self.checkout)
             self.assertEqual(components, [])
             version = tomllib.loads((ROOT / "bootstrap/tools.toml").read_text())["tools"]["stagehand"]["version"]
             stagehand.write_text(version + "\n")
             with self.assertRaises(subprocess.CalledProcessError):
-                adapter.main("build")
+                adapter.main("build", self.checkout)
             self.assertFalse(config.exists())
             fail_cargo = False
             components.clear()
-            self.assertEqual(adapter.main("build"), 0)
+            self.assertEqual(adapter.main("build", self.checkout), 0)
             self.assertEqual(components, ["stagehand", "publisher", "indie", "producer", "copydesk"])
             self.assertEqual(tomllib.loads(config.read_text()), expected_config)
             config.write_text("[integrations.publisher]\nenabled = false\n")
-            self.assertEqual(adapter.main("build"), 0)
+            self.assertEqual(adapter.main("build", self.checkout), 0)
             self.assertEqual(config.read_text(), "[integrations.publisher]\nenabled = false\n")
 
     def test_studio_collection_initializes_only_a_fresh_publisher(self):
