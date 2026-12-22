@@ -67,7 +67,7 @@ setup = ["chrome-theme-install"]
 [tools.stagehand]
 description = "Repository-local agent worktrees with task protection, global tracking and safe pruning."
 installer = "stagehand"
-requires = ["git", "lsof", "go"]
+requires = ["git", "lsof", "sqlite3", "go"]
 setup = ["git"]
 version = "0.4.0"
 revision = "e94362319df327ae97291cb24af2c30132f9c95d"
@@ -75,6 +75,10 @@ pin_reasons = { version = "Release identity for the repository-owned worktree in
 
 [tools.lsof]
 installer = "system"
+
+[tools.sqlite3]
+installer = "system"
+native_packages = { brew = ["sqlite"], dnf = ["sqlite"], pacman = ["sqlite"], yay = ["sqlite"] }
 
 [tools.git-worktree-hooks]
 description = "Install the default patched Git runtime with worktree lifecycle hooks; disable to keep system Git."
@@ -397,7 +401,7 @@ compatible = [">=0.164.0"]
 [tools.studio]
 description = "Install Indie, Producer, Publisher, Copydesk, Stagehand, and OneSheet from one Studio checkout."
 installer = "studio"
-requires = ["git-worktree-hooks", "bun", "go", "gh", "lsof", "rust"]
+requires = ["git-worktree-hooks", "bun", "go", "gh", "lsof", "sqlite3", "rust"]
 
 [tools.publisher]
 description = "Opt-in Publisher service with Codex session, PR tracking and receipt hooks on macOS and Linux."

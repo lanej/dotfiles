@@ -252,13 +252,7 @@ case "$target" in
         if [[ -n ${DOTFILES_STAGEHAND_ENABLED:-} ]]; then
             case "$DOTFILES_STAGEHAND_ENABLED" in true|false) ;; *) exit 1 ;; esac
             if [[ $DOTFILES_STAGEHAND_ENABLED == true ]]; then
-                config_root="${XDG_CONFIG_HOME:-$setup_home/.config}"
-                stagehand_config="$config_root/stagehand/config.json"
-                legacy_config="$config_root/worktree-manager/config.json"
-                if [[ ! -e $stagehand_config && ! -L $stagehand_config && ! -e $legacy_config && ! -L $legacy_config ]]; then
-                    mkdir -p "${stagehand_config%/*}"
-                    (set -o noclobber; cat "$dotfiles/stagehand/config.json" > "$stagehand_config")
-                fi
+                python3 "$dotfiles/stagehand/configure.py" "${XDG_CONFIG_HOME:-$setup_home/.config}"
             fi
             hook_config="$setup_home/.config/dotfiles/stagehand.gitconfig"
             mkdir -p "${hook_config%/*}"
