@@ -1671,8 +1671,19 @@ command = {json.dumps([sys.executable, str(adapter)])}
         self.assertEqual(json.loads(result)["components"]["producer"]["selected_revision"], selected)
         result = subprocess.check_output([*command, "--source", str(self.source)],
                                          cwd=self.checkout, env=env, text=True)
-        self.assertEqual(json.loads(result)["components"]["producer"]["selected_revision"],
-                         self.git(self.source, "rev-parse", "HEAD:producer"))
+        other = self.git(self.source, "rev-parse", "HEAD:producer")
+        self.assertEqual(json.loads(result)["components"]["producer"]["selected_revision"], other)
+        registry = self.base / "standalone.toml"
+        registry.write_text(
+            '[projects.studio]\nbranch = "trunk"\n'
+            f'path = {json.dumps(str(self.source))}\n'
+            'command = ["{python}", "{dotfiles}/scripts/studio-collection-update.py"]\n'
+        )
+        result = subprocess.check_output(
+            [sys.executable, str(COMMAND), "--config", str(registry), "status", "studio", "--format", "json"],
+            cwd=self.checkout, env=env, text=True,
+        )
+        self.assertEqual(json.loads(result)[0]["runtime"]["components"]["producer"]["selected_revision"], other)
         result = subprocess.run([*command, "--source", "."], cwd=self.source, env=env,
                                 text=True, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
