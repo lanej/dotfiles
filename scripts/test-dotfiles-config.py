@@ -330,7 +330,7 @@ runpy.run_path(script, run_name="__main__")
             assert studio["installer"] == "studio"
             direct_names = [tool["name"] for tool in direct["tools"]]
             assert all(direct_names.index(dependency) < direct_names.index("studio")
-                       for dependency in ("git", "bun", "go", "gh", "lsof", "rust"))
+                       for dependency in ("git", "bun", "go", "gh", "lsof", "sqlite3", "rust"))
             assert not {"pi", "publisher", "beads"} & {tool["name"] for tool in direct["tools"]}
             assert not any("studio" in target for target in direct["setup"]), "Configuration must not download or install Studio"
 
@@ -347,7 +347,7 @@ runpy.run_path(script, run_name="__main__")
         config.write_text('sets = ["worktrees"]\n')
         worktrees = json.loads(run(*command,"--format","json").stdout)
         selected = {tool["name"] for tool in worktrees["tools"]}
-        assert {"stagehand","git","lsof"} <= selected
+        assert {"stagehand","git","lsof","sqlite3"} <= selected
         assert "worktree-policy" not in selected
         assert "treehouse" not in selected
         config.write_text('sets = ["ai"]\n')

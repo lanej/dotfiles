@@ -208,6 +208,10 @@
           "type": "boolean",
           "description": "Enable the lsof bootstrap recipe."
         },
+        "sqlite3": {
+          "type": "boolean",
+          "description": "Enable the sqlite3 bootstrap recipe."
+        },
         "git-worktree-hooks": {
           "type": "boolean",
           "description": "Install the default patched Git runtime with worktree lifecycle hooks; disable to keep system Git."

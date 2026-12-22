@@ -1473,7 +1473,7 @@ else:
             "gh", "git-crypt", "jq", "rg", "stylua", "nvim", "shfmt",
             "bash-language-server", "typescript-language-server",
             "gotestsum", "ctags-lsp", "tree-sitter", "hexyl", "yaml-language-server",
-            "direnv", "just", "loginctl", "zellij", "rasterminal", "lsof",
+            "direnv", "just", "loginctl", "zellij", "rasterminal", "lsof", "sqlite3",
             "no-mistakes", "gh-axi", "tasks-axi", "quota-axi",
             "chrome-devtools-axi", "lavish-axi",
         ):

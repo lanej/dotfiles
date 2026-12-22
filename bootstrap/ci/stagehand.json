@@ -8,6 +8,7 @@
   "requires": [
     "git",
     "lsof",
+    "sqlite3",
     "go"
   ],
   "revision": "e94362319df327ae97291cb24af2c30132f9c95d",
