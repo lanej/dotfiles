@@ -12,7 +12,7 @@ import tomllib
 import unicodedata
 import xml.etree.ElementTree as ET
 
-from theme_palette_variants import contrast, expand_palette_variants
+from theme_palette_variants import contrast, expand_palette_variants, palette_names
 from theme_semantic_matrix import distance, validate_matrix
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -374,8 +374,8 @@ def compile_theme(source, theme_name, symbols="unicode"):
     colors, value = resolve(theme, shared["roles"])
     # The matrix is a compile-time semantic contract, not an adapter-created
     # palette: all role distinctions and precedence claims are checked here.
-    validate_matrix(read(source / "semantic-matrix.toml"), colors,
-                    expand_palette_variants(theme), theme_name)
+    palette = expand_palette_variants(theme)
+    validate_matrix(read(source / "semantic-matrix.toml"), colors, palette, theme_name)
     components = expand(read(source / "components.toml"), value, tokens, "components")
     for style in components.values():
         validate_style(style, symbolic=True)
@@ -442,7 +442,8 @@ def compile_theme(source, theme_name, symbols="unicode"):
     output("pi.json", json.dumps(pi, indent=2))
     studio_statusline = expand(read(source / "adapters/studio-statusline.toml"), value, tokens, "studio")
     output("studio-statusline.json", json.dumps(studio_statusline, indent=2, ensure_ascii=False))
-    output("colors.json", json.dumps({"theme": theme_name, "symbols": symbols, "palette": expand_palette_variants(theme),
+    output("colors.json", json.dumps({"theme": theme_name, "symbols": symbols, "palette": palette,
+                                      "palette_names": palette_names(theme, palette),
                                       "roles": c, "components": components, "ansi": ansi}, indent=2))
     lumis = read(source / "adapters/lumis.toml")
     output("lumis.json", json.dumps({

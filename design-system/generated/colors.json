@@ -42,6 +42,57 @@
     "dusty_rose.variant": "#DB7D94",
     "copper.variant": "#DB8D48"
   },
+  "palette_names": {
+    "Nightfall": {
+      "charcoal": "Midnight",
+      "tool_output": "Shadow",
+      "raised": "Pine",
+      "statusline": "Fir",
+      "selected": "Spruce",
+      "statusline_model": "Juniper",
+      "statusline_directory": "Laurel",
+      "border": "Moss"
+    },
+    "Moonlight": {
+      "subtle": "Flint",
+      "comment": "Smoke",
+      "muted": "Stone",
+      "inlay": "Silver",
+      "null_gray": "Ash",
+      "text": "Mist",
+      "snow": "Snow"
+    },
+    "Grove": {
+      "sage": "Sage",
+      "sage.variant": "Deep Sage",
+      "teal": "Teal",
+      "teal.variant": "Deep Teal",
+      "lichen": "Lichen",
+      "lichen.variant": "Deep Lichen",
+      "success": "Fern",
+      "success.variant": "Deep Fern"
+    },
+    "Sky": {
+      "cyan": "Cyan",
+      "cyan.variant": "Deep Cyan",
+      "blue": "Blue",
+      "blue.variant": "Deep Blue",
+      "periwinkle": "Periwinkle",
+      "periwinkle.variant": "Deep Periwinkle",
+      "lavender": "Lavender",
+      "lavender.variant": "Deep Lavender"
+    },
+    "Sunset": {
+      "amber": "Amber",
+      "amber.variant": "Deep Amber",
+      "copper": "Copper",
+      "copper.variant": "Deep Copper",
+      "rose": "Rose",
+      "rose.variant": "Deep Rose",
+      "dusty_rose": "Blush",
+      "dusty_rose.variant": "Deep Blush"
+    }
+  },
   "roles": {
     "surface": "#0D1513",
     "surface.raised": "#17231E",

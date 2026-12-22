@@ -10,6 +10,36 @@ import re
 WEIGHTS = (0.2126, 0.7152, 0.0722)
 
 
+def palette_names(theme, palette):
+    """Keep display names separate from lookup keys and semantic roles."""
+    if "palette_names" not in theme:
+        return {}
+    if not isinstance(theme["palette_names"], dict):
+        raise ValueError("palette names: expected groups of base colors")
+    groups = {}
+    slots, names = set(), set()
+    for group, bases in theme["palette_names"].items():
+        if not group.strip() or not isinstance(bases, dict) or not bases:
+            raise ValueError(f"palette names: invalid group {group!r}")
+        entries = groups[group] = {}
+        for slot, name in bases.items():
+            if slot not in theme["palette"] or slot in slots:
+                raise ValueError(f"palette names: unknown or repeated base {slot!r}")
+            if not isinstance(name, str) or not name or not name.isprintable() or name != " ".join(name.split()):
+                raise ValueError(f"palette names: invalid name for {slot}")
+            entries[slot] = name
+            if slot + ".variant" in palette:
+                entries[slot + ".variant"] = "Deep " + name
+        for slot, name in entries.items():
+            if name.casefold() in names:
+                raise ValueError(f"palette names: ambiguous name {name!r}")
+            names.add(name.casefold())
+            slots.add(slot)
+    if missing := set(palette) - slots:
+        raise ValueError(f"palette names: missing {sorted(missing)}")
+    return groups
+
+
 def linear(channel):
     return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
 

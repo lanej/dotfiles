@@ -51,6 +51,28 @@ test('look up generated theme tokens and inspect Sage tokens on a narrow screen'
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test('find a named shade and follow it to its current roles', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./design-system/sage/');
+  const swatch = page.locator('[data-palette-slot="periwinkle.variant"]');
+  await expect(swatch).toContainText('Deep Periwinkle');
+  await expect(swatch).toContainText('syntax.variant');
+  await expect(swatch.locator('.swatch')).toHaveCSS('background-color', 'rgb(164, 165, 235)');
+  await expect(page.locator('[data-palette-slot="rose.variant"]')).toContainText('Unassigned');
+  await swatch.click();
+  const search = page.getByRole('searchbox', { name: 'Find a token or color' });
+  await expect(search).toHaveValue('#A4A5EB');
+  await expect(page.locator('[id="color-roles-syntax.variant"]')).toContainText('Deep Periwinkle');
+  await expect(page.locator('[id="color-roles-syntax.type"]')).toBeHidden();
+  await search.fill('deep teal');
+  await expect(page.locator('[id="color-roles-syntax.number"]')).toBeVisible();
+  await expect(page.locator('[id="color-roles-syntax.member"]')).toBeHidden();
+  await expect(page.locator('[aria-labelledby="palette-sage"]')).toContainText('teal.variant');
+  await search.fill('Fern');
+  await expect(page.locator('[id="color-roles-status.success"]')).toBeVisible();
+  await expect(page.locator('[id="color-roles-status.success"]')).toContainText('Fern');
+});
+
 test('inspect native theme examples and follow atomic composition', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./design-system/');

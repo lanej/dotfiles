@@ -43,6 +43,46 @@ def write_definition(path, data):
 
 
 class ThemeTests(unittest.TestCase):
+    def test_palette_names_and_lookup(self):
+        from theme_palette_variants import oklch
+        outputs = theme.compile_theme(theme.SOURCE, "sage")
+        colors = json.loads(outputs["colors.json"])
+        groups, palette = colors["palette_names"], colors["palette"]
+        names = {slot: name for group in groups.values() for slot, name in group.items()}
+        self.assertEqual(names.keys(), palette.keys())
+        for group in ("Nightfall", "Moonlight"):
+            levels = [oklch(palette[slot])[0] for slot in groups[group]]
+            self.assertTrue(all(a < b for a, b in zip(levels, levels[1:])), group)
+        for slot in palette:
+            if slot.endswith(".variant"):
+                self.assertEqual(names[slot], "Deep " + names[slot.removesuffix(".variant")])
+
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "colors.json").write_text(outputs["colors.json"])
+            env = {**os.environ, "DOTFILES_THEME_DIR": directory}
+            command = [str(ROOT / "bin/dotfiles-theme"), "--color=never", "--palette"]
+            for query in ("deep teal", "syntax.number", "#52b096", "teal.variant"):
+                result = subprocess.check_output([*command, query], env=env, text=True)
+                self.assertRegex(result, r"Deep Teal\s+#52B096\s+teal.variant\s+syntax.number")
+                self.assertNotIn("syntax.member", result)
+            result = subprocess.check_output([*command, "Deep Rose"], env=env, text=True)
+            self.assertIn("Unassigned", result)
+            self.assertNotIn("status.error", result)
+
+    def test_palette_names_reject_ambiguity_and_incomplete_groups(self):
+        data = theme.read(theme.SOURCE / "themes/sage.toml")
+        palette = theme.expand_palette_variants(data)
+        for change in (
+            lambda groups: groups["Sky"].pop("blue"),
+            lambda groups: groups["Sky"].update(cyan="deep teal"),
+            lambda groups: groups["Sky"].update(rose="Pink"),
+            lambda groups: groups["Sky"].update({"cyan.variant": "Ocean"}),
+        ):
+            altered = copy.deepcopy(data)
+            change(altered["palette_names"])
+            with self.assertRaisesRegex(ValueError, "palette names"):
+                theme.palette_names(altered, palette)
+
     def test_uniform_sage_palette_companions(self):
         data = theme.read(theme.SOURCE / "themes/sage.toml")
         palette = theme.expand_palette_variants(data)
@@ -1026,6 +1066,7 @@ vim.cmd.qa()
             original = source / "themes/sage.toml"
             data = theme.read(original)
             data["name"] = "forest"
+            data.pop("palette_names")  # Other presets can use bare keys.
             data["palette_variants"]["excluded"] += ["custom_accent", "custom_attention"]
             data["palette"].update(custom_accent="#74B87A", custom_attention="#C3A568")
             data["roles"].update(accent="$custom_accent", **{"status.attention": "$custom_attention"})

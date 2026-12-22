@@ -21,7 +21,8 @@ interface Presentation {
 
 interface Preset {
   name: string;
-  palette: Record<string, string>;
+  resolved_palette: Record<string, string>;
+  palette_names: Record<string, Record<string, string>>;
   resolved_roles: Record<string, string>;
   resolved_ansi: string[];
   resolved_tokens: {
@@ -54,6 +55,12 @@ const definitions = Object.values(import.meta.glob<Preset>('../generated-theme-i
 const active = definitions.find(preset => preset.name === selection.theme);
 if (!active) throw new Error(`Missing configured preset: ${selection.theme}`);
 const presets = [active, ...definitions.filter(preset => preset !== active)];
+// A role can be an alias or a blend. Label only exact matches to a swatch.
+const names = presets.map(preset => new Map(
+  Object.values(preset.palette_names).flatMap(group => Object.entries(group).map(
+    ([slot, name]) => [preset.resolved_palette[slot], name] as const
+  ))
+));
 const referenceStyle = {
   '--reference-heading': active.resolved_roles.heading,
   '--reference-heading-weight': active.resolved_tokens.presentation['emphasis.heading'].resolved ? '700' : '400',
@@ -88,7 +95,7 @@ const sections = [
 ---
 
 <div class="token-reference" data-token-reference style={referenceStyle}>
-  <p>Compare presets using values generated from the terminal theme sources.</p>
+  <p>Search by swatch name, palette key, hex value or role. Each result shows the color the preset actually uses.</p>
   <nav aria-label="Reference sections">
     <a href="#palettes">Palettes</a>
     {sections.map(section => <a href={`#${section.id}`}>{section.title}</a>)}
@@ -97,7 +104,7 @@ const sections = [
   <form role="search" hidden>
     <label for="token-search">Find a token or color</label>
     <div class="search-field">
-      <input type="search" id="token-search" placeholder="Try syntax.string or #ACC8B7" autocomplete="off" spellcheck="false" />
+      <input type="search" id="token-search" placeholder="Try Deep Teal, syntax.string or #ACC8B7" autocomplete="off" spellcheck="false" />
       <button type="reset">Clear</button>
     </div>
     <p role="status" class="visually-hidden"></p>
@@ -107,7 +114,7 @@ const sections = [
   <section aria-labelledby="palettes" data-token-section>
     <h2 id="palettes">Palettes</h2>
     <div class="palettes">
-      {presets.map(preset => (
+      {presets.map((preset, index) => (
         <section class="palette" data-token-section aria-labelledby={`palette-${preset.name}`}>
           <header>
             <h3 id={`palette-${preset.name}`}>{title(preset.name)}</h3>
@@ -117,7 +124,7 @@ const sections = [
             {preset.resolved_ansi.map(color => <span style={{ backgroundColor: color }}></span>)}
           </div>
           {[
-            { label: 'Named colors', entries: Object.entries(preset.palette) },
+            { label: 'Named colors', entries: Object.entries(preset.resolved_palette) },
             { label: 'ANSI slots', entries: preset.resolved_ansi.map((color, index) => [`ANSI ${index}`, color]) },
           ].map(group => (
             <div data-token-section>
@@ -125,7 +132,11 @@ const sections = [
               <dl>
                 {group.entries.map(([name, color]) => (
                   <div data-token-entry data-search={`${preset.name} palette ${name} ${color}`}>
-                    <dt><span class="swatch" style={{ backgroundColor: color }} aria-hidden="true"></span><code>{name}</code></dt>
+                    <dt>
+                      <span class="swatch" style={{ backgroundColor: color }} aria-hidden="true"></span>
+                      {names[index].get(color)}
+                      <code>{name}</code>
+                    </dt>
                     <dd><code>{color}</code></dd>
                   </div>
                 ))}
@@ -171,6 +182,7 @@ const sections = [
                     <>
                       <span class="cell">
                         <span class="swatch" style={{ backgroundColor: cell.color }} aria-hidden="true"></span>
+                        {names[i].get(cell.text)}
                         <code class="hex">{cell.text}</code>
                       </span>
                       {cell.glyph && (
@@ -217,6 +229,11 @@ const sections = [
     };
 
     form.hidden = false;
+    const query = new URLSearchParams(location.search).get('q');
+    if (query) {
+      input.value = query;
+      filter(query);
+    }
     input.addEventListener('input', () => filter(input.value));
     form.addEventListener('submit', event => event.preventDefault());
     form.addEventListener('reset', () => {
@@ -264,7 +281,8 @@ const sections = [
   .palette h4 { font-size: .875rem; color: var(--sl-color-gray-2); }
   .palette dl { margin: .3rem 0 0; }
   .palette dl div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .35rem; padding-block: .16rem; margin: 0; }
-  .palette dt { display: flex; align-items: center; min-width: 0; gap: .4rem; }
+  .palette dt { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: .15rem .4rem; }
+  .palette dt code { margin: 0; }
   .palette dd { margin: 0; }
   .swatch { flex: 0 0 auto; display: inline-block; width: .85rem; height: .85rem; border: 1px solid var(--sl-color-gray-4); border-radius: .17rem; }
   table { display: table; width: 100%; table-layout: fixed; }

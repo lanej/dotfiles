@@ -24,82 +24,45 @@ This HTML preview uses the Sage Midnight palette and semantic roles.
 
 [View native Sage Midnight screenshots in the theme gallery](gallery.mdx), including a live Rust semantic-token capture.
 
-## Design
+## Color names
 
-The selected Midnight treatment uses the website’s exact near-black canvas (`#0D1513`), a raised surface (`#17231E`), and a selected surface (`#26352D`). The three surface colors are fixed; the contrast review refines the border, error and subtle-text tones. Pale sage identifies headings, navigation, and the recurring structure of code. Lavender identifies focus. Code uses sage keywords, neutral operators, cyan functions, periwinkle types, a deeper violet-periwinkle tint for enum variants, and lichen strings. Copper gives `return`, `throw`, and `raise` a narrow exit role at normal weight. Rust `if`/`else`/`match` use a distinct blue branch role; `panic!` uses a rose abort role without asserting that an LSP diagnostic exists. Loops, exception handlers, `break`, `continue`, and `yield` retain ordinary structural syntax roles. Success uses yellow-green, warnings amber, errors a more saturated rose (`#F18C96`), and attention copper. ANSI slots retain their conventional semantic families.
+“Keep types Periwinkle and use Deep Periwinkle for enum variants” identifies two exact swatches. **Periwinkle** names the color, `periwinkle` is its palette key, and `syntax.type` is one job it does. Changing the type color leaves the swatch available for other uses.
 
-The [preset input](../../design-system/themes/sage.toml) defines the base palette and role assignments. Shared presentation defaults and ANSI-derived Git roles are inherited. Sage overrides emphasized add/delete diff tinting from 30% to 20%; ordinary diffs retain 16% tinting. Ordinary foreground roles, including comments and diagnostics, target at least 4.5:1 contrast on the solid base, raised and selected surfaces. Regression tests also require 3:1 for essential borders on the three solid surfaces and 4.5:1 for syntax/error foregrounds on diff backgrounds. Passive frames and separators follow the optional-guide target below. The native contrast contract also tests 4.5:1 for dim Git file counts and inactive labels, and 3:1 for staged/branch gutter symbols. Transparent compositing remains a separate native review.
+[Nord](https://www.nordtheme.com/docs/colors-and-palettes/) numbers its swatches from `nord0` to `nord15`. Polar Night and Snow Storm order dark and light shades. Frost carries the signature blues, and Aurora adds contrasting accents. [Nord’s author](https://github.com/orgs/nordtheme/discussions/183) chose the colors by eye and tested them in applications. The roles came later.
+
+Sage Midnight follows the same pattern of two ordered scales and groups of accents. Each swatch also has its own name in the [preset](../../design-system/themes/sage.toml).
+
+- **Nightfall** orders dark surfaces and the border from dark to light. Midnight is the canvas, Pine is raised and Spruce is selected. Moss marks essential borders.
+- **Moonlight** orders text and annotations from Flint to Snow. Use Mist for ordinary text and Smoke for comments. Silver is the neutral gray used for inlay hints.
+- **Grove** collects greens, **Sky** blues and violets, and **Sunset** warm accents. Read each pair left to right. **Deep** means the darker, more vivid companion. Blush and Rose are separate bases, each with its own Deep shade.
+
+Search the [token reference](tokens.mdx) or run `dotfiles-theme --palette`. Try `dotfiles-theme --palette "Deep Teal"` to find the hex value and its roles, or `dotfiles-theme --palette syntax.number` to go the other way. Blended backgrounds and dimmed text keep their role names.
 
 <PresetPalette preset="sage" />
 
-
 ## Chromatic palette families
 
-Sage Midnight's palette is organized into **paired chromatic families**, rather
-than accumulating ad hoc colors for individual languages, UI controls or
-products. Every chromatic base swatch has a systematically derived companion.
-The pairs are color relationships, **not** semantic aliases. A role must
-explicitly opt into a companion; generating it does not change the default
-color of an error, warning, string, member or UI element.
+The compiler derives a **Deep** companion for each of the twelve chromatic bases. A role opts into a companion explicitly. Three currently do.
 
-The [palette source](../../design-system/themes/sage.toml) declares the same
-OKLCH transform for all twelve chromatic families:
+| Base | Example role | Companion | Role |
+| --- | --- | --- | --- |
+| Periwinkle | `syntax.type` | Deep Periwinkle | `syntax.variant` |
+| Teal | `syntax.member` | Deep Teal | `syntax.number` |
+| Blue | `syntax.branch` | Deep Blue | `syntax.constant` |
 
-- **Lightness:** −0.0589
-- **Chroma:** +0.0463
-- **Hue:** +5°
-- **Contrast:** at least **4.5:1** on charcoal, raised and selected surfaces;
-  if necessary, the compiler raises companion lightness in 0.0005 increments
-  until this floor is met (currently required for the rose family)
+The [recipe](../../design-system/themes/sage.toml) converts each base from sRGB to OKLCH, subtracts **0.0589** from lightness, adds **0.0463** to chroma and rotates hue **+5°**. The compiler tests the resulting sRGB color against Midnight, Pine and Spruce. If needed, it raises lightness in steps of 0.0005 until the color fits sRGB and reaches **4.5:1** on all three. For Deep Rose, this lifts contrast on Spruce from **4.32:1** to **4.52:1**. Compilation fails if no permitted color meets the constraints.
 
-The compiler converts the existing sRGB base swatches to OKLCH, applies the
-recipe, and returns a valid sRGB companion. It does not generate new colors
-for neutral text, backgrounds, frames, borders or fills; those are deliberately
-excluded and retain independent contrast and geometry rules. Adding a new
-palette swatch requires declaring it either a chromatic family or an explicit
-exclusion. A pair must remain in the same hue neighborhood, differ perceptually
-from its base, fit the sRGB gamut and meet the declared contrast floor. An
-impossible recipe fails compilation instead of silently recoloring a role.
+Surface and text shades are individually chosen. Their order describes lightness without implying equal steps. Ash (`null_gray`) sits between Mist and Stone in the reading hierarchy. It gives `syntax.null` a distinct color without suggesting falsehood or failure.
 
-The **Neutral / grayscale scale** is a separate, ordered row of desaturated
-Sage neutrals. It runs from strong text through ordinary text, null/absence,
-secondary text and comments to subtle information. These tones aren't pure
-RGB grayscale; their restrained green undertone is part of the Sage palette.
-`syntax.null` uses `null_gray` (`#B2BDB5`): 9.56:1 on charcoal, 8.37:1 on
-raised and 6.65:1 on selected. It remains separated from true, false and
-actual errors. Its color does not turn a Rust `None` enum alternative into
-a null literal; lexical classification still decides which role applies.
+When adding a base, give it a unique name in one group under `palette_names`. List the key in either `palette_variants.families` or `palette_variants.excluded`. The compiler generates both the companion name and its `.variant` key for each family. It exports the grouped names in `colors.json` alongside the existing `palette` values.
 
-The full base/companion catalog appears above in the **Palette** section;
-its swatches come from the resolved palette produced by the theme compiler,
-not a second handwritten image.
+## Design
 
-The first consumer is the Rust enum distinction:
+Sage marks headings, navigation and structural keywords. Lavender marks focus. Functions use Cyan and strings use Lichen. Copper marks `return`, `throw` and `raise` at normal weight. Rust branches use Blue and `panic!` uses Rose. Loops, exception handlers, `break`, `continue` and `yield` keep ordinary structural colors. Fern indicates success, Amber warning, Rose error and Copper attention. Blush marks search matches and strong Markdown emphasis.
 
-| Concept | Semantic role | Sage foreground |
-| --- | --- | --- |
-| Nominal type, e.g. `PackError `| `syntax.type `| Periwinkle **#B7BDE3** |
-| Named alternative, e.g. `NoSolution `| `symbol.variant `→ `syntax.variant `| Periwinkle companion **#A4A5EB** |
-| Field, e.g. `rejection_counts `| `syntax.member `| Teal **#8FB9A8** |
-| Error diagnostic | `status.error `| Original rose **#F18C96** |
+The three main surfaces are fixed. Ordinary foregrounds, including comments and diagnostics, target at least 4.5:1 on each. Regression tests also require 3:1 for essential borders and staged or branch gutter symbols, and 4.5:1 for dim Git file counts, inactive labels and syntax or error text on diff backgrounds. Emphasized add/delete diffs use 20% tint instead of the shared 30%. Ordinary diffs use 16%. Passive separators follow the optional guide rules below. Transparent surfaces need a separate native review.
 
-The type and variant remain related but distinguishable. **Color family is not
-behavior:** `Err`, `Ok`, `None`, or any other Rust enum alternative is not
-automatically a failure, null literal or runtime exception. The generated
-rose companion exists in the palette, but does not reassign the error role.
-Dusty rose remains a separate authored base used by search and strong
-Markdown emphasis. Absence now uses a separate neutral gray-green swatch,
-without implying error, falsehood or disabled status.
-
-The new variant shade retains **8.08:1** contrast on charcoal **#0D1513**,
-**7.07:1** on raised **#17231E**, and **5.62:1** on selected **#26352D**.
-All other companions are checked against the same 4.5:1 floor, along with
-the existing text, status, guide, diff and literal-separation requirements.
-No generated companion guarantees that a native editor actually applies it.
-The [Rust semantic fixture](../../design-system/fixtures/semantic/rust/src/lib.rs)
-and `theme-semantic-native-review.py `are intended to verify applied
-rust-analyzer highlights and capture their terminal cells; CI must complete
-before the screenshot can be treated as evidence.
+For example, Rust’s `PackError::NoSolution` pairs Periwinkle with Deep Periwinkle. Enum alternatives such as `Err`, `Ok` and `None` share that second color. A diagnostic can still use Rose independently. Deep Periwinkle measures **8.08:1** against Midnight, **7.07:1** against Pine and **5.62:1** against Spruce. The [Rust semantic fixture](../../design-system/fixtures/semantic/rust/src/lib.rs) and `theme-semantic-native-review.py` check which colors the editor actually applies.
 
 ## Semantic relationship matrix
 
@@ -125,7 +88,7 @@ is not a subtype of `true`. Nor does a red status swatch imply that a
 Rust `Err` constructor is itself an error diagnostic. We do not apply the
 same color-transform formula to inheritance, polarity and severity.
 
-The source-level numeric-role comparison selects cool teal `#52B096` from
+The source-level numeric-role comparison selects Deep Teal `#52B096` from
 `teal.variant`, independently of warning amber, type/variant periwinkle, and lavender Boolean
 false. The [numeric candidate experiment](../../scripts/theme-number-color-experiment.py)
 checks hue separation and contrast; it does not claim a measured human

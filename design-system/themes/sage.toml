@@ -32,6 +32,46 @@ statusline_model = "#2A4034"
 tool_output = "#121D18"
 inlay = "#B1B1B1"
 
+# Names describe swatches. Roles below decide where they appear.
+# The first two groups run from dark to light. Each chromatic family
+# gets a "Deep" companion from the same recipe as its .variant color.
+[palette_names.Nightfall]
+charcoal = "Midnight"
+tool_output = "Shadow"
+raised = "Pine"
+statusline = "Fir"
+selected = "Spruce"
+statusline_model = "Juniper"
+statusline_directory = "Laurel"
+border = "Moss"
+
+[palette_names.Moonlight]
+subtle = "Flint"
+comment = "Smoke"
+muted = "Stone"
+inlay = "Silver"
+null_gray = "Ash"
+text = "Mist"
+snow = "Snow"
+
+[palette_names.Grove]
+sage = "Sage"
+teal = "Teal"
+lichen = "Lichen"
+success = "Fern"
+
+[palette_names.Sky]
+cyan = "Cyan"
+blue = "Blue"
+periwinkle = "Periwinkle"
+lavender = "Lavender"
+
+[palette_names.Sunset]
+amber = "Amber"
+copper = "Copper"
+rose = "Rose"
+dusty_rose = "Blush"
+
 # Chromatic foregrounds share one perceptual companion-tone recipe.
 # Surface, neutral, and presentation-specific colors are explicit exclusions.
 # The selected variant is derived from periwinkle, not hard-coded for Rust.
