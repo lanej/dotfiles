@@ -233,12 +233,18 @@ def load_projects(replacement=None):
         if "depends_on_if_present" in project:
             optional = [dependency for dependency in project.pop("depends_on_if_present") if dependency in projects]
             project["depends_on"] = list(dict.fromkeys([*project.get("depends_on", []), *optional]))
-        configured_path = Path(project["path"].replace("{dotfiles}", str(ROOT))).expanduser().absolute()
+        configured_path = Path(project["path"].replace("{dotfiles}", str(ROOT))).expanduser()
+        if "{path}" in project["command"] and not configured_path.is_absolute():
+            raise ValueError(f"{name}: command uses {{path}} and requires an absolute checkout path")
+        configured_path = configured_path.absolute()
         project["configured_path"] = str(configured_path)
         project["path"] = configured_path.resolve()
         project["name"] = name
-        project["command"] = [arg.replace("{dotfiles}", str(ROOT)).replace("{python}", sys.executable)
-                              .replace("{branch}", project.get("branch", "{branch}")) for arg in project["command"]]
+        project["command"] = [
+            str(project["path"]) if arg == "{path}" else arg.replace("{dotfiles}", str(ROOT))
+            .replace("{python}", sys.executable).replace("{branch}", project.get("branch", "{branch}"))
+            for arg in project["command"]
+        ]
     return projects
 
 
