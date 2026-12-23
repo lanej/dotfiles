@@ -51,6 +51,22 @@ test('look up generated theme tokens and inspect Sage tokens on a narrow screen'
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test('follow a color group to its swatches and roles', async ({ page }) => {
+  await page.goto('./design-system/sage/');
+  await page.getByRole('link', { name: 'Pacific Dusk', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Find a token or color' });
+  await expect(search).toHaveValue('Pacific Dusk');
+  const palette = page.locator('[aria-labelledby="palette-sage"]');
+  await expect(palette.getByRole('heading', { level: 4 })).toHaveText(['Pacific Dusk']);
+  await expect(palette.locator('dt:visible')).toHaveCount(8);
+  await expect(page.locator('[id="color-roles-syntax.function.imported"]')).toBeVisible();
+  const number = page.locator('[id="color-roles-syntax.number"]');
+  await expect(number).toBeHidden();
+  await search.fill('understory');
+  await expect(number).toBeVisible();
+  await expect(palette.getByRole('heading', { level: 4 })).toHaveText(['Understory']);
+});
+
 test('find a named shade and follow it to its current roles', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./design-system/sage/');

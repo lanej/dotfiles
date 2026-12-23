@@ -42,7 +42,7 @@ def main():
     view = parser.add_mutually_exclusive_group()
     view.add_argument("--catalog", action="store_true", help="Display compiled semantic states using their native glyph and foreground")
     view.add_argument("--palette", nargs="?", const="", metavar="QUERY",
-                      help="Show colors or find a name, slot, hex value or role")
+                      help="Find colors by group, name, slot, hex value or role")
     parser.add_argument("--octicons", action="store_true", help="Use the Nerd Fonts Octicon variant of the catalog")
     parser.add_argument("--color", choices=("auto", "always", "never"), default="auto")
     args = parser.parse_args()

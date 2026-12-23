@@ -52,7 +52,7 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(names.keys(), palette.keys())
         self.assertEqual(len(set(palette.values())), 32)
         self.assertFalse(set(palette.values()) - set(colors["roles"].values()))
-        for group in ("Nightfall", "Moonlight"):
+        for group in ("Redwood Shade", "Bay Fog"):
             levels = [oklch(palette[slot])[0] for slot in groups[group]]
             self.assertTrue(all(a < b for a, b in zip(levels, levels[1:])), group)
         for slot in palette:
@@ -67,6 +67,11 @@ class ThemeTests(unittest.TestCase):
                 result = subprocess.check_output([*command, query], env=env, text=True)
                 self.assertRegex(result, r"Deep Teal\s+#52B096\s+teal.variant\s+syntax.number")
                 self.assertNotIn("syntax.member", result)
+            dusk = subprocess.check_output([*command, "pacific dusk"], env=env, text=True)
+            self.assertEqual(dusk.splitlines()[0], "Pacific Dusk")
+            self.assertIn("Deep Cyan", dusk)
+            self.assertIn("Slate", dusk)
+            self.assertNotIn("Deep Teal", dusk)
             listing = subprocess.check_output(command, env=env, text=True)
             self.assertRegex(listing, r"Slate\s+#8EA3BB\s+slate\s+syntax.module")
             self.assertRegex(listing, r"Deep Cyan\s+#44B9CC\s+cyan.variant\s+syntax.function.imported")
@@ -76,10 +81,10 @@ class ThemeTests(unittest.TestCase):
         data = theme.read(theme.SOURCE / "themes/sage.toml")
         palette = theme.expand_palette_variants(data)
         for change in (
-            lambda groups: groups["Sky"].pop("blue"),
-            lambda groups: groups["Sky"].update(cyan="deep teal"),
-            lambda groups: groups["Sky"].update(rose="Pink"),
-            lambda groups: groups["Sky"].update({"cyan.variant": "Ocean"}),
+            lambda groups: groups["Pacific Dusk"].pop("blue"),
+            lambda groups: groups["Pacific Dusk"].update(cyan="deep teal"),
+            lambda groups: groups["Pacific Dusk"].update(rose="Pink"),
+            lambda groups: groups["Pacific Dusk"].update({"cyan.variant": "Ocean"}),
         ):
             altered = copy.deepcopy(data)
             change(altered["palette_names"])

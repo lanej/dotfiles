@@ -11,6 +11,14 @@ if (!definition) throw new Error('Unknown documented preset: ' + preset);
 const { resolved_palette: palette, palette_names: names, resolved_roles: roles } = definition;
 const groups = Object.keys(names).length ? names : { Colors: Object.fromEntries(Object.keys(palette).map(key => [key, key])) };
 const samples = Object.entries(roles);
+const lookup = (query: string) => `../tokens/?q=${encodeURIComponent(query)}#token-search`;
+const marks: Record<string, { ink: string; path: string }> = {
+  'Redwood Shade': { ink: 'sage', path: 'M9 2 3 12h3l-4 6h14l-4-6h3L9 2Zm0 16v4m7-16 5 8h-2l3 5h-4' },
+  'Bay Fog': { ink: 'text', path: 'M2 9h12a3 3 0 1 0-3-3M5 13h14a2 2 0 1 0-2-2M2 17h12m4 0h3M7 21h10' },
+  Understory: { ink: 'lichen', path: 'M4 21Q6 11 19 5M7 15C3 5 14 4 21 3c-1 9-4 17-14 12Zm4-5V6m0 4 5 1' },
+  'Pacific Dusk': { ink: 'periwinkle', path: 'M5 13a7 7 0 0 1 14 0M2 13h20M5 17h14m-11 4h8M12 2v1M3 5l1 1m17-1-1 1' },
+  Campfire: { ink: 'copper', path: 'M12 2c0 5-6 7-6 12a6 6 0 0 0 12 0c0-2-1-4-2-5 0 2-1 3-2 3 1-4 0-7-2-10Zm0 18c-4-1-2-4 0-6 1 2 4 5 0 6Z' },
+};
 // Show the role that best illustrates the base/companion relationship when
 // a swatch serves several purposes. Only display verified matches.
 const examples: Record<string, string> = {
@@ -18,6 +26,7 @@ const examples: Record<string, string> = {
 };
 const swatches = Object.entries(groups).map(([group, entries]) => ({
   group,
+  mark: marks[group],
   tones: Object.entries(entries).map(([key, name]) => {
     const hex = palette[key];
     const preferred = examples[key];
@@ -29,14 +38,24 @@ const swatches = Object.entries(groups).map(([group, entries]) => ({
 
 <section aria-labelledby="preset-palette">
   <h2 id="preset-palette">Palette</h2>
-  <p>Each color shows one example role. Select a swatch to see its key and all matching roles.</p>
+  <p>Select a group to explore its colors and roles, or a swatch to see where that color appears.</p>
   <div class="swatches">
-    {swatches.map(({group, tones}) => (
+    {swatches.map(({group, mark, tones}) => (
       <div class="group">
-        <h3>{group}</h3>
+        <h3>
+          <a href={lookup(group)} style={{ color: mark && palette[mark.ink] }}>
+            {mark && (
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none"
+                   stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d={mark.path} />
+              </svg>
+            )}
+            {group}
+          </a>
+        </h3>
         <div class="tones">
           {tones.map(({ name, hex, key, role }) => (
-            <a class="tone" href={`../tokens/?q=${encodeURIComponent(hex)}#token-search`} data-palette-slot={key}>
+            <a class="tone" href={lookup(hex)} data-palette-slot={key}>
               <span class="swatch" style={{ backgroundColor: hex }} aria-hidden="true"></span>
               <strong>{name}</strong>
               <code>{hex}</code>
@@ -61,6 +80,8 @@ const swatches = Object.entries(groups).map(([group, entries]) => ({
   .group { margin: 0; }
   .group + .group { margin-top: 1.5rem; }
   .group h3 { margin: 0 0 .6rem; font-size: 1.125rem; color: #ACC8B7; }
+  .group h3 a { display: inline-flex; align-items: center; gap: .5rem; color: inherit; text-decoration: none; }
+  .group h3 a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
   .tones { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem .6rem; }
   @container (min-width: 39rem) {
     .tones { grid-template-columns: repeat(4, minmax(0, 1fr)); }

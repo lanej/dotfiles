@@ -34,9 +34,9 @@ tool_output = "#121D18"
 inlay = "#B1B1B1"
 
 # Names describe swatches. Roles below decide where they appear.
-# Nightfall and Moonlight run from dark to light. A generated companion
+# Redwood Shade and Bay Fog run from dark to light. A generated companion
 # appears beside its base with the "Deep" prefix.
-[palette_names.Nightfall]
+[palette_names."Redwood Shade"]
 charcoal = "Midnight"
 tool_output = "Shadow"
 raised = "Pine"
@@ -46,7 +46,7 @@ statusline_model = "Juniper"
 statusline_directory = "Laurel"
 border = "Moss"
 
-[palette_names.Moonlight]
+[palette_names."Bay Fog"]
 subtle = "Flint"
 comment = "Smoke"
 muted = "Stone"
@@ -55,20 +55,20 @@ null_gray = "Ash"
 text = "Mist"
 snow = "Snow"
 
-[palette_names.Grove]
+[palette_names.Understory]
 teal = "Teal"
 sage = "Sage"
 lichen = "Lichen"
 success = "Fern"
 
-[palette_names.Sky]
+[palette_names."Pacific Dusk"]
 cyan = "Cyan"
 blue = "Blue"
 periwinkle = "Periwinkle"
 slate = "Slate"
 lavender = "Lavender"
 
-[palette_names.Sunset]
+[palette_names.Campfire]
 amber = "Amber"
 copper = "Copper"
 rose = "Rose"

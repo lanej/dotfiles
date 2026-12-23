@@ -55,12 +55,22 @@ const definitions = Object.values(import.meta.glob<Preset>('../generated-theme-i
 const active = definitions.find(preset => preset.name === selection.theme);
 if (!active) throw new Error(`Missing configured preset: ${selection.theme}`);
 const presets = [active, ...definitions.filter(preset => preset !== active)];
-// A role can be an alias or a blend. Label only exact matches to a swatch.
-const names = presets.map(preset => new Map(
-  Object.values(preset.palette_names).flatMap(group => Object.entries(group).map(
-    ([slot, name]) => [preset.resolved_palette[slot], name] as const
-  ))
-));
+// Group search follows the exact swatch color through role aliases.
+// Blends keep their own role names.
+const palettes = presets.map(preset => {
+  const byColor = new Map<string, { group: string; name: string }>();
+  const groups = Object.entries(preset.palette_names).map(([label, slots]) => ({
+    label,
+    entries: Object.entries(slots).map(([slot, name]) => {
+      const color = preset.resolved_palette[slot];
+      byColor.set(color, { group: label, name });
+      return [slot, color];
+    }),
+  }));
+  if (!groups.length) groups.push({ label: 'Colors', entries: Object.entries(preset.resolved_palette) });
+  groups.push({ label: 'ANSI slots', entries: preset.resolved_ansi.map((color, index) => [`ANSI ${index}`, color]) });
+  return { groups, byColor };
+});
 const referenceStyle = {
   '--reference-heading': active.resolved_roles.heading,
   '--reference-heading-weight': active.resolved_tokens.presentation['emphasis.heading'].resolved ? '700' : '400',
@@ -95,7 +105,7 @@ const sections = [
 ---
 
 <div class="token-reference" data-token-reference style={referenceStyle}>
-  <p>Search by swatch name, palette key, hex value or role. Each result shows the color the preset actually uses.</p>
+  <p>Search by group, swatch name, palette key, hex value or role. Each result shows the color the preset actually uses.</p>
   <nav aria-label="Reference sections">
     <a href="#palettes">Palettes</a>
     {sections.map(section => <a href={`#${section.id}`}>{section.title}</a>)}
@@ -104,7 +114,7 @@ const sections = [
   <form role="search" hidden>
     <label for="token-search">Find a token or color</label>
     <div class="search-field">
-      <input type="search" id="token-search" placeholder="Try Deep Teal, syntax.string or #ACC8B7" autocomplete="off" spellcheck="false" />
+      <input type="search" id="token-search" placeholder="Try Bay Fog, Deep Teal or syntax.string" autocomplete="off" spellcheck="false" />
       <button type="reset">Clear</button>
     </div>
     <p role="status" class="visually-hidden"></p>
@@ -123,18 +133,15 @@ const sections = [
           <div class="ansi-strip" aria-hidden="true">
             {preset.resolved_ansi.map(color => <span style={{ backgroundColor: color }}></span>)}
           </div>
-          {[
-            { label: 'Named colors', entries: Object.entries(preset.resolved_palette) },
-            { label: 'ANSI slots', entries: preset.resolved_ansi.map((color, index) => [`ANSI ${index}`, color]) },
-          ].map(group => (
+          {palettes[index].groups.map(group => (
             <div data-token-section>
               <h4>{group.label}</h4>
               <dl>
                 {group.entries.map(([name, color]) => (
-                  <div data-token-entry data-search={`${preset.name} palette ${name} ${color}`}>
+                  <div data-token-entry data-search={`${preset.name} palette ${group.label} ${name} ${color}`}>
                     <dt>
                       <span class="swatch" style={{ backgroundColor: color }} aria-hidden="true"></span>
-                      {names[index].get(color)}
+                      {palettes[index].byColor.get(color)?.name}
                       <code>{name}</code>
                     </dt>
                     <dd><code>{color}</code></dd>
@@ -160,7 +167,9 @@ const sections = [
           {section.rows.map(row => (
             <tr role="row" id={`${section.id}-${row.id}`} data-token-entry
               data-search={[section.title, row.id, row.label, row.description, row.role, row.ascii,
-                ...row.cells.flatMap(cell => [cell.text, cell.glyph, cell.octicon])].join(' ')}>
+                ...row.cells.flatMap((cell, i) => [
+                  cell.text, cell.glyph, cell.octicon, palettes[i].byColor.get(cell.text)?.group,
+                ])].join(' ')}>
               <th scope="row" role="rowheader">
                 <a class="token-name" href={`#${section.id}-${row.id}`}><code>{row.id.split('.').map((part, index) => (
                   <>{index > 0 && <>.<wbr /></>}{part}</>
@@ -182,7 +191,7 @@ const sections = [
                     <>
                       <span class="cell">
                         <span class="swatch" style={{ backgroundColor: cell.color }} aria-hidden="true"></span>
-                        {names[i].get(cell.text)}
+                        {palettes[i].byColor.get(cell.text)?.name}
                         <code class="hex">{cell.text}</code>
                       </span>
                       {cell.glyph && (

@@ -30,19 +30,21 @@ This HTML preview uses the Sage Midnight palette and semantic roles.
 
 [Nord](https://www.nordtheme.com/docs/colors-and-palettes/) numbers its swatches from `nord0` to `nord15`. Polar Night and Snow Storm order dark and light shades. Frost carries the signature blues, and Aurora adds contrasting accents. [Nord’s author](https://github.com/orgs/nordtheme/discussions/183) chose the colors by eye and tested them in applications. The roles came later.
 
-Sage Midnight groups **32 named colors** into two ordered scales and three accent groups. The [preset](../../design-system/themes/sage.toml) defines 28 colors directly. Four more use a shared shade recipe. Every color has at least one role.
+Sage Midnight takes its five group names from an evening on the Northern California coast. The [preset](../../design-system/themes/sage.toml) has **32 named colors**. It defines 28 directly and derives four darker, more vivid **Deep** shades.
 
-- **Nightfall** orders dark surfaces and the border from dark to light. Midnight is the canvas, Pine is raised and Spruce is selected. Moss marks essential borders.
-- **Moonlight** orders text and annotations from Flint to Snow. Use Mist for ordinary text and Smoke for comments. Silver is the neutral gray used for inlay hints.
-- **Grove** collects greens, **Sky** blues and violets, and **Sunset** warm accents. A **Deep** shade is a darker, more vivid version of the color beside it.
+- **Redwood Shade** runs from the dark forest floor to the edges of the clearing. Midnight fills the canvas, Pine sits behind raised panels, Spruce marks selections and Moss traces borders.
+- **Bay Fog** lifts from Flint to Snow. Smoke softens comments, Silver marks inlay hints, Mist carries the main text and Snow highlights strong text.
+- **Understory** gathers the greens beneath the canopy. Sage marks keywords, Lichen colors strings and Fern marks success and added lines.
+- **Pacific Dusk** moves from the cyan waterline to violet overhead. Cyan marks local calls, Deep Cyan marks imported calls and Periwinkle marks types.
+- **Campfire** holds the warm colors of sparks and embers. Amber warns, Copper marks an exit, Rose signals failure and Blush picks out a search match.
 
-Search the [token reference](tokens.mdx) or run `dotfiles-theme --palette`. Try `dotfiles-theme --palette "Deep Teal"` to find the hex value and its roles, or `dotfiles-theme --palette syntax.number` to go the other way. Blended backgrounds and dimmed text keep their role names.
+Browse all five groups in the [token reference](tokens.mdx) or run `dotfiles-theme --palette`. Add `"Pacific Dusk"` to see just that group. Look up `Deep Cyan` for one swatch or `syntax.function.imported` to start from a role. Blended backgrounds and dimmed text keep their role names.
 
 <PresetPalette preset="sage" />
 
 ## Chromatic palette families
 
-Generate a **Deep** shade only when a role uses it. For example, Neovim uses Cyan for local calls, Deep Cyan for imported calls and Slate for module names.
+Generate a **Deep** shade only when a role uses it. In Neovim, Slate keeps module names distinct from both kinds of function call.
 
 | Base | Example role | Companion | Role |
 | --- | --- | --- | --- |

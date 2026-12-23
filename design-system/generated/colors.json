@@ -36,7 +36,7 @@
     "periwinkle.variant": "#A4A5EB"
   },
   "palette_names": {
-    "Nightfall": {
+    "Redwood Shade": {
       "charcoal": "Midnight",
       "tool_output": "Shadow",
       "raised": "Pine",
@@ -46,7 +46,7 @@
       "statusline_directory": "Laurel",
       "border": "Moss"
     },
-    "Moonlight": {
+    "Bay Fog": {
       "subtle": "Flint",
       "comment": "Smoke",
       "muted": "Stone",
@@ -55,14 +55,14 @@
       "text": "Mist",
       "snow": "Snow"
     },
-    "Grove": {
+    "Understory": {
       "teal": "Teal",
       "teal.variant": "Deep Teal",
       "sage": "Sage",
       "lichen": "Lichen",
       "success": "Fern"
     },
-    "Sky": {
+    "Pacific Dusk": {
       "cyan": "Cyan",
       "cyan.variant": "Deep Cyan",
       "blue": "Blue",
@@ -72,7 +72,7 @@
       "slate": "Slate",
       "lavender": "Lavender"
     },
-    "Sunset": {
+    "Campfire": {
       "amber": "Amber",
       "copper": "Copper",
       "rose": "Rose",
