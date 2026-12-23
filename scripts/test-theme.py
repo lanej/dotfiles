@@ -50,6 +50,8 @@ class ThemeTests(unittest.TestCase):
         groups, palette = colors["palette_names"], colors["palette"]
         names = {slot: name for group in groups.values() for slot, name in group.items()}
         self.assertEqual(names.keys(), palette.keys())
+        self.assertEqual(len(set(palette.values())), 32)
+        self.assertFalse(set(palette.values()) - set(colors["roles"].values()))
         for group in ("Nightfall", "Moonlight"):
             levels = [oklch(palette[slot])[0] for slot in groups[group]]
             self.assertTrue(all(a < b for a, b in zip(levels, levels[1:])), group)
@@ -65,9 +67,10 @@ class ThemeTests(unittest.TestCase):
                 result = subprocess.check_output([*command, query], env=env, text=True)
                 self.assertRegex(result, r"Deep Teal\s+#52B096\s+teal.variant\s+syntax.number")
                 self.assertNotIn("syntax.member", result)
-            result = subprocess.check_output([*command, "Deep Rose"], env=env, text=True)
-            self.assertIn("Unassigned", result)
-            self.assertNotIn("status.error", result)
+            listing = subprocess.check_output(command, env=env, text=True)
+            self.assertRegex(listing, r"Slate\s+#8EA3BB\s+slate\s+syntax.module")
+            self.assertRegex(listing, r"Deep Cyan\s+#44B9CC\s+cyan.variant\s+syntax.function.imported")
+            self.assertNotIn("Unassigned", listing)
 
     def test_palette_names_reject_ambiguity_and_incomplete_groups(self):
         data = theme.read(theme.SOURCE / "themes/sage.toml")
@@ -98,13 +101,14 @@ class ThemeTests(unittest.TestCase):
         before_variants = copy.deepcopy(data)
         before_variants.pop("palette_variants")
         before_variants["roles"]["syntax.variant"] = "$periwinkle"
+        before_variants["roles"]["syntax.function.imported"] = "$cyan"
         before_variants["roles"]["syntax.constant"] = "$text"
         before_variants["roles"]["syntax.number"] = "$lavender"
         old_roles, _ = theme.resolve(before_variants, shared)
         self.assertEqual({name: value for name, value in colors.items()
-                          if name not in ("syntax.variant", "syntax.number", "syntax.constant")},
+                          if name not in ("syntax.variant", "syntax.number", "syntax.constant", "syntax.function.imported")},
                          {name: value for name, value in old_roles.items()
-                          if name not in ("syntax.variant", "syntax.number", "syntax.constant")})
+                          if name not in ("syntax.variant", "syntax.number", "syntax.constant", "syntax.function.imported")})
         self.assertEqual(set(palette), set(data["palette"]) | {f + ".variant" for f in families})
         self.assertEqual(palette, json.loads(theme.compile_theme(theme.SOURCE, "sage")["colors.json"])["palette"])
         for family in families:
@@ -160,7 +164,9 @@ class ThemeTests(unittest.TestCase):
                             refinements["true-vs-false"]["to_color"])
         self.assertEqual([x["channel"] for x in report["precedence"]],
                          ["foreground", "background", "marker"])
-        self.assertEqual(len(report["role_slots"]), 47)
+        self.assertEqual(len(report["role_slots"]), 49)
+        self.assertEqual(report["role_slots"]["syntax.module"], "slate")
+        self.assertEqual(report["role_slots"]["syntax.function.imported"], "cyan.variant")
         self.assertEqual(report["role_slots"]["syntax.variant"], "periwinkle.variant")
         self.assertEqual(report["role_slots"]["syntax.boolean.true"], "blue")
         self.assertEqual(report["role_slots"]["syntax.boolean.false"], "lavender")

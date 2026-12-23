@@ -39,6 +39,9 @@ on:
       - 'nvim/after/syntax/**'
       - 'nvim/lua/dotfiles-theme.lua'
       - 'nvim/lua/rust-return-position.lua'
+      - 'nvim/lua/import-bindings.lua'
+      - 'nvim/lua/import-highlights.lua'
+      - 'nvim/tests/import-highlights.lua'
       - 'nvim/lua/documentation.lua'
       - 'nvim/tests/documentation.lua'
       - 'website/src/components/documentation-cells.json'
@@ -156,6 +159,8 @@ jobs:
         run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" python3 scripts/theme-nvim-tools.py "$RUNNER_TEMP/theme-nvim-tools"
       - name: Check documentation colors against Neovim cells
         run: NVIM_TEST_SITE="$RUNNER_TEMP/theme-nvim-tools/site" "$RUNNER_TEMP/theme-tools/bin/nvim" --headless -u NONE -l nvim/tests/documentation.lua
+      - name: Check import bindings and shadowing in Neovim
+        run: NVIM_TEST_SITE="$RUNNER_TEMP/theme-nvim-tools/site" "$RUNNER_TEMP/theme-tools/bin/nvim" --headless -u NONE -l nvim/tests/import-highlights.lua
       - name: Validate compiler and configuration wiring
         run: PATH="$RUNNER_TEMP/theme-tools/bin:$PATH" THEME_TREESITTER_SITE="$RUNNER_TEMP/theme-nvim-tools/site" make theme-check test-theme
       - name: Check shell highlighting on the bootstrap Neovim release

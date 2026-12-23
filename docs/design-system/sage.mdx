@@ -30,11 +30,11 @@ This HTML preview uses the Sage Midnight palette and semantic roles.
 
 [Nord](https://www.nordtheme.com/docs/colors-and-palettes/) numbers its swatches from `nord0` to `nord15`. Polar Night and Snow Storm order dark and light shades. Frost carries the signature blues, and Aurora adds contrasting accents. [Nord’s author](https://github.com/orgs/nordtheme/discussions/183) chose the colors by eye and tested them in applications. The roles came later.
 
-Sage Midnight follows the same pattern of two ordered scales and groups of accents. Each swatch also has its own name in the [preset](../../design-system/themes/sage.toml).
+Sage Midnight groups **32 named colors** into two ordered scales and three accent groups. The [preset](../../design-system/themes/sage.toml) defines 28 colors directly. Four more use a shared shade recipe. Every color has at least one role.
 
 - **Nightfall** orders dark surfaces and the border from dark to light. Midnight is the canvas, Pine is raised and Spruce is selected. Moss marks essential borders.
 - **Moonlight** orders text and annotations from Flint to Snow. Use Mist for ordinary text and Smoke for comments. Silver is the neutral gray used for inlay hints.
-- **Grove** collects greens, **Sky** blues and violets, and **Sunset** warm accents. Read each pair left to right. **Deep** means the darker, more vivid companion. Blush and Rose are separate bases, each with its own Deep shade.
+- **Grove** collects greens, **Sky** blues and violets, and **Sunset** warm accents. A **Deep** shade is a darker, more vivid version of the color beside it.
 
 Search the [token reference](tokens.mdx) or run `dotfiles-theme --palette`. Try `dotfiles-theme --palette "Deep Teal"` to find the hex value and its roles, or `dotfiles-theme --palette syntax.number` to go the other way. Blended backgrounds and dimmed text keep their role names.
 
@@ -42,23 +42,24 @@ Search the [token reference](tokens.mdx) or run `dotfiles-theme --palette`. Try 
 
 ## Chromatic palette families
 
-The compiler derives a **Deep** companion for each of the twelve chromatic bases. A role opts into a companion explicitly. Three currently do.
+Generate a **Deep** shade only when a role uses it. For example, Neovim uses Cyan for local calls, Deep Cyan for imported calls and Slate for module names.
 
 | Base | Example role | Companion | Role |
 | --- | --- | --- | --- |
-| Periwinkle | `syntax.type` | Deep Periwinkle | `syntax.variant` |
 | Teal | `syntax.member` | Deep Teal | `syntax.number` |
+| Cyan | `syntax.function` | Deep Cyan | `syntax.function.imported` |
 | Blue | `syntax.branch` | Deep Blue | `syntax.constant` |
+| Periwinkle | `syntax.type` | Deep Periwinkle | `syntax.variant` |
 
-The [recipe](../../design-system/themes/sage.toml) converts each base from sRGB to OKLCH, subtracts **0.0589** from lightness, adds **0.0463** to chroma and rotates hue **+5°**. The compiler tests the resulting sRGB color against Midnight, Pine and Spruce. If needed, it raises lightness in steps of 0.0005 until the color fits sRGB and reaches **4.5:1** on all three. For Deep Rose, this lifts contrast on Spruce from **4.32:1** to **4.52:1**. Compilation fails if no permitted color meets the constraints.
+The [recipe](../../design-system/themes/sage.toml) converts each base from sRGB to OKLCH, subtracts **0.0589** from lightness, adds **0.0463** to chroma and rotates hue **+5°**. The compiler tests the resulting sRGB color against Midnight, Pine and Spruce. If needed, it raises lightness in steps of 0.0005 until the color fits sRGB and reaches **4.5:1** on all three. Compilation fails if no permitted color meets the constraints.
 
 Surface and text shades are individually chosen. Their order describes lightness without implying equal steps. Ash (`null_gray`) sits between Mist and Stone in the reading hierarchy. It gives `syntax.null` a distinct color without suggesting falsehood or failure.
 
-When adding a base, give it a unique name in one group under `palette_names`. List the key in either `palette_variants.families` or `palette_variants.excluded`. The compiler generates both the companion name and its `.variant` key for each family. It exports the grouped names in `colors.json` alongside the existing `palette` values.
+When adding a base, give it a unique name in one group under `palette_names`. Use `palette_variants.families` for bases with a Deep role and `palette_variants.excluded` for the rest. The compiler generates both the companion name and its `.variant` key for each family. It exports the grouped names in `colors.json` alongside the existing `palette` values.
 
 ## Design
 
-Sage marks headings, navigation and structural keywords. Lavender marks focus. Functions use Cyan and strings use Lichen. Copper marks `return`, `throw` and `raise` at normal weight. Rust branches use Blue and `panic!` uses Rose. Loops, exception handlers, `break`, `continue` and `yield` keep ordinary structural colors. Fern indicates success, Amber warning, Rose error and Copper attention. Blush marks search matches and strong Markdown emphasis.
+Sage marks headings, navigation and structural keywords. Lavender marks focus. Local functions use Cyan, imported functions use Deep Cyan, and strings use Lichen. Copper marks `return`, `throw` and `raise` at normal weight. Rust branches use Blue and `panic!` uses Rose. Loops, exception handlers, `break`, `continue` and `yield` keep ordinary structural colors. Fern indicates success, Amber warning, Rose error and Copper attention. Blush marks search matches and strong Markdown emphasis.
 
 The three main surfaces are fixed. Ordinary foregrounds, including comments and diagnostics, target at least 4.5:1 on each. Regression tests also require 3:1 for essential borders and staged or branch gutter symbols, and 4.5:1 for dim Git file counts, inactive labels and syntax or error text on diff backgrounds. Emphasized add/delete diffs use 20% tint instead of the shared 30%. Ordinary diffs use 16%. Passive separators follow the optional guide rules below. Transparent surfaces need a separate native review.
 

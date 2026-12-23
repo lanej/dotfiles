@@ -64,6 +64,7 @@ const swatches = Object.entries(groups).map(([group, entries]) => ({
   .tones { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem .6rem; }
   @container (min-width: 39rem) {
     .tones { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .tones:has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   }
   .tone {
     display: flex;

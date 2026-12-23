@@ -58,7 +58,10 @@ test('find a named shade and follow it to its current roles', async ({ page }) =
   await expect(swatch).toContainText('Deep Periwinkle');
   await expect(swatch).toContainText('syntax.variant');
   await expect(swatch.locator('.swatch')).toHaveCSS('background-color', 'rgb(164, 165, 235)');
-  await expect(page.locator('[data-palette-slot="rose.variant"]')).toContainText('Unassigned');
+  await expect(page.locator('[data-palette-slot]')).toHaveCount(32);
+  await expect(page.locator('[data-palette-slot="slate"]')).toContainText('syntax.module');
+  await expect(page.locator('[data-palette-slot="cyan.variant"]')).toContainText('syntax.function.imported');
+  await expect(page.locator('section[aria-labelledby="preset-palette"]')).not.toContainText('Unassigned');
   await swatch.click();
   const search = page.getByRole('searchbox', { name: 'Find a token or color' });
   await expect(search).toHaveValue('#A4A5EB');

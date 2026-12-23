@@ -29,6 +29,8 @@ The native Rust fixture verifies all of these on terminal cells.
 | Identify terminating Rust macro `panic!` | `syntax.abort` | Rose `#F18C96`; neither ordinary macro ink nor a diagnostic |
 | Find explicit returns and throw/raise sites | `syntax.exit` | Copper `#DDA783`, normal weight |
 | See encoded characters and embedded-expression boundaries | `syntax.escape`, `syntax.interpolation` | Amber `#E8C88B`, confined to the escape or delimiter |
+| Trace an explicit import to a call in Neovim | `syntax.function.imported` | Saturated cyan `#44B9CC` |
+| Identify module and package names in Neovim | `syntax.module` | Slate `#8EA3BB` |
 | Find callable names and annotations | `syntax.function`, `syntax.annotation` | Cyan `#8CC5CC` |
 | Read types and lifetime relationships | `syntax.type`, `syntax.lifetime` | Periwinkle `#B7BDE3` |
 | Identify named alternatives belonging to a type | `symbol.variant` → `syntax.variant` | Violet-periwinkle `#A4A5EB`; distinct from types, strings and diagnostics |
@@ -38,6 +40,8 @@ The native Rust fixture verifies all of these on terminal cells.
 | Follow members and variable references | `syntax.member`, `syntax.variable.reference` | Teal `#8FB9A8`; receiver names use sage |
 | Read ordinary operands, operators, and punctuation | `syntax.variable`, `syntax.operator`, general punctuation | Neutral `#D7DFD9` |
 | Read explanatory context | `syntax.comment` | Muted `#9CAB9F`, regular roman text |
+
+In Neovim, explicit imports in Python, Go, Rust and TypeScript use the imported color even for relative paths or Rust `use crate::` declarations. Direct local calls keep the original cyan. Italics distinguish aliases at the import and call site while preserving the underlying symbol color. The editor uses Tree-sitter scopes with the configured language servers. Python relies on pylsp to identify named functions and Go relies on gopls to distinguish package calls from methods. Wildcard imports lack an explicit binding to follow.
 
 Copper means a native `return`, `throw`, or `raise` construct. It does not mean every control-flow transfer: `break`, `continue`, and `yield` remain structural. Locally handled `throw`/`raise` need not leave the current function; Ruby's [`throw`](https://docs.ruby-lang.org/en/master/Kernel.html#method-i-throw) targets an active `catch` rather than raising an exception. The words inside a string, comment, property key, or method name do not acquire the statement's role.
 

@@ -15,6 +15,7 @@ null_gray = "#B2BDB5"
 comment = "#9CAB9F"
 sage = "#ACC8B7"
 teal = "#8FB9A8"
+slate = "#8EA3BB"
 blue = "#95B5D3"
 cyan = "#8CC5CC"
 periwinkle = "#B7BDE3"
@@ -33,8 +34,8 @@ tool_output = "#121D18"
 inlay = "#B1B1B1"
 
 # Names describe swatches. Roles below decide where they appear.
-# The first two groups run from dark to light. Each chromatic family
-# gets a "Deep" companion from the same recipe as its .variant color.
+# Nightfall and Moonlight run from dark to light. A generated companion
+# appears beside its base with the "Deep" prefix.
 [palette_names.Nightfall]
 charcoal = "Midnight"
 tool_output = "Shadow"
@@ -55,8 +56,8 @@ text = "Mist"
 snow = "Snow"
 
 [palette_names.Grove]
-sage = "Sage"
 teal = "Teal"
+sage = "Sage"
 lichen = "Lichen"
 success = "Fern"
 
@@ -64,6 +65,7 @@ success = "Fern"
 cyan = "Cyan"
 blue = "Blue"
 periwinkle = "Periwinkle"
+slate = "Slate"
 lavender = "Lavender"
 
 [palette_names.Sunset]
@@ -72,15 +74,13 @@ copper = "Copper"
 rose = "Rose"
 dusty_rose = "Blush"
 
-# Chromatic foregrounds share one perceptual companion-tone recipe.
-# Surface, neutral, and presentation-specific colors are explicit exclusions.
-# The selected variant is derived from periwinkle, not hard-coded for Rust.
+# Generate a Deep shade only when a role uses it. All four use the same recipe.
 [palette_variants]
-families = ["sage", "teal", "blue", "cyan", "periwinkle", "lichen",
-            "lavender", "success", "amber", "rose", "dusty_rose", "copper"]
+families = ["teal", "cyan", "blue", "periwinkle"]
 excluded = ["charcoal", "raised", "selected", "border", "text", "snow",
             "muted", "null_gray", "comment", "subtle", "statusline", "statusline_directory",
-            "statusline_model", "tool_output", "inlay"]
+            "statusline_model", "tool_output", "inlay", "sage", "slate", "lichen",
+            "lavender", "success", "amber", "rose", "dusty_rose", "copper"]
 lightness_delta = -0.0589
 chroma_delta = 0.0463
 hue_delta_degrees = 5.0
@@ -131,6 +131,8 @@ match = "$dusty_rose"
 "syntax.branch" = "$blue" # Experimental branch-family ink
 "syntax.abort" = "$rose" # Termination effect shares severity ink, not diagnostic state
 "syntax.function" = "$cyan"
+"syntax.function.imported" = "$cyan.variant"
+"syntax.module" = "$slate"
 "syntax.string" = "$lichen"
 "syntax.type" = "$periwinkle"
 "syntax.variant" = "$periwinkle.variant"

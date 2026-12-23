@@ -124,7 +124,7 @@ def expand_palette_variants(theme):
         chroma += d_c
         hue += math.radians(d_h)
         # Correct the perceptual lightness only when a dark surface would cause
-        # a companion to violate the 4.5:1 text floor (currently rose).
+        # a companion to violate the configured text contrast floor.
         for step in range(101):
             next_lightness = lightness + d_l + step * 0.0005
             companion = from_oklch(next_lightness, chroma, hue)
