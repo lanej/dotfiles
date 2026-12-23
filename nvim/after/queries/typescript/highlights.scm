@@ -11,3 +11,7 @@
 (property_signature
   name: (string) @variable.member
   (#set! priority 130))
+
+(import_statement
+  source: (string (string_fragment) @module)
+  (#set! priority 130))

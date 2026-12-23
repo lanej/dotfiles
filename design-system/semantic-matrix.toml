@@ -7,7 +7,7 @@ id = "identity"
 title = "Symbol identity"
 description = "Nominal shapes, alternatives, callables, bindings and their members"
 roles = ["syntax.type", "syntax.variant", "syntax.lifetime", "syntax.function",
-         "syntax.annotation", "syntax.variable", "syntax.member",
+         "syntax.function.imported", "syntax.module", "syntax.annotation", "syntax.variable", "syntax.member",
          "syntax.variable.reference", "syntax.receiver", "syntax.constant",
          "syntax.symbol"]
 
@@ -65,6 +65,24 @@ to = "syntax.variant"
 family = "periwinkle"
 minimum_oklab = 0.060
 max_hue_delta_degrees = 12
+
+[[relations]]
+id = "function-to-import"
+axis = "identity"
+kind = "refinement"
+from = "syntax.function"
+to = "syntax.function.imported"
+family = "cyan"
+minimum_oklab = 0.060
+max_hue_delta_degrees = 12
+
+[[relations]]
+id = "module-vs-imported-function"
+axis = "identity"
+kind = "distinction"
+from = "syntax.module"
+to = "syntax.function.imported"
+minimum_oklab = 0.060
 
 [[relations]]
 id = "constant-vs-variable"
@@ -368,6 +386,8 @@ reason = "An error marker remains identifiable even when selected text uses inve
 "syntax.variant" = "periwinkle.variant"
 "syntax.lifetime" = "periwinkle"
 "syntax.function" = "cyan"
+"syntax.function.imported" = "cyan.variant"
+"syntax.module" = "slate"
 "syntax.annotation" = "cyan"
 "syntax.variable" = "text"
 "syntax.member" = "teal"

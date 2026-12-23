@@ -86,3 +86,14 @@ vim.api.nvim_create_autocmd("CursorHold", {
 		end, event.buf)
 	end,
 })
+
+local import_servers = { pylsp = true, ts_ls = true, gopls = true, rust_analyzer = true }
+vim.api.nvim_create_autocmd("LspAttach", {
+	group = vim.api.nvim_create_augroup("DotfilesImports", { clear = true }),
+	callback = function(event)
+		local client = vim.lsp.get_client_by_id(event.data.client_id)
+		if client and import_servers[client.name] then
+			require("import-highlights")(client, event.buf)
+		end
+	end,
+})

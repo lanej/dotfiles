@@ -957,10 +957,29 @@ link = "DotfilesSyntaxLifetime"
 link = "Type"
 
 ["@module.go"]
-link = "Identifier"
+link = "DotfilesModule"
 
 ["@module.python"]
-link = "Identifier"
+link = "DotfilesModule"
+
+["@module.rust"]
+link = "DotfilesModule"
+
+["@module.typescript"]
+link = "DotfilesModule"
+
+["@module.tsx"]
+link = "DotfilesModule"
+
+["DotfilesModule"]
+fg = "@syntax.module"
+
+["DotfilesImportedFunction"]
+fg = "@syntax.function.imported"
+
+# Compose with the symbol's foreground so renamed packages and functions stay distinct.
+["DotfilesImportAlias"]
+italic = true
 
 ["@label"]
 link = "Label"
@@ -1217,7 +1236,7 @@ italic = true
 strikethrough = true
 
 ["@lsp.type.namespace"]
-link = "@module"
+link = "DotfilesModule"
 
 ["@lsp.type.type"]
 link = "@type"
@@ -1407,7 +1426,7 @@ link = "@variable"
 fg = "@syntax.annotation"
 
 # Rust outer attribute names (`derive`, `inline`) are namespace+attribute.
-# Keep ordinary namespaces typed; only attribute-modified names are callable.
+# Only attribute-modified names are callable.
 ["@lsp.typemod.namespace.attribute.rust"]
 fg = "@syntax.annotation"
 
