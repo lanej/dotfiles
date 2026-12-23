@@ -30,19 +30,54 @@
     "statusline_model": "#2A4034",
     "tool_output": "#121D18",
     "inlay": "#B1B1B1",
-    "sage.variant": "#79BF9F",
     "teal.variant": "#52B096",
-    "slate.variant": "#759BCF",
-    "blue.variant": "#6FA3DC",
     "cyan.variant": "#44B9CC",
-    "periwinkle.variant": "#A4A5EB",
-    "lichen.variant": "#97BF64",
-    "lavender.variant": "#BE96D9",
-    "success.variant": "#7DC158",
-    "amber.variant": "#DDB448",
-    "rose.variant": "#F66D74",
-    "dusty_rose.variant": "#DB7D94",
-    "copper.variant": "#DB8D48"
+    "blue.variant": "#6FA3DC",
+    "periwinkle.variant": "#A4A5EB"
+  },
+  "palette_names": {
+    "Redwood Shade": {
+      "charcoal": "Midnight",
+      "tool_output": "Shadow",
+      "raised": "Pine",
+      "statusline": "Fir",
+      "selected": "Spruce",
+      "statusline_model": "Juniper",
+      "statusline_directory": "Laurel",
+      "border": "Moss"
+    },
+    "Bay Fog": {
+      "subtle": "Flint",
+      "comment": "Smoke",
+      "muted": "Stone",
+      "inlay": "Silver",
+      "null_gray": "Ash",
+      "text": "Mist",
+      "snow": "Snow"
+    },
+    "Understory": {
+      "teal": "Teal",
+      "teal.variant": "Deep Teal",
+      "sage": "Sage",
+      "lichen": "Lichen",
+      "success": "Fern"
+    },
+    "Pacific Dusk": {
+      "cyan": "Cyan",
+      "cyan.variant": "Deep Cyan",
+      "blue": "Blue",
+      "blue.variant": "Deep Blue",
+      "periwinkle": "Periwinkle",
+      "periwinkle.variant": "Deep Periwinkle",
+      "slate": "Slate",
+      "lavender": "Lavender"
+    },
+    "Campfire": {
+      "amber": "Amber",
+      "copper": "Copper",
+      "rose": "Rose",
+      "dusty_rose": "Blush"
+    }
   },
   "roles": {
     "surface": "#0D1513",

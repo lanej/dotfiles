@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "source_commit": "3ebd9100f5205dfe9838888041fdc15d7fef498e",
-  "ci_run": "https://github.com/lanej/dotfiles/actions/runs/49701407323",
+  "source_commit": "238ed8627b652e802af8a2ceda9fd7657c66ea18",
+  "ci_run": "https://github.com/lanej/dotfiles/actions/runs/51252257507",
   "captures": [
     {
       "id": "rust-lsp",

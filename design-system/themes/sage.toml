@@ -33,15 +33,54 @@ statusline_model = "#2A4034"
 tool_output = "#121D18"
 inlay = "#B1B1B1"
 
-# Chromatic foregrounds share one perceptual companion-tone recipe.
-# Surface, neutral, and presentation-specific colors are explicit exclusions.
-# The selected variant is derived from periwinkle, not hard-coded for Rust.
+# Names describe swatches. Roles below decide where they appear.
+# Redwood Shade and Bay Fog run from dark to light. A generated companion
+# appears beside its base with the "Deep" prefix.
+[palette_names."Redwood Shade"]
+charcoal = "Midnight"
+tool_output = "Shadow"
+raised = "Pine"
+statusline = "Fir"
+selected = "Spruce"
+statusline_model = "Juniper"
+statusline_directory = "Laurel"
+border = "Moss"
+
+[palette_names."Bay Fog"]
+subtle = "Flint"
+comment = "Smoke"
+muted = "Stone"
+inlay = "Silver"
+null_gray = "Ash"
+text = "Mist"
+snow = "Snow"
+
+[palette_names.Understory]
+teal = "Teal"
+sage = "Sage"
+lichen = "Lichen"
+success = "Fern"
+
+[palette_names."Pacific Dusk"]
+cyan = "Cyan"
+blue = "Blue"
+periwinkle = "Periwinkle"
+slate = "Slate"
+lavender = "Lavender"
+
+[palette_names.Campfire]
+amber = "Amber"
+copper = "Copper"
+rose = "Rose"
+dusty_rose = "Blush"
+
+# Generate a Deep shade only when a role uses it. All four use the same recipe.
 [palette_variants]
-families = ["sage", "teal", "slate", "blue", "cyan", "periwinkle", "lichen",
-            "lavender", "success", "amber", "rose", "dusty_rose", "copper"]
+families = ["teal", "cyan", "blue", "periwinkle"]
 excluded = ["charcoal", "raised", "selected", "border", "text", "snow",
             "muted", "null_gray", "comment", "subtle", "statusline", "statusline_directory",
-            "statusline_model", "tool_output", "inlay"]
+            "statusline_model", "tool_output", "inlay", "sage", "slate", "lichen",
+            "lavender", "success", "amber", "rose", "dusty_rose", "copper"]
 lightness_delta = -0.0589
 chroma_delta = 0.0463
 hue_delta_degrees = 5.0

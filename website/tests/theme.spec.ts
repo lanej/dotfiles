@@ -51,6 +51,47 @@ test('look up generated theme tokens and inspect Sage tokens on a narrow screen'
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test('follow a color group to its swatches and roles', async ({ page }) => {
+  await page.goto('./design-system/sage/');
+  await page.getByRole('link', { name: 'Pacific Dusk', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Find a token or color' });
+  await expect(search).toHaveValue('Pacific Dusk');
+  const palette = page.locator('[aria-labelledby="palette-sage"]');
+  await expect(palette.getByRole('heading', { level: 4 })).toHaveText(['Pacific Dusk']);
+  await expect(palette.locator('dt:visible')).toHaveCount(8);
+  await expect(page.locator('[id="color-roles-syntax.function.imported"]')).toBeVisible();
+  const number = page.locator('[id="color-roles-syntax.number"]');
+  await expect(number).toBeHidden();
+  await search.fill('understory');
+  await expect(number).toBeVisible();
+  await expect(palette.getByRole('heading', { level: 4 })).toHaveText(['Understory']);
+});
+
+test('find a named shade and follow it to its current roles', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./design-system/sage/');
+  const swatch = page.locator('[data-palette-slot="periwinkle.variant"]');
+  await expect(swatch).toContainText('Deep Periwinkle');
+  await expect(swatch).toContainText('syntax.variant');
+  await expect(swatch.locator('.swatch')).toHaveCSS('background-color', 'rgb(164, 165, 235)');
+  await expect(page.locator('[data-palette-slot]')).toHaveCount(32);
+  await expect(page.locator('[data-palette-slot="slate"]')).toContainText('syntax.module');
+  await expect(page.locator('[data-palette-slot="cyan.variant"]')).toContainText('syntax.function.imported');
+  await expect(page.locator('section[aria-labelledby="preset-palette"]')).not.toContainText('Unassigned');
+  await swatch.click();
+  const search = page.getByRole('searchbox', { name: 'Find a token or color' });
+  await expect(search).toHaveValue('#A4A5EB');
+  await expect(page.locator('[id="color-roles-syntax.variant"]')).toContainText('Deep Periwinkle');
+  await expect(page.locator('[id="color-roles-syntax.type"]')).toBeHidden();
+  await search.fill('deep teal');
+  await expect(page.locator('[id="color-roles-syntax.number"]')).toBeVisible();
+  await expect(page.locator('[id="color-roles-syntax.member"]')).toBeHidden();
+  await expect(page.locator('[aria-labelledby="palette-sage"]')).toContainText('teal.variant');
+  await search.fill('Fern');
+  await expect(page.locator('[id="color-roles-status.success"]')).toBeVisible();
+  await expect(page.locator('[id="color-roles-status.success"]')).toContainText('Fern');
+});
+
 test('inspect native theme examples and follow atomic composition', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./design-system/');

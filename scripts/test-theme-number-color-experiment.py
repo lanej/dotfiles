@@ -54,8 +54,8 @@ class NumericPaletteExperimentTests(unittest.TestCase):
         rows = experiment.evaluate(self.roles, self.palette)
         preview = "https://raw.githubusercontent.com/lanej/dotfiles/theme-pr-previews/pr/547/abc"
         report = experiment.markdown(rows, preview)
-        self.assertIn("swatch-ddb448.png", report)
-        self.assertIn(chr(96) + "#DDB448" + chr(96), report)
+        self.assertIn("swatch-52b096.png", report)
+        self.assertIn("`#52B096`", report)
         self.assertIn("swatch-c4b2d9.png", report)
         self.assertIn("45°", report)
 

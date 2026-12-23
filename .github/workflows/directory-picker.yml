@@ -9,6 +9,8 @@ on:
       - 'scripts/test-directory-picker*.py'
       - 'scripts/test-theme-native.py'
       - 'scripts/theme.py'
+      - 'scripts/sage_native.py'
+      - 'scripts/sage_core.py'
       - 'design-system/generated/colors.json'
       - 'design-system/tokens.toml'
       - 'bootstrap/ci/fzf.json'
