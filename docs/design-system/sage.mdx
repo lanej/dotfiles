@@ -158,6 +158,19 @@ The exception does not lower the contrast requirements for content, diagnostics,
 
 These are solid sRGB measurements, not a claim of WCAG conformance for all native applications. ANSI black retains its conventional dark-fill role; third-party foreground overrides, arbitrary ANSI combinations, native compositing, terminal/font rendering, and application-owned controls outside the adapters need separate review. The native fixtures remain necessary to establish actual rendered behavior.
 
+## Update the shared palette
+
+[Sage Midnight v0.1.0](https://github.com/lanej/sage-midnight/releases/tag/v0.1.0) supplies the compiler, preset, shared roles, component styles, states, and semantic matrix. Change those definitions in [lanej/sage-midnight](https://github.com/lanej/sage-midnight). Native adapters, integration checks, and screenshots live here. The checked-in release files keep local builds offline.
+
+To adopt a new release, update `RELEASE` and `TREE` in `scripts/sync_sage_midnight.py`. Obtain the tree ID with `git rev-parse 'v0.1.0^{tree}'` in a reviewed checkout, substituting the new tag. Pass `--sage-midnight /path/to/sage-midnight` to either sync command to use that checkout.
+
+```sh
+python3 scripts/sync_sage_midnight.py
+make theme-generate
+python3 scripts/sync_sage_midnight.py --check
+make theme-check
+```
+
 ## Evaluate locally
 
 Sage is the selected terminal default. Generate it in isolation to inspect its native output:
