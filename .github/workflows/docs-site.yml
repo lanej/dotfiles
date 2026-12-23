@@ -5,6 +5,7 @@ on:
     paths:
       - 'website/**'
       - 'scripts/theme.py'
+      - 'scripts/sage_native.py'
       - 'scripts/sage_core.py'
       - 'design-system/**'
       - 'docs/design-system/**'
@@ -35,6 +36,7 @@ on:
     paths:
       - 'website/**'
       - 'scripts/theme.py'
+      - 'scripts/sage_native.py'
       - 'scripts/sage_core.py'
       - 'design-system/**'
       - 'docs/design-system/**'

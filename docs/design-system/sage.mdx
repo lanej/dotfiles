@@ -160,13 +160,13 @@ These are solid sRGB measurements, not a claim of WCAG conformance for all nativ
 
 ## Update the shared palette
 
-[Sage Midnight v0.1.0](https://github.com/lanej/sage-midnight/releases/tag/v0.1.0) supplies the compiler, preset, shared roles, component styles, states, and semantic matrix. Change those definitions in [lanej/sage-midnight](https://github.com/lanej/sage-midnight). Native adapters, integration checks, and screenshots live here. The checked-in release files keep local builds offline.
+[Sage Midnight v0.2.0](https://github.com/lanej/sage-midnight/releases/tag/v0.2.0) supplies the compiler, palette, reusable native renderers, and ready-to-use native themes. Change shared color roles, presentation tokens and portable application appearance mappings in [lanej/sage-midnight](https://github.com/lanej/sage-midnight). Dotfiles owns its prompts, tmux broker formats, Zellij patches, machine configuration, installation and native regression fixtures. The checked-in compatibility artifacts keep installation offline.
 
-To adopt a new release, update `RELEASE` and `TREE` in `scripts/sync_sage_midnight.py`. Obtain the tree ID with `git rev-parse 'v0.1.0^{tree}'` in a reviewed checkout, substituting the new tag. Pass `--sage-midnight /path/to/sage-midnight` to either sync command to use that checkout.
+To adopt a new release, update `RELEASE` and `TREE` in `scripts/sync_sage_midnight.py`. Obtain the tree ID with `git rev-parse 'v0.2.0^{tree}'` in a reviewed checkout, substituting the new tag. Pass `--sage-midnight /path/to/sage-midnight` to either sync command to use that checkout.
 
 ```sh
 python3 scripts/sync_sage_midnight.py
-make theme-generate
+make theme-generate  # refresh local integration outputs
 python3 scripts/sync_sage_midnight.py --check
 make theme-check
 ```

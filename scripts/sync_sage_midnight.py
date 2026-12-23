@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vendor the shared Sage Midnight compiler and design inputs for offline builds."""
+"""Vendor Sage Midnight release assets and renderers for offline builds."""
 
 import argparse
 import json
@@ -9,11 +9,13 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "https://github.com/lanej/sage-midnight.git"
-RELEASE = "v0.1.0"
+RELEASE = "v0.2.0"
 # Verify the entire release tree before copying executable source.
-TREE = "efe2c353c384b654b518046d9486e6355d4d46fa"
+TREE = "a542296f33bce2262b2ba379cb9b9705bdb2e5ec"
 FILES = (
     "scripts/sage_core.py",
+    "scripts/sage_native.py",
+    "design-system/palette-glyphs.toml",
     "scripts/theme_palette_variants.py",
     "scripts/theme_semantic_matrix.py",
     "design-system/themes/sage.toml",
@@ -22,6 +24,10 @@ FILES = (
     "design-system/semantic-matrix.toml",
     "design-system/semantic-states.toml",
     "design-system/fixtures/languages/review.md",
+    *(f"design-system/adapters/{name}.toml" for name in (
+        "atuin", "btop", "xresources", "eza", "pi", "lumis", "fuzzy", "jq",
+        "neovim", "zellij", "glow", "syntax", "claude-code", "mermaid", "chrome",
+    )),
 )
 
 
@@ -37,12 +43,25 @@ def sync(checkout, check):
     def read(path):
         return git("show", f"{ref}:{path}")
 
+    # Use the released artifacts for the default profile. The vendored renderer
+    # remains available for isolated custom presets and native regression tests.
+    compatibility = "design-system/generated/compat/dotfiles/"
+    native = git("ls-tree", "-r", "--name-only", ref, compatibility).decode().splitlines()
+    if not native:
+        raise ValueError("release has no native compatibility artifacts")
+    destinations = {name: name for name in FILES}
+    destinations["design-system/generated/colors.json"] = "design-system/generated/colors.json"
+    for name in native:
+        relative = name.removeprefix(compatibility)
+        if relative != "jq-colors.txt":  # the local shell wrapper embeds this option
+            destinations[name] = "design-system/generated/" + relative
+
     stale = []
-    for name in FILES:
-        path, data = ROOT / name, read(name)
+    for name, destination in destinations.items():
+        path, data = ROOT / destination, read(name)
         if check:
             if not path.exists() or path.read_bytes() != data:
-                stale.append(name)
+                stale.append(destination)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
@@ -66,7 +85,7 @@ def sync(checkout, check):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sage-midnight", type=Path, help="local checkout containing the release tag")
-    parser.add_argument("--check", action="store_true", help="verify inputs and generated output without writing")
+    parser.add_argument("--check", action="store_true", help="verify pinned sources and prebuilt native artifacts without writing")
     args = parser.parse_args()
     with TemporaryDirectory() as tmp:
         checkout = args.sage_midnight
