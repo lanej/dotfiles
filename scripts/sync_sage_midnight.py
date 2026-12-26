@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vendor Sage Midnight release assets and renderers for offline builds."""
+"""Vendor Headland release assets and renderers for offline builds."""
 
 import argparse
 import json
@@ -9,9 +9,9 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "https://github.com/lanej/sage-midnight.git"
-RELEASE = "v0.2.0"
+RELEASE = "v0.3.0"
 # Verify the entire release tree before copying executable source.
-TREE = "a542296f33bce2262b2ba379cb9b9705bdb2e5ec"
+TREE = "8baff2c47e26c2b2d6fb436b407331fccbf1415f"
 FILES = (
     "scripts/sage_core.py",
     "scripts/sage_native.py",
@@ -38,7 +38,7 @@ def sync(checkout, check):
     ref = f"refs/tags/{RELEASE}"
     tree = git("rev-parse", f"{ref}^{{tree}}").decode().strip()
     if tree != TREE:
-        raise ValueError(f"unexpected Sage Midnight tree for {RELEASE}: {tree}")
+        raise ValueError(f"unexpected Headland tree for {RELEASE}: {tree}")
 
     def read(path):
         return git("show", f"{ref}:{path}")
@@ -79,18 +79,18 @@ def sync(checkout, check):
             if actual != expected:
                 stale.append(name)
         if stale:
-            raise ValueError("Sage Midnight drift: " + ", ".join(stale))
+            raise ValueError("Headland drift: " + ", ".join(stale))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sage-midnight", type=Path, help="local checkout containing the release tag")
+    parser.add_argument("--headland", "--sage-midnight", dest="sage_midnight", type=Path, help="local checkout containing the release tag")
     parser.add_argument("--check", action="store_true", help="verify pinned sources and prebuilt native artifacts without writing")
     args = parser.parse_args()
     with TemporaryDirectory() as tmp:
         checkout = args.sage_midnight
         if checkout is None:
-            checkout = Path(tmp) / "sage-midnight"
+            checkout = Path(tmp) / "headland"
             subprocess.run(["git", "clone", "--quiet", "--branch", RELEASE, "--depth=1",
                             "--no-checkout", REPOSITORY, checkout], check=True)
         try:
