@@ -3,25 +3,30 @@
 
 ["Redwood Shade"]
 usage = "Surfaces, selections, borders"
+short_usage = "Surfaces"
 ink = "sage"
 path = "M9 2 3 12h3l-4 6h14l-4-6h3L9 2Zm0 16v4m7-16 5 8h-2l3 5h-4"
 
 ["Bay Fog"]
 usage = "Comments, annotations, reading text"
+short_usage = "Reading"
 ink = "text"
 path = "M2 9h12a3 3 0 1 0-3-3M5 13h14a2 2 0 1 0-2-2M2 17h12m4 0h3M7 21h10"
 
 ["Understory"]
 usage = "Members, numbers, keywords, strings, success"
+short_usage = "Syntax"
 ink = "lichen"
 path = "M4 21Q6 11 19 5M7 15C3 5 14 4 21 3c-1 9-4 17-14 12Zm4-5V6m0 4 5 1"
 
 ["Pacific Dusk"]
 usage = "Calls, constants, types, modules, focus"
+short_usage = "Calls and types"
 ink = "periwinkle"
 path = "M5 13a7 7 0 0 1 14 0M2 13h20M5 17h14m-11 4h8M12 2v1M3 5l1 1m17-1-1 1"
 
 ["Campfire"]
 usage = "Warnings, attention, errors, search"
+short_usage = "Status"
 ink = "copper"
 path = "M12 2c0 5-6 7-6 12a6 6 0 0 0 12 0c0-2-1-4-2-5 0 2-1 3-2 3 1-4 0-7-2-10Zm0 18c-4-1-2-4 0-6 1 2 4 5 0 6Z"
