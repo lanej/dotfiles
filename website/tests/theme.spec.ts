@@ -141,9 +141,9 @@ test('inspect native theme examples and follow atomic composition', async ({ pag
 
 test('Sage shows the workspace preview', async ({ page }) => {
   await page.goto('./design-system/');
-  await page.getByRole('link', { name: 'Sage preset', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Headland preset', exact: true }).first().click();
   await expect(page).toHaveURL(/\/design-system\/sage\/$/);
-  await expect(page.getByRole('heading', { name: 'Sage preset', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Headland preset', exact: true })).toBeVisible();
   await expect(page.locator('section[aria-labelledby="preset-palette"]')).toContainText('#ACC8B7');
   const sage = page.locator('[data-preset-preview="sage"]');
   await expect(sage).toHaveCSS('background-color', 'rgb(13, 21, 19)');

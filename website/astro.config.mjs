@@ -59,7 +59,7 @@ export default defineConfig({
           { label: 'Token reference', slug: 'design-system/tokens' },
           { label: 'Coding stylesheet', slug: 'design-system/coding' },
           { label: 'Native theme gallery', slug: 'design-system/gallery' },
-          { label: 'Sage preset', slug: 'design-system/sage' },
+          { label: 'Headland preset', slug: 'design-system/sage' },
         ] },
         { label: 'Components', slug: 'components' },
         { label: 'Builder', slug: 'reference/builder' },

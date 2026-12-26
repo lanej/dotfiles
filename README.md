@@ -14,9 +14,9 @@
   <a href="docs/radar.md">Tech radar</a>
 </p>
 
-My daily environment for editing code, navigating repositories, and working with terminal agents. Machine-local TOML selects the tools; Make and symlinks apply their configuration. The shared Sage Midnight theme ties the workspace together.
+My daily environment for editing code, navigating repositories, and working with terminal agents. Machine-local TOML selects the tools; Make and symlinks apply their configuration. The shared Headland theme ties the workspace together.
 
-[![Sage Midnight Zellij session with numbered tabs, an agent question, and the attention panel](docs/images/zellij-notification-history.png)](docs/zellij/attention.mdx)
+[![Headland Zellij session with numbered tabs, an agent question, and the attention panel](docs/images/zellij-notification-history.png)](docs/zellij/attention.mdx)
 
 **One terminal, a complete workspace.** [Zellij](docs/zellij.md) brings together editor panes, coding agents, project navigation, and Git workflows. My customized [status bar](docs/zellij/status-bar.mdx) keeps tab identity, pane focus, SSH context, and machine state visible without taking over the screen.
 

@@ -1,5 +1,5 @@
 ---
-title: Sage preset
+title: Headland preset
 description: A near-black midnight green terminal palette with sage accents and independently readable semantic colors.
 ---
 
@@ -8,7 +8,7 @@ import SagePreview from '@components/SagePreview.astro';
 import SemanticStateCatalog from '@components/SemanticStateCatalog.astro';
 import SemanticPaletteMatrix from '@components/SemanticPaletteMatrix.astro';
 
-Sage Midnight is the palette for my [terminal design system](../design-system.mdx), inspired by the deep green surfaces and pale sage accents of [my website](https://lanej.io/).
+Headland (formerly Sage Midnight) is the palette for my [terminal design system](../design-system.mdx), inspired by the deep green surfaces and pale sage accents of [my website](https://lanej.io/).
 
 ## Chrome
 
@@ -18,11 +18,11 @@ To apply palette updates, rerun `make chrome-theme-install`, reset the theme in 
 
 ## Workspace preview
 
-This HTML preview uses the Sage Midnight palette and semantic roles.
+This HTML preview uses the Headland palette and semantic roles.
 
 <SagePreview />
 
-[View native Sage Midnight screenshots in the theme gallery](gallery.mdx), including a live Rust semantic-token capture.
+[View native Headland screenshots in the theme gallery](gallery.mdx), including a live Rust semantic-token capture.
 
 ## Color names
 
@@ -30,7 +30,7 @@ This HTML preview uses the Sage Midnight palette and semantic roles.
 
 [Nord](https://www.nordtheme.com/docs/colors-and-palettes/) numbers its swatches from `nord0` to `nord15`. Polar Night and Snow Storm order dark and light shades. Frost carries the signature blues, and Aurora adds contrasting accents. [Nord’s author](https://github.com/orgs/nordtheme/discussions/183) chose the colors by eye and tested them in applications. The roles came later.
 
-Sage Midnight takes its five group names from an evening on the Northern California coast. The [preset](../../design-system/themes/sage.toml) has **32 named colors**. It defines 28 directly and derives four darker, more vivid **Deep** shades.
+Headland takes its five group names from an evening on the Northern California coast. The [preset](../../design-system/themes/sage.toml) has **32 named colors**. It defines 28 directly and derives four darker, more vivid **Deep** shades.
 
 - **Redwood Shade** runs from the dark forest floor to the edges of the clearing. Midnight fills the canvas, Pine sits behind raised panels, Spruce marks selections and Moss traces borders.
 - **Bay Fog** lifts from Flint to Snow. Smoke softens comments, Silver marks inlay hints, Mist carries the main text and Snow highlights strong text.
@@ -160,9 +160,9 @@ These are solid sRGB measurements, not a claim of WCAG conformance for all nativ
 
 ## Update the shared palette
 
-[Sage Midnight v0.2.0](https://github.com/lanej/sage-midnight/releases/tag/v0.2.0) supplies the compiler, palette, reusable native renderers, and ready-to-use native themes. Change shared color roles, presentation tokens and portable application appearance mappings in [lanej/sage-midnight](https://github.com/lanej/sage-midnight). Dotfiles owns its prompts, tmux broker formats, Zellij patches, machine configuration, installation and native regression fixtures. The checked-in compatibility artifacts keep installation offline.
+[Headland v0.3.0](https://github.com/lanej/sage-midnight/releases/tag/v0.3.0) supplies the compiler, palette, reusable native renderers, and ready-to-use native themes. Change shared color roles, presentation tokens and portable application appearance mappings in [Headland](https://github.com/lanej/sage-midnight). Dotfiles owns its prompts, tmux broker formats, Zellij patches, machine configuration, installation and native regression fixtures. The checked-in compatibility artifacts keep installation offline.
 
-To adopt a new release, update `RELEASE` and `TREE` in `scripts/sync_sage_midnight.py`. Obtain the tree ID with `git rev-parse 'v0.2.0^{tree}'` in a reviewed checkout, substituting the new tag. Pass `--sage-midnight /path/to/sage-midnight` to either sync command to use that checkout.
+To adopt a new release, update `RELEASE` and `TREE` in `scripts/sync_sage_midnight.py`. Obtain the tree ID with `git rev-parse 'v0.3.0^{tree}'` in a reviewed checkout, substituting the new tag. Pass `--headland /path/to/headland` to either sync command to use that checkout.
 
 ```sh
 python3 scripts/sync_sage_midnight.py
@@ -185,7 +185,7 @@ Run `make theme-generate` and follow the [configuration and reload instructions]
 
 ## Codex CLI and Claude Code
 
-The Codex and Claude Code configuration targets install and select Sage Midnight. Run `make theme-generate codex-config claude-config` after updating dotfiles, or use normal dotfiles setup on a machine with those tools enabled. Start a new Codex session to load its updated theme. The terminal controls the main background.
+The Codex and Claude Code configuration targets install and select Headland using the existing `sage-midnight` native identifier. Run `make theme-generate codex-config claude-config` after updating dotfiles, or use normal dotfiles setup on a machine with those tools enabled. Start a new Codex session to load its updated theme. The terminal controls the main background.
 
 Codex uses the generated TextMate theme for code and diffs, with the [native syntax limits](coding.mdx#native-boundaries) of its bundled grammars. It does not read bat's custom grammars or theme cache.
 
@@ -204,7 +204,7 @@ DOTFILES_THEME_DIR=/tmp/sage-preset uv run --script scripts/test-theme-native.py
   --surface bat --surface delta --surface glow --surface bottom
 ```
 
-Zellij uses the selected generated KDL and the native status plugin. Build the plugin with `make zellij-status` before capturing the Zellij fixture. CI captures Sage Midnight and publishes `native-theme-review` and `native-zellij-review` artifacts. Each includes the checkout commit, per-surface success or failure, compact observed cells, raw terminal output where applicable, and rendered SVGs. The richer fixtures include native diagnostics and lualine, a colored task picker with preview, Markdown code/table/link rendering, full tmux/bottom views, and multiple Zellij tabs. Sage retains explicit plus/minus markers in its actual generated Delta configuration. The review also enables Delta line numbers.
+Zellij uses the selected generated KDL and the native status plugin. Build the plugin with `make zellij-status` before capturing the Zellij fixture. CI captures Headland and publishes `native-theme-review` and `native-zellij-review` artifacts. Each includes the checkout commit, per-surface success or failure, compact observed cells, raw terminal output where applicable, and rendered SVGs. The richer fixtures include native diagnostics and lualine, a colored task picker with preview, Markdown code/table/link rendering, full tmux/bottom views, and multiple Zellij tabs. Sage retains explicit plus/minus markers in its actual generated Delta configuration. The review also enables Delta line numbers.
 
 The renderer uses terminal cell coordinates, including wide glyph continuations and combining text, and draws standard Powerline and box geometry independently of the browser's installed fonts. Inspect failures and raw ANSI before recording a replacement baseline. CI compares the checked-in [Sage native baselines](../../design-system/baselines/sage/) and preserves review captures separately. The terminal preset also has [native frame examples](presets/sage/neovim-frame.svg). Studio, Publisher, and custom terminal transparency need their own runtime review.
 
