@@ -63,10 +63,13 @@ local function navigate(pane, direction)
 end
 
 local function transport_error(err)
-	return err and (err:match("^Zellij connection was lost")
-		or err:match("^Cannot connect to Zellij")
-		or err:match("^Zellij session socket changed")
-		or err:match("^Zellij request write failed"))
+	return err
+		and (
+			err:match("^Zellij connection was lost")
+			or err:match("^Cannot connect to Zellij")
+			or err:match("^Zellij session socket changed")
+			or err:match("^Zellij request write failed")
+		)
 end
 
 function M.new(client, pane, notify)
