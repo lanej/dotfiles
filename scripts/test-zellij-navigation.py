@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import shlex
 import shutil
+import socket as ipc
 import subprocess
 import tempfile
 import tomllib
@@ -139,7 +140,22 @@ module.new = function(api, ...)
     return client
 end
 require("pane-navigation").setup()
+local system = vim.system
 vim.system = function() error("Pane navigation launched a subprocess") end
+function _G.test_disconnect()
+    local path = vim.env.NAVIGATION_WORK .. "/disconnect"
+    local stat = assert(vim.uv.fs_lstat(path))
+    local api = require("zellij").new({ path, stat.dev, stat.ino })
+    local backend = original_new(api, tonumber(vim.env.ZELLIJ_PANE_ID), function() end)
+    local guarded = vim.system
+    vim.system = system
+    backend:navigate("l", function(result)
+        vim.system = guarded
+        vim.g.recovery_result = result
+        api:close()
+    end)
+    return true
+end
 vim.cmd.edit(vim.env.NAVIGATION_FILE)
 vim.cmd("vsplit")
 vim.cmd("wincmd h")
@@ -215,6 +231,23 @@ vim.cmd("wincmd h")
             assert editor('winnr("$")') == "2"
             terminal.send(b"\x08")
             terminal.until("Ctrl-h returns to the editor's left split", lambda: editor("winnr()") == "1")
+
+            # Drop the first ownership reply. Recovery must resolve the actual session
+            # and move focus through the real server within the original deadline.
+            with ipc.socket(ipc.AF_UNIX, ipc.SOCK_STREAM) as listener:
+                listener.bind(str(work / "disconnect"))
+                listener.listen(1)
+                listener.settimeout(3)
+                editor("luaeval('test_disconnect()')")
+                with listener.accept()[0] as peer:
+                    peer.settimeout(2)
+                    length = int.from_bytes(peer.recv(4, ipc.MSG_WAITALL), "little")
+                    assert 0 < length <= 4096
+                    assert len(peer.recv(length, ipc.MSG_WAITALL)) == length
+            terminal.until("lost query recovers into the live session", lambda:
+                           focused() == right and editor("get(g:, 'recovery_result', '')") == "ok")
+            terminal.send(b"\x08")
+            terminal.until("return after reconnect", lambda: focused() == left)
 
             for selection in (b"v", b"V", b"\x16"):
                 terminal.send(selection + b"\x0c")

@@ -9,7 +9,10 @@ local M = {}
 
 local function navigate(pane, direction)
 	local function query(name, json)
-		local output = coroutine.yield({ [name] = json and { output_json = true } or {} }, true)
+		local output = coroutine.yield(
+			{ [name] = json and { output_json = true } or {} },
+			{ terminal_id = pane, read_only = true, expect_output = true }
+		)
 		return json and vim.json.decode(output) or output
 	end
 	local function owner()
@@ -59,51 +62,22 @@ local function navigate(pane, direction)
 	end
 	local action = direction == "p" and { focus_last_pane = {} }
 		or { move_focus = { direction = assert(directions[direction], "Invalid direction") } }
-	coroutine.yield(action, false, client)
+	coroutine.yield(action, { terminal_id = pane, client_id = client })
 end
 
 function M.new(client, pane, notify)
 	local backend = {}
 	function backend:navigate(direction, complete)
-		local deadline = vim.uv.hrtime() + 2000000000
-		local worker = coroutine.create(function()
+		client:sequence(function()
 			navigate(pane, direction)
-		end)
-		local function finish(error)
-			if error then
-				notify(error)
+		end, { resolve = require("zellij-session").resolve }, function(err)
+			if err then
+				notify(err)
 			end
 			if complete then
-				complete(error or "ok")
+				complete(err or "ok")
 			end
-		end
-		local step
-		step = function(error, output)
-			if error then
-				finish(error)
-				return
-			end
-			local ok, action, query, target = coroutine.resume(worker, output)
-			if not ok then
-				finish(tostring(action))
-				return
-			end
-			if coroutine.status(worker) == "dead" then
-				finish()
-				return
-			end
-			local remaining = math.ceil((deadline - vim.uv.hrtime()) / 1000000)
-			if remaining <= 0 then
-				finish("Zellij navigation deadline exceeded")
-				return
-			end
-			client:request(
-				action,
-				{ terminal_id = pane, client_id = target, expect_output = query, timeout_ms = remaining },
-				step
-			)
-		end
-		step()
+		end)
 		return self
 	end
 	return backend
