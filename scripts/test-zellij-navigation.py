@@ -142,10 +142,10 @@ end
 require("pane-navigation").setup()
 local system = vim.system
 vim.system = function() error("Pane navigation launched a subprocess") end
-function _G.test_disconnect()
+function _G.test_disconnect(stale)
     local path = vim.env.NAVIGATION_WORK .. "/disconnect"
     local stat = assert(vim.uv.fs_lstat(path))
-    local api = require("zellij").new({ path, stat.dev, stat.ino }, {
+    local api = require("zellij").new({ path, stat.dev, stale and stat.ino + 1 or stat.ino }, {
         terminal_id = tonumber(vim.env.ZELLIJ_PANE_ID), resolve = require("zellij.session"),
     })
     local backend = original_new(api, function() end)
@@ -234,22 +234,28 @@ vim.cmd("wincmd h")
             terminal.send(b"\x08")
             terminal.until("Ctrl-h returns to the editor's left split", lambda: editor("winnr()") == "1")
 
-            # Drop the first ownership reply. Recovery must resolve the actual session
-            # and move focus through the real server within the original deadline.
+            # Losing a focus reply is ambiguous. Never replay into the real session.
             with ipc.socket(ipc.AF_UNIX, ipc.SOCK_STREAM) as listener:
                 listener.bind(str(work / "disconnect"))
                 listener.listen(1)
                 listener.settimeout(3)
-                editor("luaeval('test_disconnect()')")
+                editor("luaeval('test_disconnect(false)')")
                 with listener.accept()[0] as peer:
                     peer.settimeout(2)
                     length = int.from_bytes(peer.recv(4, ipc.MSG_WAITALL), "little")
                     assert 0 < length <= 4096
                     assert len(peer.recv(length, ipc.MSG_WAITALL)) == length
-            terminal.until("lost query recovers into the live session", lambda:
+                terminal.until("lost focus reply is reported", lambda:
+                               "outcome may be unknown" in editor("get(g:, 'recovery_result', '')"))
+                assert focused() == left
+                # A stale inode fails before writing. Re-resolve and move exactly once.
+                editor("luaeval('test_disconnect(true)')")
+            terminal.until("stale socket recovers into the live session", lambda:
                            focused() == right and editor("get(g:, 'recovery_result', '')") == "ok")
-            terminal.send(b"\x08")
-            terminal.until("return after reconnect", lambda: focused() == left)
+            terminal.action("focus-from-pane", str(left), "left")
+            assert focused() == right, "Stale source moved the active terminal"
+            terminal.action("focus-from-pane", str(right))
+            terminal.until("source-relative previous focus returns to editor", lambda: focused() == left)
 
             for selection in (b"v", b"V", b"\x16"):
                 terminal.send(selection + b"\x0c")
