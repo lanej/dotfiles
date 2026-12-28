@@ -145,8 +145,10 @@ vim.system = function() error("Pane navigation launched a subprocess") end
 function _G.test_disconnect()
     local path = vim.env.NAVIGATION_WORK .. "/disconnect"
     local stat = assert(vim.uv.fs_lstat(path))
-    local api = require("zellij").new({ path, stat.dev, stat.ino })
-    local backend = original_new(api, tonumber(vim.env.ZELLIJ_PANE_ID), function() end)
+    local api = require("zellij").new({ path, stat.dev, stat.ino }, {
+        terminal_id = tonumber(vim.env.ZELLIJ_PANE_ID), resolve = require("zellij.session"),
+    })
+    local backend = original_new(api, function() end)
     local guarded = vim.system
     vim.system = system
     backend:navigate("l", function(result)

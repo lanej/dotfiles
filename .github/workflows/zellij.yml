@@ -50,7 +50,6 @@ on:
       - 'scripts/install-zellij-navigation.py'
       - 'scripts/install-zellij-command-prompt.py'
       - 'nvim/lua/pane-navigation.lua'
-      - 'nvim/lua/zellij-session.lua'
       - 'nvim/lua/zellij-snacks-image.lua'
       - 'nvim/lua/treesitter-parsers.lua'
       - 'nvim/lua/mermaid.lua'
