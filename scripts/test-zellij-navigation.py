@@ -254,7 +254,7 @@ vim.cmd("wincmd h")
                            focused() == right and editor("get(g:, 'recovery_result', '')") == "ok")
             terminal.action("focus-from-pane", str(left), "left")
             assert focused() == right, "Stale source moved the active terminal"
-            terminal.action("focus-from-pane", str(right))
+            terminal.send(b"command zellij-navigate previous\r")
             terminal.until("source-relative previous focus returns to editor", lambda: focused() == left)
 
             for selection in (b"v", b"V", b"\x16"):

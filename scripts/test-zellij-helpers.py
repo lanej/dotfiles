@@ -392,10 +392,10 @@ Path(os.environ["FIXTURE"]).joinpath("popup-env").write_text(json.dumps(dict(os.
             self.assertEqual(self.calls(), [action])
 
     def test_navigation_never_falls_back_to_unguarded_focus(self):
-        self.plan([])
+        self.plan([{"error": "unsupported action"}])
         result = self.run_helper("zellij-navigate", "left", check=False)
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.calls(), [["--session=--session's literal name", "action", "focus-from-pane", "7"]])
+        self.assertEqual(self.calls(), [["--session=--session's literal name", "action", "focus-from-pane", "7", "left"]])
 
     def test_balancing_verifies_each_boundary_and_stops_after_lost_reply(self):
         sockets = tempfile.TemporaryDirectory(prefix="zj-balance-", dir="/tmp")
