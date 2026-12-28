@@ -59,5 +59,5 @@
   "vim-rhubarb": { "branch": "master", "commit": "5496d7c94581c4c9ad7430357449bb57fc59f501" },
   "vim-test": { "branch": "master", "commit": "53ee39dd978021953dc583ad2231e6fa96f0e0bc" },
   "which-key.nvim": { "branch": "main", "commit": "3aab2147e74890957785941f0c1ad87d0a44c15a" },
-  "zellij-client.nvim": { "branch": "fix/attention-runtime-contract", "commit": "5c33972d36e8ceea011d4bc240e8cbb5a298ab0e" }
+  "zellij-client.nvim": { "branch": "fix/attention-runtime-contract", "commit": "2bcb72d25ce7a74992f05f0fa95470421ff34d6d" }
 }

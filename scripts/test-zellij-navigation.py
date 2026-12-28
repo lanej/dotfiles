@@ -152,7 +152,7 @@ function _G.test_disconnect()
     backend:navigate("l", function(result)
         vim.system = guarded
         vim.g.recovery_result = result
-        backend:close()
+        api:close()
     end)
     return true
 end

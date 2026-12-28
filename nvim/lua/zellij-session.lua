@@ -8,7 +8,7 @@ local function decode(result)
 		local message = vim.trim(result.stderr or "")
 		return nil, message ~= "" and message or "Cannot resolve Zellij session socket; run make zellij-helpers"
 	end
-	return require("zellij").new(identity)
+	return identity
 end
 
 function M.connect()
@@ -18,10 +18,14 @@ function M.connect()
 	if not ok then
 		return nil, "Cannot resolve Zellij session socket: " .. tostring(result)
 	end
-	return decode(result)
+	local identity, err = decode(result)
+	if not identity then
+		return nil, err
+	end
+	return require("zellij").new(identity)
 end
 
-function M.reconnect(timeout, done)
+function M.resolve(timeout, done)
 	local ok, err = pcall(vim.system, command, { text = true, timeout = timeout }, function(result)
 		vim.schedule(function()
 			done(decode(result))

@@ -9,7 +9,10 @@ local M = {}
 
 local function navigate(pane, direction)
 	local function query(name, json)
-		local output = coroutine.yield({ [name] = json and { output_json = true } or {} }, true)
+		local output = coroutine.yield(
+			{ [name] = json and { output_json = true } or {} },
+			{ terminal_id = pane, read_only = true, expect_output = true }
+		)
 		return json and vim.json.decode(output) or output
 	end
 	local function owner()
@@ -59,103 +62,22 @@ local function navigate(pane, direction)
 	end
 	local action = direction == "p" and { focus_last_pane = {} }
 		or { move_focus = { direction = assert(directions[direction], "Invalid direction") } }
-	coroutine.yield(action, false, client)
-end
-
-local function transport_error(err)
-	return err
-		and (
-			err:match("^Zellij connection was lost")
-			or err:match("^Cannot connect to Zellij")
-			or err:match("^Zellij session socket changed")
-			or err:match("^Zellij request write failed")
-		)
+	coroutine.yield(action, { terminal_id = pane, client_id = client })
 end
 
 function M.new(client, pane, notify)
 	local backend = {}
-	local closed = false
-	function backend:close()
-		closed = true
-		client:close()
-	end
-
 	function backend:navigate(direction, complete)
-		local deadline = vim.uv.hrtime() + 2000000000
-		local current, worker, retried
-		local function remaining_ms()
-			return math.ceil((deadline - vim.uv.hrtime()) / 1000000)
-		end
-		local function finish(error)
-			if error then
-				notify(error)
+		client:sequence(function()
+			navigate(pane, direction)
+		end, { resolve = require("zellij-session").resolve }, function(err)
+			if err then
+				notify(err)
 			end
 			if complete then
-				complete(error or "ok")
+				complete(err or "ok")
 			end
-		end
-		local step, restart
-		restart = function()
-			current = client
-			worker = coroutine.create(function()
-				navigate(pane, direction)
-			end)
-			step()
-		end
-		local function recovered(next_client, reason)
-			if closed or current ~= client then
-				if next_client then
-					next_client:close()
-				end
-				finish("Zellij navigation superseded")
-			elseif not next_client then
-				finish(reason)
-			else
-				client = next_client
-				current:close()
-				restart()
-			end
-		end
-		local function on_query(err, value, response)
-			local budget = remaining_ms()
-			if not retried and not closed and not response and budget > 0 and transport_error(err) then
-				retried = true
-				require("zellij-session").reconnect(budget, recovered)
-				return
-			end
-			step(err, value)
-		end
-		step = function(error, output)
-			if error then
-				finish(error)
-				return
-			end
-			local ok, action, query, target = coroutine.resume(worker, output)
-			if not ok then
-				finish(tostring(action))
-				return
-			end
-			if coroutine.status(worker) == "dead" then
-				finish()
-				return
-			end
-			local remaining = remaining_ms()
-			if closed or current ~= client then
-				finish("Zellij navigation superseded")
-				return
-			end
-			if remaining <= 0 then
-				finish("Zellij navigation deadline exceeded")
-				return
-			end
-			current:request(
-				action,
-				{ terminal_id = pane, client_id = target, expect_output = query, timeout_ms = remaining },
-				-- Never replay focus or carry an owner across connections.
-				query and on_query or step
-			)
-		end
-		restart()
+		end)
 		return self
 	end
 	return backend
@@ -172,7 +94,7 @@ function M.setup()
 			vim.api.nvim_create_autocmd("VimLeavePre", {
 				once = true,
 				callback = function()
-					options.mux:close()
+					client:close()
 				end,
 			})
 		else
