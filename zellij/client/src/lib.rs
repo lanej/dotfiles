@@ -277,6 +277,7 @@ pub fn output(response: ServerToClientMsg) -> Result<String> {
     }
 }
 mod actions;
+pub use actions::Placement;
 
 /// Resolve only the current pane's exported endpoint. A partial or stale pair is an error.
 pub fn current_socket() -> Result<Option<std::path::PathBuf>> {

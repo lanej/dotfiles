@@ -383,7 +383,7 @@ fn jump(entry: &InboxEntry) -> Result<()> {
     if row.session == origin {
         client.focus(id)?;
     } else {
-        client.switch_to(&row.session, id)?;
+        client.switch_to(&row.session, Some(id))?;
     }
     Ok(())
 }

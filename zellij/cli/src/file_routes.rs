@@ -307,8 +307,12 @@ fn create_pane(
                 ..Default::default()
             },
             clean(name, 120),
-            None,
-            floating,
+            crate::ipc::Placement {
+                floating,
+                near_current_pane: true,
+                direction: (!floating).then_some(crate::ipc::contract::Direction::Right),
+                ..Default::default()
+            },
         )
         .context("Could not open file pane")?;
     let id = result.trim();

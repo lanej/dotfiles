@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise notification history through native commands and simulated CLI boundaries."""
+"""Exercise notification history through native commands and a simulated Zellij socket."""
 import json
 from datetime import datetime
 import os
@@ -171,7 +171,7 @@ else:
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("closed or changed", result.stderr)
         self.assertEqual(len(self.calls()), 1)
-        self.replies(["valid\nvalid\n", ""])
+        self.replies(["valid\nvalid\n", "disconnect"])
         self.run_tool("history")
         self.assertEqual(self.calls()[-1], dict(action="switch", session="origin", pane=3, target=row["session"]))
         self.picker_text([event(2, session="origin")])

@@ -2,12 +2,11 @@ use crate::{context::Session, ipc, titles, util::*};
 use anyhow::{bail, Context, Result};
 use base64::{engine::general_purpose::URL_SAFE, Engine};
 use ipc::contract::{
-    action::ActionType, pane_id::PaneType, Direction, GoToTabByIdAction, ListPanesAction,
-    ListTabsAction, MoveTabByTabIdAction, PaneId, SwitchSessionAction, WriteToPaneIdAction,
+    action::ActionType, pane_id::PaneType, Direction, GoToTabByIdAction, MoveTabByTabIdAction,
+    PaneId, WriteToPaneIdAction,
 };
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use std::env;
 use std::time::{Duration, Instant};
 
 pub(crate) struct PickerSession(Session);
@@ -27,23 +26,14 @@ impl PickerSession {
 
     fn client(&self, deadline: Instant) -> Result<ipc::Client<'_>> {
         self.validate()?;
-        let terminal_id = if env::var("ZELLIJ_SESSION_NAME").as_deref() == Ok(&self.0.session) {
-            pane_id().ok().map(u32::try_from).transpose()?
-        } else {
-            None
-        };
         Ok(ipc::Client {
-            socket: self.0.socket()?,
-            terminal_id,
             deadline,
+            ..self.0.client()?
         })
     }
 
     pub(crate) fn action(&self, action: ActionType, query: bool) -> Result<String> {
-        self.action_until(action, query, Instant::now() + Duration::from_secs(5))
-    }
-
-    fn action_until(&self, action: ActionType, query: bool, deadline: Instant) -> Result<String> {
+        let deadline = Instant::now() + Duration::from_secs(5);
         ipc::output(self.client(deadline)?.request(action, query)?)
     }
 
@@ -52,14 +42,7 @@ impl PickerSession {
     }
 
     fn tabs_until(&self, deadline: Instant) -> Result<Vec<Value>> {
-        Ok(serde_json::from_str(&self.action_until(
-            ActionType::ListTabs(ListTabsAction {
-                output_json: true,
-                ..Default::default()
-            }),
-            true,
-            deadline,
-        )?)?)
+        Ok(serde_json::from_str(&self.client(deadline)?.tabs(false)?)?)
     }
 
     pub(crate) fn panes(&self, all: bool) -> Result<Vec<Value>> {
@@ -67,15 +50,7 @@ impl PickerSession {
     }
 
     pub(crate) fn panes_until(&self, all: bool, deadline: Instant) -> Result<Vec<Value>> {
-        Ok(serde_json::from_str(&self.action_until(
-            ActionType::ListPanes(ListPanesAction {
-                output_json: true,
-                show_all: all,
-                ..Default::default()
-            }),
-            true,
-            deadline,
-        )?)?)
+        Ok(serde_json::from_str(&self.client(deadline)?.panes(all)?)?)
     }
 
     fn picker_context(&self, source: u64, picker: u64) -> Result<(Vec<Value>, u64)> {
@@ -143,27 +118,6 @@ impl PickerSession {
                 .with_context(|| format!("Waiting for picker registration ({})", observed()))?;
         }
     }
-}
-
-fn pipe(session: &str, name: &str, payload: &Value, deadline: Instant) -> Result<String> {
-    PickerSession::resolve(session)?
-        .client(deadline)?
-        .pipe(ipc::contract::CliPipeAction {
-            name: Some(name.to_owned()),
-            payload: Some(payload.to_string()),
-            plugin: Some(format!("existing-plugin:{PLUGIN}")),
-            ..Default::default()
-        })?
-        .into_output()
-}
-
-fn status_pipe(session: &str, name: &str, payload: &Value) -> Result<String> {
-    pipe(
-        session,
-        name,
-        payload,
-        Instant::now() + Duration::from_secs(5),
-    )
 }
 
 pub fn display_tab(tab: &Value, panes: &[Value]) -> Result<String> {
@@ -732,22 +686,9 @@ fn pick_session(session: &str) -> Result<()> {
         }
         if target != session {
             let connection = PickerSession::resolve(session)?;
-            let response = connection
+            connection
                 .client(Instant::now() + Duration::from_secs(5))?
-                .request(
-                    ActionType::SwitchSession(SwitchSessionAction {
-                        name: target.to_owned(),
-                        ..Default::default()
-                    }),
-                    false,
-                )?;
-            // rationale: The pinned runtime disconnects this CLI connection when switching sessions.
-            // Keep other exit reasons visible instead of treating an arbitrary disconnect as success.
-            if !matches!(&response.message, Some(ipc::contract::server_to_client_msg::Message::Exit(exit))
-                if exit.exit_reason == ipc::contract::ExitReason::Disconnect as i32)
-            {
-                ipc::output(response)?;
-            }
+                .switch_to(target, None)?;
         }
     }
     Ok(())

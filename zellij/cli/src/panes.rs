@@ -272,8 +272,11 @@ fn preview(options: &Options) -> Result<()> {
                     ..Default::default()
                 },
                 options.name.clone().unwrap_or_else(|| "Preview".into()),
-                Some(tab.try_into()?),
-                false,
+                crate::ipc::Placement {
+                    tab_id: Some(tab.try_into()?),
+                    no_focus: true,
+                    ..Default::default()
+                },
             )
             .context("Preview pane creation was not confirmed")?;
         let id = terminal_id(result.trim())?;
@@ -320,8 +323,11 @@ fn open(options: &Options, command: &[String]) -> Result<()> {
                 ..Default::default()
             },
             options.name.clone().unwrap_or_else(|| "Shared view".into()),
-            Some(tab.try_into()?),
-            false,
+            crate::ipc::Placement {
+                tab_id: Some(tab.try_into()?),
+                no_focus: true,
+                ..Default::default()
+            },
         )
         .context("Pane creation was not confirmed; inspect context before retrying")?;
     let id = terminal_id(result.trim())

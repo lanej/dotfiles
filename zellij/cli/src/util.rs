@@ -185,17 +185,32 @@ pub fn snapshot(session: &str, kind: &str) -> Result<Vec<Value>> {
     };
     Ok(serde_json::from_str(&data)?)
 }
-pub fn status_pipe(session: &str, name: &str, payload: &Value) -> Result<String> {
-    target_session(session)?
-        .client()?
+pub fn pipe(session: &str, name: &str, payload: &Value, deadline: Instant) -> Result<String> {
+    let target = target_session(session)?;
+    target.validate(session)?;
+    let client = crate::ipc::Client {
+        deadline,
+        ..target.client()?
+    };
+    client
         .pipe(crate::ipc::contract::CliPipeAction {
-            name: Some(name.into()),
+            name: Some(name.to_owned()),
             payload: Some(payload.to_string()),
             plugin: Some(format!("existing-plugin:{PLUGIN}")),
             ..Default::default()
         })?
         .into_output()
 }
+
+pub(crate) fn status_pipe(session: &str, name: &str, payload: &Value) -> Result<String> {
+    pipe(
+        session,
+        name,
+        payload,
+        Instant::now() + Duration::from_secs(5),
+    )
+}
+
 pub fn text<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
     value
         .get(key)

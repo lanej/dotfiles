@@ -141,6 +141,8 @@ def planned_sessions(root, env, names, plan="plan"):
         replies = json.loads((root / plan).read_text())
         value = replies.pop(0)
         (root / plan).write_text(json.dumps(replies))
+        if action["action"] == "switch" and value == "disconnect":
+            return message(3, b"\x08\x05")
         if isinstance(value, dict) and "error" in value:
             return message(6, message(1, value["error"].encode()))
         if isinstance(value, dict) and value.get("acknowledge_notification"):

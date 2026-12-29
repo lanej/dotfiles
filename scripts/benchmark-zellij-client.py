@@ -3,6 +3,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import statistics
 import subprocess
 import sys
@@ -28,14 +29,13 @@ def benchmark(before, after):
         shim = Path(temp) / "zellij"
         shim.write_text('#!/bin/sh\necho called >> "$CALLS"\nexec "$REAL_ZELLIJ" "$@"\n')
         shim.chmod(0o755)
-        import shutil
         calls = Path(temp) / "calls"
         env = dict(os.environ, PATH=temp + ":" + os.environ["PATH"], CALLS=str(calls),
                    REAL_ZELLIJ=shutil.which("zellij"))
         for args in (["navigate", "left"], ["context", "inspect", "--json"],
                      ["pane", "capture", "--pane", os.environ["ZELLIJ_PANE_ID"]]):
             stats = {}
-            binaries = {"before": before, "after": after}
+            binaries = {"before": before, "after": after} if before else {"after": after}
             samples = {k: [] for k in binaries}
             for key, binary in binaries.items():
                 calls.write_text("")
@@ -43,6 +43,9 @@ def benchmark(before, after):
                 count = len(calls.read_text().splitlines())
                 assert (count > 0 if key == "before" else count == 0), (args, key, count)
                 stats[key] = {"execs": count}
+            results[args[0]] = stats
+            if not before:
+                continue
             for i in range(32):
                 for key in (binaries if i % 2 else reversed(binaries)):
                     ms = run(binaries[key], args, os.environ)
@@ -51,7 +54,6 @@ def benchmark(before, after):
             for key, values in samples.items():
                 stats[key].update(n=len(values), median_ms=round(statistics.median(values), 3),
                                   p95_ms=round(sorted(values)[math.ceil(.95 * len(values))-1], 3))
-            results[args[0]] = stats
     return results
 
 

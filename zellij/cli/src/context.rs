@@ -19,7 +19,7 @@ impl Session {
         Ok(crate::ipc::Client {
             socket: self.socket()?,
             terminal_id: if session().ok().as_ref() == Some(&self.session) {
-                pane_id().ok().and_then(|id| id.try_into().ok())
+                pane_id().ok().map(u32::try_from).transpose()?
             } else {
                 None
             },

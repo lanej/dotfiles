@@ -1,5 +1,5 @@
 use super::{
-    contract::{action::ActionType as A, *},
+    contract::{action::ActionType, *},
     output, Client,
 };
 use anyhow::Result;
@@ -10,13 +10,23 @@ fn terminal(id: u32) -> Option<PaneId> {
     })
 }
 
+/// Placement is explicit so callers can control focus independently of the target.
+#[derive(Default)]
+pub struct Placement {
+    pub tab_id: Option<u32>,
+    pub floating: bool,
+    pub direction: Option<Direction>,
+    pub near_current_pane: bool,
+    pub no_focus: bool,
+}
+
 impl Client<'_> {
-    fn execute(&self, action: A, query: bool) -> Result<String> {
+    fn execute(&self, action: ActionType, query: bool) -> Result<String> {
         output(self.request(action, query)?)
     }
     pub fn panes(&self, all: bool) -> Result<String> {
         self.execute(
-            A::ListPanes(ListPanesAction {
+            ActionType::ListPanes(ListPanesAction {
                 output_json: true,
                 show_all: all,
                 ..Default::default()
@@ -26,7 +36,7 @@ impl Client<'_> {
     }
     pub fn tabs(&self, all: bool) -> Result<String> {
         self.execute(
-            A::ListTabs(ListTabsAction {
+            ActionType::ListTabs(ListTabsAction {
                 output_json: true,
                 show_all: all,
                 ..Default::default()
@@ -35,11 +45,11 @@ impl Client<'_> {
         )
     }
     pub fn clients(&self) -> Result<String> {
-        self.execute(A::ListClients(Default::default()), true)
+        self.execute(ActionType::ListClients(Default::default()), true)
     }
     pub fn focus_from(&self, source: u32, direction: Option<Direction>) -> Result<String> {
         self.execute(
-            A::FocusFromPane(FocusFromPaneAction {
+            ActionType::FocusFromPane(FocusFromPaneAction {
                 source_pane_id: Some(source),
                 direction: direction.map(i32::from),
             }),
@@ -48,28 +58,35 @@ impl Client<'_> {
     }
     pub fn focus(&self, id: u32) -> Result<String> {
         self.execute(
-            A::FocusPaneByPaneId(FocusPaneByPaneIdAction {
+            ActionType::FocusPaneByPaneId(FocusPaneByPaneIdAction {
                 pane_id: terminal(id),
             }),
             false,
         )
     }
-    pub fn switch_to(&self, name: &str, id: u32) -> Result<String> {
-        self.execute(
-            A::SwitchSession(SwitchSessionAction {
+    /// A completed switch can disconnect the requesting CLI client.
+    pub fn switch_to(&self, name: &str, terminal: Option<u32>) -> Result<()> {
+        let response = self.request(
+            ActionType::SwitchSession(SwitchSessionAction {
                 name: name.into(),
-                pane_id: Some(PaneIdWithPlugin {
-                    pane_id: id,
+                pane_id: terminal.map(|pane_id| PaneIdWithPlugin {
+                    pane_id,
                     is_plugin: false,
                 }),
                 ..Default::default()
             }),
             false,
-        )
+        )?;
+        if !matches!(&response.message, Some(server_to_client_msg::Message::Exit(exit))
+            if exit.exit_reason == ExitReason::Disconnect as i32)
+        {
+            output(response)?;
+        }
+        Ok(())
     }
     pub fn rename(&self, id: u32, name: &str) -> Result<String> {
         self.execute(
-            A::RenamePaneByPaneId(RenamePaneByPaneIdAction {
+            ActionType::RenamePaneByPaneId(RenamePaneByPaneIdAction {
                 pane_id: terminal(id),
                 name: name.as_bytes().to_vec(),
             }),
@@ -80,16 +97,16 @@ impl Client<'_> {
         let tab_id = Some(tab);
         self.execute(
             if visible {
-                A::ShowFloatingPanes(ShowFloatingPanesAction { tab_id })
+                ActionType::ShowFloatingPanes(ShowFloatingPanesAction { tab_id })
             } else {
-                A::HideFloatingPanes(HideFloatingPanesAction { tab_id })
+                ActionType::HideFloatingPanes(HideFloatingPanesAction { tab_id })
             },
             false,
         )
     }
     pub fn write_chars(&self, id: u32, text: &str) -> Result<String> {
         self.execute(
-            A::WriteCharsToPaneId(WriteCharsToPaneIdAction {
+            ActionType::WriteCharsToPaneId(WriteCharsToPaneIdAction {
                 pane_id: terminal(id),
                 chars: text.into(),
             }),
@@ -98,7 +115,7 @@ impl Client<'_> {
     }
     pub fn dump(&self, id: u32, ansi: bool, full: bool) -> Result<String> {
         self.execute(
-            A::DumpScreen(DumpScreenAction {
+            ActionType::DumpScreen(DumpScreenAction {
                 pane_id: terminal(id),
                 ansi,
                 include_scrollback: full,
@@ -111,32 +128,38 @@ impl Client<'_> {
     /// Wait for the new terminal ID, even if a generic acknowledgement arrives first.
     pub fn new_pane(
         &self,
-        command: RunCommandAction,
+        mut command: RunCommandAction,
         name: String,
-        tab: Option<u32>,
-        floating: bool,
+        placement: Placement,
     ) -> Result<String> {
+        let Placement {
+            tab_id,
+            floating,
+            direction,
+            near_current_pane,
+            no_focus,
+        } = placement;
+        let direction = direction.map(i32::from);
+        command.direction = direction;
         let command = Some(command);
         let pane_name = Some(name);
-        let near_current_pane = tab.is_none();
-        let no_focus = tab.is_some();
         let action = if floating {
-            A::NewFloatingPane(NewFloatingPaneAction {
+            ActionType::NewFloatingPane(NewFloatingPaneAction {
                 command,
                 pane_name,
                 near_current_pane,
                 no_focus,
-                tab_id: tab,
+                tab_id,
                 ..Default::default()
             })
         } else {
-            A::NewTiledPane(NewTiledPaneAction {
+            ActionType::NewTiledPane(NewTiledPaneAction {
                 command,
                 pane_name,
                 near_current_pane,
                 no_focus,
-                tab_id: tab,
-                direction: near_current_pane.then_some(Direction::Right as i32),
+                tab_id,
+                direction,
                 ..Default::default()
             })
         };

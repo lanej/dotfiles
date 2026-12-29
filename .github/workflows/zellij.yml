@@ -308,7 +308,7 @@ jobs:
           # Compare against the CLI only when crossing the client extraction.
           if git cat-file -e "$base:zellij/client/Cargo.toml" 2>/dev/null; then exit 0; fi
           mkdir -p "$RUNNER_TEMP/before"
-          git archive "$base" zellij | tar -x -C "$RUNNER_TEMP/before"
+          git archive "$base" zellij design-system/generated/zellij-{states,symbols}.rs | tar -x -C "$RUNNER_TEMP/before"
           cargo build --release --locked --manifest-path "$RUNNER_TEMP/before/zellij/Cargo.toml" -p lane-zellij --target-dir "$RUNNER_TEMP/before/zellij/target"
           echo "ZELLIJ_BENCH_BASE=$RUNNER_TEMP/before/zellij/target/release/lane-zellij" >> "$GITHUB_ENV"
       - run: make test-zellij-navigation
