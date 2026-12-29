@@ -12,9 +12,10 @@ import uuid
 HISTORY_SECONDS = 7 * 24 * 60 * 60
 
 
-def private_directory(path):
+def private_directory(path, *, create=True):
     path = Path(path)
-    path.mkdir(parents=True, mode=0o700, exist_ok=True)
+    if create:
+        path.mkdir(parents=True, mode=0o700, exist_ok=True)
     info = path.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise ValueError(f"Operation directory must be private and owned: {path}")
@@ -85,14 +86,14 @@ def write_json(path, value):
             temporary.unlink(missing_ok=True)
 
 
-def acquire(path, private=True, blocking=False):
+def acquire(path, private=True, blocking=False, shared=False):
     fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     try:
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
                 or (private and info.st_mode & 0o077)):
             raise ValueError(f"Operation lock must be private and owned: {path}")
-        fcntl.flock(fd, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+        fcntl.flock(fd, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | (0 if blocking else fcntl.LOCK_NB))
     except BaseException:
         os.close(fd)
         raise

@@ -50,6 +50,12 @@ def evidence(value):
     return targets
 
 
+def live_checkpoint(target):
+    """A process or session with a checkpoint still has recovery obligations."""
+    return (target.get("checkpoint") is not None
+            and (target.get("process") is not None or bool(target.get("sessions"))))
+
+
 def verified(targets):
     for target in targets:
         if not target.get("expected_identity"):
@@ -58,6 +64,8 @@ def verified(targets):
             return False, target.get("reason", "running-artifact-does-not-match")
         if target["ready"] is not True:
             return False, target.get("reason", "target-not-ready")
+        if live_checkpoint(target):
+            return False, "native-checkpoint-not-released"
         if target.get("selected_cli_ready", True) is not True:
             return False, target.get("reason", "selected-native-cli-not-promoted")
         if any(session["restoration"] not in ("restored", "unchanged") for session in target["sessions"]):

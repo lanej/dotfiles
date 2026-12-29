@@ -158,9 +158,102 @@ class LifecycleTests(unittest.TestCase):
         shutil.move(corrupt["recovery_path"], pending)
         entry = next((pending / "evidence").iterdir())
         entry.write_text("{")
-        self.invoke("restart", "fixture")
+        self.invoke("restart", "fixture", code=1)
         self.assertTrue(pending.is_dir())
         self.assertEqual(entry.read_text(), "{")
+
+    def test_live_checkpoint_prevents_retirement_and_reconciliation(self):
+        hook = self.base / "hook.py"
+        hook.write_text(hook.read_text().replace("'process':None", "'process':{'pid':123,"
+                        "'native_id':'owner','start_identity':'start','owner_verified':True}").replace(
+            " print(json.dumps({'schema_version':1,'targets':[target]}))",
+            " if action!='checkpoint' and pathlib.Path('runtime').exists() and pathlib.Path('fenced').exists():\n"
+            "  target['checkpoint']={'state':'confirmed','run_id':'legacy'}\n"
+            " print(json.dumps({'schema_version':1,'targets':[target]}))"))
+        # Reproduce an old updater reporting a settled, live but fenced target.
+        old = self.invoke("restart", "fixture")[0]
+        state = self.base / ".local/state/dotfiles/project-update"
+        legacy = state / old["run_id"]
+        shutil.move(old["recovery_path"], legacy)
+        result_path = legacy / "result.json"
+        result = json.loads(result_path.read_text())
+        result["results"][0]["targets"][0]["checkpoint"] = {"state": "confirmed", "run_id": old["run_id"]}
+        result_path.write_text(json.dumps(result))
+        (self.checkout / "fenced").touch()
+        blocked = self.invoke("restart", "fixture", code=3)[0]
+        self.assertIn("native-checkpoint-not-released", blocked["reason"])
+        self.assertTrue(legacy.exists())
+        self.assertEqual([json.loads(x)[0] for x in self.log.read_text().splitlines()].count("restart"), 1)
+        (self.checkout / "fenced").unlink()
+        self.invoke("restart", "fixture")
+        self.assertFalse(legacy.exists())
+
+    def test_checkpoint_refusal_must_match_operation_and_target(self):
+        hook = self.base / "hook.py"
+        hook.write_text(hook.read_text().replace(
+            "'run_id':os.environ['PROJECT_UPDATE_RUN_ID']",
+            "'run_id':'different-operation'"))
+        (self.checkout / "pending").touch()
+        first = self.invoke("restart", "fixture", code=3)[0]
+        pending = Path(first["recovery_path"])
+        self.assertTrue(pending.is_dir())
+        second = self.invoke("restart", "fixture", code=3)[0]
+        self.assertIn("previous-update-not-restored", second["reason"])
+        self.assertTrue(pending.is_dir())
+
+    def test_expired_settled_legacy_record_does_not_create_cache_copy(self):
+        first = self.invoke("restart", "fixture")[0]
+        state = self.base / ".local/state/dotfiles/project-update"
+        legacy = state / first["run_id"]
+        shutil.move(first["recovery_path"], legacy)
+        old = time.time() - 8 * 24 * 60 * 60
+        os.utime(legacy / "result.json", (old, old))
+        # An unavailable cache must not pin diagnostics already outside retention.
+        history = Path(first["recovery_path"]).parent
+        history.rmdir()
+        history.write_text("cache unavailable")
+        self.invoke("restart", "fixture")
+        self.assertFalse(legacy.exists())
+        self.assertFalse(Path(first["recovery_path"]).exists())
+
+    def test_native_reconciliation_does_not_hold_catalog_lock(self):
+        (self.checkout / "restore-failure").touch()
+        other = self.base / "other"
+        shutil.copytree(self.checkout, other)
+        (other / "restore-failure").unlink()
+        with self.config.open("a") as output:
+            output.write(f'\n[projects.other]\npath={json.dumps(str(other))}\n'
+                         f'command={json.dumps([sys.executable, str(self.base / "hook.py")])}\n')
+        first = self.invoke("restart", "fixture", code=3)[0]
+        hook = self.base / "hook.py"
+        hook.write_text(hook.read_text().replace(
+            "expected=hashlib.sha256",
+            "if action=='inventory' and os.environ.get('PROJECT_UPDATE_TARGET') and pathlib.Path('pause-reconcile').exists():\n"
+            " pathlib.Path('reconcile-started').touch()\n"
+            " while not pathlib.Path('reconcile-continue').exists(): time.sleep(0.02)\n"
+            "expected=hashlib.sha256"))
+        (self.checkout / "pause-reconcile").touch()
+        process = subprocess.Popen([sys.executable, str(COMMAND), "restart", "fixture",
+                                    "--config", str(self.config)], env=self.env, text=True,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            deadline = time.monotonic() + 8
+            while not (self.checkout / "reconcile-started").exists():
+                if time.monotonic() > deadline:
+                    self.fail("native reconciliation never began")
+                time.sleep(0.02)
+            prior = subprocess.run([sys.executable, str(COMMAND), "wait", first["run_id"]],
+                                   env=self.env, capture_output=True, text=True, timeout=5)
+            self.assertEqual(prior.returncode, 3, prior.stderr)
+            independent = subprocess.run([sys.executable, str(COMMAND), "restart", "other",
+                                          "--config", str(self.config)], env=self.env,
+                                         capture_output=True, text=True, timeout=5)
+            self.assertEqual(independent.returncode, 0, independent.stderr)
+        finally:
+            (self.checkout / "reconcile-continue").touch()
+            _, stderr = process.communicate(timeout=10)
+        self.assertEqual(process.returncode, 0, stderr)
+        self.assertFalse(Path(first["recovery_path"]).exists())
 
     def test_verified_live_process_does_not_pin_operation(self):
         hook = self.base / "hook.py"

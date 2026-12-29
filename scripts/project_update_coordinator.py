@@ -4,7 +4,7 @@ import hashlib
 import subprocess
 
 from project_update_activation import (IncompleteActivation, empty_restore, native, original_restored,
-                                       reconcile_sessions, verified)
+                                       reconcile_sessions, verified, live_checkpoint)
 from project_update_operations import private_directory, write_json
 
 ERRORS = (OSError, ValueError, IncompleteActivation, subprocess.SubprocessError)
@@ -121,6 +121,9 @@ def activate_targets(names, projects, rows, directory, save, ordering, failure):
                 if reason:
                     failure(target, IncompleteActivation(reason))
                 value = inventory[name][target["target"]]
+                if (not projects[name].get("activation_deferred") and live_checkpoint(value)
+                        and target["outcome"] == "ok"):
+                    failure(target, IncompleteActivation("native-checkpoint-not-released"))
                 if (not projects[name].get("activation_deferred")
                         and value.get("session_replacement_supported") is False):
                     failure(target, IncompleteActivation("zellij-session-restoration-not-supported"))
