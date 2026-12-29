@@ -15,9 +15,10 @@ import uuid
 from dotfiles_project_config import SEMVER, STUDIO_REPOSITORY_URLS, clone_project
 from project_update_activation import (IncompleteActivation, empty_restore, native, original_restored,
                                        reconcile_sessions, verified)
-from project_update_operations import (acquire, private_directory,
+from project_update_operations import (acquire, catalog_lock, private_directory,
                                       read_json, state_root, wait_result, write_json)
 from project_update_output import terminal_progress
+from project_update_retention import maintain_history, operation_directories, refused_checkpoint, settled_targets
 
 LAUNCHER = Path(__file__).resolve().parents[1] / "bin/project-update"
 
@@ -90,7 +91,7 @@ def affected_projects(names, projects):
 def reconcile_previous(name, project, directory):
     """Reconcile issued effects, never a preflight that made no native call."""
     blockers = {}
-    for previous in state_root().iterdir():
+    for previous in operation_directories(state_root()):
         if previous == directory or not previous.is_dir() or not (previous / "intent.json").is_file():
             continue
         private_directory(previous)
@@ -103,11 +104,8 @@ def reconcile_previous(name, project, directory):
         row = next((value for value in state["results"] if value["project"] == name), None)
         if row is None or (row["outcome"] == "ok" and row.get("phase") == "verified"):
             continue
-        settled = {value["target"] for value in row.get("target_results", [])
-                   if value.get("phase") == "verified" or value.get("recovered_original") is True}
+        settled = settled_targets(previous, name, row)
         reconciled = previous / f"{name}-reconciled.json"
-        if reconciled.is_file():
-            settled.update(value["target"] for value in read_json(reconciled)["targets"])
         journal = previous / "evidence"
         unresolved, restart_requested = set(), set()
         observed_restores = {}
@@ -123,9 +121,7 @@ def reconcile_previous(name, project, directory):
                     observed_restores.setdefault(target, []).append(attempt)
                 if target in settled:
                     continue
-                response = attempt.get("response", {}).get("targets", [])
-                if (attempt.get("state") == "observed" and attempt.get("action") == "checkpoint"
-                        and response and all(value.get("checkpoint", {}).get("state") == "refused" for value in response)):
+                if refused_checkpoint(attempt):
                     continue
                 unresolved.add(target)
         if not unresolved:
@@ -352,11 +348,13 @@ def execute(action, names, projects, fetch=False, directory=None, jobs=1):
                 key = hashlib.sha256(os.fsencode(path)).hexdigest()
                 locks.enter_context(acquire(cache / f"{key}.lock", private=False))
         if directory is not None:
-            for name in affected:
-                try:
-                    rows[name]["previous_target_blockers"] = reconcile_previous(name, projects[name], directory)
-                except (OSError, ValueError, IncompleteActivation, subprocess.SubprocessError) as error:
-                    failure(rows[name], error)
+            with catalog_lock():
+                maintain_history()
+                for name in affected:
+                    try:
+                        rows[name]["previous_target_blockers"] = reconcile_previous(name, projects[name], directory)
+                    except (OSError, ValueError, IncompleteActivation, subprocess.SubprocessError) as error:
+                        failure(rows[name], error)
             save()
         steps = ("pull", "build") if action == "update" else (() if action == "restart" else (action,))
         # Stage the whole selection before any checkpoint or replacement.
@@ -415,6 +413,8 @@ def coordinator(directory, lock_fd):
                 failure(row, error)
             result = {"exit_code": result_code(rows), "results": rows}
         write_json(directory / "result.json", result)
+        with catalog_lock():
+            maintain_history(current=directory)
     return result["exit_code"]
 
 
@@ -425,8 +425,9 @@ def watch(directory, action, projects, human):
 
 def detached(action, names, projects, human, jobs):
     run_id = str(uuid.uuid4())
-    directory = private_directory(state_root() / run_id)
-    lock = acquire(directory / "coordinator.lock")
+    with catalog_lock():
+        directory = private_directory(state_root() / run_id)
+        lock = acquire(directory / "coordinator.lock")
     try:
         write_json(directory / "intent.json", {
             "action": action, "names": names, "jobs": jobs,
@@ -444,7 +445,7 @@ def detached(action, names, projects, human, jobs):
         print(f"project-update: run {run_id}; recover with project-update wait {run_id}", file=sys.stderr, flush=True)
     finally:
         lock.close()
-    result = watch(directory, action, projects, human)
+    result, directory = watch(directory, action, projects, human)
     child.wait()
     return result, directory
 

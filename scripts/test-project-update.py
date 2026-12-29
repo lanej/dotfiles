@@ -108,6 +108,102 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stderr + result.stdout)
         return json.loads(result.stdout)
 
+    def test_settled_runs_retire_and_history_is_bounded(self):
+        state = self.base / ".local/state/dotfiles/project-update"
+        history = self.base / "cache/dotfiles/project-update/history"
+        first = self.invoke("update", "fixture")[0]
+        self.assertEqual(Path(first["recovery_path"]).parent, history)
+        self.assertEqual(self.invoke("wait", first["run_id"]), [first])
+        # Emulate old settled state left by the previous updater.
+        legacy = state / first["run_id"]
+        shutil.move(first["recovery_path"], legacy)
+        receipt = state / "selected-octo-manager.json"
+        receipt.write_text("selected")
+        receipt.chmod(0o600)
+        for _ in range(11):
+            latest = self.invoke("restart", "fixture")[0]
+        self.assertEqual(latest["activation"], "already-current")
+        self.assertEqual(list(state.glob("????????-????-????-????-????????????")), [])
+        self.assertEqual(len(list(history.iterdir())), 10)
+        self.assertEqual(receipt.read_text(), "selected")
+        self.assertEqual(self.invoke("wait", latest["run_id"]), [latest])
+        expired = Path(latest["recovery_path"])
+        old = time.time() - 8 * 24 * 60 * 60
+        os.utime(expired, (old, old))
+        missing = subprocess.run([sys.executable, str(COMMAND), "wait", latest["run_id"]],
+                                 env=self.env, text=True, capture_output=True)
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn("expired", missing.stderr)
+        (self.checkout / "fail-build").touch()
+        failed = self.invoke("update", "fixture", code=1)[0]
+        self.assertEqual(Path(failed["recovery_path"]).parent, history)
+        self.assertEqual(self.invoke("wait", failed["run_id"], code=1), [failed])
+        self.assertFalse(expired.exists())
+
+    def test_interrupted_preflight_retires_but_corrupt_journal_is_preserved(self):
+        state = self.base / ".local/state/dotfiles/project-update"
+        self.invoke("restart", "fixture")
+        preflight = self.invoke("restart", "fixture")[0]
+        pending = state / preflight["run_id"]
+        shutil.move(preflight["recovery_path"], pending)
+        (pending / "result.json").unlink()
+        # This is a no-op run with only read-only native calls.
+        self.invoke("restart", "fixture")
+        self.assertFalse(pending.exists())
+        recovered = self.invoke("wait", preflight["run_id"], code=3)[0]
+        self.assertEqual(recovered["reason"], "coordinator-exited-before-verification")
+
+        corrupt = self.invoke("restart", "fixture")[0]
+        pending = state / corrupt["run_id"]
+        shutil.move(corrupt["recovery_path"], pending)
+        entry = next((pending / "evidence").iterdir())
+        entry.write_text("{")
+        self.invoke("restart", "fixture")
+        self.assertTrue(pending.is_dir())
+        self.assertEqual(entry.read_text(), "{")
+
+    def test_verified_live_process_does_not_pin_operation(self):
+        hook = self.base / "hook.py"
+        hook.write_text(hook.read_text().replace("'process':None", "'process':{'pid':123,"
+                        "'native_id':'owner','start_identity':'start','owner_verified':True}"))
+        row = self.invoke("restart", "fixture")[0]
+        self.assertEqual(row["phase"], "verified")
+        self.assertEqual(row["targets"][0]["process"]["pid"], 123)
+        self.assertEqual(Path(row["recovery_path"]).parent, self.base / "cache/dotfiles/project-update/history")
+        self.assertFalse((self.base / ".local/state/dotfiles/project-update" / row["run_id"]).exists())
+
+    def test_retention_preserves_unknown_and_active_operations(self):
+        state = self.base / ".local/state/dotfiles/project-update"
+        (self.checkout / "restore-failure").touch()
+        first = self.invoke("restart", "fixture", code=3)[0]
+        operation = Path(first["recovery_path"])
+        self.assertEqual(operation.parent, state)
+        old = time.time() - 365 * 24 * 60 * 60
+        os.utime(operation, (old, old))
+        active = state / "11111111-2222-4333-8444-555555555555"
+        active.mkdir(mode=0o700)
+        for filename, value in (
+                ("intent.json", {"names": ["fixture"], "projects": {"fixture": {"path": str(self.checkout)}}}),
+                ("result.json", {"exit_code": 0, "results": [{"project": "fixture", "outcome": "ok"}]})):
+            path = active / filename
+            path.write_text(json.dumps(value))
+            path.chmod(0o600)
+        lock = active / "coordinator.lock"
+        with lock.open("w") as stream:
+            lock.chmod(0o600)
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+            # A different project does not reconcile the outstanding effect.
+            other = self.base / "other"
+            shutil.copytree(self.checkout, other)
+            (other / "restore-failure").unlink()
+            with self.config.open("a") as output:
+                output.write(f'\n[projects.other]\npath={json.dumps(str(other))}\n'
+                             f'command={json.dumps([sys.executable, str(self.base / "hook.py")])}\n')
+            self.invoke("restart", "other")
+            self.assertTrue(active.is_dir())
+        self.assertTrue(operation.is_dir())
+        self.assertEqual(self.invoke("wait", first["run_id"], code=3), [first])
+
     def test_update_default_branch_and_sequence(self):
         self.commit("newest")
         self.git(self.source, "push")
@@ -728,7 +824,9 @@ if action == 'verify' and (not target['ready'] or target['running_identity'] != 
 
         completed = self.invoke("restart", "fixture")[0]
         self.assertEqual(completed["activation"], "already-current")
-        reconciled = json.loads((operation / "fixture-reconciled.json").read_text())
+        self.assertFalse(operation.exists())
+        archived = Path(self.invoke("wait", first["run_id"], code=3)[0]["recovery_path"])
+        reconciled = json.loads((archived / "fixture-reconciled.json").read_text())
         self.assertTrue(reconciled["targets"][0]["recovered_original"])
         actions = [json.loads(line) for line in self.log.read_text().splitlines()]
         self.assertEqual(actions.count(["fixture", "checkpoint"]), 1)
@@ -774,6 +872,10 @@ if action == 'verify' and (not target['ready'] or target['running_identity'] != 
         self.invoke("restart", "fixture", code=0)
         after = [json.loads(line)[0] for line in self.log.read_text().splitlines()].count("restart")
         self.assertEqual(before, after)
+        self.assertFalse(operation.exists())
+        archived = self.invoke("wait", rows[0]["run_id"], code=3)[0]
+        self.assertNotEqual(archived["recovery_path"], str(operation))
+        self.assertTrue((Path(archived["recovery_path"]) / "fixture-reconciled.json").is_file())
 
     def test_unselected_consumer_refusal_blocks_service(self):
         consumer = self.base / "consumer"
