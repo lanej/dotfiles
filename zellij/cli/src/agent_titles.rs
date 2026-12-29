@@ -57,10 +57,10 @@ impl Hook {
             options: read_json(&root()?.join(format!("{agent}/zellij-title.json")))?,
         })
     }
-    fn command(&self, args: &[&str]) -> Result<String> {
+    fn sessions(&self) -> Result<String> {
         run(
             "zellij",
-            args,
+            &["list-sessions", "--short"],
             self.deadline
                 .min(Instant::now() + Duration::from_millis(600)),
         )
@@ -78,8 +78,7 @@ impl Hook {
             .collect())
     }
     fn rename(&self, session: &str, pane: u64, title: &str) -> Result<()> {
-        rename_until(session, pane, title, self.deadline)?;
-        Ok(())
+        rename_until(session, pane, title, self.deadline)
     }
     fn save(&self, mut state: Value) -> Result<()> {
         state["updated_at"] = json!(self.started);
@@ -439,7 +438,7 @@ pub fn codex(args: &[String]) -> Result<()> {
     if target.is_none() {
         let mut matches = vec![];
         let mut snapshots = std::collections::BTreeMap::new();
-        for session in h.command(&["list-sessions", "--short"])?.lines() {
+        for session in h.sessions()?.lines() {
             let Ok(panes) = h.panes(session) else {
                 continue;
             };

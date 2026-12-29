@@ -30,6 +30,7 @@ on:
       - 'codex/zellij-title.json'
       - 'scripts/test-zellij*.py'
       - 'scripts/build-zellij-helpers.sh'
+      - 'scripts/benchmark-zellij-client.py'
       - 'scripts/zellij_ipc_fixture.py'
       - '!scripts/test-zellij-attach.py'
       - '!scripts/test-zellij-agent-update.py'
@@ -224,7 +225,7 @@ jobs:
     # Runner 26.04 image may contain only vendor apt sources; fzf/zsh then disappear.
     # Pin Ubuntu archive packages needed by the full PTY integration suite.
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       ZELLIJ_TEST_ARTIFACTS: ${{ github.workspace }}/.zellij-diagnostics
       XDG_CACHE_HOME: ${{ github.workspace }}/.zellij-test-build
@@ -300,13 +301,15 @@ jobs:
       - run: make test-zellij-swap
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'clipboard-navigation' }}
       - name: Build pre-IPC release helper for the live comparison
-        if: matrix.suite == 'clipboard-navigation' && github.head_ref == 'refactor/rust-zellij-client'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'clipboard-navigation' && github.event_name == 'pull_request' }}
         run: |
           base="${{ github.event.pull_request.base.sha }}"
           git fetch --depth=1 origin "$base"
+          # Compare against the CLI only when crossing the client extraction.
+          if git cat-file -e "$base:zellij/client/Cargo.toml" 2>/dev/null; then exit 0; fi
           mkdir -p "$RUNNER_TEMP/before"
           git archive "$base" zellij | tar -x -C "$RUNNER_TEMP/before"
-          cargo build --release --locked --manifest-path "$RUNNER_TEMP/before/zellij/Cargo.toml" -p lane-zellij
+          cargo build --release --locked --manifest-path "$RUNNER_TEMP/before/zellij/Cargo.toml" -p lane-zellij --target-dir "$RUNNER_TEMP/before/zellij/target"
           echo "ZELLIJ_BENCH_BASE=$RUNNER_TEMP/before/zellij/target/release/lane-zellij" >> "$GITHUB_ENV"
       - run: make test-zellij-navigation
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'clipboard-navigation' }}

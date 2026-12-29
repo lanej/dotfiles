@@ -329,7 +329,7 @@ fn open(options: &Options, command: &[String]) -> Result<()> {
     let panes = query(&session, "panes")
         .context("Created pane could not be verified; inspect context before retrying")?;
     let created = terminal(&panes, id)?;
-    if created["tab_id"].as_u64() != Some(tab.parse()?) {
+    if created["tab_id"].as_u64() != Some(tab) {
         bail!("Created pane moved before confirmation; inspect context before retrying");
     }
     println!("terminal_{id}");
