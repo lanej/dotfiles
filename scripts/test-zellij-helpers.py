@@ -382,46 +382,20 @@ Path(os.environ["FIXTURE"]).joinpath("popup-env").write_text(json.dumps(dict(os.
                 self.assertEqual(identity[2], (namespace / "native-id").stat().st_ino)
             self.assertEqual(self.calls(), [])
 
-    def test_navigation_rechecks_client_and_refuses_ambiguous_focus(self):
-        client = "CLIENT_ID ZELLIJ_PANE_ID RUNNING_COMMAND\n1 terminal_7 shell\n"
-        tabs = [{"other_focused_clients": [1]}]
-        current = {"tab_id": 4, "is_fullscreen_active": False}
-        self.plan([client, tabs, [pane(7)], current, client, tabs, ""])
-        self.run_helper("zellij-navigate", "left")
-        self.assertEqual(self.calls()[-1], ["--session=--session's literal name", "action", "move-focus", "left"])
-        for source in (pane(7, is_fullscreen=True), pane(7, tab_id=9)):
-            self.plan([client, tabs, [source], current])
-            self.run_helper("zellij-navigate", "left")
-            self.assertFalse(any("move-focus" in call for call in self.calls()))
-        self.plan([client, tabs, [pane(7)], current, client.replace("terminal_7", "terminal_8"), tabs])
-        self.run_helper("zellij-navigate", "left")
-        self.assertFalse(any("move-focus" in call for call in self.calls()))
-        self.plan([client, [{"other_focused_clients": [1, 2]}]])
+    def test_navigation_sends_only_one_source_guarded_action(self):
+        for direction in ("left", "down", "up", "right", "previous"):
+            self.plan([""])
+            self.run_helper("zellij-navigate", direction)
+            action = ["--session=--session's literal name", "action", "focus-from-pane", "7"]
+            if direction != "previous":
+                action.append(direction)
+            self.assertEqual(self.calls(), [action])
+
+    def test_navigation_never_falls_back_to_unguarded_focus(self):
+        self.plan([{"error": "unsupported action"}])
         result = self.run_helper("zellij-navigate", "left", check=False)
         self.assertNotEqual(result.returncode, 0)
-        self.assertFalse(any("move-focus" in call for call in self.calls()))
-
-    def test_scrollback_navigation_requires_visible_single_client_ownership(self):
-        client = "CLIENT_ID ZELLIJ_PANE_ID RUNNING_COMMAND\n"
-        tabs = [{"tab_id": 4, "other_focused_clients": [1]}]
-        current = {"tab_id": 4, "is_fullscreen_active": False}
-        self.plan([client, tabs, [pane(7)], [pane(7)], current,
-                   client, tabs, [pane(7)], ""])
-        self.run_helper("zellij-navigate", "right")
-        self.assertEqual(self.calls()[-1][-2:], ["move-focus", "right"])
-        for changes in ({"is_suppressed": True}, {"is_focused": False}, {"tab_id": 9}):
-            self.plan([client, tabs, [pane(7, **changes)]])
-            self.run_helper("zellij-navigate", "right")
-            self.assertFalse(any("move-focus" in call for call in self.calls()))
-        self.plan([client, [{"tab_id": 4, "other_focused_clients": [1, 2]}]])
-        result = self.run_helper("zellij-navigate", "right", check=False)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertFalse(any("move-focus" in call for call in self.calls()))
-        # The editor can lose ownership after its first snapshot.
-        self.plan([client, tabs, [pane(7)], [pane(7)], current,
-                   client, tabs, [pane(7, is_suppressed=True)]])
-        self.run_helper("zellij-navigate", "right")
-        self.assertFalse(any("move-focus" in call for call in self.calls()))
+        self.assertEqual(self.calls(), [["--session=--session's literal name", "action", "focus-from-pane", "7", "left"]])
 
     def test_balancing_verifies_each_boundary_and_stops_after_lost_reply(self):
         sockets = tempfile.TemporaryDirectory(prefix="zj-balance-", dir="/tmp")
