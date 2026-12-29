@@ -388,6 +388,7 @@ Path(os.environ["FIXTURE"]).joinpath("popup-env").write_text(json.dumps(dict(os.
             self.assertEqual(self.calls(), [])
 
     def test_navigation_sends_only_one_source_guarded_action(self):
+        (self.bin / "ps").write_text("#!/bin/sh\nexit 99\n")
         with self.planned():
             for value, direction in enumerate(("previous", "left", "right", "up", "down")):
                 self.plan([""])

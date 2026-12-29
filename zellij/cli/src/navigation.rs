@@ -15,9 +15,7 @@ pub fn main(args: &[String]) -> Result<()> {
         "previous" => None,
         _ => bail!("Invalid direction"),
     };
-    if crate::context::provider()? != "zellij" {
-        bail!("The calling pane belongs to another multiplexer");
-    }
+    // Zsh checks multiplexer ownership once when binding these keys.
     let source = u32::try_from(pane_id()?).context("Invalid source terminal ID")?;
     let deadline = Instant::now() + Duration::from_secs(2);
     let endpoint = crate::ipc::current_socket()?;

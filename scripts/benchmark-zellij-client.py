@@ -32,6 +32,11 @@ def benchmark(before, after):
         calls = Path(temp) / "calls"
         env = dict(os.environ, PATH=temp + ":" + os.environ["PATH"], CALLS=str(calls),
                    REAL_ZELLIJ=shutil.which("zellij"))
+        ps_calls = Path(temp) / "ps-calls"
+        ps = Path(temp) / "ps"
+        ps.write_text('#!/bin/sh\necho called >> "$PS_CALLS"\nexec "$REAL_PS" "$@"\n')
+        ps.chmod(0o755)
+        env.update(PS_CALLS=str(ps_calls), REAL_PS=shutil.which("ps"))
         for args in (["navigate", "left"], ["context", "inspect", "--json"],
                      ["pane", "capture", "--pane", os.environ["ZELLIJ_PANE_ID"]]):
             stats = {}
@@ -39,10 +44,14 @@ def benchmark(before, after):
             samples = {k: [] for k in binaries}
             for key, binary in binaries.items():
                 calls.write_text("")
+                ps_calls.write_text("")
                 run(binary, args, env)
                 count = len(calls.read_text().splitlines())
                 assert (count > 0 if key == "before" else count == 0), (args, key, count)
-                stats[key] = {"execs": count}
+                probes = len(ps_calls.read_text().splitlines())
+                if args[0] == "navigate" and key == "after":
+                    assert probes == 0, "Navigation invoked ps"
+                stats[key] = {"execs": count, "ps": probes}
             results[args[0]] = stats
             if not before:
                 continue
