@@ -299,6 +299,15 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'clipboard-navigation' }}
       - run: make test-zellij-swap
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'clipboard-navigation' }}
+      - name: Build pre-IPC release helper for the live comparison
+        if: matrix.suite == 'clipboard-navigation' && github.head_ref == 'refactor/rust-zellij-client'
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          git fetch --depth=1 origin "$base"
+          mkdir -p "$RUNNER_TEMP/before"
+          git archive "$base" zellij | tar -x -C "$RUNNER_TEMP/before"
+          cargo build --release --locked --manifest-path "$RUNNER_TEMP/before/zellij/Cargo.toml" -p lane-zellij
+          echo "ZELLIJ_BENCH_BASE=$RUNNER_TEMP/before/zellij/target/release/lane-zellij" >> "$GITHUB_ENV"
       - run: make test-zellij-navigation
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'clipboard-navigation' }}
       - run: make test-zellij-layout
@@ -356,7 +365,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' }}
         run: make test-zellij-status
       - name: Capture both Zellij presets for native visual review
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' && github.head_ref == 'refactor/rust-zellij-client' }}
         run: |
           failed=0
           for definition in design-system/themes/*.toml; do
@@ -369,7 +378,7 @@ jobs:
           done
           exit "$failed"
       - name: Upload unapproved Zellij native review
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.suite == 'status-theme' && github.head_ref == 'refactor/rust-zellij-client' }}
         uses: actions/upload-artifact@v4
         with:
           name: native-zellij-review

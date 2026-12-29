@@ -1,0 +1,59 @@
+"""Run inside an isolated live Zellij pane. Compare two release helpers."""
+import json
+import math
+import os
+from pathlib import Path
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def run(binary, args, env):
+    start = time.perf_counter_ns()
+    output = subprocess.check_output([binary, *args], env=env, timeout=6)
+    elapsed = (time.perf_counter_ns() - start) / 1e6
+    if args[0] == "context":
+        assert json.loads(output)["status"] == "available", output
+    if args[0] == "pane":
+        assert output.strip(), "empty screen"
+    return elapsed
+
+
+def benchmark(before, after):
+    results = {}
+    with tempfile.TemporaryDirectory() as temp:
+        # Count actual execs off the timed path, including calls via utility wrappers.
+        shim = Path(temp) / "zellij"
+        shim.write_text('#!/bin/sh\necho called >> "$CALLS"\nexec "$REAL_ZELLIJ" "$@"\n')
+        shim.chmod(0o755)
+        import shutil
+        calls = Path(temp) / "calls"
+        env = dict(os.environ, PATH=temp + ":" + os.environ["PATH"], CALLS=str(calls),
+                   REAL_ZELLIJ=shutil.which("zellij"))
+        for args in (["navigate", "left"], ["context", "inspect", "--json"],
+                     ["pane", "capture", "--pane", os.environ["ZELLIJ_PANE_ID"]]):
+            stats = {}
+            binaries = {"before": before, "after": after}
+            samples = {k: [] for k in binaries}
+            for key, binary in binaries.items():
+                calls.write_text("")
+                run(binary, args, env)
+                count = len(calls.read_text().splitlines())
+                assert (count > 0 if key == "before" else count == 0), (args, key, count)
+                stats[key] = {"execs": count}
+            for i in range(32):
+                for key in (binaries if i % 2 else reversed(binaries)):
+                    ms = run(binaries[key], args, os.environ)
+                    if i >= 2:
+                        samples[key].append(ms)
+            for key, values in samples.items():
+                stats[key].update(n=len(values), median_ms=round(statistics.median(values), 3),
+                                  p95_ms=round(sorted(values)[math.ceil(.95 * len(values))-1], 3))
+            results[args[0]] = stats
+    return results
+
+
+if __name__ == "__main__":
+    print(json.dumps(benchmark(*sys.argv[1:])))

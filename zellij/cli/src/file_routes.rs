@@ -285,43 +285,40 @@ fn create_pane(
     name: &str,
 ) -> Result<String> {
     let current = source_pane(session, origin, pane)?;
-    let mut command = Command::new("zellij");
-    command
-        .env("ZELLIJ_PANE_ID", origin.to_string())
-        .arg(format!("--session={session}"))
-        .args(["action", "new-pane", "--near-current-pane"]);
-    if flag(&current, "is_floating") {
-        command.arg("--floating");
-    } else {
-        native(
-            session,
-            &[
-                "action",
-                "hide-floating-panes",
-                "--tab-id",
-                &number(pane, "tab_id")?.to_string(),
-            ],
-        )?;
-        command.args(["--direction", "right"]);
+    let target = target_session(session)?;
+    let mut client = target.client()?;
+    client.terminal_id = Some(origin.try_into()?);
+    let floating = flag(&current, "is_floating");
+    if !floating {
+        client.floating(number(pane, "tab_id")?.try_into()?, false)?;
     }
-    let result = command
-        .args(["--close-on-exit", "--cwd"])
-        .arg(cwd)
-        .args(["--name", &clean(name, 120)])
-        .args(["--", "zellij-helper", "file-run"])
-        .args(args)
-        .output()?;
-    ensure!(
-        result.status.success(),
-        "Could not open file pane: {}",
-        String::from_utf8_lossy(&result.stderr).trim()
-    );
-    let id = std::str::from_utf8(&result.stdout)?.trim();
+    let result = client
+        .new_pane(
+            crate::ipc::contract::RunCommandAction {
+                command: "zellij-helper".into(),
+                args: std::iter::once("file-run".to_owned())
+                    .chain(args.iter().cloned())
+                    .collect(),
+                cwd: Some(
+                    cwd.to_str()
+                        .context("Expected UTF-8 working directory")?
+                        .into(),
+                ),
+                ..Default::default()
+            },
+            clean(name, 120),
+            None,
+            floating,
+        )
+        .context("Could not open file pane")?;
+    let id = result.trim();
     Ok(id.to_owned())
 }
 
 pub fn focus_pane(session: &str, id: &str) -> Result<()> {
-    let result = native(session, &["action", "focus-pane-id", id]);
+    let result = target_session(session)?
+        .client()?
+        .focus(id.strip_prefix("terminal_").unwrap_or(id).parse()?);
     if result.is_err() {
         // Closing/hiding the receiver can already have restored this pane's focus.
         let number: u64 = id.strip_prefix("terminal_").unwrap_or(id).parse()?;

@@ -276,3 +276,29 @@ pub fn output(response: ServerToClientMsg) -> Result<String> {
         _ => bail!("Missing Zellij completion"),
     }
 }
+mod actions;
+
+/// Resolve only the current pane's exported endpoint. A partial or stale pair is an error.
+pub fn current_socket() -> Result<Option<std::path::PathBuf>> {
+    use std::os::unix::fs::{FileTypeExt, MetadataExt};
+    match (
+        std::env::var_os("ZELLIJ_SOCKET_PATH"),
+        std::env::var_os("ZELLIJ_SESSION_ID"),
+    ) {
+        (None, None) => Ok(None),
+        (Some(path), Some(id)) => {
+            let path = std::path::PathBuf::from(path);
+            anyhow::ensure!(
+                path.is_absolute() && path.file_name() == Some(id.as_os_str()),
+                "Invalid Zellij endpoint"
+            );
+            let info = path.symlink_metadata()?;
+            anyhow::ensure!(
+                info.file_type().is_socket() && info.uid() == unsafe { libc::getuid() },
+                "Expected an owned Zellij socket"
+            );
+            Ok(Some(path))
+        }
+        _ => bail!("Incomplete Zellij endpoint"),
+    }
+}

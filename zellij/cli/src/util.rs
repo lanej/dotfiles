@@ -172,39 +172,29 @@ pub fn zellij(session: &str, args: &[&str], deadline: Instant) -> Result<String>
     command.extend_from_slice(args);
     run("zellij", &command, deadline)
 }
-pub fn native(session: &str, args: &[&str]) -> Result<String> {
-    zellij(session, args, Instant::now() + Duration::from_secs(5))
+pub fn target_session(name: &str) -> Result<crate::context::Session> {
+    crate::context::Session::resolve(name)
 }
 pub fn snapshot(session: &str, kind: &str) -> Result<Vec<Value>> {
-    Ok(serde_json::from_str(&native(
-        session,
-        &["action", &format!("list-{kind}"), "--json"],
-    )?)?)
-}
-pub fn pipe(session: &str, name: &str, payload: &Value, deadline: Instant) -> Result<String> {
-    // URL pipes can create floating panes. Existing-only delivery also keeps
-    // unrelated plugins' pending permission prompts out of this request.
-    zellij(
-        session,
-        &[
-            "pipe",
-            "--existing-plugin",
-            PLUGIN,
-            "--name",
-            name,
-            "--",
-            &payload.to_string(),
-        ],
-        deadline,
-    )
+    let target = target_session(session)?;
+    let client = target.client()?;
+    let data = match kind {
+        "panes" => client.panes(false)?,
+        "tabs" => client.tabs(false)?,
+        _ => bail!("Unknown snapshot kind"),
+    };
+    Ok(serde_json::from_str(&data)?)
 }
 pub fn status_pipe(session: &str, name: &str, payload: &Value) -> Result<String> {
-    pipe(
-        session,
-        name,
-        payload,
-        Instant::now() + Duration::from_secs(5),
-    )
+    target_session(session)?
+        .client()?
+        .pipe(crate::ipc::contract::CliPipeAction {
+            name: Some(name.into()),
+            payload: Some(payload.to_string()),
+            plugin: Some(format!("existing-plugin:{PLUGIN}")),
+            ..Default::default()
+        })?
+        .into_output()
 }
 pub fn text<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
     value

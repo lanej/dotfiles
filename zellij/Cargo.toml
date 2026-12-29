@@ -1,5 +1,5 @@
 [workspace]
-members = ["cli", "protocol"]
+members = ["cli", "client", "protocol"]
 exclude = ["status", "navigation", "command-prompt", "copy-hop"]
 resolver = "2"
 
