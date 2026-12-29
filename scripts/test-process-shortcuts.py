@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 
@@ -142,6 +143,41 @@ cat "$1" "$1" > both
                 for output in ('pipe', 'redirect'):
                     self.assertEqual((self.work / output).read_bytes(), sample.read_bytes())
                 self.assertEqual((self.work / 'both').read_bytes(), sample.read_bytes() * 2)
+
+    def test_cat_completes_filenames_in_zsh(self):
+        sample = self.work / 'unique-completion-file.txt'
+        sample.write_text('completed cat argument\n')
+        (self.home / '.alias').symlink_to(ROOT / 'sh/alias')
+        (self.home / '.zshrc').write_text(
+            'autoload -Uz compinit\ncompinit -i -D\n'
+            'source "$HOME/.alias"\n'
+            'bindkey "^I" expand-or-complete\n'
+            'PROMPT="completion-ready> "\n'
+        )
+        master, slave = pty.openpty()
+        try:
+            with subprocess.Popen(
+                ['zsh', '-di'], cwd=self.work,
+                env={**self.env, 'ZDOTDIR': str(self.home)},
+                stdin=slave, stdout=slave, stderr=slave,
+            ) as process:
+                try:
+                    output = b''
+                    deadline = time.monotonic() + 10
+                    while b'completion-ready> ' not in output:
+                        remaining = deadline - time.monotonic()
+                        self.assertTrue(remaining > 0 and select.select([master], [], [], remaining)[0],
+                                        output)
+                        output += os.read(master, 4096)
+                    os.write(master, b'cat unique-completion-fi\t > completed\nexit\n')
+                    process.wait(timeout=10)
+                    self.assertEqual((self.work / 'completed').read_bytes(), sample.read_bytes())
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+        finally:
+            os.close(slave)
+            os.close(master)
 
     def test_cat_streams_to_a_terminal_before_eof(self):
         for shell in ('bash', 'zsh'):
