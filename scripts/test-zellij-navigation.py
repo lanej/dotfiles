@@ -5,6 +5,8 @@ Uses the pinned Navigator plugin, real terminal keystrokes and a private session
 Requires Neovim 0.12+, Zsh, the pinned Zellij 0.46.0 runtime, git, and public GitHub access.
 """
 
+from contextlib import closing
+import hashlib
 import importlib
 import json
 import os
@@ -12,6 +14,7 @@ from pathlib import Path
 import shlex
 import shutil
 import socket as ipc
+import sqlite3
 import subprocess
 import tempfile
 import tomllib
@@ -230,6 +233,34 @@ vim.cmd("wincmd h")
                 assert Path(other_path).is_socket() and Path(other_path).name == other_id
                 assert Path(other_path).parent == first_path.parent and other_id != first_path.name
                 assert first_path.is_socket()
+                # Reject just the name write in this isolated session index.
+                # CLI lookup stays available to verify the original name still works.
+                endpoint = Path(other_path)
+                before = endpoint.stat()
+                setup = subprocess.check_output([binary, "setup", "--check"], env=env, text=True)
+                cache = Path(next(line.removeprefix("[CACHE DIR]: ") for line in setup.splitlines()
+                                  if line.startswith("[CACHE DIR]: ")))
+                digest = hashlib.sha256(os.fsencode(endpoint.parent)).hexdigest()[:12]
+                index = cache / "contract_version_1" / f"session_index-{digest}.sqlite"
+                assert index.is_file(), index
+                with closing(sqlite3.connect(index, isolation_level=None)) as db:
+                    db.execute("""CREATE TRIGGER reject_rename BEFORE UPDATE OF name ON sessions
+                                  WHEN NEW.name = 'rejected-rename'
+                                  BEGIN SELECT RAISE(ABORT, 'injected rename failure'); END""")
+                    try:
+                        other.action("rename-session", "rejected-rename")
+                    except subprocess.CalledProcessError as error:
+                        assert "injected rename failure" in error.stderr, error.stderr
+                    else:
+                        raise AssertionError("Rename succeeded despite index failure")
+                    finally:
+                        db.execute("DROP TRIGGER reject_rename")
+                assert os.path.samestat(before, endpoint.stat())
+                assert other.terminals(), "Original name no longer reaches the session"
+                other.action("rename-session", "accepted-rename")
+                other.name = other_name = "accepted-rename"
+                assert other.terminals() and os.path.samestat(before, endpoint.stat())
+                print("PASS: failed and successful renames preserve the live socket", flush=True)
                 print("PASS: two sessions export distinct owned endpoints in one directory", flush=True)
             finally:
                 subprocess.run([binary, "kill-session", other_name], env=env, capture_output=True, timeout=5)
