@@ -8,9 +8,11 @@ import pty
 import re
 import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 
@@ -142,6 +144,48 @@ cat "$1" "$1" > both
                 for output in ('pipe', 'redirect'):
                     self.assertEqual((self.work / output).read_bytes(), sample.read_bytes())
                 self.assertEqual((self.work / 'both').read_bytes(), sample.read_bytes() * 2)
+
+    def test_cat_completes_filenames_in_zsh(self):
+        sample = self.work / 'unique-completion-file.txt'
+        sample.write_text('completed cat argument\n')
+        (self.home / '.alias').symlink_to(ROOT / 'sh/alias')
+        (self.home / '.zshrc').write_text(
+            'autoload -Uz compinit\ncompinit -i -D\n'
+            'source "$HOME/.alias"\n'
+            'stty rows 24 cols 80\n'
+            'bindkey "^I" expand-or-complete\n'
+            'prompt_count=0\n'
+            'precmd() { PROMPT="completion-ready-$((++prompt_count))> "; }\n'
+        )
+        # Give ZLE a controlling terminal, not just terminal file descriptors.
+        pid, master = pty.fork()
+        if pid == 0:
+            os.chdir(self.work)
+            os.execvpe('zsh', ['zsh', '-di'], {**self.env, 'ZDOTDIR': str(self.home)})
+
+        def await_prompt(number):
+            output = b''
+            deadline = time.monotonic() + 10
+            while f'completion-ready-{number}> '.encode() not in output:
+                remaining = deadline - time.monotonic()
+                self.assertTrue(remaining > 0 and select.select([master], [], [], remaining)[0],
+                                output)
+                chunk = os.read(master, 4096)
+                self.assertTrue(chunk, output)
+                output += chunk
+
+        try:
+            await_prompt(1)
+            os.write(master, b'cat unique-completion-fi\t > completed\n')
+            await_prompt(2)
+            self.assertEqual((self.work / 'completed').read_bytes(), sample.read_bytes())
+        finally:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            os.waitpid(pid, 0)
+            os.close(master)
 
     def test_cat_streams_to_a_terminal_before_eof(self):
         for shell in ('bash', 'zsh'):
