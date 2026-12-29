@@ -8,6 +8,7 @@ import pty
 import re
 import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -151,32 +152,39 @@ cat "$1" "$1" > both
         (self.home / '.zshrc').write_text(
             'autoload -Uz compinit\ncompinit -i -D\n'
             'source "$HOME/.alias"\n'
+            'stty rows 24 cols 80\n'
             'bindkey "^I" expand-or-complete\n'
-            'PROMPT="completion-ready> "\n'
+            'prompt_count=0\n'
+            'precmd() { PROMPT="completion-ready-$((++prompt_count))> "; }\n'
         )
-        master, slave = pty.openpty()
+        # Give ZLE a controlling terminal, not just terminal file descriptors.
+        pid, master = pty.fork()
+        if pid == 0:
+            os.chdir(self.work)
+            os.execvpe('zsh', ['zsh', '-di'], {**self.env, 'ZDOTDIR': str(self.home)})
+
+        def await_prompt(number):
+            output = b''
+            deadline = time.monotonic() + 10
+            while f'completion-ready-{number}> '.encode() not in output:
+                remaining = deadline - time.monotonic()
+                self.assertTrue(remaining > 0 and select.select([master], [], [], remaining)[0],
+                                output)
+                chunk = os.read(master, 4096)
+                self.assertTrue(chunk, output)
+                output += chunk
+
         try:
-            with subprocess.Popen(
-                ['zsh', '-di'], cwd=self.work,
-                env={**self.env, 'ZDOTDIR': str(self.home)},
-                stdin=slave, stdout=slave, stderr=slave,
-            ) as process:
-                try:
-                    output = b''
-                    deadline = time.monotonic() + 10
-                    while b'completion-ready> ' not in output:
-                        remaining = deadline - time.monotonic()
-                        self.assertTrue(remaining > 0 and select.select([master], [], [], remaining)[0],
-                                        output)
-                        output += os.read(master, 4096)
-                    os.write(master, b'cat unique-completion-fi\t > completed\nexit\n')
-                    process.wait(timeout=10)
-                    self.assertEqual((self.work / 'completed').read_bytes(), sample.read_bytes())
-                finally:
-                    if process.poll() is None:
-                        process.kill()
+            await_prompt(1)
+            os.write(master, b'cat unique-completion-fi\t > completed\n')
+            await_prompt(2)
+            self.assertEqual((self.work / 'completed').read_bytes(), sample.read_bytes())
         finally:
-            os.close(slave)
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            os.waitpid(pid, 0)
             os.close(master)
 
     def test_cat_streams_to_a_terminal_before_eof(self):
