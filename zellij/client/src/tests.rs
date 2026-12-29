@@ -248,3 +248,32 @@ fn timeout_does_not_replay_and_oversized_responses_fail() {
         worker.join().unwrap();
     }
 }
+
+#[test]
+fn only_mutations_accept_an_explicit_success_status() {
+    let work = tempfile::tempdir().unwrap();
+    let path = work.path().join("socket");
+    let listener = UnixListener::bind(&path).unwrap();
+    let worker = thread::spawn(move || {
+        for status in ["0", "1", "0"] {
+            let (mut stream, _) = listener.accept().unwrap();
+            receive(&mut stream);
+            send(
+                &mut stream,
+                server_to_client_msg::Message::Exit(contract::ExitMsg {
+                    exit_reason: contract::ExitReason::CustomExitStatus as i32,
+                    payload: Some(status.into()),
+                }),
+            );
+        }
+    });
+    let client = Client {
+        socket: &path,
+        terminal_id: Some(0),
+        deadline: Instant::now() + Duration::from_secs(2),
+    };
+    client.floating(0, false).unwrap();
+    assert!(client.focus(0).is_err());
+    assert!(client.panes(true).is_err());
+    worker.join().unwrap();
+}

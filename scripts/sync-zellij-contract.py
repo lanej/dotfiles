@@ -17,7 +17,7 @@ def main():
     url = f"https://raw.githubusercontent.com/lanej/zellij/{revision}/zellij-utils/assets/prost_ipc/client_server_contract.rs"
     with urllib.request.urlopen(url, timeout=30) as response:
         contract = response.read()
-    destination = ROOT / "zellij/cli/src/ipc/contract.rs"
+    destination = ROOT / "zellij/client/src/contract.rs"
     if args.check:
         if destination.read_bytes() != contract:
             raise SystemExit("Zellij IPC contract is stale; run python3 scripts/sync-zellij-contract.py")

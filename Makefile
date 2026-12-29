@@ -227,6 +227,7 @@ test-zellij-session-keys: zellij-helpers
 zellij-helpers:
 	@bash "$(DOTFILES)/scripts/build-zellij-helpers.sh"
 test-zellij-helpers: zellij-helpers
+	@python3 "$(DOTFILES)/scripts/test-zellij-ipc.py"
 	@cargo fmt --all --manifest-path "$(DOTFILES)/zellij/Cargo.toml" --check
 	@cargo clippy --locked --all-targets --manifest-path "$(DOTFILES)/zellij/Cargo.toml" -- -D warnings
 	@cargo test --locked --manifest-path "$(DOTFILES)/zellij/Cargo.toml"

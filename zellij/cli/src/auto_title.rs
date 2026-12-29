@@ -1,6 +1,6 @@
 use crate::{ipc, titles, util::*};
 use anyhow::{Context, Result};
-use ipc::contract::{action::ActionType, ListPanesAction, ListTabsAction, RenameTabByIdAction};
+use ipc::contract::{action::ActionType, RenameTabByIdAction};
 use lane_zellij_protocol::titles::{glyphs::BRANCH, pane_label};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -126,20 +126,8 @@ pub fn context() -> Result<String> {
 }
 
 fn snapshot(client: &ipc::Client<'_>, offer: Option<(u64, &str)>) -> Result<BTreeMap<u64, Tab>> {
-    let native_tabs: Vec<Value> = serde_json::from_str(&ipc::output(client.request(
-        ActionType::ListTabs(ListTabsAction {
-            output_json: true,
-            ..Default::default()
-        }),
-        true,
-    )?)?)?;
-    let panes: Vec<Value> = serde_json::from_str(&ipc::output(client.request(
-        ActionType::ListPanes(ListPanesAction {
-            output_json: true,
-            ..Default::default()
-        }),
-        true,
-    )?)?)?;
+    let native_tabs: Vec<Value> = serde_json::from_str(&client.tabs(false)?)?;
+    let panes: Vec<Value> = serde_json::from_str(&client.panes(false)?)?;
     let mut tabs = BTreeMap::new();
     for p in panes {
         let tab = tabs.entry(number(&p, "tab_id")?).or_insert_with(|| Tab {

@@ -253,27 +253,10 @@ pub fn open(
         destination["tab_id"] == source["tab_id"] && source_now["tab_id"] == source["tab_id"],
         "A pane moved while opening the file; focus was not changed"
     );
-    if flag(destination, "is_floating") {
-        native(
-            session,
-            &[
-                "action",
-                "show-floating-panes",
-                "--tab-id",
-                &number(source, "tab_id")?.to_string(),
-            ],
-        )?;
-    } else {
-        native(
-            session,
-            &[
-                "action",
-                "hide-floating-panes",
-                "--tab-id",
-                &number(source, "tab_id")?.to_string(),
-            ],
-        )?;
-    }
+    target_session(session)?.client()?.floating(
+        number(source, "tab_id")?.try_into()?,
+        flag(destination, "is_floating"),
+    )?;
     crate::file_routes::focus_pane(session, &selected.pane.to_string())?;
     Ok(())
 }

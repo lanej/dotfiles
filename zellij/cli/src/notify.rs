@@ -317,9 +317,13 @@ impl InboxEntry {
             return Ok(format!("{}\n\n{}", row.title, row.message));
         }
         self.validate_source()?;
-        let content = native(
-            &row.session,
-            &["action", "dump-screen", "--ansi", "--pane-id", &row.pane_id],
+        let content = target_session(&row.session)?.client()?.dump(
+            row.pane_id
+                .strip_prefix("terminal_")
+                .context("Invalid pane")?
+                .parse()?,
+            true,
+            false,
         )?;
         self.validate_source()?;
         Ok(content)
@@ -369,20 +373,17 @@ fn jump(entry: &InboxEntry) -> Result<()> {
     let origin = session()?;
     entry.validate_source()?;
     let row = &entry.notice;
+    let id = row
+        .pane_id
+        .strip_prefix("terminal_")
+        .context("Invalid pane")?
+        .parse()?;
+    let target = target_session(&origin)?;
+    let client = target.client()?;
     if row.session == origin {
-        native(&origin, &["action", "focus-pane-id", &row.pane_id])?;
+        client.focus(id)?;
     } else {
-        native(
-            &origin,
-            &[
-                "action",
-                "switch-session",
-                "--pane-id",
-                &row.pane_id,
-                "--",
-                &row.session,
-            ],
-        )?;
+        client.switch_to(&row.session, Some(id))?;
     }
     Ok(())
 }

@@ -2,8 +2,8 @@
 use crate::context::Session;
 use crate::file_routes::{self, Target};
 use crate::util::{
-    atomic_write, flag, hash, native, nonce, number, origin_id, pane_id, private_dir, session,
-    snapshot, state, Lock,
+    atomic_write, flag, hash, nonce, number, origin_id, pane_id, private_dir, session, snapshot,
+    state, target_session, Lock,
 };
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
@@ -63,16 +63,9 @@ pub fn run() -> Result<()> {
         .as_str()
         .is_some_and(|cmd| cmd.starts_with("ssh -t ") && cmd.contains(crate::session::ZSSH_ATTACH))
     {
-        native(
-            &session,
-            &[
-                "action",
-                "write-chars",
-                "--pane-id",
-                &origin.to_string(),
-                "\x1b[24;7~",
-            ],
-        )?;
+        target_session(&session)?
+            .client()?
+            .write_chars(origin.try_into()?, "\x1b[24;7~")?;
         return Ok(());
     }
     let receiver = terminal(&panes, pane_id()?)?;
@@ -166,10 +159,8 @@ pub fn run() -> Result<()> {
         .and_then(|()| open(&session, origin, pane, cwd.as_deref(), &reply))
     {
         // A failed tiled split may have hidden this receiver. Bring its message back.
-        let _ = native(
-            &session,
-            &["action", "focus-pane-id", &pane_id()?.to_string()],
-        );
+        let _ = target_session(&session)
+            .and_then(|target| target.client()?.focus(pane_id()?.try_into()?));
         eprintln!("\x1b[2J\x1b[HOpen file: {error:#}\nPress Enter to close.");
         let _ = input.read_line(&mut String::new());
     }

@@ -13,7 +13,7 @@ mod file_routes;
 mod hint_recovery;
 mod image_hints;
 mod image_view;
-mod ipc;
+use zellij_client as ipc;
 mod model_view;
 mod navigation;
 mod notify;

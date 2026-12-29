@@ -233,6 +233,22 @@ vim.cmd("wincmd h")
                 assert Path(other_path).is_socket() and Path(other_path).name == other_id
                 assert Path(other_path).parent == first_path.parent and other_id != first_path.name
                 assert first_path.is_socket()
+                baseline = os.environ.get("ZELLIJ_BENCH_BASE", "")
+                if baseline or os.environ.get("GITHUB_ACTIONS"):
+                    result = work / "bench.json"
+                    done = work / "bench.done"
+                    command = shlex.join(["python3", str(ROOT / "scripts/benchmark-zellij-client.py"),
+                                           baseline, str(ROOT / "zellij/target/release/lane-zellij")])
+                    other.send((command + " >" + shlex.quote(str(result)) +
+                                " 2>&1; echo $? >" + shlex.quote(str(done)) + "\r").encode())
+                    import time
+                    deadline = time.monotonic() + 60
+                    while not (done.exists() and done.stat().st_size):
+                        other.drain()
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(result.read_text() if result.exists() else "Benchmark did not start")
+                    print("Zellij live IPC benchmark", result.read_text(), flush=True)
+                    assert done.read_text().strip() == "0"
                 # Reject just the name write in this isolated session index.
                 # CLI lookup stays available to verify the original name still works.
                 endpoint = Path(other_path)

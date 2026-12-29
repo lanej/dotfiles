@@ -16,6 +16,13 @@ struct Hook {
     path: PathBuf,
     options: Value,
 }
+fn rename_until(session: &str, pane: u64, title: &str, deadline: Instant) -> Result<()> {
+    let target = target_session(session)?;
+    let mut client = target.client()?;
+    client.deadline = deadline.min(Instant::now() + Duration::from_millis(600));
+    client.rename(pane.try_into()?, title)?;
+    Ok(())
+}
 impl Hook {
     fn load(agent: &str, args: &[String]) -> Result<Self> {
         let started = match args {
@@ -50,38 +57,28 @@ impl Hook {
             options: read_json(&root()?.join(format!("{agent}/zellij-title.json")))?,
         })
     }
-    fn command(&self, args: &[&str]) -> Result<String> {
+    fn sessions(&self) -> Result<String> {
         run(
             "zellij",
-            args,
+            &["list-sessions", "--short"],
             self.deadline
                 .min(Instant::now() + Duration::from_millis(600)),
         )
     }
     fn panes(&self, session: &str) -> Result<Vec<Value>> {
-        let rows: Vec<Value> = serde_json::from_str(&self.command(&[
-            "--session",
-            session,
-            "action",
-            "list-panes",
-            "--json",
-        ])?)?;
+        let target = target_session(session)?;
+        let mut client = target.client()?;
+        client.deadline = self
+            .deadline
+            .min(Instant::now() + Duration::from_millis(600));
+        let rows: Vec<Value> = serde_json::from_str(&client.panes(false)?)?;
         Ok(rows
             .into_iter()
             .filter(|p| !flag(p, "is_plugin") && !flag(p, "exited"))
             .collect())
     }
     fn rename(&self, session: &str, pane: u64, title: &str) -> Result<()> {
-        self.command(&[
-            "--session",
-            session,
-            "action",
-            "rename-pane",
-            "--pane-id",
-            &format!("terminal_{pane}"),
-            title,
-        ])?;
-        Ok(())
+        rename_until(session, pane, title, self.deadline)
     }
     fn save(&self, mut state: Value) -> Result<()> {
         state["updated_at"] = json!(self.started);
@@ -233,17 +230,10 @@ pub fn claude(args: &[String]) -> Result<()> {
         })();
         if native.as_ref().ok().and_then(|s| s.as_deref()) != Some(title.as_str()) {
             // Cleanup has its own bounded acknowledgement window.
-            let _ = run(
-                "zellij",
-                &[
-                    "--session",
-                    &session,
-                    "action",
-                    "rename-pane",
-                    "--pane-id",
-                    &format!("terminal_{pane}"),
-                    &title,
-                ],
+            let _ = rename_until(
+                &session,
+                pane,
+                &title,
                 Instant::now() + Duration::from_millis(600),
             );
         }
@@ -448,7 +438,7 @@ pub fn codex(args: &[String]) -> Result<()> {
     if target.is_none() {
         let mut matches = vec![];
         let mut snapshots = std::collections::BTreeMap::new();
-        for session in h.command(&["list-sessions", "--short"])?.lines() {
+        for session in h.sessions()?.lines() {
             let Ok(panes) = h.panes(session) else {
                 continue;
             };

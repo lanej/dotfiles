@@ -21,7 +21,7 @@ import sys
 import tempfile
 import time
 import unittest
-from zellij_ipc_fixture import action_server, fields, message
+from zellij_ipc_fixture import action_server, fields, message, planned_sessions
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -149,6 +149,8 @@ class Helpers(unittest.TestCase):
 (root / "fzf-args").write_text(json.dumps(sys.argv[1:]))
 print((root / "selection").read_text())''',
             "zellij": '''args = sys.argv[1:]
+if args[0] != "list-sessions":
+    sys.exit("unexpected Zellij subprocess")
 with (root / "calls").open("a") as log:
     log.write(json.dumps(args) + "\\n")
 plan = json.loads((root / "plan").read_text())
@@ -176,6 +178,9 @@ print(reply if isinstance(reply, str) else json.dumps(reply), end="")''',
         path = self.home / "calls"
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
+    def planned(self):
+        return planned_sessions(self.home, self.env, [self.env["ZELLIJ_SESSION_NAME"], "actual-session"])
+
     @contextmanager
     def collaboration_session(self):
         runtime = self.home / "run"
@@ -196,7 +201,7 @@ print(reply if isinstance(reply, str) else json.dumps(reply), end="")''',
 
     def test_context_inspect_preserves_raw_metadata_and_requires_session_selection(self):
         name = self.env["ZELLIJ_SESSION_NAME"]
-        with self.collaboration_session():
+        with self.planned():
             panes, tabs = [pane(7, pane_command="shell")], [{"tab_id": 4, "other_focused_clients": [1]}]
             clients = "CLIENT_ID ZELLIJ_PANE_ID RUNNING_COMMAND\n1 terminal_7 shell\n"
             self.plan([panes, tabs, clients])
@@ -218,41 +223,41 @@ print(reply if isinstance(reply, str) else json.dumps(reply), end="")''',
             self.assertIn(b"does not prove the session exited", result.stderr)
 
     def test_pane_open_preserves_literal_argv_and_refuses_unverified_targets(self):
-        with self.collaboration_session():
+        with self.planned():
             command = ["printf", "$(touch never)", "--literal", "a 'quoted' argument"]
             self.plan([[pane(7)], [{"tab_id": 4}], "terminal_12\n", [pane(7), pane(12)]])
             result = self.run_helper("zellij-pane", "open", "--name", "Review diff",
                                      "--cwd", str(self.home), "--", *command)
             self.assertEqual(result.stdout, b"terminal_12\n")
             creation = self.calls()[2]
-            self.assertIn("--no-focus", creation)
-            self.assertEqual(creation[creation.index("--tab-id") + 1], "4")
-            self.assertEqual(creation[creation.index("_run") + 1:], ["--", *command])
+            self.assertTrue(creation["no_focus"])
+            self.assertEqual(creation["tab"], 4)
+            self.assertEqual(creation["argv"][1:], ["pane", "_run", "--", *command])
             self.assertFalse((self.home / "never").exists())
             self.env.pop("ZELLIJ_PANE_ID")
             self.plan([[pane(7)]])
             result = self.run_helper("zellij-pane", "open", "--", "true", check=False)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(b"Pass --tab", result.stderr)
-            self.assertFalse(any("new-pane" in call for call in self.calls()))
+            self.assertFalse(any(call["action"] == "new-pane" for call in self.calls()))
             self.plan([[pane(7)], [{"tab_id": 4}]])
             result = self.run_helper("zellij-pane", "open", "--tab", "99", "--", "true", check=False)
             self.assertNotEqual(result.returncode, 0)
-            self.assertFalse(any("new-pane" in call for call in self.calls()))
+            self.assertFalse(any(call["action"] == "new-pane" for call in self.calls()))
             self.plan([[pane(7)], [{"tab_id": 4}], {"error": "lost reply"}])
             result = self.run_helper("zellij-pane", "open", "--tab", "4", "--", "true", check=False)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(b"not confirmed", result.stderr)
-            self.assertEqual(sum("new-pane" in call for call in self.calls()), 1)
+            self.assertEqual(sum(call["action"] == "new-pane" for call in self.calls()), 1)
 
     def test_pane_capture_preserves_styling_and_withholds_changed_context(self):
-        with self.collaboration_session():
+        with self.planned():
             content = "\x1b[31mred text\x1b[0m\n"
             self.plan([[pane(7)], content, [pane(7)]])
             result = self.run_helper("zellij-pane", "capture", "--pane", "terminal_7", "--ansi", "--full")
             self.assertEqual(result.stdout, content.encode())
-            self.assertEqual(self.calls()[1][1:],
-                             ["action", "dump-screen", "--pane-id", "terminal_7", "--ansi", "--full"])
+            self.assertEqual(self.calls()[1], dict(action="dump", pane=7, ansi=True, full=True,
+                                                   session=self.env["ZELLIJ_SESSION_NAME"]))
             self.plan([[pane(7)], content, [pane(7, tab_id=9)]])
             result = self.run_helper("zellij-pane", "capture", "--pane", "7", check=False)
             self.assertNotEqual(result.returncode, 0)
@@ -289,21 +294,21 @@ print(reply if isinstance(reply, str) else json.dumps(reply), end="")''',
         kitten = self.bin / "kitten"
         kitten.write_text("#!/bin/sh\nexit 0\n")
         kitten.chmod(0o755)
-        with self.collaboration_session():
+        with self.planned():
             self.plan([[pane(7)], [{"tab_id": 4}], [pane(7)], "terminal_12", [pane(12)]])
             first = self.run_helper("zellij-pane", "image", str(image))
             self.assertEqual(first.stdout, b"terminal_12\n")
-            creation = next(call for call in self.calls() if "new-pane" in call)
-            self.assertIn("--no-focus", creation)
-            slot = Path(creation[-1])
+            creation = next(call for call in self.calls() if call["action"] == "new-pane")
+            self.assertTrue(creation["no_focus"])
+            slot = Path(creation["argv"][-1])
             original = json.loads(slot.read_text())
             self.assertEqual(original["path"], str(image.resolve()))
 
-            viewer = {**pane(12), "terminal_command": " ".join(creation[creation.index("--") + 1:])}
+            viewer = {**pane(12), "terminal_command": " ".join(creation["argv"])}
             self.plan([[pane(7), viewer], [{"tab_id": 4}], [pane(7), viewer]])
             update = self.run_helper("zellij-pane", "image", str(image))
             self.assertEqual(update.stdout, first.stdout)
-            self.assertFalse(any("new-pane" in call for call in self.calls()))
+            self.assertFalse(any(call["action"] == "new-pane" for call in self.calls()))
             self.assertNotEqual(json.loads(slot.read_text())["revision"], original["revision"])
 
             viewer_path = self.bin / "rasterminal"
@@ -312,7 +317,7 @@ print(reply if isinstance(reply, str) else json.dumps(reply), end="")''',
             self.plan([[pane(7), viewer], [{"tab_id": 4}], [pane(7), viewer]])
             update = self.run_helper("zellij-pane", "preview", "--cwd", str(self.home), model.name)
             self.assertEqual(update.stdout, first.stdout)
-            self.assertFalse(any("new-pane" in call for call in self.calls()))
+            self.assertFalse(any(call["action"] == "new-pane" for call in self.calls()))
             selected = json.loads(slot.read_text())
             self.assertEqual(selected["path"], str(model.resolve()))
             self.assertEqual(selected["viewer"], str(viewer_path.resolve()))
@@ -383,19 +388,25 @@ Path(os.environ["FIXTURE"]).joinpath("popup-env").write_text(json.dumps(dict(os.
             self.assertEqual(self.calls(), [])
 
     def test_navigation_sends_only_one_source_guarded_action(self):
-        for direction in ("left", "down", "up", "right", "previous"):
-            self.plan([""])
-            self.run_helper("zellij-navigate", direction)
-            action = ["--session=--session's literal name", "action", "focus-from-pane", "7"]
-            if direction != "previous":
-                action.append(direction)
-            self.assertEqual(self.calls(), [action])
+        (self.bin / "ps").write_text("#!/bin/sh\nexit 99\n")
+        with self.planned():
+            for value, direction in enumerate(("previous", "left", "right", "up", "down")):
+                self.plan([""])
+                self.run_helper("zellij-navigate", direction)
+                self.assertEqual(self.calls(), [dict(action="navigate", source=7, direction=value or None,
+                                                     session=self.env["ZELLIJ_SESSION_NAME"])])
 
     def test_navigation_never_falls_back_to_unguarded_focus(self):
-        self.plan([{"error": "unsupported action"}])
-        result = self.run_helper("zellij-navigate", "left", check=False)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.calls(), [["--session=--session's literal name", "action", "focus-from-pane", "7", "left"]])
+        with self.planned():
+            self.plan([{"error": "unsupported action"}])
+            result = self.run_helper("zellij-navigate", "left", check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(len(self.calls()), 1)
+            self.assertEqual(self.calls()[0]["action"], "navigate")
+            self.env["ZELLIJ_SESSION_ID"] = "wrong-id"
+            self.plan([])
+            self.assertNotEqual(self.run_helper("zellij-navigate", "left", check=False).returncode, 0)
+            self.assertEqual(self.calls(), [])
 
     def test_balancing_verifies_each_boundary_and_stops_after_lost_reply(self):
         sockets = tempfile.TemporaryDirectory(prefix="zj-balance-", dir="/tmp")
@@ -586,11 +597,12 @@ with Path(os.environ["FIXTURE"]).joinpath("calls").open("a") as log:
                 self.assertFalse((self.home / "should-not-exist").exists())
 
     def test_claude_title_preserves_manual_name_and_rejects_delayed_events(self):
+        self.enterContext(self.planned())
         identity = "019a1234-abcd-7000-aaaa-bbbbbbbbbbbb"
         event = {"session_id": identity, "hook_event_name": "SessionStart", "cwd": "/work/project"}
         self.plan([[pane(7, title="manual")], "", [pane(7, title="native")], ""])
         self.run_helper("claude-zellij-title-hook", "--timestamp", "100", data=json.dumps(event).encode())
-        renames = [call[-1] for call in self.calls() if "rename-pane" in call]
+        renames = [call["title"] for call in self.calls() if call["action"] == "rename"]
         self.assertEqual(renames, ["", "manual"])
         self.plan([])
         event["hook_event_name"] = "Stop"
@@ -598,21 +610,21 @@ with Path(os.environ["FIXTURE"]).joinpath("calls").open("a") as log:
         self.assertEqual(self.calls(), [])
 
     def test_codex_title_uses_native_identity_instead_of_inherited_pane(self):
+        self.enterContext(self.planned())
         identity = "019a1234-abcd-7000-aaaa-bbbbbbbbbbbb"
         event = {"session_id": identity, "hook_event_name": "SessionStart", "cwd": "/work/project"}
         self.plan(["actual-session\n", [pane(42, title=f"codex | {identity} | project")], ""])
         self.run_helper("codex-zellij-title-hook", "--timestamp", "100", data=json.dumps(event).encode())
         rename = self.calls()[-1]
-        self.assertEqual(rename[:6], ["--session", "actual-session", "action", "rename-pane", "--pane-id", "terminal_42"])
-        self.assertEqual(rename[-1], "󰚩 project")
+        self.assertEqual(rename, dict(action="rename", session="actual-session", pane=42, title="󰚩 project"))
         event.update(hook_event_name="PreToolUse", cwd="/tmp/tool-worktree")
-        self.plan([[pane(42, title=rename[-1])]])
+        self.plan([[pane(42, title=rename["title"])]])
         self.run_helper("codex-zellij-title-hook", "--timestamp", "110", data=json.dumps(event).encode())
-        self.assertFalse(any("rename-pane" in call for call in self.calls()))
+        self.assertFalse(any(isinstance(call, dict) and call["action"] == "rename" for call in self.calls()))
         outside = {**event, "session_id": "019a1234-abcd-7000-aaaa-cccccccccccc"}
-        self.plan(["actual-session\n", [pane(42, title=rename[-1])]])
+        self.plan(["actual-session\n", [pane(42, title=rename["title"])]])
         self.run_helper("codex-zellij-title-hook", "--timestamp", "120", data=json.dumps(outside).encode())
-        self.assertFalse(any("rename-pane" in call for call in self.calls()))
+        self.assertFalse(any(isinstance(call, dict) and call["action"] == "rename" for call in self.calls()))
         self.plan([])
         self.run_helper("codex-zellij-title-hook", "--timestamp", "90", data=json.dumps(event).encode())
         self.assertEqual(self.calls(), [])

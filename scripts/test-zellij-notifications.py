@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise notification history through native commands and simulated CLI boundaries."""
+"""Exercise notification history through native commands and a simulated Zellij socket."""
 import json
 from datetime import datetime
 import os
@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from zellij_ipc_fixture import planned_sessions
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "bin/zellij-notify"
@@ -28,18 +29,10 @@ class History(unittest.TestCase):
         self.env = {**os.environ, "XDG_STATE_HOME": self.work.name,
                     "PATH": f"{self.directory}:{os.environ['PATH']}",
                     "FIXTURE": self.work.name, "ZELLIJ_SESSION_NAME": "origin"}
+        self.enterContext(planned_sessions(self.directory, self.env,
+                                           ["main", "origin", "--a session's name"], "replies"))
         for name, script in {
-            "zellij": '''
-args = sys.argv[1:]
-with (root / "calls").open("a") as log:
-    log.write(json.dumps(args) + "\\n")
-replies = json.loads((root / "replies").read_text())
-reply = replies.pop(0)
-(root / "replies").write_text(json.dumps(replies))
-if isinstance(reply, dict) and reply.get("acknowledge_notification"):
-    reply = json.loads(args[-1])["id"] + "\\n"
-print(reply, end="")
-''',
+            "zellij": 'sys.exit("unexpected Zellij subprocess")',
             "fzf": '''
 (root / "choices").write_text(sys.stdin.read())
 (root / "fzf-args").write_text(json.dumps(sys.argv[1:]))
@@ -106,8 +99,7 @@ else:
         content = "\x1b[32mApprove the deployment?\x1b[0m\n> Yes    No\n"
         self.replies(["valid\n", content, "valid\n"])
         self.assertEqual(self.run_tool("show", "1").stdout, content)
-        self.assertEqual(self.calls()[1],
-                         ["--session=main", "action", "dump-screen", "--ansi", "--pane-id", "terminal_3"])
+        self.assertEqual(self.calls()[1], dict(action="dump", session="main", pane=3, ansi=True, full=False))
 
     def test_preview_does_not_show_replaced_or_missing_sources(self):
         self.record([event(1)])
@@ -118,18 +110,11 @@ else:
         self.assertEqual(self.run_tool("show", "expired").stdout, "Pane unavailable\n")
 
     def test_send_rejects_a_missing_status_plugin_without_opening_a_pane(self):
-        native = self.directory / "zellij"
-        native.write_text(f"#!{sys.executable}\n" + '''
-import os, sys
-from pathlib import Path
-if "--existing-plugin" in sys.argv:
-    sys.exit("No running plugin matches the requested status target")
-Path(os.environ["FIXTURE"]).joinpath("unexpected-pane").touch()
-''')
+        self.replies([{"error": "No running plugin matches the requested status target"}])
         result = self.run_tool("send", "--session", "main", "Build finished", check=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("No running plugin", result.stderr)
-        self.assertFalse((self.directory / "unexpected-pane").exists())
+        self.assertEqual([c["action"] for c in self.calls()], ["pipe"])
 
     def test_send_requires_its_own_delivery_acknowledgement(self):
         for reply in ("", "another-request\n"):
@@ -186,15 +171,14 @@ Path(os.environ["FIXTURE"]).joinpath("unexpected-pane").touch()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("closed or changed", result.stderr)
         self.assertEqual(len(self.calls()), 1)
-        self.replies(["valid\nvalid\n", ""])
+        self.replies(["valid\nvalid\n", "disconnect"])
         self.run_tool("history")
-        self.assertEqual(self.calls()[-1], ["--session=origin", "action", "switch-session",
-                                          "--pane-id", "terminal_3", "--", row["session"]])
+        self.assertEqual(self.calls()[-1], dict(action="switch", session="origin", pane=3, target=row["session"]))
         self.picker_text([event(2, session="origin")])
         (self.directory / "selected").write_text("0")
         self.replies(["valid\n", ""])
         self.run_tool("history")
-        self.assertEqual(self.calls()[-1], ["--session=origin", "action", "focus-pane-id", "terminal_3"])
+        self.assertEqual(self.calls()[-1], dict(action="focus", session="origin", pane=3))
 
 
 if __name__ == "__main__":

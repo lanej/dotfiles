@@ -89,10 +89,13 @@ fn selected(options: &Options) -> Option<String> {
 
 pub(crate) fn query(session: &Session, kind: &str) -> Result<Vec<Value>> {
     session.validate(&session.session)?;
-    let result: Vec<Value> = serde_json::from_str(&native(
-        &session.session,
-        &["action", &format!("list-{kind}"), "--all", "--json"],
-    )?)?;
+    let client = session.client()?;
+    let data = match kind {
+        "panes" => client.panes(true)?,
+        "tabs" => client.tabs(true)?,
+        _ => bail!("Unknown query"),
+    };
+    let result: Vec<Value> = serde_json::from_str(&data)?;
     session.validate(&session.session)?;
     Ok(result)
 }
@@ -137,7 +140,7 @@ pub fn inspect(args: &[String]) -> Result<()> {
         let session = Session::resolve(name)?;
         let panes = query(&session, "panes")?;
         let tabs = query(&session, "tabs")?;
-        let clients = native(name, &["action", "list-clients"])?;
+        let clients = session.client()?.clients()?;
         session.validate(name)?;
         let caller = caller(name, &panes);
         Ok(json!({
@@ -227,15 +230,9 @@ fn capture(options: &Options) -> Result<()> {
         before["terminal_command"],
         before["pane_cwd"]
     ]);
-    let pane_id = format!("terminal_{id}");
-    let mut command = vec!["action", "dump-screen", "--pane-id", &pane_id];
-    if options.ansi {
-        command.push("--ansi");
-    }
-    if options.full {
-        command.push("--full");
-    }
-    let output = native(&name, &command)?;
+    let output = session
+        .client()?
+        .dump(id.try_into()?, options.ansi, options.full)?;
     let after = query(&session, "panes")?;
     let after = terminal(&after, id)?;
     if identity
@@ -263,25 +260,25 @@ fn preview(options: &Options) -> Result<()> {
     let preview = crate::file_routes::preview(&path)?;
     let (session, tab) = target(options)?;
     let id = crate::image_hints::show(&session, tab, preview, |slot| {
-        let tab_arg = tab.to_string();
-        let executable = executable()?;
-        let args = [
-            "action",
-            "new-pane",
-            "--tab-id",
-            &tab_arg,
-            "--no-focus",
-            "--close-on-exit",
-            "--name",
-            options.name.as_deref().unwrap_or("Preview"),
-            "--",
-            executable.to_str().context("Helper path must be UTF-8")?,
-            "image-view",
-            "--slot",
-            slot,
-        ];
-        let result =
-            native(&session.session, &args).context("Preview pane creation was not confirmed")?;
+        let result = session
+            .client()?
+            .new_pane(
+                crate::ipc::contract::RunCommandAction {
+                    command: executable()?
+                        .to_str()
+                        .context("Helper path must be UTF-8")?
+                        .into(),
+                    args: vec!["image-view".into(), "--slot".into(), slot.into()],
+                    ..Default::default()
+                },
+                options.name.clone().unwrap_or_else(|| "Preview".into()),
+                crate::ipc::Placement {
+                    tab_id: Some(tab.try_into()?),
+                    no_focus: true,
+                    ..Default::default()
+                },
+            )
+            .context("Preview pane creation was not confirmed")?;
         let id = terminal_id(result.trim())?;
         let panes = query(&session, "panes")?;
         if terminal(&panes, id)?["tab_id"] != tab {
@@ -305,37 +302,40 @@ fn open(options: &Options, command: &[String]) -> Result<()> {
         bail!("Working directory must be a directory");
     }
     let (session, tab) = target(options)?;
-    let tab = tab.to_string();
-    let executable = executable()?;
-    let name = options.name.as_deref().unwrap_or("Shared view");
-    let cwd = cwd.to_str().context("Working directory must be UTF-8")?;
-    let executable = executable.to_str().context("Helper path must be UTF-8")?;
-    let mut args = vec![
-        "action",
-        "new-pane",
-        "--tab-id",
-        &tab,
-        "--no-focus",
-        "--name",
-        name,
-        "--cwd",
-        cwd,
-        "--",
-        executable,
-        "pane",
-        "_run",
-        "--",
-    ];
-    args.extend(command.iter().map(String::as_str));
+    let mut args = vec!["pane".into(), "_run".into(), "--".into()];
+    args.extend_from_slice(command);
     session.validate(&session.session)?;
-    let result = native(&session.session, &args)
+    let result = session
+        .client()?
+        .new_pane(
+            crate::ipc::contract::RunCommandAction {
+                command: executable()?
+                    .to_str()
+                    .context("Helper path must be UTF-8")?
+                    .into(),
+                args,
+                cwd: Some(
+                    cwd.to_str()
+                        .context("Working directory must be UTF-8")?
+                        .into(),
+                ),
+                hold_on_close: true,
+                ..Default::default()
+            },
+            options.name.clone().unwrap_or_else(|| "Shared view".into()),
+            crate::ipc::Placement {
+                tab_id: Some(tab.try_into()?),
+                no_focus: true,
+                ..Default::default()
+            },
+        )
         .context("Pane creation was not confirmed; inspect context before retrying")?;
     let id = terminal_id(result.trim())
         .context("Pane creation returned no valid ID; inspect context before retrying")?;
     let panes = query(&session, "panes")
         .context("Created pane could not be verified; inspect context before retrying")?;
     let created = terminal(&panes, id)?;
-    if created["tab_id"].as_u64() != Some(tab.parse()?) {
+    if created["tab_id"].as_u64() != Some(tab) {
         bail!("Created pane moved before confirmation; inspect context before retrying");
     }
     println!("terminal_{id}");

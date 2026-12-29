@@ -976,7 +976,6 @@ dependencies = [
  "lane-zellij-protocol",
  "libc",
  "nix 0.31.4",
- "prost",
  "pulldown-cmark",
  "regex",
  "rusqlite",
@@ -990,6 +989,7 @@ dependencies = [
  "toml",
  "unicode-general-category",
  "unicode-width 0.2.3",
+ "zellij-client",
 ]
 
 [[package]]
@@ -2839,6 +2839,17 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
+
+[[package]]
+name = "zellij-client"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libc",
+ "prost",
+ "socket2 0.5.10",
+ "tempfile",
+]
 
 [[package]]
 name = "zerocopy"

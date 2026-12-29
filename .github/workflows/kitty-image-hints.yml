@@ -43,6 +43,7 @@ on:
       - 'zellij/cli/src/session.rs'
       - 'zellij/cli/src/util.rs'
       - 'zellij/cli/Cargo.toml'
+      - 'zellij/client/**'
       - 'zellij/Cargo.lock'
       - '.github/workflows/kitty-image-hints.yml'
   push:
