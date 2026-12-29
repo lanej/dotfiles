@@ -15,9 +15,10 @@ import uuid
 from dotfiles_project_config import SEMVER, STUDIO_REPOSITORY_URLS, clone_project
 from project_update_activation import (IncompleteActivation, empty_restore, native, original_restored,
                                        reconcile_sessions, verified)
-from project_update_operations import (acquire, private_directory,
+from project_update_operations import (acquire, catalog_lock, private_directory,
                                       read_json, state_root, wait_result, write_json)
 from project_update_output import terminal_progress
+from project_update_retention import maintain_history, operation_directories, refused_checkpoint, settled_targets
 
 LAUNCHER = Path(__file__).resolve().parents[1] / "bin/project-update"
 
@@ -88,94 +89,118 @@ def affected_projects(names, projects):
 
 
 def reconcile_previous(name, project, directory):
-    """Reconcile issued effects, never a preflight that made no native call."""
+    """Reconcile issued effects without holding a global lock during native IO."""
     blockers = {}
-    for previous in state_root().iterdir():
-        if previous == directory or not previous.is_dir() or not (previous / "intent.json").is_file():
+    for previous in operation_directories(state_root()):
+        if previous == directory:
             continue
-        private_directory(previous)
-        intent = read_json(previous / "intent.json")
-        owner = intent.get("projects", {}).get(name)
-        if owner is None or Path(owner["path"]) != project["path"]:
-            continue
-        state_path = previous / ("result.json" if (previous / "result.json").exists() else "progress.json")
-        state = read_json(state_path)
-        row = next((value for value in state["results"] if value["project"] == name), None)
-        if row is None or (row["outcome"] == "ok" and row.get("phase") == "verified"):
-            continue
-        settled = {value["target"] for value in row.get("target_results", [])
-                   if value.get("phase") == "verified" or value.get("recovered_original") is True}
-        reconciled = previous / f"{name}-reconciled.json"
-        if reconciled.is_file():
-            settled.update(value["target"] for value in read_json(reconciled)["targets"])
-        journal = previous / "evidence"
-        unresolved, restart_requested = set(), set()
-        observed_restores = {}
-        if journal.is_dir():
-            for path in journal.iterdir():
-                attempt = read_json(path)
-                if attempt.get("project") != name or attempt.get("action") not in ("checkpoint", "restart", "restore"):
-                    continue
-                target = attempt.get("target")
-                if attempt.get("action") == "restart":
-                    restart_requested.add(target)
-                if attempt.get("action") == "restore":
-                    observed_restores.setdefault(target, []).append(attempt)
-                if target in settled:
-                    continue
-                response = attempt.get("response", {}).get("targets", [])
-                if (attempt.get("state") == "observed" and attempt.get("action") == "checkpoint"
-                        and response and all(value.get("checkpoint", {}).get("state") == "refused" for value in response)):
-                    continue
-                unresolved.add(target)
-        if not unresolved:
-            continue
-        frozen_path = previous / f"{name}-inventory.json"
-        if not frozen_path.is_file():
-            for target in unresolved:
-                blockers[target] = f"previous-update-outcome-unknown: {previous.name}"
-            continue
-        before = read_json(frozen_path)["targets"]
-        restoration_path = previous / "restoration-plan.json"
-        if restoration_path.is_file():
-            before = read_json(restoration_path).get(name, {"targets": before})["targets"]
-        observed = []
-        phases = {value["target"]: value.get("phase") for value in row.get("target_results", [])}
-        for target in before:
-            if None not in unresolved and target["target"] not in unresolved:
+        try:
+            private_directory(previous, create=False)
+            # Filter immutable intent before acquiring the per-operation lock,
+            # so an unrelated project can progress during remote recovery.
+            if not (previous / "intent.json").is_file():
                 continue
-            try:
-                # The adapter already restored an empty checkpoint. A newer
-                # selected installation cannot invalidate the observed result.
-                attempts = observed_restores.get(target["target"], [])
-                restore = attempts[0] if len(attempts) == 1 else {}
-                restored = restore.get("response", {}).get("targets", [])
-                if (None not in unresolved and target["target"] not in restart_requested
-                        and restore.get("state") == "observed" and restore.get("exit_code") == 0
-                        and len(restored) == 1 and empty_restore(target, restored[0], previous.name)):
-                    observed.append({**restored[0], "recovered_original": True})
+            owner = read_json(previous / "intent.json").get("projects", {}).get(name)
+            if owner is None or Path(owner["path"]) != project["path"]:
+                continue
+            # Shared readers pin the operation without blocking independent
+            # projects reconciling different targets. Checkout locks serialize
+            # reconciliations of the same project. Retirement takes exclusive.
+            with acquire(previous / "reconciliation.lock", blocking=True, shared=True):
+                if not (previous / "intent.json").is_file():
                     continue
-                after = native({**project, "target": target["target"]}, "inventory", directory)
-                try:
-                    reconcile_sessions([target], after, restored=True)
-                    complete, reason = verified(after)
-                    if not complete:
-                        raise IncompleteActivation(reason, after)
-                except IncompleteActivation:
-                    if (phases.get(target["target"]) != "original-restoration-requested"
-                            or None in restart_requested or target["target"] in restart_requested
-                            or len(after) != 1 or after[0]["target"] != target["target"]):
-                        raise
-                    original_restored(target, after[0], previous.name)
-                    after[0]["recovered_original"] = True
-                observed.extend(after)
-            except (OSError, ValueError, IncompleteActivation, subprocess.SubprocessError) as error:
-                blockers[target["target"]] = f"previous-update-not-restored: {previous.name}: {error}"
-        if observed:
-            old = read_json(reconciled)["targets"] if reconciled.is_file() else []
-            combined = {target["target"]: target for target in [*old, *observed]}
-            write_json(reconciled, {"targets": list(combined.values()), "observed_by": directory.name})
+                reconcile_operation(previous, name, project, directory, blockers)
+        except FileNotFoundError:
+            if previous.exists():
+                raise
     return blockers
+
+
+def reconcile_operation(previous, name, project, directory, blockers):
+    intent = read_json(previous / "intent.json")
+    owner = intent.get("projects", {}).get(name)
+    if owner is None or Path(owner["path"]) != project["path"]:
+        return
+    state_path = previous / ("result.json" if (previous / "result.json").exists() else "progress.json")
+    if not state_path.exists() and not (previous / "evidence").exists():
+        # The coordinator has not begun native work yet.
+        return
+    state = read_json(state_path)
+    row = next((value for value in state["results"] if value["project"] == name), None)
+    if row is None:
+        return
+    settled = settled_targets(previous, name, row)
+    reconciled = previous / f"{name}-reconciled.json"
+    journal = previous / "evidence"
+    unresolved, restart_requested = set(), set()
+    observed_restores = {}
+    if journal.is_dir():
+        for path in journal.iterdir():
+            attempt = read_json(path)
+            if attempt.get("project") != name or attempt.get("action") not in ("checkpoint", "restart", "restore"):
+                continue
+            target = attempt.get("target")
+            if attempt.get("action") == "restart":
+                restart_requested.add(target)
+            if attempt.get("action") == "restore":
+                observed_restores.setdefault(target, []).append(attempt)
+            if target in settled:
+                continue
+            if refused_checkpoint(attempt, previous.name):
+                continue
+            unresolved.add(target)
+    if not unresolved:
+        return
+    frozen_path = previous / f"{name}-inventory.json"
+    if not frozen_path.is_file():
+        blockers[None] = f"previous-update-outcome-unknown: {previous.name}"
+        return
+    before = read_json(frozen_path)["targets"]
+    restoration_path = previous / "restoration-plan.json"
+    if restoration_path.is_file():
+        before = read_json(restoration_path).get(name, {"targets": before})["targets"]
+    if not before:
+        blockers[None] = f"previous-update-outcome-unknown: {previous.name}"
+        return
+    missing = unresolved - {value["target"] for value in before}
+    for target in missing - {None}:
+        blockers[None] = f"previous-update-outcome-unknown: {previous.name}: {target}"
+    observed = []
+    phases = {value["target"]: value.get("phase") for value in row.get("target_results", [])}
+    for target in before:
+        if None not in unresolved and target["target"] not in unresolved:
+            continue
+        try:
+            # The adapter already restored an empty checkpoint. A newer
+            # selected installation cannot invalidate the observed result.
+            attempts = observed_restores.get(target["target"], [])
+            restore = attempts[0] if len(attempts) == 1 else {}
+            restored = restore.get("response", {}).get("targets", [])
+            if (None not in unresolved and target["target"] not in restart_requested
+                    and restore.get("state") == "observed" and restore.get("exit_code") == 0
+                    and len(restored) == 1 and empty_restore(target, restored[0], previous.name)):
+                observed.append({**restored[0], "recovered_original": True})
+                continue
+            after = native({**project, "target": target["target"]}, "inventory", directory)
+            try:
+                reconcile_sessions([target], after, restored=True)
+                complete, reason = verified(after)
+                if not complete:
+                    raise IncompleteActivation(reason, after)
+            except IncompleteActivation:
+                if (phases.get(target["target"]) != "original-restoration-requested"
+                        or None in restart_requested or target["target"] in restart_requested
+                        or len(after) != 1 or after[0]["target"] != target["target"]):
+                    raise
+                original_restored(target, after[0], previous.name)
+                after[0]["recovered_original"] = True
+            observed.extend(after)
+        except (OSError, ValueError, IncompleteActivation, subprocess.SubprocessError) as error:
+            blockers[target["target"]] = f"previous-update-not-restored: {previous.name}: {error}"
+    if observed:
+        old = read_json(reconciled)["targets"] if reconciled.is_file() else []
+        combined = {target["target"]: target for target in [*old, *observed]}
+        write_json(reconciled, {"targets": list(combined.values()), "observed_by": directory.name})
 
 
 def activate(names, projects, rows, directory, save):
@@ -352,10 +377,13 @@ def execute(action, names, projects, fetch=False, directory=None, jobs=1):
                 key = hashlib.sha256(os.fsencode(path)).hexdigest()
                 locks.enter_context(acquire(cache / f"{key}.lock", private=False))
         if directory is not None:
+            with catalog_lock():
+                maintain_history()
             for name in affected:
                 try:
                     rows[name]["previous_target_blockers"] = reconcile_previous(name, projects[name], directory)
-                except (OSError, ValueError, IncompleteActivation, subprocess.SubprocessError) as error:
+                except (OSError, ValueError, KeyError, TypeError, AttributeError,
+                        IncompleteActivation, subprocess.SubprocessError) as error:
                     failure(rows[name], error)
             save()
         steps = ("pull", "build") if action == "update" else (() if action == "restart" else (action,))
@@ -415,6 +443,8 @@ def coordinator(directory, lock_fd):
                 failure(row, error)
             result = {"exit_code": result_code(rows), "results": rows}
         write_json(directory / "result.json", result)
+        with catalog_lock():
+            maintain_history(current=directory)
     return result["exit_code"]
 
 
@@ -425,8 +455,9 @@ def watch(directory, action, projects, human):
 
 def detached(action, names, projects, human, jobs):
     run_id = str(uuid.uuid4())
-    directory = private_directory(state_root() / run_id)
-    lock = acquire(directory / "coordinator.lock")
+    with catalog_lock():
+        directory = private_directory(state_root() / run_id)
+        lock = acquire(directory / "coordinator.lock")
     try:
         write_json(directory / "intent.json", {
             "action": action, "names": names, "jobs": jobs,
@@ -444,7 +475,7 @@ def detached(action, names, projects, human, jobs):
         print(f"project-update: run {run_id}; recover with project-update wait {run_id}", file=sys.stderr, flush=True)
     finally:
         lock.close()
-    result = watch(directory, action, projects, human)
+    result, directory = watch(directory, action, projects, human)
     child.wait()
     return result, directory
 

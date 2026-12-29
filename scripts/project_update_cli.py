@@ -8,7 +8,7 @@ import sys
 import uuid
 
 from dotfiles_project_config import load_projects, machine_config_path
-from project_update_operations import operation_path, read_json
+from project_update_operations import catalog_lock, operation_path, read_json
 from project_update_output import summary
 from project_update_runner import coordinator, detached, execute, prepare_projects, preview, watch
 
@@ -85,10 +85,11 @@ def output(action, rows, human, *, preview=False, directory=None):
 
 
 def report_run(run_id, human):
-    directory = operation_path(run_id)
-    intent = read_json(directory / "intent.json") if human else {}
+    with catalog_lock():
+        directory = operation_path(run_id)
+        intent = read_json(directory / "intent.json") if human else {}
     action = intent.get("action", "wait")
-    result = watch(directory, action, intent.get("projects", {}), human)
+    result, directory = watch(directory, action, intent.get("projects", {}), human)
     output(action, result["results"], human, directory=directory)
     return result["exit_code"]
 
