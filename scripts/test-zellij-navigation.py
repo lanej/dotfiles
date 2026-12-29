@@ -55,7 +55,7 @@ def main():
         workflow.preserve_rust_homes(env)
         for key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID", "ZELLIJ_CONFIG_DIR",
                     "ZELLIJ_CONFIG_FILE", "TMUX", "TMUX_PANE", "NVIM", "NVIM_LISTEN_ADDRESS",
-                    "ENV", "BASH_ENV", "TERM_PROGRAM"):
+                    "ZELLIJ_SESSION_ID", "ZELLIJ_SOCKET_PATH", "ENV", "BASH_ENV", "TERM_PROGRAM"):
             env.pop(key, None)
         subprocess.run(["make", "--no-print-directory", "zsh-config", "vim-config"],
                        cwd=ROOT, env=env, check=True, capture_output=True, text=True)
@@ -139,9 +139,8 @@ module.new = function(api, ...)
     end
     return client
 end
-require("pane-navigation").setup()
-local system = vim.system
 vim.system = function() error("Pane navigation launched a subprocess") end
+require("pane-navigation").setup()
 function _G.test_disconnect(stale)
     local path = vim.env.NAVIGATION_WORK .. "/disconnect"
     local stat = assert(vim.uv.fs_lstat(path))
@@ -149,10 +148,7 @@ function _G.test_disconnect(stale)
         terminal_id = tonumber(vim.env.ZELLIJ_PANE_ID), resolve = require("zellij.session"),
     })
     local backend = original_new(api, function() end)
-    local guarded = vim.system
-    vim.system = system
     backend:navigate("l", function(result)
-        vim.system = guarded
         vim.g.recovery_result = result
         api:close()
     end)
@@ -215,6 +211,29 @@ vim.cmd("wincmd h")
             terminal.until("bare Ctrl-h moves from the Zsh prompt", lambda: focused() == left)
             terminal.send((shlex.join(["nvim", "-u", str(init), "-i", "NONE", "--listen", str(socket)]) + "\r").encode())
             terminal.until("Neovim opens two splits", lambda: socket.exists() and editor('winnr("$")') == "2")
+            first_path = Path(editor("$ZELLIJ_SOCKET_PATH"))
+            assert first_path.is_socket() and first_path.name == editor("$ZELLIJ_SESSION_ID")
+            assert first_path.parent == runtime / "contract_version_1"
+            other_name = name + "-other"
+            other = Terminal(binary, {**env, "ZELLIJ_SOCKET_PATH": str(first_path),
+                                      "ZELLIJ_SESSION_ID": first_path.name}, other_name)
+            try:
+                if not legacy_config:
+                    other.grant_status_permissions()
+                other.until("second session starts", lambda: PROMPT in other.output)
+                target = work / "other-endpoint"
+                other.send(('print -r -- "$ZELLIJ_SESSION_ID" "$ZELLIJ_SOCKET_PATH" > ' +
+                            shlex.quote(str(target)) + "\r").encode())
+                other.until("second pane exports its endpoint", lambda:
+                            target.exists() and len(target.read_text().split()) == 2)
+                other_id, other_path = target.read_text().split()
+                assert Path(other_path).is_socket() and Path(other_path).name == other_id
+                assert Path(other_path).parent == first_path.parent and other_id != first_path.name
+                assert first_path.is_socket()
+                print("PASS: two sessions export distinct owned endpoints in one directory", flush=True)
+            finally:
+                subprocess.run([binary, "kill-session", other_name], env=env, capture_output=True, timeout=5)
+                other.close()
             editor("luaeval('(function() zellij_acceptance_client:request({query_tab_names={}}, {expect_output=true}, function(err, value) vim.g.zellij_public_error=err; vim.g.zellij_public_tabs=value end); return true end)()')")
             terminal.until("the reusable API lists tab names", lambda:
                            "home" in editor("get(g:, 'zellij_public_tabs', '')"))
