@@ -22,7 +22,17 @@ pub struct Placement {
 
 impl Client<'_> {
     fn execute(&self, action: ActionType, query: bool) -> Result<String> {
-        output(self.request(action, query)?)
+        let response = self.request(action, query)?;
+        // Some runtime versions acknowledge successful mutations with a CLI exit code.
+        // A zero exit alone cannot supply query data or a newly created pane ID.
+        if !query
+            && matches!(&response.message, Some(server_to_client_msg::Message::Exit(exit))
+            if exit.exit_reason == ExitReason::CustomExitStatus as i32
+                && exit.payload.as_deref() == Some("0"))
+        {
+            return Ok(String::new());
+        }
+        output(response)
     }
     pub fn panes(&self, all: bool) -> Result<String> {
         self.execute(
