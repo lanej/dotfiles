@@ -165,7 +165,8 @@ else:
 ''')
         binary.chmod(0o755)
         env = {"HOME": str(home), "PATH": str(binary.parent) + os.pathsep + os.environ["PATH"],
-               "XDG_CONFIG_HOME": str(home / ".config"), "XDG_CACHE_HOME": str(home / ".cache"), "TEST_OCTO_LOG": str(log)}
+               "XDG_CONFIG_HOME": str(home / ".config"), "XDG_CACHE_HOME": str(home / ".cache"),
+               "XDG_STATE_HOME": str(home / ".local/state"), "TEST_OCTO_LOG": str(log)}
         return home, source, catalog, log, env
 
     def test_install_reuses_newer_shared_runtime_and_registers_minimum(self):
@@ -283,11 +284,15 @@ else:
                 selection = json.loads((home / ".local/state/dotfiles/project-update/selected-octo-manager.json").read_text())
                 self.assertEqual(selection["revision"], source.name)
                 operations = home / ".local/state/dotfiles/project-update"
+                history = home / ".cache/dotfiles/project-update/history"
+                # All four cases settle their native recovery obligations, even a
+                # refused checkpoint. Diagnostics survive in the bounded cache.
+                report, = history.glob("*/result.json")
+                self.assertFalse((operations / report.parent.name).exists())
                 if refuse and not unchanged:
-                    report, = operations.glob("*/result.json")
                     self.assertIn(f"project-update wait {report.parent.name}", result.stderr)
                     self.assertEqual(json.loads(report.read_text())["exit_code"], 3)
-                attempts = [json.loads(path.read_text()) for path in operations.glob("*/evidence/*.json")]
+                attempts = [json.loads(path.read_text()) for path in report.parent.glob("evidence/*.json")]
                 self.assertTrue(attempts, "No activation evidence was retained")
                 self.assertEqual({attempt["project"] for attempt in attempts}, {"octo-manager"})
 
