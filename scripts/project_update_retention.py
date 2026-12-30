@@ -1,5 +1,6 @@
 """Retire only operations with no outstanding native recovery obligations."""
 
+from contextlib import nullcontext
 import os
 import shutil
 import sys
@@ -8,8 +9,8 @@ import time
 import uuid
 
 from project_update_activation import IncompleteActivation, evidence, live_checkpoint, verified
-from project_update_operations import (HISTORY_SECONDS, acquire, history_root, interrupted_result, private_directory,
-                                       read_json, state_root, write_json)
+from project_update_operations import (HISTORY_SECONDS, history_root, interrupted_result, maintenance_lock,
+                                       private_directory, read_json, state_root, state_root_path, write_json)
 
 HISTORY_LIMIT = 10
 MUTATIONS = {"checkpoint", "restart", "restore"}
@@ -65,7 +66,7 @@ def retirement_result(directory):
     Missing/invalid recovery metadata is not proof of safety. A known interrupted
     preflight with no native mutation is safe, without a successful exit code.
     """
-    private_directory(directory)
+    private_directory(directory, create=False)
     intent = read_json(directory / "intent.json")
     result_path = directory / "result.json"
     result = read_json(result_path) if result_path.exists() else interrupted_result(directory)
@@ -79,7 +80,7 @@ def retirement_result(directory):
     journal = directory / "evidence"
     effects = set()
     if journal.exists():
-        private_directory(journal)
+        private_directory(journal, create=False)
         for path in journal.iterdir():
             attempt = read_json(path)
             action = attempt["action"]
@@ -97,25 +98,23 @@ def retirement_result(directory):
         for target in row.get("target_results", []):
             if MUTATIONS.intersection(target.get("completed", [])) and (name, target["target"]) not in effects:
                 return None
+    # Do not follow or remove unfamiliar symlinked entries during migration.
+    if any(path.is_symlink() for path in directory.rglob("*")):
+        return None
     # Checkpoint files without a journaled mutation indicate missing evidence.
     checkpoints = directory / "checkpoints"
     if checkpoints.exists() and any(checkpoints.iterdir()) and not effects:
         return None
-    # Do not follow or remove unfamiliar symlinked entries during migration.
-    if any(path.is_symlink() for path in directory.rglob("*")):
-        return None
     return result
 
 
-def archive(directory, result):
+def archive(directory, result, completed, *, keep_history):
     """Publish a private diagnostic copy before removing the settled state.
 
     State and cache may be on different filesystems. The state copy remains
     authoritative until the diagnostic copy is complete.
     """
-    result_path = directory / "result.json"
-    completed = (result_path if result_path.exists() else directory / "progress.json").stat().st_mtime
-    if time.time() - completed <= HISTORY_SECONDS:
+    if keep_history:
         history = private_directory(history_root())
         destination = history / directory.name
         with tempfile.TemporaryDirectory(prefix=".archive-", dir=history) as temporary:
@@ -124,8 +123,8 @@ def archive(directory, result):
             for row in result["results"]:
                 row["recovery_path"] = str(destination)
             write_json(staging / "result.json", result)
-            if destination.exists():
-                private_directory(destination)
+            if destination.exists() or destination.is_symlink():
+                private_directory(destination, create=False)
                 shutil.rmtree(destination)
             os.utime(staging, (completed, completed))
             staging.rename(destination)
@@ -136,58 +135,100 @@ def archive(directory, result):
     shutil.rmtree(retired)
 
 
-def retire(directory):
+def entry(path, action, reason):
+    return {"path": str(path), "action": action, "reason": reason}
+
+
+def error_entry(path, error):
+    print(f"project-update: retaining {path.name}: {error}", file=sys.stderr)
+    return entry(path, "error", str(error))
+
+
+def retire(directory, *, current, dry_run, cutoff, projected):
     try:
-        # A reconciliation may read native inventory without holding the
-        # catalog lock. Don't remove its operation directory mid-write.
-        with acquire(directory / "reconciliation.lock"):
-            result = retirement_result(directory)
-            if result is not None:
-                archive(directory, result)
+        private_directory(directory, create=False)
+        # A live coordinator owns its journal; reconciliation owns its
+        # observations. Never classify either while it is being mutated.
+        coordinator_lock = (nullcontext() if directory == current
+                            else maintenance_lock(directory / "coordinator.lock", dry_run=dry_run))
+        with coordinator_lock:
+            with maintenance_lock(directory / "reconciliation.lock", dry_run=dry_run):
+                result = retirement_result(directory)
+                if result is None:
+                    return entry(directory, "keep", "unresolved-or-unproven-recovery")
+                result_path = directory / "result.json"
+                completed = (result_path if result_path.exists() else directory / "progress.json").stat().st_mtime
+                keep_history = completed >= cutoff
+                if dry_run and keep_history:
+                    history = history_root()
+                    if history.exists() or history.is_symlink():
+                        private_directory(history, create=False)
+                    destination = history / directory.name
+                    if destination.exists() or destination.is_symlink():
+                        private_directory(destination, create=False)
+                    projected[destination] = completed
+                if not dry_run:
+                    archive(directory, result, completed, keep_history=keep_history)
+                return entry(directory, "archive" if keep_history else "remove",
+                             "settled" if keep_history else "settled-diagnostics-expired")
     except BlockingIOError:
-        return
+        return entry(directory, "keep", "active-coordinator-or-reconciliation")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        print(f"project-update: retaining {directory.name}: {error}", file=sys.stderr)
+        return error_entry(directory, error)
 
 
-def maintain_history(current=None):
-    """Called under the catalog lock; current's coordinator lock is already held."""
-    root = state_root()
-    for path in root.glob(".retired-*"):
-        try:
-            if str(uuid.UUID(path.name.removeprefix(".retired-"))) == path.name.removeprefix(".retired-"):
-                private_directory(path)
-                shutil.rmtree(path)
-        except (OSError, ValueError) as error:
-            print(f"project-update: retired-state cleanup deferred: {error}", file=sys.stderr)
-    for directory in operation_directories(root):
-        if directory == current:
-            retire(directory)
-            continue
-        try:
-            private_directory(directory)
-            with acquire(directory / "coordinator.lock"):
-                retire(directory)
-        except BlockingIOError:
-            continue
-        except (OSError, ValueError) as error:
-            print(f"project-update: retaining {directory.name}: {error}", file=sys.stderr)
+def remove_directory(path, reason, *, dry_run, projected=False):
+    try:
+        if not projected:
+            private_directory(path, create=False)
+        if not dry_run:
+            shutil.rmtree(path)
+        return entry(path, "remove", reason)
+    except (OSError, ValueError) as error:
+        return error_entry(path, error)
+
+
+def maintain_history(current=None, *, dry_run=False):
+    """Observe or apply retention under the catalog lock.
+
+    The current coordinator already holds its own run lock. A dry run only
+    probes existing locks, and projects the cache after the planned archives.
+    """
+    root = state_root_path() if dry_run else state_root()
+    rows = []
+    projected = {}
+    cutoff = time.time() - HISTORY_SECONDS
+    if root.exists() or root.is_symlink():
+        private_directory(root, create=False)
+        for path in sorted(root.glob(".retired-*")):
+            name = path.name.removeprefix(".retired-")
+            try:
+                if str(uuid.UUID(name)) != name:
+                    continue
+            except ValueError:
+                continue
+            rows.append(remove_directory(path, "interrupted-retirement", dry_run=dry_run))
+        for directory in sorted(operation_directories(root)):
+            rows.append(retire(directory, current=current, dry_run=dry_run, cutoff=cutoff,
+                               projected=projected))
 
     history = history_root()
-    if not history.exists():
-        return
-    try:
-        private_directory(history)
-        # All archive writers use the catalog lock; leftover staging dirs
-        # therefore belong to interrupted copies, never a live writer.
-        for staging in history.glob(".archive-*"):
-            private_directory(staging)
-            shutil.rmtree(staging)
-        entries = sorted(operation_directories(history), key=lambda path: path.stat().st_mtime,
-                         reverse=True)
-        for index, path in enumerate(entries):
-            if index >= HISTORY_LIMIT or time.time() - path.stat().st_mtime > HISTORY_SECONDS:
-                private_directory(path)
-                shutil.rmtree(path)
-    except (OSError, ValueError) as error:
-        print(f"project-update: history cleanup deferred: {error}", file=sys.stderr)
+    entries = {}
+    if history.exists() or history.is_symlink():
+        try:
+            private_directory(history, create=False)
+            # All archive writers use the catalog lock; staging directories
+            # therefore belong to interrupted copies, never a live writer.
+            for staging in sorted(history.glob(".archive-*")):
+                rows.append(remove_directory(staging, "interrupted-archive", dry_run=dry_run))
+            for path in operation_directories(history):
+                entries[path] = path.stat().st_mtime
+        except (OSError, ValueError) as error:
+            rows.append(error_entry(history, error))
+            return rows
+    entries.update(projected)
+    for index, (path, completed) in enumerate(sorted(entries.items(), key=lambda item: (item[1], item[0]), reverse=True)):
+        if completed < cutoff or index >= HISTORY_LIMIT:
+            reason = "diagnostics-expired" if completed < cutoff else "history-limit"
+            rows.append(remove_directory(path, reason, dry_run=dry_run, projected=path in projected))
+    return rows

@@ -9,6 +9,8 @@ project-update status --all --fetch
 project-update update --all
 project-update verify --all
 project-update wait RUN_ID
+project-update prune --dry-run
+project-update prune
 project-update build intent
 project-update update zellij --dry-run
 ```
@@ -38,6 +40,8 @@ Managed Octo and Router services retire through their native checkpoint owner an
 Native restoration preserves conversation IDs, Pi transcript paths and checkpointed branches, working directories, layouts, and recoverable input. Interrupted or uncertain effects remain recorded and are never replayed automatically. A changed process incarnation, missing session, different selected artifact, or unverified restoration returns 3. There is no cross-project rollback.
 
 The command prints the run UUID and `project-update wait RUN_ID` recovery command. Active and unresolved private operation records live under `${XDG_STATE_HOME:-~/.local/state}/dotfiles/project-update/RUN_ID`, outside target process trees, with owner-only directories and files. `wait` observes the existing operation and returns its recorded result. Later updates reconcile unresolved native requests through read-only inventory; they do not repeat cancellation or launches with uncertain outcomes. A lost original-restore acknowledgement can be reconciled only when no replacement was requested and the exact original incarnation and artifact are healthy, its checkpoint fence is gone, and its sessions and scheduler state are restored. This releases the old operation's recovery block without establishing selected-version completion. Retain recovery records until restoration is verified or the journal proves no native mutation was issued. Settled runs are automatically retired, including already-current runs, refused checkpoints, and build failures without native effects. Their private diagnostic snapshots are kept under `${XDG_CACHE_HOME:-~/.cache}/dotfiles/project-update/history/RUN_ID` for up to seven days and at most ten runs; `wait` reads these cached results until they expire. Each real update or restart also migrates settled legacy records. A live checkpoint must be released before verification or retirement; a refusal must identify the requested target and operation. Active, uncertain, or malformed recovery records are not removed by age, and installed artifact selection receipts stay in the state directory. Retiring an operation does not change the source checkout, installed artifact, or running process.
+
+Run `project-update prune --dry-run` to preview cleanup and `project-update prune` to retire settled legacy records and enforce diagnostic retention without loading the project registry, invoking adapters, or doing a pull, build, or restart. The preview reports planned archives, removals (including cache evictions), and protected records without creating directories or lock files. It is advisory; actual pruning rechecks the journals and locks. Unresolved operations are retained without attempting native reconciliation; malformed records or cleanup failures are preserved and reported with exit code 1. Use `--format human` for a readable report or `--format json` for the object containing `dry_run` and `entries`. No project names or `--all` are needed.
 
 ## Registered projects
 

@@ -102,11 +102,120 @@ class LifecycleTests(unittest.TestCase):
         self.git(self.source, "commit", "-m", value)
 
     def invoke(self, *args, code=0):
-        configuration = [] if args[0] == "wait" else ["--config", str(self.config)]
+        configuration = [] if args[0] in ("wait", "prune") else ["--config", str(self.config)]
         result = subprocess.run([sys.executable, str(COMMAND), *args, *configuration],
                                 text=True, capture_output=True, env=self.env)
         self.assertEqual(result.returncode, code, result.stderr + result.stdout)
         return json.loads(result.stdout)
+
+    def test_prune_without_state_does_not_load_registry_or_create_directories(self):
+        self.env["DOTFILES_CONFIG"] = str(self.base / "missing.toml")
+        preview = self.invoke("prune", "--dry-run")
+        self.assertEqual(preview, {"dry_run": True, "entries": []})
+        self.assertFalse(Path(self.env["XDG_STATE_HOME"]).exists())
+        self.assertFalse(Path(self.env["XDG_CACHE_HOME"]).exists())
+        self.assertFalse(self.log.exists())
+        for options in (("--all",), ("fixture",), ("--fetch",), ("--jobs", "1"),
+                        ("--config", str(self.config)), ("--restart-zellij",)):
+            result = subprocess.run([sys.executable, str(COMMAND), "prune", *options],
+                                    env=self.env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stderr)
+
+    def test_prune_dry_run_matches_retirement_without_invoking_adapters(self):
+        first = self.invoke("restart", "fixture")[0]
+        expired = self.invoke("restart", "fixture")[0]
+        cached = self.invoke("restart", "fixture")[0]
+        (self.checkout / "runtime").unlink()
+        (self.checkout / "restore-failure").touch()
+        pending = self.invoke("restart", "fixture", code=3)[0]
+        state = Path(pending["recovery_path"]).parent
+        history = Path(first["recovery_path"]).parent
+        recent = state / first["run_id"]
+        old_record = state / expired["run_id"]
+        shutil.move(first["recovery_path"], recent)
+        shutil.move(expired["recovery_path"], old_record)
+        # Legacy records may not have all of the modern lock files.
+        (recent / "coordinator.lock").unlink()
+        (recent / "reconciliation.lock").unlink()
+        old = time.time() - 8 * 24 * 60 * 60
+        os.utime(old_record / "result.json", (old, old))
+        cached_path = Path(cached["recovery_path"])
+        os.utime(cached_path, (old, old))
+        for index in range(10):
+            path = history / f"11111111-2222-4333-8444-{index:012x}"
+            path.mkdir(mode=0o700)
+            # One future archive displaces the oldest of these entries.
+            stamp = time.time() - 100 - index
+            os.utime(path, (stamp, stamp))
+        receipt = state / "selected-octo-manager.json"
+        receipt.write_text("selected")
+        receipt.chmod(0o600)
+        active = state / "22222222-2222-4333-8444-555555555555"
+        active.mkdir(mode=0o700)
+        tombstone = state / ".retired-33333333-2222-4333-8444-555555555555"
+        tombstone.mkdir(mode=0o700)
+        staging = history / ".archive-interrupted"
+        staging.mkdir(mode=0o700)
+        external = self.base / "untouched"
+        external.mkdir()
+        symlink = state / "44444444-2222-4333-8444-555555555555"
+        symlink.symlink_to(external, target_is_directory=True)
+        log = self.log.read_bytes()
+        self.env["DOTFILES_CONFIG"] = str(self.base / "missing.toml")
+
+        def snapshot():
+            return {str(path): (path.stat().st_mtime_ns, path.read_bytes() if path.is_file() else None)
+                    for root in (state, history) for path in root.rglob("*") if not path.is_symlink()}
+
+        with (active / "coordinator.lock").open("w") as lock:
+            (active / "coordinator.lock").chmod(0o600)
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            before = snapshot()
+            preview = self.invoke("prune", "--dry-run")
+            self.assertTrue(preview["dry_run"])
+            self.assertEqual(before, snapshot())
+            human = subprocess.run([sys.executable, str(COMMAND), "prune", "--dry-run", "--format", "human"],
+                                   env=self.env, text=True, capture_output=True, check=True)
+            self.assertIn("would archive", human.stdout)
+            self.assertIn("active-coordinator-or-reconciliation", human.stdout)
+            self.assertEqual(before, snapshot())
+            plan = {row["path"]: row for row in preview["entries"]}
+            self.assertEqual(plan[str(recent)]["action"], "archive")
+            self.assertEqual(plan[str(old_record)]["action"], "remove")
+            self.assertEqual(plan[str(cached_path)]["reason"], "diagnostics-expired")
+            self.assertEqual(plan[str(Path(pending["recovery_path"]))]["action"], "keep")
+            self.assertEqual(plan[str(active)]["reason"], "active-coordinator-or-reconciliation")
+            self.assertEqual(plan[str(tombstone)]["reason"], "interrupted-retirement")
+            self.assertEqual(plan[str(staging)]["reason"], "interrupted-archive")
+            self.assertEqual(sum(row["reason"] == "history-limit" for row in preview["entries"]), 1)
+            actual = self.invoke("prune")
+            self.assertFalse(actual["dry_run"])
+            self.assertEqual(actual["entries"], preview["entries"])
+            self.assertTrue(active.exists())
+        self.assertEqual(self.log.read_bytes(), log)
+        self.assertFalse(recent.exists())
+        self.assertFalse(old_record.exists())
+        self.assertTrue(Path(pending["recovery_path"]).exists())
+        self.assertTrue(symlink.is_symlink())
+        self.assertTrue(external.exists())
+        self.assertEqual(receipt.read_text(), "selected")
+        self.assertEqual(len(list(history.iterdir())), 10)
+        self.assertEqual(self.invoke("wait", first["run_id"])[0]["recovery_path"], str(history / first["run_id"]))
+
+    def test_prune_reports_invalid_record_and_preserves_it(self):
+        state = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/project-update"
+        state.mkdir(parents=True, mode=0o700)
+        invalid = state / "55555555-2222-4333-8444-555555555555"
+        invalid.mkdir(mode=0o700)
+        intent = invalid / "intent.json"
+        intent.write_text("{")
+        intent.chmod(0o600)
+        for options in (("--dry-run",), ()):
+            report = self.invoke("prune", *options, code=1)
+            self.assertEqual(report["entries"][0]["action"], "error")
+            self.assertEqual(report["entries"][0]["path"], str(invalid))
+            self.assertEqual(intent.read_text(), "{")
+        self.assertFalse(self.log.exists())
 
     def test_settled_runs_retire_and_history_is_bounded(self):
         state = self.base / ".local/state/dotfiles/project-update"

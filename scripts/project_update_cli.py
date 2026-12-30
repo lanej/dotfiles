@@ -10,6 +10,7 @@ import uuid
 from dotfiles_project_config import load_projects, machine_config_path
 from project_update_operations import catalog_lock, operation_path, read_json
 from project_update_output import summary
+from project_update_retention import maintain_history
 from project_update_runner import coordinator, detached, execute, prepare_projects, preview, watch
 
 
@@ -19,6 +20,7 @@ ACTIONS = {
     "build": "Build and install the selected artifacts.",
     "restart": "Activate installed artifacts and verify the result.",
     "clean": "Remove project-owned build outputs.",
+    "prune": "Retire settled operation state and expired diagnostic history.",
     "update": "Pull, build, activate, and verify.",
     "verify": "Check installed and running artifacts without changing them.",
     "wait": "Follow a run or read its saved result by RUN_ID.",
@@ -39,6 +41,7 @@ examples:
   project-update status --all --fetch
   project-update update copydesk --dry-run
   project-update wait RUN_ID
+  project-update prune --dry-run
 
 exit codes: 0 complete, 1 failed, 2 invalid usage, 3 incomplete, 130 interrupted""",
     )
@@ -63,6 +66,10 @@ exit codes: 0 complete, 1 failed, 2 invalid usage, 3 incomplete, 130 interrupted
 def validate_args(parser, args):
     if args.jobs is not None and (args.jobs < 1 or args.action not in ("pull", "build", "update")):
         parser.error("--jobs requires a positive integer and a pull, build, or update action")
+    if args.action == "prune":
+        if args.projects or args.all or args.fetch or args.config or args.restart_zellij:
+            parser.error("prune operates on local operation state; no project selection or registry is allowed")
+        return
     if args.action == "wait":
         if len(args.projects) != 1 or args.all or args.fetch or args.dry_run or args.config or args.restart_zellij:
             parser.error("wait requires exactly one RUN_ID")
@@ -94,6 +101,23 @@ def report_run(run_id, human):
     return result["exit_code"]
 
 
+def prune_history(dry_run, human):
+    with catalog_lock(dry_run=dry_run):
+        rows = maintain_history(dry_run=dry_run)
+    if human:
+        print("Dry run — no state changed." if dry_run else "Project update state cleanup")
+        labels = {"archive": "would archive" if dry_run else "archived",
+                  "remove": "would remove" if dry_run else "removed",
+                  "keep": "kept", "error": "error (retained)"}
+        for row in rows:
+            print(f"{labels[row['action']]:<17} {row['path']}  ({row['reason']})")
+        counts = {action: sum(row["action"] == action for row in rows) for action in labels}
+        print(", ".join(f"{count} {labels[action]}" for action, count in counts.items()))
+    else:
+        print(json.dumps({"dry_run": dry_run, "entries": rows}, indent=2))
+    return 1 if any(row["action"] == "error" for row in rows) else 0
+
+
 def dispatch(argv):
     if len(argv) == 3 and argv[0] == "--coordinate":
         return coordinator(Path(argv[1]), int(argv[2]))
@@ -102,6 +126,8 @@ def dispatch(argv):
     validate_args(parser, args)
     human = args.format == "human" or (args.format == "auto" and sys.stdout.isatty())
 
+    if args.action == "prune":
+        return prune_history(args.dry_run, human)
     if args.action == "wait":
         return report_run(args.projects[0], human)
     try:
