@@ -1,0 +1,51 @@
+name: Neovim Tree-sitter queries
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &query-paths
+      - 'nvim/queries/**'
+      - 'nvim/after/queries/**'
+      - 'nvim/grammars/**'
+      - 'nvim/lua/treesitter-install.lua'
+      - 'nvim/lua/treesitter.lua'
+      - 'nvim/lua/treesitter-parsers.lua'
+      - 'nvim/lazy-lock.json'
+      - 'nvim/tests/treesitter-queries.lua'
+      - 'nvim/tests/vimscript.lua'
+      - 'nvim/colors/dotfiles.lua'
+      - 'nvim/lua/dotfiles-theme.lua'
+      - 'design-system/generated/**'
+      - 'scripts/test-nvim-treesitter-queries.py'
+      - 'bootstrap/ci/neovim.json'
+      - 'bootstrap/ci/tree-sitter-cli.json'
+      - '.github/workflows/neovim-treesitter-queries.yml'
+  push:
+    branches:
+      - master
+    paths: *query-paths
+
+permissions:
+  contents: read
+
+jobs:
+  queries:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install pinned Neovim and Tree-sitter CLI
+        shell: bash
+        run: |
+          nvim_version=$(python3 -c 'import json; print(json.load(open("bootstrap/ci/neovim.json"))["version"])')
+          ts_version=$(python3 -c 'import json; print(json.load(open("bootstrap/ci/tree-sitter-cli.json"))["version"])')
+          mkdir -p "$RUNNER_TEMP/query-tools/bin"
+          curl --fail --location --retry 3 "https://github.com/neovim/neovim/releases/download/v$nvim_version/nvim-linux-x86_64.tar.gz" | tar -xz -C "$RUNNER_TEMP/query-tools"
+          curl --fail --location --retry 3 "https://github.com/tree-sitter/tree-sitter/releases/download/v$ts_version/tree-sitter-linux-x64.gz" | gzip -dc > "$RUNNER_TEMP/query-tools/bin/tree-sitter"
+          chmod +x "$RUNNER_TEMP/query-tools/bin/tree-sitter"
+          echo "$RUNNER_TEMP/query-tools/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/query-tools/bin" >> "$GITHUB_PATH"
+      - run: make test-nvim-treesitter-queries

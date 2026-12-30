@@ -137,6 +137,10 @@ test-theme:
 	@python3 "$(DOTFILES)/scripts/test-theme.py"
 	@python3 "$(DOTFILES)/scripts/test-theme-review-contract.py"
 	@python3 "$(DOTFILES)/scripts/test-theme-syntax-contract.py"
+.PHONY: test-nvim-treesitter-queries
+test-nvim-treesitter-queries:
+	@python3 "$(DOTFILES)/scripts/test-nvim-treesitter-queries.py"
+
 # Static semantic mapping report; live server evidence is generated in CI.
 .PHONY: theme-semantic-audit
 theme-semantic-audit:

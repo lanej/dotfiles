@@ -18,9 +18,10 @@
   "endtry"
 ] @keyword.exception
 
-; Words declared by :syntax keyword are literals, even when they name exits.
-(return_statement "return" @keyword.exit)
-(throw_statement "throw" @keyword.exit)
+; Match command tokens without depending on grammar-specific statement nodes.
+; Words declared by :syntax keyword are named literals, not command tokens.
+"return" @keyword.exit
+"throw" @keyword.exit
 
 [
   "for"

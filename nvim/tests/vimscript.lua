@@ -1,7 +1,9 @@
--- Run from the repository root with Neovim's bundled Vimscript and Lua parsers.
+-- Run from the repository root or with the isolated query verifier runtime.
 local api = vim.api
-vim.opt.rtp:prepend("nvim")
-vim.opt.rtp:append("nvim/after")
+if not vim.env.NVIM_QUERY_CONFIG then
+	vim.opt.rtp:prepend("nvim")
+	vim.opt.rtp:append("nvim/after")
+end
 vim.cmd.colorscheme("dotfiles")
 vim.o.columns = 100
 local colors = require("dotfiles-theme").colors()

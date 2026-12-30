@@ -5,6 +5,7 @@ on:
     paths: &bnf-paths
       - 'nvim/grammars/bnf/**'
       - 'nvim/lua/treesitter.lua'
+      - 'nvim/lua/treesitter-install.lua'
       - 'nvim/lua/treesitter-parsers.lua'
       - 'nvim/lazy-lock.json'
       - 'nvim/tests/bnf.lua'

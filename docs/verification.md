@@ -33,6 +33,10 @@ a failure, or an unresolved interaction justifies it. After a fix, rerun checks 
 results the fix invalidated. State boundaries such as local-only or simulated validation;
 a local pass does not establish a CI or live-integration pass.
 
+## Tree-sitter query compatibility
+
+Run `make test-nvim-treesitter-queries` with Neovim, Tree-sitter CLI, Git and a C compiler available. It provisions the locked nvim-treesitter plugin and the parsers needed by repository-managed queries in a temporary runtime, using the same custom parser registrations as editor setup. It compiles effective queries, including extensions and inherited ECMAScript queries, and verifies Vimscript exit highlighting against the installed parser. It does not modify the user's installed parsers or configuration.
+
 ## Selecting CI
 
 Feature workflows follow their implementation, configuration, and detector paths. A shared `Makefile` edit runs setup checks rather than every feature suite. When changing a feature's Make recipe, run its affected detector explicitly; feature workflows also support manual dispatch.
