@@ -1,5 +1,6 @@
 """Private, durable results for detached workstation updates."""
 
+from contextlib import nullcontext
 import fcntl
 import json
 import os
@@ -22,9 +23,13 @@ def private_directory(path, *, create=True):
     return path
 
 
-def state_root():
+def state_root_path():
     root = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
-    return private_directory(root / "dotfiles/project-update")
+    return root / "dotfiles/project-update"
+
+
+def state_root():
+    return private_directory(state_root_path())
 
 
 def history_root():
@@ -32,7 +37,12 @@ def history_root():
     return root / "dotfiles/project-update/history"
 
 
-def catalog_lock():
+def catalog_lock(*, dry_run=False):
+    if dry_run:
+        root = state_root_path()
+        if root.exists() or root.is_symlink():
+            private_directory(root, create=False)
+        return maintenance_lock(root / ".catalog.lock", dry_run=True, blocking=True)
     return acquire(state_root() / ".catalog.lock", blocking=True)
 
 
@@ -57,7 +67,7 @@ def operation_path(run_id):
 
 
 def read_json(path):
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd) as stream:
         info = os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
@@ -86,8 +96,9 @@ def write_json(path, value):
             temporary.unlink(missing_ok=True)
 
 
-def acquire(path, private=True, blocking=False, shared=False):
-    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+def acquire(path, private=True, blocking=False, shared=False, *, create=True):
+    flags = os.O_RDWR | (os.O_CREAT if create else 0)
+    fd = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
@@ -97,7 +108,18 @@ def acquire(path, private=True, blocking=False, shared=False):
     except BaseException:
         os.close(fd)
         raise
-    return os.fdopen(fd, "w")
+    return os.fdopen(fd, "r+")
+
+
+def maintenance_lock(path, *, dry_run=False, blocking=False):
+    """Inspect existing locks for a preview without creating lock files."""
+    try:
+        return acquire(path, blocking=blocking, create=not dry_run)
+    except FileNotFoundError:
+        if not dry_run:
+            raise
+        # A preview is advisory if an older updater creates the missing lock.
+        return nullcontext()
 
 
 def interrupted_result(directory):
