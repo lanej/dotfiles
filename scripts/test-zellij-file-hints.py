@@ -42,6 +42,8 @@ def exercise(work, binary):
            "XDG_STATE_HOME": str(home / ".local/state"), "XDG_RUNTIME_DIR": str(runtime),
            "ZELLIJ_SOCKET_DIR": str(runtime), "SHELL": "/bin/sh", "TERM": "xterm-256color",
            "PATH": str(work / "bin") + os.pathsep + os.environ["PATH"]}
+    # A fake display lets the controlled opener exercise the graphical route in CI.
+    env["DISPLAY"] = ":file-hints-test"
     # Fixtures have their own editor and terminal configuration, not the user's startup.
     env.pop("NVIM", None)
     env.pop("ZELLIJ", None)
@@ -240,7 +242,8 @@ int main(void) {
         system_record = work / "system.json"
         system_opener = work / "bin" / ("open" if sys.platform == "darwin" else "xdg-open")
         system_opener.write_text("#!" + sys.executable + "\nimport json, sys\nfrom pathlib import Path\nPath(" +
-                                 repr(str(system_record)) + ").write_text(json.dumps(sys.argv[1:]))\n")
+                                 repr(str(system_record)) + ").write_text(json.dumps(sys.argv[1:]))\n"
+                                 "sys.exit(1 if Path(sys.argv[1]).name == 'offline.html' else 0)\n")
         system_opener.chmod(0o755)
         pdf = source / "diagram.pdf"
         pdf.write_bytes(b"%PDF-1.4\n")
@@ -248,6 +251,25 @@ int main(void) {
         terminal.until("system opener arguments", system_record.exists)
         if json.loads(system_record.read_text()) != [str(pdf)]:
             raise AssertionError("A PDF did not reach the host's associated application")
+        # HTML previews prefer the system opener but retain the editor on failure.
+        html = source / "report.HTML"
+        html.write_text("<html><body>Report</body></html>\n")
+        system_record.unlink()
+        closed(start_hint({"path": html.name}))
+        terminal.until("HTML opener arguments", system_record.exists)
+        if json.loads(system_record.read_text()) != [str(html)]:
+            raise AssertionError("HTML did not reach the host's associated application")
+        if lua("vim.api.nvim_buf_get_name(0)") != str(target):
+            raise AssertionError("Successful HTML preview unexpectedly changed the editor")
+        offline = source / "offline.html"
+        offline.write_text("<html>\n<body>Report</body>\n</html>\n")
+        system_record.unlink()
+        closed(start_hint({"path": offline.name, "line": 2, "column": 3}))
+        if json.loads(system_record.read_text()) != [str(offline)]:
+            raise AssertionError("HTML fallback did not attempt the system opener")
+        if lua("{vim.api.nvim_buf_get_name(0), vim.api.nvim_win_get_cursor(0)}") != [str(offline), [2, 2]]:
+            raise AssertionError("Failed HTML opener did not fall back to Neovim at the requested position")
+        closed(start_hint({"path": str(target), "line": 42, "column": 7}))
         with routes.open("a") as output:
             output.write('\n[[routes]]\nextensions=["missingapp"]\nhandler="command"\n'
                          'launch="background"\ncommand=["file-hints-program-does-not-exist", "{path}"]\n')
