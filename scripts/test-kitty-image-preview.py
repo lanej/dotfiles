@@ -170,9 +170,9 @@ signal.pause()
     opener = work / "bin/open-hint"
     opener.write_text('#!/bin/sh\nprintf "%s" "$1" > "$HOME/opened-url"\n')
     opener.chmod(0o755)
-    folder_opener = work / "bin/xdg-open"
-    folder_opener.write_text('#!/bin/sh\n[ "$#" = 1 ] || exit 1\nprintf "%s" "$1" > "$HOME/opened-folder"\n')
-    folder_opener.chmod(0o755)
+    desktop_opener = work / "bin/xdg-open"
+    desktop_opener.write_text('#!/bin/sh\n[ "$#" = 1 ] || exit 1\nprintf "%s" "$1" > "$HOME/opened-target"\n')
+    desktop_opener.chmod(0o755)
     socket = "unix:" + str(work / "kitty.sock")
     def command(*args):
         return subprocess.check_output(args, env=env, text=True, stderr=subprocess.DEVNULL, timeout=6)
@@ -308,7 +308,10 @@ signal.pause()
                 "xclip", "-selection", "clipboard", "-out") == str((source / IMAGE).resolve()))
             key("o")
             until("the containing folder at the system opener", lambda: (
-                home / "opened-folder").read_text() == str((source / IMAGE).resolve().parent))
+                home / "opened-target").read_text() == str((source / IMAGE).resolve().parent))
+            key("shift+o")
+            until("the image file at the system opener", lambda: (
+                home / "opened-target").read_text() == str((source / IMAGE).resolve()))
             if not preview_has_focus() or image_size() != (150, 120):
                 raise AssertionError("Preview actions changed focus or zoom")
             key("minus")
