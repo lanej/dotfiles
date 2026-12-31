@@ -29,6 +29,13 @@ action = "kitten launch_hints.py hyperlink"
 description = "Select URLs, hyperlinks, and files in the current Zellij pane."
 
 [[binding]]
+id = "kitty.copy-hint"
+app = "kitty"
+chord = "cmd+shift+y"
+action = "kitten launch_hints.py hyperlink-copy"
+description = "Copy the selected URL, hyperlink destination, or file reference."
+
+[[binding]]
 id = "skhd.focus-kitty"
 app = "skhd"
 chord = "cmd+enter"
