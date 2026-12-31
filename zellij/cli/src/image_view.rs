@@ -14,7 +14,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use unicode_width::UnicodeWidthChar;
 
 pub const HELP: &str = "\
@@ -28,6 +28,7 @@ Rerun to reload a changed file. Reopening a model resets the camera.
 
 Images start centered and shrink to fit. Press +/= or - to zoom, hjkl to pan,
 f to fit the pane, 1 for actual pixels, and 0 or r to reset.
+Press c to copy the image path or o to open its containing folder.
 Models (Rasterminal) support GLB, glTF, STL, OBJ and PLY by default.
 Focus the viewer to use hjkl to orbit, +/- to zoom, r to reset the camera,
 and 1/2/3 for wireframe, flat or Phong shading. Press q to close either view.
@@ -316,15 +317,21 @@ impl Image {
     }
 
     fn controls(&self, cols: u16) -> &'static str {
-        if self.fit_only {
-            " f fit  0 reset  q close"
-        } else if cols >= 70 {
-            " +/- zoom  f fit  1 actual  0 reset  hjkl pan  q / Esc / Enter  close"
-        } else if cols >= 46 {
-            " +/- zoom  f fit  0 reset  hjkl pan  q close"
+        let choices: &[&str] = if self.fit_only {
+            &[" f fit  0 reset  c copy path  o open folder  q close"]
         } else {
-            " +/- zoom  f fit  0 reset  q"
-        }
+            &[
+                " +/- zoom  f fit  1 actual  0 reset  hjkl pan  c copy path  o open folder  q / Esc / Enter close",
+                " +/- zoom  f fit  0 reset  hjkl pan  c copy path  o folder  q close",
+                " +/- zoom  f fit  c copy path  o folder  q",
+                " +/- zoom  c copy  o folder  q",
+            ]
+        };
+        choices
+            .iter()
+            .copied()
+            .find(|s| s.len() <= usize::from(cols))
+            .unwrap_or(" c copy  o folder  q")
     }
 }
 
@@ -518,6 +525,47 @@ fn close_key(bytes: &[u8]) -> bool {
         .any(|b| matches!(b, b'q' | b'Q' | 13 | 10 | 27 | 3))
 }
 
+fn copy_path(path: &str) -> Result<()> {
+    let mut command = if cfg!(target_os = "macos") {
+        Command::new("pbcopy")
+    } else if std::env::var_os("WAYLAND_DISPLAY").is_some() && crate::util::exists("wl-copy") {
+        Command::new("wl-copy")
+    } else {
+        let mut command = Command::new("xclip");
+        command.args(["-selection", "clipboard", "-in"]);
+        command
+    };
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .context("Cannot start clipboard tool")?;
+    let written = child
+        .stdin
+        .take()
+        .context("Missing stdin")?
+        .write_all(path.as_bytes());
+    let status = child.wait()?;
+    written?;
+    if !status.success() {
+        bail!("Clipboard tool failed with {status}");
+    }
+    Ok(())
+}
+
+fn open_folder(path: &str) -> Result<()> {
+    let folder = Path::new(path).parent().context("Missing parent folder")?;
+    crate::file_routes::system_open(folder.to_str().context("Invalid folder")?, folder)
+}
+
+fn footer(screen: Screen, message: &str) -> Result<()> {
+    let label = clip(message, usize::from(screen.cols));
+    print!("\x1b[{};1H\x1b[2K\x1b[2m{label}\x1b[0m", screen.rows);
+    io::stdout().flush()?;
+    Ok(())
+}
+
 fn show_error(screen: Screen, message: &str) -> Result<()> {
     let label = clip(&format!("Preview: {message}"), usize::from(screen.cols));
     print!("\x1b[2J\x1b[H{label}");
@@ -532,6 +580,7 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
     let mut image_screen = None;
     let mut image = Image::default();
     let mut redraw = false;
+    let mut restore_controls: Option<Instant> = None;
     loop {
         if let Some(slot) = slot {
             let next: Preview = serde_json::from_slice(&fs::read(slot)?)?;
@@ -547,6 +596,7 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
             || (preview.renderer != Renderer::Rasterminal
                 && (redraw || last_screen != Some(screen)))
         {
+            restore_controls = None;
             let result = if preview.renderer == Renderer::Rasterminal {
                 image_screen = None;
                 Model::start(&preview).map(|viewer| model = Some(viewer))
@@ -581,6 +631,10 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                 show_error(screen, &format!("rasterminal failed with {status}"))?;
             }
         }
+        if restore_controls.is_some_and(|deadline| Instant::now() >= deadline) {
+            footer(screen, image.controls(screen.cols))?;
+            restore_controls = None;
+        }
         // Some Zellij versions do not forward SIGWINCH to every pane. Poll
         // geometry as well as input; this redraws after terminal and pane resizes.
         let mut descriptor = libc::pollfd {
@@ -614,6 +668,18 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                 break;
             } else {
                 redraw = image.keys(&bytes[..count]);
+                for key in &bytes[..count] {
+                    let action = match key {
+                        b'c' => copy_path(&preview.path).map(|_| "Path copied"),
+                        b'o' => open_folder(&preview.path).map(|_| "Folder opened"),
+                        _ => continue,
+                    };
+                    match action {
+                        Ok(message) => footer(screen, message)?,
+                        Err(error) => footer(screen, &format!("{error:#}"))?,
+                    }
+                    restore_controls = Some(Instant::now() + Duration::from_secs(2));
+                }
             }
         }
     }
