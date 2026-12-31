@@ -81,25 +81,44 @@ GLB, glTF, STL, OBJ and PLY files open in the same preview pane as images. Focus
 
 Run `zellij-pane preview layout.glb` from the source pane to update the preview without moving focus. Rerun it after regenerating the file to reload it and reset the camera. `zellij-pane image` remains an alias. For a full-window view directly in Kitty use `zellij-helper preview layout.glb`. The terminal set installs [Rasterminal](https://github.com/PavolUlicny/rasterminal) on the host running the viewer with `make install`. Disable it with `tools.rasterminal = false` to keep just image support.
 
-Relative filenames resolve in the source pane's working directory. A wrapped `docs/screenshots/plan-viewer/fixture-running-overview.png` opens from that worktree. Over `zssh`, the remote host resolves files, routes them, and streams image previews to Kitty. Other files use the associated application on that host; a missing application produces an error without downloading the file, except HTML documents, which fall back to Neovim.
+Relative filenames resolve in the source pane's working directory. A wrapped `docs/screenshots/plan-viewer/fixture-running-overview.png` opens from that worktree. Over `zssh`, the remote host resolves files, routes them, and streams image previews to Kitty. Other files use the configured handler on that host; an unavailable application produces an error unless a fallback is configured. Files are not downloaded.
 
 Run `make kitty-config zellij-helpers zellij-config vim-config` and reload Kitty with **Cmd+Shift+R**. On the machine running Zellij, use the managed 0.46 runtime and install Neovim, `file`, and `kitten`. Restart existing Neovim instances to register them for reuse. For a remote session, apply the helper, Zellij, and Neovim configuration on that host too. Older image-only helpers retain image hints until updated. Standalone Kitty retains its ordinary hyperlink behavior.
 
 ### File routing
 
-Edit [the extension-routing table](../zellij/file-routes.toml), installed as `~/.config/zellij/file-routes.toml`. It is read on every selection. Extension matching ignores case and prefers the longest suffix, so `tar.gz` takes precedence over `gz`. Assign each extension once. Built-in handlers are `neovim`, `image`, `model`, `system`, and `system-or-neovim`. The system handlers use `open` on macOS or `xdg-open` on Linux. HTML, HTM, and XHTML default to `system-or-neovim`: open in the host's associated application, or fall back to Neovim if the opener cannot start, fails immediately, or Linux has neither `DISPLAY` nor `WAYLAND_DISPLAY`. SSH alone does not force editor routing. To edit HTML explicitly, use Neovim directly. Unmatched files use MIME detection: HTML uses the same fallback, other text opens in Neovim, supported images use the preview, and other files use the system opener.
+Edit [the extension-routing table](../zellij/file-routes.toml), installed as `~/.config/zellij/file-routes.toml`. It is read on every selection. Extension matching ignores case and prefers the longest suffix, so `tar.gz` takes precedence over `gz`. Assign each extension once. Choose the handler independently of its fallback:
 
-Custom programs use separate arguments and run without a shell. `launch = "pane"` opens an interactive pane beside the source; `launch = "background"` starts the program without a pane. The placeholders `{path}`, `{line}`, and `{column}` expand once, with missing positions defaulting to 1. For example:
+- `default`: use the host's associated application (`open` on macOS or `xdg-open` on Linux).
+- `application`: launch a specific program with the configured argument array.
+- `neovim`, `image`, `model`: use the existing editor or terminal preview.
+
+HTML, HTM, and XHTML use the following policy; SSH alone does not force editor routing. To edit HTML explicitly, use Neovim directly. PDF uses `default` with no fallback.
+
+```toml
+[[routes]]
+extensions = ["html", "htm", "xhtml"]
+handler = "default"
+fallback = "neovim"
+```
+
+The optional `fallback` is attempted once if the preferred default or background application cannot start or exits unsuccessfully within 250 ms. For a preferred `default` handler with a fallback, Linux also skips the opener when neither `DISPLAY` nor `WAYLAND_DISPLAY` is set. Without a fallback, the default opener is attempted regardless of display variables and failures are reported. Fallbacks can be `default`, `neovim`, `image`, or `model`, must differ from the preferred handler, and cannot specify another custom program. Interactive panes and built-in editor/preview handlers do not support fallback.
+
+Unmatched files use MIME detection: HTML uses the same default-plus-editor policy, other text opens in Neovim, supported images use the preview, and other files use the default opener.
+
+Specific applications receive separate arguments and run without a shell. Background launch is the default; `launch = "pane"` opens an interactive pane beside the source. The placeholders `{path}`, `{line}`, and `{column}` expand once, with missing positions defaulting to 1. For example:
 
 ```toml
 [[routes]]
 extensions = ["drawio"]
-handler = "command"
+handler = "application"
 command = ["drawio", "{path}"]
-launch = "background"
+fallback = "default"
 ```
 
-Missing files, invalid routes, unavailable programs, and immediate application failures without a configured editor fallback leave an error in the temporary hint pane until Enter. A successful background launch confirms that the program started; it does not confirm that an application displayed the file.
+Existing configurations remain readable: `system` maps to `default`, `command` maps to `application`, and `system-or-neovim` maps to `default` with `fallback = "neovim"`. Update the native helper before using the new names.
+
+Missing files, invalid routes, unavailable programs, and immediate application failures without a successful fallback leave an error in the temporary hint pane until Enter. A successful background launch confirms that the program started; it does not confirm that an application displayed the file. Later application failures do not trigger fallback.
 
 ## Kitty hint selection
 
