@@ -30,6 +30,8 @@ enum Handler {
     Image,
     Model,
     System,
+    #[serde(rename = "system-or-neovim")]
+    SystemOrNeovim,
     Command,
 }
 
@@ -193,6 +195,7 @@ pub fn resolve(target: &Target, cwd: Option<&Path>) -> Result<PathBuf> {
 
 fn mime_handler(mime: &str) -> Handler {
     match mime.trim() {
+        "text/html" | "application/xhtml+xml" => Handler::SystemOrNeovim,
         mime if mime.starts_with("text/")
             || matches!(
                 mime,
@@ -262,6 +265,24 @@ fn background(args: &[String], cwd: &Path) -> Result<()> {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+fn system_open(path: &str, cwd: &Path) -> Result<()> {
+    let program = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    background(&[program.into(), path.into()], cwd)
+}
+
+fn graphical_session_possible() -> bool {
+    // macOS LaunchServices can open apps from a remote shell. On Linux,
+    // avoid xdg-open's terminal-browser fallback when no display is available.
+    cfg!(target_os = "macos")
+        || ["DISPLAY", "WAYLAND_DISPLAY"]
+            .iter()
+            .any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()))
 }
 
 pub fn new_pane(
@@ -494,18 +515,17 @@ pub fn open(
             })?;
             focus_pane(session, &id)
         }
-        Handler::System => {
-            let program = if cfg!(target_os = "macos") {
-                "open"
-            } else {
-                "xdg-open"
-            };
-            background(&[program.into(), target.path.clone()], cwd).with_context(|| {
-                format!(
-                    "Could not open {} on this host; the file has not been transferred",
-                    target.path
-                )
-            })
+        Handler::System => system_open(&target.path, cwd).with_context(|| {
+            format!(
+                "Could not open {} on this host; the file has not been transferred",
+                target.path
+            )
+        }),
+        Handler::SystemOrNeovim => {
+            if graphical_session_possible() && system_open(&target.path, cwd).is_ok() {
+                return Ok(());
+            }
+            crate::editor::open(session, origin, pane, cwd, &target)
         }
         Handler::Command => {
             let route = route.unwrap();
@@ -551,6 +571,11 @@ launch = "pane"
         assert!(Table::parse("[[routes]]\nextensions=['rs','RS']\nhandler='neovim'").is_err());
         assert!(Table::parse("[[routes]]\nextensions=['x']\nhandler='command'\ncommand=['app','{unknown}']\nlaunch='pane'").is_err());
         assert_eq!(mime_handler("text/plain\n"), Handler::Neovim);
+        assert_eq!(mime_handler("text/html"), Handler::SystemOrNeovim);
+        assert_eq!(
+            mime_handler("application/xhtml+xml"),
+            Handler::SystemOrNeovim
+        );
         assert_eq!(mime_handler("application/pdf"), Handler::System);
     }
 
@@ -565,6 +590,13 @@ launch = "pane"
             assert_eq!(
                 table.route(Path::new(name)).unwrap().handler,
                 Handler::Model,
+                "{name}"
+            );
+        }
+        for name in ["report.html", "report.HTM", "report.xhtml"] {
+            assert_eq!(
+                table.route(Path::new(name)).unwrap().handler,
+                Handler::SystemOrNeovim,
                 "{name}"
             );
         }

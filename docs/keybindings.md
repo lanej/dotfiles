@@ -81,13 +81,13 @@ GLB, glTF, STL, OBJ and PLY files open in the same preview pane as images. Focus
 
 Run `zellij-pane preview layout.glb` from the source pane to update the preview without moving focus. Rerun it after regenerating the file to reload it and reset the camera. `zellij-pane image` remains an alias. For a full-window view directly in Kitty use `zellij-helper preview layout.glb`. The terminal set installs [Rasterminal](https://github.com/PavolUlicny/rasterminal) on the host running the viewer with `make install`. Disable it with `tools.rasterminal = false` to keep just image support.
 
-Relative filenames resolve in the source pane's working directory. A wrapped `docs/screenshots/plan-viewer/fixture-running-overview.png` opens from that worktree. Over `zssh`, the remote host resolves files, routes them, and streams image previews to Kitty. Other files use the associated application on that host; a missing application produces an error without downloading the file.
+Relative filenames resolve in the source pane's working directory. A wrapped `docs/screenshots/plan-viewer/fixture-running-overview.png` opens from that worktree. Over `zssh`, the remote host resolves files, routes them, and streams image previews to Kitty. Other files use the associated application on that host; a missing application produces an error without downloading the file, except HTML documents, which fall back to Neovim.
 
 Run `make kitty-config zellij-helpers zellij-config vim-config` and reload Kitty with **Cmd+Shift+R**. On the machine running Zellij, use the managed 0.46 runtime and install Neovim, `file`, and `kitten`. Restart existing Neovim instances to register them for reuse. For a remote session, apply the helper, Zellij, and Neovim configuration on that host too. Older image-only helpers retain image hints until updated. Standalone Kitty retains its ordinary hyperlink behavior.
 
 ### File routing
 
-Edit [the extension-routing table](../zellij/file-routes.toml), installed as `~/.config/zellij/file-routes.toml`. It is read on every selection. Extension matching ignores case and prefers the longest suffix, so `tar.gz` takes precedence over `gz`. Assign each extension once. Built-in handlers are `neovim`, `image`, `model`, and `system`; the last uses `open` on macOS or `xdg-open` on Linux. Unmatched files use MIME detection: text opens in Neovim, supported images use the preview, and other files use the system opener.
+Edit [the extension-routing table](../zellij/file-routes.toml), installed as `~/.config/zellij/file-routes.toml`. It is read on every selection. Extension matching ignores case and prefers the longest suffix, so `tar.gz` takes precedence over `gz`. Assign each extension once. Built-in handlers are `neovim`, `image`, `model`, `system`, and `system-or-neovim`. The system handlers use `open` on macOS or `xdg-open` on Linux. HTML, HTM, and XHTML default to `system-or-neovim`: open in the host's associated application, or fall back to Neovim if the opener cannot start, fails immediately, or Linux has neither `DISPLAY` nor `WAYLAND_DISPLAY`. SSH alone does not force editor routing. To edit HTML explicitly, use Neovim directly. Unmatched files use MIME detection: HTML uses the same fallback, other text opens in Neovim, supported images use the preview, and other files use the system opener.
 
 Custom programs use separate arguments and run without a shell. `launch = "pane"` opens an interactive pane beside the source; `launch = "background"` starts the program without a pane. The placeholders `{path}`, `{line}`, and `{column}` expand once, with missing positions defaulting to 1. For example:
 
@@ -99,7 +99,7 @@ command = ["drawio", "{path}"]
 launch = "background"
 ```
 
-Missing files, invalid routes, unavailable programs, and immediate application failures leave an error in the temporary hint pane until Enter. A successful background launch confirms that the program started; it does not confirm that an application displayed the file.
+Missing files, invalid routes, unavailable programs, and immediate application failures without a configured editor fallback leave an error in the temporary hint pane until Enter. A successful background launch confirms that the program started; it does not confirm that an application displayed the file.
 
 ## Kitty hint selection
 

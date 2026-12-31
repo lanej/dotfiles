@@ -1,6 +1,6 @@
 # Longest matching extension wins, ignoring case. Unmatched files use MIME detection.
 [[routes]]
-extensions = ["rs", "go", "py", "lua", "js", "jsx", "ts", "tsx", "json", "jsonl", "toml", "yaml", "yml", "xml", "html", "css", "scss", "md", "mdx", "txt", "log", "sh", "bash", "zsh", "kdl", "sql", "c", "h", "cpp", "hpp", "java", "kt", "swift", "rb", "ex", "exs", "vim", "conf", "ini", "csv", "tsv"]
+extensions = ["rs", "go", "py", "lua", "js", "jsx", "ts", "tsx", "json", "jsonl", "toml", "yaml", "yml", "xml", "css", "scss", "md", "mdx", "txt", "log", "sh", "bash", "zsh", "kdl", "sql", "c", "h", "cpp", "hpp", "java", "kt", "swift", "rb", "ex", "exs", "vim", "conf", "ini", "csv", "tsv"]
 handler = "neovim"
 
 [[routes]]
@@ -14,6 +14,10 @@ handler = "model"
 [[routes]]
 extensions = ["pdf"]
 handler = "system"
+
+[[routes]]
+extensions = ["html", "htm", "xhtml"]
+handler = "system-or-neovim"
 
 # Custom programs receive separate arguments, never shell commands. Placeholders
 # are {path}, {line}, and {column}; missing positions default to 1.
