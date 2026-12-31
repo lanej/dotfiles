@@ -355,7 +355,7 @@ fn background(args: &[String], cwd: &Path) -> Result<()> {
     }
 }
 
-fn system_open(path: &str, cwd: &Path) -> Result<()> {
+pub(crate) fn system_open(path: &str, cwd: &Path) -> Result<()> {
     let program = if cfg!(target_os = "macos") {
         "open"
     } else {
