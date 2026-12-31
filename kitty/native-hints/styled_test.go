@@ -2,6 +2,7 @@
 package hints
 
 import (
+	"encoding/base64"
 	"fmt"
 	"strings"
 	"testing"
@@ -294,5 +295,36 @@ func TestDotfilesRecoveryDoesNotClipNeighboringPane(t *testing.T) {
 	candidates := recoveryCandidates(text, nil, FilePane{Left: 9, Width: 10, Height: 1})
 	if len(candidates) != 0 {
 		t.Fatalf("clipped neighbor label accepted: %#v", candidates)
+	}
+}
+
+func TestDotfilesCopyHint(t *testing.T) {
+	remote := "remote.example"
+	for _, tt := range []struct {
+		name string
+		mark Mark
+		want string
+	}{
+		{"URL destination", Mark{Text: "https://example.org/a?q=%20&x=1", Is_hyperlink: true}, "https://example.org/a?q=%20&x=1"},
+		{"printed URL", Mark{Text: "https://example.org/printed"}, "https://example.org/printed"},
+		{"plain file reference", Mark{Text: "src/source file.rs", Groupdict: map[string]any{"file": fileTarget{Path: "src/source file.rs", Line: 42, Column: 7}}}, "src/source file.rs:42:7"},
+		{"wrapped image", Mark{Text: "docs/preview.png", Groupdict: map[string]any{"file": fileTarget{Path: "docs/preview.png"}}}, "docs/preview.png"},
+		{"file URI", Mark{Text: "file://remote.example/tmp/a%20b.html#L2C3", Groupdict: map[string]any{"file": fileTarget{Path: "/tmp/a b.html", Host: &remote, Line: 2, Column: 3}}}, "file://remote.example/tmp/a%20b.html#L2C3"},
+		{"recovered remote file", Mark{Text: "/tmp/a b.html", Groupdict: map[string]any{"file": fileTarget{Path: "/tmp/a b.html", Host: &remote, Line: 2, Column: 3}}}, "file://remote.example/tmp/a%20b.html#L2C3"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var out strings.Builder
+			if err := copyHint(&out, &tt.mark); err != nil {
+				t.Fatal(err)
+			}
+			want := "\x1b]52;c;" + base64.StdEncoding.EncodeToString([]byte(tt.want)) + "\x1b\\"
+			if out.String() != want {
+				t.Fatalf("clipboard frame = %q, want %q", out.String(), want)
+			}
+		})
+	}
+	var out strings.Builder
+	if err := copyHint(&out, &Mark{Text: "bad\x1b]52"}); err == nil || out.Len() != 0 {
+		t.Fatal("control characters must not reach clipboard")
 	}
 }
