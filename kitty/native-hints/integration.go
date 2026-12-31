@@ -359,10 +359,48 @@ func (c kittyClient) openLink(target string, hyperlink bool, permission string)e
 	return err
 }
 
+// Copy the selected destination, never its potentially misleading visible label.
+// OSC 8 file URLs retain their original spelling and host. Plain file marks
+// carry parsed positions separately from their text.
+func copyHint(out io.Writer, mark *Mark) error {
+	target := mark.Text
+	if file, ok := mark.Groupdict["file"].(fileTarget); ok && !isFileURL(target) {
+		if file.Host != nil && *file.Host != "" {
+			u := url.URL{Scheme: "file", Host: *file.Host, Path: file.Path}
+			if file.Line > 0 {
+				u.Fragment = fmt.Sprintf("L%d", file.Line)
+				if file.Column > 0 {
+					u.Fragment += fmt.Sprintf("C%d", file.Column)
+				}
+			}
+			target = u.String()
+		} else {
+			target = file.Path
+			if file.Line > 0 {
+				target += fmt.Sprintf(":%d", file.Line)
+				if file.Column > 0 {
+					target += fmt.Sprintf(":%d", file.Column)
+				}
+			}
+		}
+	}
+	if target == "" || hasControl(target) {
+		return fmt.Errorf("invalid clipboard destination")
+	}
+	// Write to the local Kitty overlay, not the source PTY (which may be SSH).
+	// Kitty applies its normal OSC 52 clipboard permissions to the request.
+	_, err := fmt.Fprintf(out, "\x1b]52;c;%s\x1b\\", base64.StdEncoding.EncodeToString([]byte(target)))
+	return err
+}
+
 // RunDirectHints is the only production entrypoint. Kitty supplies the ANSI
 // snapshot and source id via launch; all routing and effects are owned by Go.
 func RunDirectHints(mode string,id uint) (err error){
-	if mode!="url"&&mode!="hyperlink"||id==0{return fmt.Errorf("expected url or hyperlink and a source window id")}
+	copyMode := mode == "hyperlink-copy"
+	if copyMode {
+		mode = "hyperlink"
+	}
+	if mode!="url"&&mode!="hyperlink"||id==0{return fmt.Errorf("expected url, hyperlink or hyperlink-copy and a source window id")}
 	c:=kittyClient{id:id,match:fmt.Sprintf("id:%d",id)}
 	ansi,err:=io.ReadAll(os.Stdin);if err!=nil{return err}
 	colors,err:=c.text("get-colors",map[string]any{"match":c.match});if err!=nil{return err}
@@ -408,8 +446,11 @@ func RunDirectHints(mode string,id uint) (err error){
 		target,ok:=chosen.Groupdict["file"].(fileTarget)
 		r:=receiver
 		receiver=nil // never repeat an uncertain send
-		if ok{return c.releaseReceiver(&req,original,r,&target)}
+		if ok && !copyMode{return c.releaseReceiver(&req,original,r,&target)}
 		if err=c.releaseReceiver(&req,original,r,nil);err!=nil{return err}
+	}
+	if copyMode {
+		return copyHint(os.Stdout, chosen)
 	}
 	// Kitty marks preserve their source: only actual OSC 8 links require
 	// hyperlink permission. A URL printed in hyperlink mode is a plain URL.
