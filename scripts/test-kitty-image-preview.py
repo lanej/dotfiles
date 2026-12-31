@@ -362,12 +362,17 @@ signal.pause()
             before = until("the red preview with source focus", lambda: frame_with(red))
             # Regenerate the same path and keep the existing pane ID and geometry.
             revised = (38, 207, 223)
-            image_config = home / ".config/zellij/image-view.toml"
-            image_config.parent.mkdir(parents=True, exist_ok=True)
+            registry = home / ".config/dotfiles/keybindings.toml"
+            routes = home / ".config/zellij/file-routes.toml"
+            for config_file in (registry, routes):
+                config_file.parent.mkdir(parents=True, exist_ok=True)
             custom = work / "bin/custom-open"
             custom.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/custom-target"\n')
             custom.chmod(0o755)
-            image_config.write_text("[keys]\nopen_file=['v']\n[linux]\nopen_file=['custom-open','--view']\n")
+            registry.write_text((ROOT / "config/keybindings.toml").read_text().replace(
+                'open_file = ["O"]', 'open_file = ["v"]'))
+            routes.write_text((ROOT / "zellij/file-routes.toml").read_text().replace(
+                'open_file = ["xdg-open"]', 'open_file = ["custom-open", "--view"]'))
             png(source / IMAGE, revised)
             update_preview(source / IMAGE)
 
@@ -393,7 +398,8 @@ signal.pause()
             until("custom viewer arguments", lambda: (home / "custom-target").read_text().splitlines()
                   == ["--view", str((source / IMAGE).resolve())])
             command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{original['id']}")
-            image_config.unlink()
+            registry.unlink()
+            routes.unlink()
 
             model = source / "pallet.stl"
             model.write_text(pallet_stl(), encoding="ascii")

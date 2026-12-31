@@ -128,6 +128,12 @@ impl TryFrom<RouteConfig> for Route {
 #[serde(deny_unknown_fields)]
 struct Table {
     routes: Vec<Route>,
+    #[serde(default)]
+    image_view: toml::Table,
+}
+
+pub(crate) fn image_settings() -> Result<toml::Table> {
+    Ok(Table::load()?.image_view)
 }
 
 impl Table {

@@ -5,6 +5,7 @@ on:
   pull_request:
     paths: &zellij-paths
       - 'zellij/**'
+      - 'config/keybindings.toml'
       - 'design-system/generated/zellij-symbols.rs'
       - 'design-system/generated/zellij-states.rs'
       - 'design-system/generated/zellij-fullscreen.patch'

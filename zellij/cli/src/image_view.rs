@@ -29,7 +29,8 @@ one preview per tab without moving focus. Outside a verified calling pane,
 specify the session and tab. The pane command prints its pane ID.
 Rerun to reload a changed file. Reopening a model resets the camera.
 
-Image controls and programs: ~/.config/zellij/image-view.toml
+Image controls: ~/.config/dotfiles/keybindings.toml [image_view]
+Image programs: ~/.config/zellij/file-routes.toml [image_view.*]
 Images start centered and shrink to fit. By default, press +/= or - to zoom, hjkl to pan,
 f to fit the pane, 1 for actual pixels, and 0 or r to reset.
 Press c to copy the path, o to open the folder, or O to open the image

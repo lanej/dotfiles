@@ -21,7 +21,7 @@ BEGIN = "# BEGIN generated keybindings (scripts/keybindings.py)"
 END = "# END generated keybindings"
 COVERAGE = {
     "included": ["Kitty explicit root-mode maps", "skhd explicit default-mode hotkeys",
-                 "Zellij explicit bindings by file and mode"],
+                 "Zellij explicit bindings by file and mode", "focused Zellij image viewer"],
     "excluded": ["includes", "application defaults", "macOS system shortcuts", "tmux", "Zellij runtime overrides", "Neovim", "live runtime state"],
     "model": "desired registry bindings plus unmanaged source bindings; skhd may intercept Kitty",
 }
@@ -74,8 +74,33 @@ def chord(value):
     return "+".join([mod for mod in MODIFIERS if mod in mods] + [key])
 
 
+IMAGE_ACTIONS = {"copy_path", "open_folder", "open_file", "zoom_in", "zoom_out", "fit",
+                 "actual", "reset", "left", "down", "up", "right", "close"}
+
+
+def image_chord(key):
+    if key in ("Esc", "Enter", "Ctrl+C"):
+        return chord(key)
+    if not isinstance(key, str) or len(key) != 1 or not "!" <= key <= "~":
+        raise Invalid(f"invalid image viewer key {key!r}")
+    return "shift+" + key.lower() if key.isupper() else key
+
+
+def image_bindings(text, actions):
+    if not isinstance(actions, dict) or not actions.get("close"):
+        raise Invalid("image_view needs at least one close key")
+    for action, keys in actions.items():
+        if action not in IMAGE_ACTIONS or not isinstance(keys, list):
+            raise Invalid(f"invalid image_view action or key list: {action}")
+        line = next((i for i, row in enumerate(text.splitlines(), 1)
+                     if re.match(rf"\s*{action}\s*=", row)), 1)
+        for key in keys:
+            yield Binding("image_view", image_chord(key), action, "config/keybindings.toml", line)
+
+
 def registry(text):
     data = tomllib.loads(text)
+    image = data.pop("image_view", None)
     if set(data) != {"version", "binding"} or data["version"] != 1:
         raise Invalid("registry requires version = 1 and [[binding]] records")
     bindings, ids = [], set()
@@ -102,6 +127,8 @@ def registry(text):
         ids.add(record["id"])
         bindings.append(Binding(**{**record, "chord": normalized},
                                 source="config/keybindings.toml", line=line))
+    if image is not None:
+        bindings.extend(image_bindings(text, image))
     return bindings
 
 
@@ -356,7 +383,7 @@ def main(argv=None):
                 print(f"updated {path}")
             return 0
         if args.command == "list" and args.chord:
-            wanted = chord(args.chord)
+            wanted = image_chord(args.chord) if len(args.chord) == 1 else chord(args.chord)
             bindings = [binding for binding in bindings if binding.chord == wanted]
             overlaps = conflicts(bindings)
         report = {"coverage": COVERAGE, "bindings": [asdict(binding) for binding in bindings],
@@ -364,7 +391,7 @@ def main(argv=None):
         if args.json:
             print(json.dumps(report, indent=2, ensure_ascii=False))
         else:
-            print("Coverage: explicit Kitty, skhd, and Zellij source bindings.")
+            print("Coverage: explicit Kitty, skhd, Zellij and focused image viewer bindings.")
             print("Excluded: " + ", ".join(COVERAGE["excluded"]) + ".")
             for binding in bindings:
                 mode = f" [{', '.join(binding.modes)}]" if binding.modes else ""

@@ -4,7 +4,13 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
-const DEFAULTS: &str = include_str!("../../../image-view.toml");
+const REGISTRY: &str = include_str!("../../../../config/keybindings.toml");
+const ROUTES: &str = include_str!("../../../file-routes.toml");
+
+#[derive(Deserialize)]
+struct Registry {
+    image_view: Option<BTreeMap<Action, Vec<String>>>,
+}
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd)]
 #[serde(rename_all = "snake_case")]
@@ -57,6 +63,7 @@ impl Desktop {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
+    #[serde(skip)]
     keys: BTreeMap<Action, Vec<String>>,
     pub programs: Programs,
     macos: Desktop,
@@ -67,7 +74,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self::parse("").expect("valid bundled image viewer settings")
+        Self::parse(REGISTRY, toml::Table::new()).expect("valid bundled image viewer settings")
     }
 }
 
@@ -77,25 +84,34 @@ impl Settings {
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
             .unwrap_or(crate::util::home()?.join(".config"))
-            .join("zellij/image-view.toml");
-        match fs::read_to_string(&path) {
-            Ok(raw) => Self::parse(&raw).with_context(|| format!("Invalid {}", path.display())),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(e) => Err(e).with_context(|| path.display().to_string()),
-        }
+            .join("dotfiles/keybindings.toml");
+        let raw = match fs::read_to_string(&path) {
+            Ok(raw) => raw,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => REGISTRY.into(),
+            Err(e) => return Err(e).with_context(|| path.display().to_string()),
+        };
+        let programs = crate::file_routes::image_settings()?;
+        Self::parse(&raw, programs).context("Invalid image_view keys or programs")
     }
 
-    fn parse(raw: &str) -> Result<Self> {
-        let mut defaults: toml::Table = toml::from_str(DEFAULTS)?;
-        for (section, values) in toml::from_str::<toml::Table>(raw)? {
+    fn parse(registry: &str, programs: toml::Table) -> Result<Self> {
+        let mut defaults: toml::Table = toml::from_str(ROUTES)?;
+        let mut defaults = defaults.remove("image_view").context("Missing defaults")?;
+        for (section, values) in programs {
             let table = defaults
-                .get_mut(&section)
+                .get_mut(section.as_str())
                 .and_then(toml::Value::as_table_mut)
                 .with_context(|| format!("Unknown image viewer section {section}"))?;
             let overrides = values.as_table().context("Expected a settings table")?;
             table.extend(overrides.clone());
         }
-        let mut settings: Self = toml::Value::Table(defaults).try_into()?;
+        let mut settings: Self = defaults.try_into()?;
+        settings.keys = match toml::from_str::<Registry>(registry)?.image_view {
+            Some(keys) => keys,
+            None => toml::from_str::<Registry>(REGISTRY)?
+                .image_view
+                .context("Missing image viewer bindings")?,
+        };
         for (action, keys) in &settings.keys {
             for key in keys {
                 let bytes: &[u8] = match key.as_str() {
@@ -204,10 +220,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn partial_settings_replace_aliases_and_update_controls() {
-        let settings = Settings::parse("[keys]\ncopy_path=['y']\nzoom_in=['z']\nfit=[]").unwrap();
+    fn registry_keys_replace_aliases_and_update_controls() {
+        let registry = "[image_view]\ncopy_path=['y']\nzoom_in=['z']\nzoom_out=['-']\nclose=['q']";
+        let settings = Settings::parse(registry, toml::Table::new()).unwrap();
         assert_eq!(settings.action(b'y'), Some(Action::CopyPath));
-        assert_eq!(settings.action(b'o'), Some(Action::OpenFolder));
+        assert_eq!(settings.action(b'o'), None);
         for byte in b"c+=f" {
             assert_eq!(settings.action(*byte), None);
         }
@@ -220,16 +237,22 @@ mod tests {
 
     #[test]
     fn invalid_settings_are_rejected() {
+        for keys in [
+            "close=['o']\nopen_file=['o']",
+            "close=[]",
+            "close=['bad']",
+            "close=['q']\ntypo=['x']",
+        ] {
+            let raw = format!("[image_view]\n{keys}");
+            assert!(Settings::parse(&raw, toml::Table::new()).is_err(), "{raw}");
+        }
         for raw in [
-            "[keys]\nopen_file=['o']",
-            "[keys]\nclose=[]",
-            "[keys]\nfit=['bad']",
-            "[keys]\ntypo=['x']",
             "[linux]\ncopy=[]",
             "[macos]\nopen_file=['']",
             "[programs]\nunknown='test'",
         ] {
-            assert!(Settings::parse(raw).is_err(), "{raw}");
+            let programs = toml::from_str(raw).unwrap();
+            assert!(Settings::parse(REGISTRY, programs).is_err(), "{raw}");
         }
     }
 }
