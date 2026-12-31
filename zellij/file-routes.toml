@@ -13,16 +13,18 @@ handler = "model"
 
 [[routes]]
 extensions = ["pdf"]
-handler = "system"
+handler = "default"
 
 [[routes]]
 extensions = ["html", "htm", "xhtml"]
-handler = "system-or-neovim"
+handler = "default"
+fallback = "neovim"
 
 # Custom programs receive separate arguments, never shell commands. Placeholders
 # are {path}, {line}, and {column}; missing positions default to 1.
 # [[routes]]
 # extensions = ["drawio"]
-# handler = "command"
+# handler = "application"
 # command = ["drawio", "{path}"]
-# launch = "background" # or "pane" for an interactive right split
+# launch = "background" # default; use "pane" for an interactive right split
+# fallback = "neovim" # optional for background applications

@@ -220,15 +220,17 @@ int main(void) {
         strange = source / "literal {line};$(echo nope).probe"
         strange.write_text("fixture")
         with routes.open("a") as output:
-            output.write('\n[[routes]]\nextensions=["probe"]\nhandler="command"\nlaunch="background"\ncommand=' +
+            output.write('\n[[routes]]\nextensions=["probe"]\nhandler="application"\nfallback="neovim"\ncommand=' +
                          json.dumps([sys.executable, str(recorder), str(recorded), "{path}", "{line}", "{column}"]) + "\n")
         closed(start_hint({"path": strange.name, "line": 3, "column": 2}))
         terminal.until("custom command result", recorded.exists)
         if json.loads(recorded.read_text()) != [str(strange), "3", "2"]:
             raise AssertionError("Custom command arguments were interpreted or expanded more than once")
+        if lua("vim.api.nvim_buf_get_name(0)") != str(target):
+            raise AssertionError("Successful specific application unexpectedly changed the editor")
         recorded.unlink()
         with routes.open("a") as output:
-            output.write('\n[[routes]]\nextensions=["paneprobe"]\nhandler="command"\nlaunch="pane"\ncommand=' +
+            output.write('\n[[routes]]\nextensions=["paneprobe"]\nhandler="application"\nlaunch="pane"\ncommand=' +
                          json.dumps([sys.executable, str(recorder), str(recorded), "{path}"]) + "\n")
         interactive = source / "interactive.paneprobe"
         interactive.write_text("fixture")
@@ -243,7 +245,7 @@ int main(void) {
         system_opener = work / "bin" / ("open" if sys.platform == "darwin" else "xdg-open")
         system_opener.write_text("#!" + sys.executable + "\nimport json, sys\nfrom pathlib import Path\nPath(" +
                                  repr(str(system_record)) + ").write_text(json.dumps(sys.argv[1:]))\n"
-                                 "sys.exit(1 if Path(sys.argv[1]).name == 'offline.html' else 0)\n")
+                                 "sys.exit(1 if Path(sys.argv[1]).name in ('offline.html', 'offline.pdf') else 0)\n")
         system_opener.chmod(0o755)
         pdf = source / "diagram.pdf"
         pdf.write_bytes(b"%PDF-1.4\n")
@@ -271,7 +273,7 @@ int main(void) {
             raise AssertionError("Failed HTML opener did not fall back to Neovim at the requested position")
         closed(start_hint({"path": str(target), "line": 42, "column": 7}))
         with routes.open("a") as output:
-            output.write('\n[[routes]]\nextensions=["missingapp"]\nhandler="command"\n'
+            output.write('\n[[routes]]\nextensions=["missingapp"]\nhandler="application"\n'
                          'launch="background"\ncommand=["file-hints-program-does-not-exist", "{path}"]\n')
         unavailable = source / "example.missingapp"
         unavailable.write_text("fixture")
@@ -280,6 +282,41 @@ int main(void) {
             "dump-screen", "--pane-id", str(receiver)))
         terminal.send(b"\r")
         closed(receiver)
+
+        # A failed specific application can choose either the editor or the OS default.
+        with routes.open("a") as output:
+            output.write('\n[[routes]]\nextensions=["editorfallback"]\nhandler="application"\n'
+                         'command=["file-hints-program-does-not-exist", "{path}"]\nfallback="neovim"\n'
+                         '\n[[routes]]\nextensions=["defaultfallback"]\nhandler="application"\n'
+                         'command=["file-hints-program-does-not-exist", "{path}"]\nfallback="default"\n')
+        edit_fallback = source / "example.editorfallback"
+        edit_fallback.write_text("first\nsecond\n")
+        closed(start_hint({"path": edit_fallback.name, "line": 2, "column": 3}))
+        if lua("{vim.api.nvim_buf_get_name(0), vim.api.nvim_win_get_cursor(0)}") != [str(edit_fallback), [2, 2]]:
+            raise AssertionError("Specific application did not fall back to Neovim at the requested position")
+        default_fallback = source / "example.defaultfallback"
+        default_fallback.write_text("fixture")
+        system_record.unlink()
+        closed(start_hint({"path": default_fallback.name}))
+        if json.loads(system_record.read_text()) != [str(default_fallback)]:
+            raise AssertionError("Specific application did not fall back to the default opener")
+        if lua("vim.api.nvim_buf_get_name(0)") != str(edit_fallback):
+            raise AssertionError("Default fallback unexpectedly changed the editor")
+
+        # No configured fallback means an opener failure is reported, not redirected.
+        bad_pdf = source / "offline.pdf"
+        bad_pdf.write_bytes(b"%PDF-1.4\n")
+        system_record.unlink()
+        receiver = start_hint({"path": bad_pdf.name})
+        terminal.until("default opener error", lambda: "Could not open" in terminal.action(
+            "dump-screen", "--pane-id", str(receiver)))
+        if json.loads(system_record.read_text()) != [str(bad_pdf)]:
+            raise AssertionError("Failed PDF opener did not receive the file")
+        terminal.send(b"\r")
+        closed(receiver)
+        if lua("vim.api.nvim_buf_get_name(0)") != str(edit_fallback):
+            raise AssertionError("Default opener without fallback unexpectedly changed the editor")
+        closed(start_hint({"path": str(target), "line": 42, "column": 7}))
 
         # A second registered editor requires an explicit choice; Escape must not open anything.
         second_socket = work / "second.sock"

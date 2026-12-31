@@ -23,16 +23,51 @@ pub struct Target {
     pub column: Option<u64>,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Handler {
     Neovim,
     Image,
     Model,
-    System,
-    #[serde(rename = "system-or-neovim")]
-    SystemOrNeovim,
-    Command,
+    Default,
+    Application,
+}
+
+impl Handler {
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "neovim" => Ok(Self::Neovim),
+            "image" => Ok(Self::Image),
+            "model" => Ok(Self::Model),
+            "default" | "system" => Ok(Self::Default),
+            "application" | "command" => Ok(Self::Application),
+            _ => bail!("Unknown file handler: {value}"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Dispatch {
+    primary: Handler,
+    fallback: Option<Handler>,
+}
+
+impl Dispatch {
+    fn direct(primary: Handler) -> Self {
+        Self {
+            primary,
+            fallback: None,
+        }
+    }
+
+    fn run(self, mut attempt: impl FnMut(Handler) -> Result<()>) -> Result<()> {
+        match (attempt(self.primary), self.fallback) {
+            (Err(error), Some(fallback)) => {
+                let message = || format!("Preferred {:?} failed: {error:#}", self.primary);
+                attempt(fallback).with_context(message)
+            }
+            (result, _) => result,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -44,11 +79,49 @@ enum Launch {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Route {
+struct RouteConfig {
     extensions: Vec<String>,
-    handler: Handler,
+    handler: String,
+    fallback: Option<String>,
     command: Option<Vec<String>>,
     launch: Option<Launch>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(try_from = "RouteConfig")]
+struct Route {
+    extensions: Vec<String>,
+    plan: Dispatch,
+    command: Option<Vec<String>>,
+    launch: Option<Launch>,
+}
+
+impl TryFrom<RouteConfig> for Route {
+    type Error = anyhow::Error;
+
+    fn try_from(config: RouteConfig) -> Result<Self> {
+        let plan = if config.handler == "system-or-neovim" {
+            ensure!(
+                config.fallback.is_none(),
+                "Legacy system-or-neovim already specifies a fallback"
+            );
+            Dispatch {
+                primary: Handler::Default,
+                fallback: Some(Handler::Neovim),
+            }
+        } else {
+            Dispatch {
+                primary: Handler::parse(&config.handler)?,
+                fallback: config.fallback.as_deref().map(Handler::parse).transpose()?,
+            }
+        };
+        Ok(Self {
+            extensions: config.extensions,
+            plan,
+            command: config.command,
+            launch: config.launch,
+        })
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -78,18 +151,30 @@ impl Table {
                     "Duplicate extension: {extension}"
                 );
             }
-            if route.handler == Handler::Command {
+            if let Some(fallback) = route.plan.fallback {
+                ensure!(
+                    fallback != route.plan.primary,
+                    "Fallback must differ from handler"
+                );
+                ensure!(
+                    fallback != Handler::Application,
+                    "Fallback cannot be a specific application"
+                );
+                ensure!(
+                    route.plan.primary == Handler::Default
+                        || (route.plan.primary == Handler::Application
+                            && route.launch.unwrap_or(Launch::Background) == Launch::Background),
+                    "Fallback requires a default or background application handler"
+                );
+            }
+            if route.plan.primary == Handler::Application {
                 let command = route
                     .command
                     .as_ref()
-                    .context("A command route needs a command array")?;
+                    .context("An application route needs a command array")?;
                 ensure!(
                     !command.is_empty() && !command[0].is_empty(),
-                    "A command route needs a program"
-                );
-                ensure!(
-                    route.launch.is_some(),
-                    "A command route needs launch = pane or background"
+                    "An application route needs a program"
                 );
                 for argument in command {
                     let plain = argument
@@ -109,7 +194,7 @@ impl Table {
             } else {
                 ensure!(
                     route.command.is_none() && route.launch.is_none(),
-                    "Only command routes accept command and launch"
+                    "Only application routes accept command and launch"
                 );
             }
         }
@@ -151,7 +236,7 @@ impl Table {
 pub fn preview(path: &Path) -> Result<crate::image_hints::Preview> {
     let model = Table::load()?
         .route(path)
-        .is_some_and(|route| route.handler == Handler::Model);
+        .is_some_and(|route| route.plan.primary == Handler::Model);
     crate::image_hints::Preview::new(path, model)
 }
 
@@ -193,22 +278,25 @@ pub fn resolve(target: &Target, cwd: Option<&Path>) -> Result<PathBuf> {
     Ok(path.canonicalize()?)
 }
 
-fn mime_handler(mime: &str) -> Handler {
+fn mime_handler(mime: &str) -> Dispatch {
     match mime.trim() {
-        "text/html" | "application/xhtml+xml" => Handler::SystemOrNeovim,
+        "text/html" | "application/xhtml+xml" => Dispatch {
+            primary: Handler::Default,
+            fallback: Some(Handler::Neovim),
+        },
         mime if mime.starts_with("text/")
             || matches!(
                 mime,
                 "application/json" | "application/xml" | "application/javascript" | "inode/x-empty"
             ) =>
         {
-            Handler::Neovim
+            Dispatch::direct(Handler::Neovim)
         }
         "image/png" | "image/jpeg" | "image/webp" | "image/gif" | "image/bmp" | "image/tiff"
         | "image/avif" | "image/svg+xml" | "image/x-icon" | "image/heic" | "image/jxl" => {
-            Handler::Image
+            Dispatch::direct(Handler::Image)
         }
-        _ => Handler::System,
+        _ => Dispatch::direct(Handler::Default),
     }
 }
 
@@ -471,8 +559,8 @@ pub fn open(
     let cwd = cwd.unwrap_or(Path::new(text(pane, "pane_cwd")?));
     let table = Table::load()?;
     let route = table.route(&path);
-    let handler = match route {
-        Some(route) => route.handler,
+    let plan = match route {
+        Some(route) => route.plan,
         None => mime_handler(&run(
             "file",
             &[
@@ -494,48 +582,57 @@ pub fn open(
         .context("Missing filename")?;
     server.validate(session)?;
     source_pane(session, origin, pane)?;
-    match handler {
-        Handler::Neovim => crate::editor::open(session, origin, pane, cwd, &target),
-        Handler::Image | Handler::Model => {
-            let preview = crate::image_hints::Preview::new(&path, handler == Handler::Model)?;
-            let id = crate::image_hints::show(&server, number(pane, "tab_id")?, preview, |slot| {
-                create_pane(
-                    session,
-                    origin,
-                    pane,
-                    cwd,
-                    &[
-                        "zellij-helper".into(),
-                        "image-view".into(),
-                        "--slot".into(),
-                        slot.into(),
-                    ],
-                    "Preview",
-                )
-            })?;
-            focus_pane(session, &id)
+    plan.run(|handler| {
+        if handler != plan.primary {
+            server.validate(session)?;
+            source_pane(session, origin, pane)?;
         }
-        Handler::System => system_open(&target.path, cwd).with_context(|| {
-            format!(
-                "Could not open {} on this host; the file has not been transferred",
-                target.path
-            )
-        }),
-        Handler::SystemOrNeovim => {
-            if graphical_session_possible() && system_open(&target.path, cwd).is_ok() {
-                return Ok(());
+        match handler {
+            Handler::Neovim => crate::editor::open(session, origin, pane, cwd, &target),
+            Handler::Image | Handler::Model => {
+                let preview = crate::image_hints::Preview::new(&path, handler == Handler::Model)?;
+                let tab_id = number(pane, "tab_id")?;
+                let id = crate::image_hints::show(&server, tab_id, preview, |slot| {
+                    create_pane(
+                        session,
+                        origin,
+                        pane,
+                        cwd,
+                        &[
+                            "zellij-helper".into(),
+                            "image-view".into(),
+                            "--slot".into(),
+                            slot.into(),
+                        ],
+                        "Preview",
+                    )
+                })?;
+                focus_pane(session, &id)
             }
-            crate::editor::open(session, origin, pane, cwd, &target)
-        }
-        Handler::Command => {
-            let route = route.unwrap();
-            let args = arguments(route.command.as_ref().unwrap(), &target);
-            match route.launch.unwrap() {
-                Launch::Pane => new_pane(session, origin, pane, cwd, &args, name),
-                Launch::Background => background(&args, cwd),
+            Handler::Default => {
+                if handler == plan.primary && plan.fallback.is_some() {
+                    ensure!(
+                        graphical_session_possible(),
+                        "No graphical session available for the default application"
+                    );
+                }
+                system_open(&target.path, cwd).with_context(|| {
+                    format!(
+                        "Could not open {} on this host; the file has not been transferred",
+                        target.path
+                    )
+                })
+            }
+            Handler::Application => {
+                let route = route.unwrap();
+                let args = arguments(route.command.as_ref().unwrap(), &target);
+                match route.launch.unwrap_or(Launch::Background) {
+                    Launch::Pane => new_pane(session, origin, pane, cwd, &args, name),
+                    Launch::Background => background(&args, cwd),
+                }
             }
         }
-    }
+    })
 }
 
 #[cfg(test)]
@@ -558,7 +655,7 @@ launch = "pane"
         )
         .unwrap();
         let route = table.route(Path::new("archive.TAR.GZ")).unwrap();
-        assert_eq!(route.handler, Handler::Command);
+        assert_eq!(route.plan.primary, Handler::Application);
         let target = Target {
             path: "/tmp/a {line};$(x).tar.gz".into(),
             line: Some(42),
@@ -570,36 +667,143 @@ launch = "pane"
         );
         assert!(Table::parse("[[routes]]\nextensions=['rs','RS']\nhandler='neovim'").is_err());
         assert!(Table::parse("[[routes]]\nextensions=['x']\nhandler='command'\ncommand=['app','{unknown}']\nlaunch='pane'").is_err());
-        assert_eq!(mime_handler("text/plain\n"), Handler::Neovim);
-        assert_eq!(mime_handler("text/html"), Handler::SystemOrNeovim);
         assert_eq!(
-            mime_handler("application/xhtml+xml"),
-            Handler::SystemOrNeovim
+            mime_handler("text/plain\n"),
+            Dispatch::direct(Handler::Neovim)
         );
-        assert_eq!(mime_handler("application/pdf"), Handler::System);
+        for mime in ["text/html", "application/xhtml+xml"] {
+            assert_eq!(
+                mime_handler(mime),
+                Dispatch {
+                    primary: Handler::Default,
+                    fallback: Some(Handler::Neovim),
+                }
+            );
+        }
+        assert_eq!(
+            mime_handler("application/pdf"),
+            Dispatch::direct(Handler::Default)
+        );
+    }
+
+    #[test]
+    fn routing_policy_and_legacy_aliases() {
+        let table = Table::parse(
+            r#"
+[[routes]]
+extensions = ["html"]
+handler = "system-or-neovim"
+[[routes]]
+extensions = ["pdf"]
+handler = "system"
+[[routes]]
+extensions = ["old"]
+handler = "command"
+command = ["viewer", "{path}"]
+launch = "pane"
+[[routes]]
+extensions = ["new"]
+handler = "application"
+command = ["viewer", "{path}"]
+fallback = "default"
+"#,
+        )
+        .unwrap();
+        assert_eq!(table.routes[0].plan, mime_handler("text/html"));
+        assert_eq!(table.routes[1].plan, Dispatch::direct(Handler::Default));
+        assert_eq!(table.routes[2].plan, Dispatch::direct(Handler::Application));
+        assert_eq!(table.routes[2].launch, Some(Launch::Pane));
+        assert_eq!(
+            table.routes[3].plan,
+            Dispatch {
+                primary: Handler::Application,
+                fallback: Some(Handler::Default),
+            }
+        );
+        assert_eq!(
+            table.routes[3].launch.unwrap_or(Launch::Background),
+            Launch::Background
+        );
+
+        for config in [
+            "handler='default'\nfallback='default'",
+            "handler='default'\nfallback='application'",
+            "handler='system-or-neovim'\nfallback='neovim'",
+            "handler='application'\ncommand=['app']\nlaunch='pane'\nfallback='neovim'",
+            "handler='neovim'\nfallback='default'",
+            "handler='unknown'",
+            "handler='default'\nfallback='unknown'",
+            "handler='application'",
+            "handler='default'\ncommand=['app']",
+        ] {
+            let raw = format!("[[routes]]\nextensions=['x']\n{config}");
+            assert!(Table::parse(&raw).is_err(), "{config}");
+        }
+    }
+
+    #[test]
+    fn dispatch_only_falls_back_on_failure() {
+        let plan = mime_handler("text/html");
+        let mut attempts = Vec::new();
+        plan.run(|handler| {
+            attempts.push(handler);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(attempts, [Handler::Default]);
+
+        attempts.clear();
+        plan.run(|handler| {
+            attempts.push(handler);
+            ensure!(handler != Handler::Default, "opener failed");
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(attempts, [Handler::Default, Handler::Neovim]);
+
+        let error = plan.run(|handler| bail!("failed {handler:?}")).unwrap_err();
+        let message = format!("{error:#}");
+        assert!(message.contains("failed Default"));
+        assert!(message.contains("failed Neovim"));
+
+        attempts.clear();
+        assert!(Dispatch::direct(Handler::Default)
+            .run(|handler| {
+                attempts.push(handler);
+                bail!("opener failed")
+            })
+            .is_err());
+        assert_eq!(attempts, [Handler::Default]);
     }
 
     #[test]
     fn shipped_table_and_resolution() {
         let table = Table::parse(include_str!("../../file-routes.toml")).unwrap();
         assert_eq!(
-            table.route(Path::new("file.SVG")).unwrap().handler,
+            table.route(Path::new("file.SVG")).unwrap().plan.primary,
             Handler::Image
         );
         for name in ["item.GLB", "item.gltf", "box.stl", "box.obj", "scan.ply"] {
             assert_eq!(
-                table.route(Path::new(name)).unwrap().handler,
+                table.route(Path::new(name)).unwrap().plan.primary,
                 Handler::Model,
                 "{name}"
             );
         }
         for name in ["report.html", "report.HTM", "report.xhtml"] {
             assert_eq!(
-                table.route(Path::new(name)).unwrap().handler,
-                Handler::SystemOrNeovim,
+                table.route(Path::new(name)).unwrap().plan,
+                Dispatch {
+                    primary: Handler::Default,
+                    fallback: Some(Handler::Neovim),
+                },
                 "{name}"
             );
         }
+        assert_eq!(
+            table.route(Path::new("file.pdf")).unwrap().plan,
+            Dispatch::direct(Handler::Default)
+        );
         let work = tempfile::tempdir().unwrap();
         fs::write(work.path().join("hello world"), "text").unwrap();
         let target = Target {
