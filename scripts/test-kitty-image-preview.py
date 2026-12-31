@@ -362,6 +362,12 @@ signal.pause()
             before = until("the red preview with source focus", lambda: frame_with(red))
             # Regenerate the same path and keep the existing pane ID and geometry.
             revised = (38, 207, 223)
+            image_config = home / ".config/zellij/image-view.toml"
+            image_config.parent.mkdir(parents=True, exist_ok=True)
+            custom = work / "bin/custom-open"
+            custom.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/custom-target"\n')
+            custom.chmod(0o755)
+            image_config.write_text("[keys]\nopen_file=['v']\n[linux]\nopen_file=['custom-open','--view']\n")
             png(source / IMAGE, revised)
             update_preview(source / IMAGE)
 
@@ -379,6 +385,15 @@ signal.pause()
                 frames = [frame.crop(bounds) for frame in (before, after)]
                 frames[0].save(Path(artifacts) / "preview-reuse.gif", save_all=True,
                                append_images=frames[1:], duration=1500, loop=0)
+
+            until("configured preview controls", lambda: "v file" in remote("get-text"))
+            command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{preview['id']}")
+            until("the updated preview to gain focus", preview_has_focus)
+            key("v")
+            until("custom viewer arguments", lambda: (home / "custom-target").read_text().splitlines()
+                  == ["--view", str((source / IMAGE).resolve())])
+            command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{original['id']}")
+            image_config.unlink()
 
             model = source / "pallet.stl"
             model.write_text(pallet_stl(), encoding="ascii")
