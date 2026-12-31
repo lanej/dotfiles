@@ -572,7 +572,10 @@ launch = "pane"
         assert!(Table::parse("[[routes]]\nextensions=['x']\nhandler='command'\ncommand=['app','{unknown}']\nlaunch='pane'").is_err());
         assert_eq!(mime_handler("text/plain\n"), Handler::Neovim);
         assert_eq!(mime_handler("text/html"), Handler::SystemOrNeovim);
-        assert_eq!(mime_handler("application/xhtml+xml"), Handler::SystemOrNeovim);
+        assert_eq!(
+            mime_handler("application/xhtml+xml"),
+            Handler::SystemOrNeovim
+        );
         assert_eq!(mime_handler("application/pdf"), Handler::System);
     }
 
