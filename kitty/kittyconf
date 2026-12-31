@@ -12,6 +12,8 @@ map shift+super+o kitten open_last_url.py
 map ctrl+shift+e kitten launch_hints.py url
 # kitty.select-hyperlink: Select URLs, hyperlinks, and files in the current Zellij pane.
 map shift+super+u kitten launch_hints.py hyperlink
+# kitty.copy-hint: Copy the selected URL, hyperlink destination, or file reference.
+map shift+super+y kitten launch_hints.py hyperlink-copy
 # kitty.new-tab: Open a new tab.
 map super+n new_tab
 # kitty.new-tab-cwd: Open a new tab in the current working directory.
