@@ -17,7 +17,7 @@ def handle_result(args, answer, target_window_id, boss):
         return
 
     mode, = args[1:]
-    title = {"url": "Choose URL", "hyperlink": "Choose text"}[mode]
+    title = {"url": "Choose URL", "hyperlink": "Choose text", "hyperlink-copy": "Copy hint"}[mode]
     helper = which("hint-native")
     if helper is None:
         boss.show_error(title, "hint-native is missing. Run make kitty-native-hints.")
