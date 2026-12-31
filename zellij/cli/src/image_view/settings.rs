@@ -72,6 +72,7 @@ pub struct Settings {
     bindings: BTreeMap<u8, Action>,
 }
 
+#[cfg(test)]
 impl Default for Settings {
     fn default() -> Self {
         Self::parse(REGISTRY, toml::Table::new()).expect("valid bundled image viewer settings")

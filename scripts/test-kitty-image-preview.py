@@ -364,15 +364,17 @@ signal.pause()
             revised = (38, 207, 223)
             registry = home / ".config/dotfiles/keybindings.toml"
             routes = home / ".config/zellij/file-routes.toml"
-            for config_file in (registry, routes):
-                config_file.parent.mkdir(parents=True, exist_ok=True)
+            # Detach setup's links before writing any fixture overrides.
+            for link, source_file in [(registry, ROOT / "config/keybindings.toml"),
+                                      (routes, ROOT / "zellij/file-routes.toml")]:
+                if not link.is_symlink() or not link.samefile(source_file):
+                    raise AssertionError(f"Missing managed configuration link: {link}")
+                link.unlink()
             custom = work / "bin/custom-open"
             custom.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/custom-target"\n')
             custom.chmod(0o755)
-            registry.write_text((ROOT / "config/keybindings.toml").read_text().replace(
-                'open_file = ["O"]', 'open_file = ["v"]'))
-            routes.write_text((ROOT / "zellij/file-routes.toml").read_text().replace(
-                'open_file = ["xdg-open"]', 'open_file = ["custom-open", "--view"]'))
+            registry.write_text("[image_view]\nopen_file=['v']\nclose=['q']\n")
+            routes.write_text("routes=[]\n[image_view.linux]\nopen_file=['custom-open', '--view']\n")
             png(source / IMAGE, revised)
             update_preview(source / IMAGE)
 

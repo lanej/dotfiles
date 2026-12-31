@@ -256,7 +256,7 @@ fn identify(path: &Path, args: &[String]) -> Option<Size> {
     (width > 0 && height > 0).then_some((width, height))
 }
 
-#[derive(Default)]
+#[cfg_attr(test, derive(Default))]
 struct Image {
     settings: Settings,
     size: Option<Size>,
@@ -568,7 +568,7 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
     let mut last_screen = None;
     let mut model = None;
     let mut image_screen = None;
-    let mut image = Image::default();
+    let mut image = None;
     let mut redraw = false;
     let mut restore_controls: Option<Instant> = None;
     loop {
@@ -576,7 +576,7 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
             let next: Preview = serde_json::from_slice(&fs::read(slot)?)?;
             if preview != next {
                 model = None;
-                image = Image::default();
+                image = None;
                 preview = next;
                 last_screen = None;
             }
@@ -595,11 +595,12 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                     image_screen = Some(ImageScreen::enter()?);
                 }
                 let path = Path::new(&preview.path);
-                if last_screen.is_none() {
-                    image = Image::open(path, Settings::load()?);
-                }
+                let active = match image {
+                    Some(ref mut active) => active,
+                    None => image.insert(Image::open(path, Settings::load()?)),
+                };
                 redraw = false;
-                preview.render(path, screen, &mut image)
+                preview.render(path, screen, active)
             };
             if let Err(error) = result {
                 if slot.is_none() {
@@ -622,7 +623,9 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
             }
         }
         if restore_controls.is_some_and(|deadline| Instant::now() >= deadline) {
-            footer(screen, &image.controls(screen.cols))?;
+            if let Some(active) = &image {
+                footer(screen, &active.controls(screen.cols))?;
+            }
             restore_controls = None;
         }
         // Some Zellij versions do not forward SIGWINCH to every pane. Poll
@@ -654,9 +657,10 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
             }
             if let Some(viewer) = &mut model {
                 viewer.send(&mut bytes[..count])?;
-            } else if image.close_key(&bytes[..count]) {
-                break;
-            } else {
+            } else if let Some(image) = &mut image {
+                if image.close_key(&bytes[..count]) {
+                    break;
+                }
                 redraw = image.keys(&bytes[..count]);
                 let desktop = image.settings.desktop();
                 let path = Path::new(&preview.path);
@@ -681,6 +685,12 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                     }
                     restore_controls = Some(Instant::now() + Duration::from_secs(2));
                 }
+            } else if bytes[..count]
+                .iter()
+                .any(|b| matches!(b, b'q' | b'Q' | 13 | 10 | 27 | 3))
+            {
+                // A failed model has no active image bindings.
+                break;
             }
         }
     }
