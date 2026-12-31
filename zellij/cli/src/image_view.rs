@@ -28,7 +28,8 @@ Rerun to reload a changed file. Reopening a model resets the camera.
 
 Images start centered and shrink to fit. Press +/= or - to zoom, hjkl to pan,
 f to fit the pane, 1 for actual pixels, and 0 or r to reset.
-Press c to copy the image path or o to open its containing folder.
+Press c to copy the path, o to open the folder, or O to open the image
+in the default application.
 Models (Rasterminal) support GLB, glTF, STL, OBJ and PLY by default.
 Focus the viewer to use hjkl to orbit, +/- to zoom, r to reset the camera,
 and 1/2/3 for wireframe, flat or Phong shading. Press q to close either view.
@@ -318,20 +319,20 @@ impl Image {
 
     fn controls(&self, cols: u16) -> &'static str {
         let choices: &[&str] = if self.fit_only {
-            &[" f fit  0 reset  c copy path  o open folder  q close"]
+            &[" f fit  0 reset  c copy path  o folder  O open file  q close"]
         } else {
             &[
-                " +/- zoom  f fit  1 actual  0 reset  hjkl pan  c copy path  o open folder  q / Esc / Enter close",
-                " +/- zoom  f fit  0 reset  hjkl pan  c copy path  o folder  q close",
-                " +/- zoom  f fit  c copy path  o folder  q",
-                " +/- zoom  c copy  o folder  q",
+                " +/- zoom  f fit  1 actual  0 reset  hjkl pan  c copy path  o folder  O open file  q / Esc / Enter close",
+                " +/- zoom  f fit  0 reset  hjkl pan  c copy path  o folder  O file  q close",
+                " +/- zoom  f fit  c copy  o folder  O file  q",
+                " +/- zoom  c copy  o folder  O file  q",
             ]
         };
         choices
             .iter()
             .copied()
             .find(|s| s.len() <= usize::from(cols))
-            .unwrap_or(" c copy  o folder  q")
+            .unwrap_or(" c copy  o folder  O file  q")
     }
 }
 
@@ -554,9 +555,15 @@ fn copy_path(path: &str) -> Result<()> {
     Ok(())
 }
 
-fn open_folder(path: &str) -> Result<()> {
+fn open_target(path: &str, key: u8) -> Result<&'static str> {
     let folder = Path::new(path).parent().context("Missing parent folder")?;
-    crate::file_routes::system_open(folder.to_str().context("Invalid folder")?, folder)
+    if key == b'o' {
+        crate::file_routes::system_open(folder.to_str().context("Invalid folder")?, folder)?;
+        Ok("Folder opened")
+    } else {
+        crate::file_routes::system_open(path, folder)?;
+        Ok("Image opened")
+    }
 }
 
 fn footer(screen: Screen, message: &str) -> Result<()> {
@@ -671,7 +678,7 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                 for key in &bytes[..count] {
                     let action = match key {
                         b'c' => copy_path(&preview.path).map(|_| "Path copied"),
-                        b'o' => open_folder(&preview.path).map(|_| "Folder opened"),
+                        b'o' | b'O' => open_target(&preview.path, *key),
                         _ => continue,
                     };
                     match action {
