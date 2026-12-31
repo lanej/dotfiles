@@ -75,6 +75,21 @@ References such as `src/main.rs:42:7` open at line 42, column 7. Absolute paths,
 
 Images open in a preview split on the right. The preview starts centered and shrinks large images to fit. Focus the preview and press **f** to fill the available space while preserving aspect ratio, **+** or **=** to zoom in, **-** to zoom out, and **hjkl** to pan. **1** shows actual pixels and **0** or **r** restores the initial view. Press **c** to copy the absolute image path to the system clipboard, **o** to open its containing folder, or **Shift+O** to open the image in the default app. All three preserve the current view. Linux uses `wl-copy` on Wayland or `xclip` on X11, and `xdg-open` for files and folders. Manual zoom holds its scale on resize. Opening or reloading an image resets the view. Press **q**, **Escape**, or **Enter** to close it. From a floating source pane, a new editor or preview opens in another floating pane. The same picker opens ordinary hyperlinks with Kitty.
 
+Edit [image-view.toml](../zellij/image-view.toml) at `~/.config/zellij/image-view.toml` to change image controls or programs. Reopen the image to reload settings in the same pane. Missing settings inherit the bundled defaults. For example, to copy with **y**, open with **v**, and use Preview on macOS:
+
+```toml
+[keys]
+copy_path = ["y"]
+open_file = ["v"]
+
+[macos]
+open_file = ["open", "-a", "Preview"]
+```
+
+Each key list replaces all aliases for that action. Use a single visible ASCII character, `Esc`, `Enter`, or `Ctrl+C` per entry. Keys are case-sensitive. Use `[]` to unbind an action. Keep at least one close key and assign each key only once. The footer shows the first binding for each action that fits.
+
+Set `copy`, `open_folder`, and `open_file` independently under `[macos]` or `[linux]`. Commands run on the preview host without a shell. The clipboard command reads the path on stdin. The openers receive the absolute path as their last argument. On Wayland, Linux prefers `wayland_copy` when installed. Under `[programs]`, `kitten` and `kitty` name compatible executables and `identify` accepts a command list for ImageMagick.
+
 Manual zoom shows a still frame for PNG, JPEG, WebP, GIF, BMP, ICO and TIFF. Images that require external codecs retain the default and **f** views.
 
 GLB, glTF, STL, OBJ and PLY files open in the same preview pane as images. Focus the model and press **h/l** to orbit left/right or **j/k** to tilt down/up. Use **+** or **=** to zoom in, **-** to zoom out, **r** to reset, **1/2/3** for wireframe, flat or Phong shading, **Space** to spin and **q** to close. Uppercase **K** toggles backface culling and **L** cycles lighting.
