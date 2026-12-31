@@ -128,6 +128,12 @@ impl TryFrom<RouteConfig> for Route {
 #[serde(deny_unknown_fields)]
 struct Table {
     routes: Vec<Route>,
+    #[serde(default)]
+    image_view: toml::Table,
+}
+
+pub(crate) fn image_settings() -> Result<toml::Table> {
+    Ok(Table::load()?.image_view)
 }
 
 impl Table {
@@ -325,7 +331,7 @@ fn arguments(template: &[String], target: &Target) -> Vec<String> {
 }
 
 /// Background launch success means the program started, not that a GUI displayed the file.
-fn background(args: &[String], cwd: &Path) -> Result<()> {
+pub(crate) fn background(args: &[String], cwd: &Path) -> Result<()> {
     let mut error = tempfile::tempfile()?;
     let mut child = Command::new(&args[0])
         .args(&args[1..])

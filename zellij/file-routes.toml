@@ -28,3 +28,22 @@ fallback = "neovim"
 # command = ["drawio", "{path}"]
 # launch = "background" # default; use "pane" for an interactive right split
 # fallback = "neovim" # optional for background applications
+
+# Executables must support the corresponding Kitty protocol. Try kitten first.
+[image_view.programs]
+kitten = "kitten"
+kitty = "kitty"
+identify = ["identify"]
+
+# Commands are argument lists. Copy reads stdin. Open gets one final path.
+[image_view.macos]
+copy = ["pbcopy"]
+open_folder = ["open"]
+open_file = ["open"]
+
+[image_view.linux]
+copy = ["xclip", "-selection", "clipboard", "-in"]
+# Prefer this command in Wayland sessions when installed.
+wayland_copy = ["wl-copy"]
+open_folder = ["xdg-open"]
+open_file = ["xdg-open"]

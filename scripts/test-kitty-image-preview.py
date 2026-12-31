@@ -100,6 +100,7 @@ def exercise(work):
            "XDG_CACHE_HOME": str(home / ".cache"), "XDG_DATA_HOME": str(home / ".local/share"),
            "XDG_RUNTIME_DIR": str(work / "run"), "ZELLIJ_SOCKET_DIR": str(work / "run"),
            "PATH": str(work / "bin") + os.pathsep + os.environ["PATH"]}
+    env.pop("WAYLAND_DISPLAY", None)
     (work / "run").mkdir(mode=0o700)
     (work / "bin").mkdir()
     (work / "bin/hint-native").symlink_to(Path(os.environ["KITTY_NATIVE_HINTS_BIN"]).resolve())
@@ -169,6 +170,9 @@ signal.pause()
     opener = work / "bin/open-hint"
     opener.write_text('#!/bin/sh\nprintf "%s" "$1" > "$HOME/opened-url"\n')
     opener.chmod(0o755)
+    desktop_opener = work / "bin/xdg-open"
+    desktop_opener.write_text('#!/bin/sh\n[ "$#" = 1 ] || exit 1\nprintf "%s" "$1" > "$HOME/opened-target"\n')
+    desktop_opener.chmod(0o755)
     socket = "unix:" + str(work / "kitty.sock")
     def command(*args):
         return subprocess.check_output(args, env=env, text=True, stderr=subprocess.DEVNULL, timeout=6)
@@ -299,6 +303,17 @@ signal.pause()
 
             key("equal")
             until("125% image pixels", lambda: image_size() == (150, 120))
+            key("c")
+            until("absolute preview path on the clipboard", lambda: command(
+                "xclip", "-selection", "clipboard", "-out") == str((source / IMAGE).resolve()))
+            key("o")
+            until("the containing folder at the system opener", lambda: (
+                home / "opened-target").read_text() == str((source / IMAGE).resolve().parent))
+            key("shift+o")
+            until("the image file at the system opener", lambda: (
+                home / "opened-target").read_text() == str((source / IMAGE).resolve()))
+            if not preview_has_focus() or image_size() != (150, 120):
+                raise AssertionError("Preview actions changed focus or zoom")
             key("minus")
             until("native pixels after zooming out", lambda: image_bounds() == before)
             key("f")
@@ -347,6 +362,19 @@ signal.pause()
             before = until("the red preview with source focus", lambda: frame_with(red))
             # Regenerate the same path and keep the existing pane ID and geometry.
             revised = (38, 207, 223)
+            registry = home / ".config/dotfiles/keybindings.toml"
+            routes = home / ".config/zellij/file-routes.toml"
+            # Detach setup's links before writing any fixture overrides.
+            for link, source_file in [(registry, ROOT / "config/keybindings.toml"),
+                                      (routes, ROOT / "zellij/file-routes.toml")]:
+                if not link.is_symlink() or not link.samefile(source_file):
+                    raise AssertionError(f"Missing managed configuration link: {link}")
+                link.unlink()
+            custom = work / "bin/custom-open"
+            custom.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/custom-target"\n')
+            custom.chmod(0o755)
+            registry.write_text("[image_view]\nopen_file=['v']\nclose=['q']\n")
+            routes.write_text("routes=[]\n[image_view.linux]\nopen_file=['custom-open', '--view']\n")
             png(source / IMAGE, revised)
             update_preview(source / IMAGE)
 
@@ -364,6 +392,16 @@ signal.pause()
                 frames = [frame.crop(bounds) for frame in (before, after)]
                 frames[0].save(Path(artifacts) / "preview-reuse.gif", save_all=True,
                                append_images=frames[1:], duration=1500, loop=0)
+
+            until("configured preview controls", lambda: "v file" in remote("get-text"))
+            command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{preview['id']}")
+            until("the updated preview to gain focus", preview_has_focus)
+            key("v")
+            until("custom viewer arguments", lambda: (home / "custom-target").read_text().splitlines()
+                  == ["--view", str((source / IMAGE).resolve())])
+            command("zellij", "--session", session, "action", "focus-pane-id", f"terminal_{original['id']}")
+            registry.unlink()
+            routes.unlink()
 
             model = source / "pallet.stl"
             model.write_text(pallet_stl(), encoding="ascii")

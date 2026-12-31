@@ -71,6 +71,20 @@ class KeybindingsTest(unittest.TestCase):
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         return result
 
+    def test_image_keys_are_case_sensitive_and_never_generated_as_global_maps(self):
+        config = REGISTRY + '\n[image_view]\nopen_folder=["o"]\nopen_file=["O"]\nclose=["q"]\n'
+        self.write("config/keybindings.toml", config)
+        self.run_cli("generate")
+        self.run_cli("check")
+        self.assertNotIn("open_file", (self.root / "kitty/kittyconf").read_text())
+        for key, action in [("o", "open_folder"), ("shift+o", "open_file")]:
+            report = json.loads(self.run_cli("list", "--chord", key, "--json").stdout)
+            self.assertEqual([b["action"] for b in report["bindings"]], [action])
+        self.write("config/keybindings.toml", config + 'copy_path=["o"]\n')
+        self.run_cli("check", status=1)
+        self.write("config/keybindings.toml", config + 'copy_path=["bad"]\n')
+        self.run_cli("check", status=2)
+
     def test_generate_preserves_unmanaged_content_and_detects_drift(self):
         self.run_cli("generate", "--check", status=1)
         self.run_cli("generate")

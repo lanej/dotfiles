@@ -224,14 +224,18 @@ impl Preview {
         ensure!(path.is_file(), "Preview path must be a file");
         let search = std::env::var_os("PATH").unwrap_or_default();
         // Pass the caller's viewer to the pane, since the server may have a different PATH.
-        let programs: &[&str] = if model {
-            &["rasterminal"]
+        let programs = if model {
+            vec![("rasterminal".into(), Renderer::Rasterminal)]
         } else {
-            &["kitten", "kitty"]
+            let tools = crate::image_view::settings::Settings::load()?.programs;
+            vec![
+                (tools.kitten, Renderer::Kitten),
+                (tools.kitty, Renderer::Kitty),
+            ]
         };
-        for &program in programs {
+        for (program, renderer) in programs {
             for directory in std::env::split_paths(&search) {
-                let viewer = directory.join(program);
+                let viewer = directory.join(&program);
                 if fs::metadata(&viewer)
                     .is_ok_and(|info| info.is_file() && info.permissions().mode() & 0o111 != 0)
                 {
@@ -242,11 +246,7 @@ impl Preview {
                             .into_os_string()
                             .into_string()
                             .map_err(|_| anyhow::anyhow!("Viewer path must be UTF-8"))?,
-                        renderer: match program {
-                            "kitty" => Renderer::Kitty,
-                            "kitten" => Renderer::Kitten,
-                            _ => Renderer::Rasterminal,
-                        },
+                        renderer,
                         revision: nonce()?,
                     });
                 }

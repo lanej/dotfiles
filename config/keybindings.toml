@@ -412,3 +412,19 @@ app = "kitty"
 chord = "alt+w"
 action = "send_text all \\ew"
 description = "Open the shell worktree picker."
+
+# Focused image preview only. The first key for each action appears in the footer.
+[image_view]
+copy_path = ["c"]
+open_folder = ["o"]
+open_file = ["O"]
+zoom_in = ["+", "="]
+zoom_out = ["-"]
+fit = ["f"]
+actual = ["1"]
+reset = ["0", "r"]
+left = ["h"]
+down = ["j"]
+up = ["k"]
+right = ["l"]
+close = ["q", "Q", "Esc", "Enter", "Ctrl+C"]

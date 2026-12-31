@@ -1,6 +1,6 @@
 # Keybinding registry
 
-The registry owns all 32 configured Kitty shortcuts and all 26 active skhd window shortcuts, and checks them against any new native bindings. Both configurations generate their owned shortcuts from `config/keybindings.toml`. Initial coverage is explicit root-mode mappings in `kitty/kittyconf` and default-mode hotkeys in `yabai/skhdrc`. A shortcut free in Kitty can still be consumed globally by skhd: Cmd+Shift+L, for example, is bound there to move a window east.
+The registry owns the focused image viewer bindings, all 32 configured Kitty shortcuts and all 26 active skhd window shortcuts, and checks them against any new native bindings. Both configurations generate their owned shortcuts from `config/keybindings.toml`. Initial coverage is explicit root-mode mappings in `kitty/kittyconf` and default-mode hotkeys in `yabai/skhdrc`. A shortcut free in Kitty can still be consumed globally by skhd: Cmd+Shift+L, for example, is bound there to move a window east.
 
 ```sh
 make keybindings
@@ -73,7 +73,13 @@ Focus the agent pane containing the filename and press **Cmd+Shift+U**. Pick a h
 
 References such as `src/main.rs:42:7` open at line 42, column 7. Absolute paths, `~/` paths, quoted paths with spaces, and `file://` hyperlinks work too. File-link fragments accept `#42`, `#L42`, `#L42C7`, and line ranges such as `#L42-L50`, which open at their first line. Common extensionless names such as `README` and `Makefile` are recognized.
 
-Images open in a preview split on the right. The preview starts centered and shrinks large images to fit. Focus the preview and press **f** to fill the available space while preserving aspect ratio, **+** or **=** to zoom in, **-** to zoom out, and **hjkl** to pan. **1** shows actual pixels and **0** or **r** restores the initial view. Manual zoom holds its scale on resize. Opening or reloading an image resets the view. Press **q**, **Escape**, or **Enter** to close it. From a floating source pane, a new editor or preview opens in another floating pane. The same picker opens ordinary hyperlinks with Kitty.
+Images open in a preview split on the right. The preview starts centered and shrinks large images to fit. Focus the preview and press **f** to fill the available space while preserving aspect ratio, **+** or **=** to zoom in, **-** to zoom out, and **hjkl** to pan. **1** shows actual pixels and **0** or **r** restores the initial view. Press **c** to copy the absolute image path to the system clipboard, **o** to open its containing folder, or **Shift+O** to open the image in the default app. All three preserve the current view. Linux uses `wl-copy` on Wayland or `xclip` on X11, and `xdg-open` for files and folders. Manual zoom holds its scale on resize. Opening or reloading an image resets the view. Press **q**, **Escape**, or **Enter** to close it. From a floating source pane, a new editor or preview opens in another floating pane. The same picker opens ordinary hyperlinks with Kitty.
+
+Edit `[image_view]` in [config/keybindings.toml](../config/keybindings.toml) to rebind the focused viewer. For example, change `copy_path` to `["y"]` and `open_file` to `["v"]`. Run `make zellij-config` once to link the registry under `~/.config/dotfiles/`. Reopen an image in the same pane to reload both files. The viewer reads its keys directly, so these edits require no Kitty or skhd regeneration.
+
+The section defines the complete set of image bindings. Omitting the entire section restores the bundled defaults. Each action takes a list of case-sensitive visible ASCII characters or the named keys `Esc`, `Enter`, and `Ctrl+C`. Use `[]` to unbind an action. Keep at least one close key and assign each key only once. The footer shows the first binding for each action that fits.
+
+Choose programs in [zellij/file-routes.toml](../zellij/file-routes.toml). Under `[image_view.macos]` or `[image_view.linux]`, set `copy`, `open_folder`, and `open_file` independently. For example, set `open_file = ["open", "-a", "Preview"]` on macOS. Commands run on the preview host without a shell. The clipboard command reads the path on stdin. The openers receive the absolute path as their last argument. On Wayland, Linux prefers `wayland_copy` when installed. Under `[image_view.programs]`, `kitten` and `kitty` name compatible executables and `identify` accepts a command list for ImageMagick.
 
 Manual zoom shows a still frame for PNG, JPEG, WebP, GIF, BMP, ICO and TIFF. Images that require external codecs retain the default and **f** views.
 

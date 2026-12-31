@@ -1,5 +1,8 @@
 //! Pane-aware image preview. Kitty handles normal previews and all transfers.
 //! Decode locally only for explicit zoom, which can show part of the image.
+pub(crate) mod settings;
+
+use self::settings::{Action, Settings};
 use crate::{
     image_hints::{Preview, Renderer},
     model_view::Model,
@@ -14,7 +17,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use unicode_width::UnicodeWidthChar;
 
 pub const HELP: &str = "\
@@ -26,11 +29,15 @@ one preview per tab without moving focus. Outside a verified calling pane,
 specify the session and tab. The pane command prints its pane ID.
 Rerun to reload a changed file. Reopening a model resets the camera.
 
-Images start centered and shrink to fit. Press +/= or - to zoom, hjkl to pan,
+Image controls: ~/.config/dotfiles/keybindings.toml [image_view]
+Image programs: ~/.config/zellij/file-routes.toml [image_view.*]
+Images start centered and shrink to fit. By default, press +/= or - to zoom, hjkl to pan,
 f to fit the pane, 1 for actual pixels, and 0 or r to reset.
+Press c to copy the path, o to open the folder, or O to open the image
+in the default application.
 Models (Rasterminal) support GLB, glTF, STL, OBJ and PLY by default.
 Focus the viewer to use hjkl to orbit, +/- to zoom, r to reset the camera,
-and 1/2/3 for wireframe, flat or Phong shading. Press q to close either view.
+and 1/2/3 for wireframe, flat or Phong shading. Press q to close the model.
 
 Examples:
   zellij-helper preview layout.stl
@@ -148,29 +155,29 @@ impl View {
         self.offset.1 = clamp(self.offset.1, body.1, size.1);
     }
 
-    fn key(&mut self, key: u8, body: Size, size: Size) {
+    fn key(&mut self, key: Action, body: Size, size: Size) {
         let scale = self.scale(body, size);
         match key {
-            b'0' | b'r' => *self = Self::default(),
-            b'f' => {
+            Action::Reset => *self = Self::default(),
+            Action::Fit => {
                 *self = Self {
                     zoom: Zoom::Fit,
                     ..Self::default()
                 }
             }
-            b'1' => self.zoom = Zoom::Manual(1.0),
-            b'+' | b'=' => {
+            Action::Actual => self.zoom = Zoom::Manual(1.0),
+            Action::ZoomIn => {
                 // Stop when one source pixel spans the shorter pane dimension.
                 let limit = f64::from(body.0.min(body.1));
                 self.zoom = Zoom::Manual((scale * 1.25).min(limit.max(scale)));
             }
-            b'-' => {
+            Action::ZoomOut => {
                 self.zoom = Zoom::Manual((scale / 1.25).max(1.0 / f64::from(size.0.max(size.1))))
             }
-            b'h' => self.offset.0 -= f64::from(body.0) / (4.0 * scale),
-            b'l' => self.offset.0 += f64::from(body.0) / (4.0 * scale),
-            b'k' => self.offset.1 -= f64::from(body.1) / (4.0 * scale),
-            b'j' => self.offset.1 += f64::from(body.1) / (4.0 * scale),
+            Action::Left => self.offset.0 -= f64::from(body.0) / (4.0 * scale),
+            Action::Right => self.offset.0 += f64::from(body.0) / (4.0 * scale),
+            Action::Up => self.offset.1 -= f64::from(body.1) / (4.0 * scale),
+            Action::Down => self.offset.1 += f64::from(body.1) / (4.0 * scale),
             _ => return,
         }
         self.constrain(body, size);
@@ -231,9 +238,10 @@ fn reader(path: &Path) -> Option<image::ImageReader<io::BufReader<fs::File>>> {
         .ok()
 }
 
-fn identify(path: &Path) -> Option<Size> {
+fn identify(path: &Path, args: &[String]) -> Option<Size> {
     // ImageMagick is already optional for Kitty's less common image formats.
-    let output = Command::new("identify")
+    let output = Command::new(&args[0])
+        .args(&args[1..])
         .args(["-ping", "-format", "%w %h", "--"])
         .arg(path)
         .output()
@@ -248,8 +256,9 @@ fn identify(path: &Path) -> Option<Size> {
     (width > 0 && height > 0).then_some((width, height))
 }
 
-#[derive(Default)]
+#[cfg_attr(test, derive(Default))]
 struct Image {
+    settings: Settings,
     size: Option<Size>,
     body: Size,
     view: View,
@@ -258,21 +267,24 @@ struct Image {
 }
 
 impl Image {
-    fn open(path: &Path) -> Self {
+    fn open(path: &Path, settings: Settings) -> Self {
         let size = reader(path)
             .and_then(|r| r.into_dimensions().ok())
             .filter(|&(w, h)| w > 0 && h > 0);
         Self {
-            size: size.or_else(|| identify(path)),
+            size: size.or_else(|| identify(path, &settings.programs.identify)),
+            settings,
             fit_only: size.is_none(),
-            ..Self::default()
+            view: View::default(),
+            body: (0, 0),
+            source: None,
         }
     }
 
     fn keys(&mut self, keys: &[u8]) -> bool {
         let previous = self.view;
-        for &key in keys {
-            if !self.fit_only || matches!(key, b'f' | b'0' | b'r') {
+        for key in keys.iter().filter_map(|&byte| self.settings.action(byte)) {
+            if !self.fit_only || matches!(key, Action::Fit | Action::Reset) {
                 self.view
                     .key(key, self.body, self.size.unwrap_or(self.body));
             }
@@ -315,16 +327,14 @@ impl Image {
         format!("{mode}{percent:.0}%  {}×{} px  ", size.0, size.1)
     }
 
-    fn controls(&self, cols: u16) -> &'static str {
-        if self.fit_only {
-            " f fit  0 reset  q close"
-        } else if cols >= 70 {
-            " +/- zoom  f fit  1 actual  0 reset  hjkl pan  q / Esc / Enter  close"
-        } else if cols >= 46 {
-            " +/- zoom  f fit  0 reset  hjkl pan  q close"
-        } else {
-            " +/- zoom  f fit  0 reset  q"
-        }
+    fn controls(&self, cols: u16) -> String {
+        self.settings.controls(cols, self.fit_only)
+    }
+
+    fn close_key(&self, bytes: &[u8]) -> bool {
+        bytes
+            .iter()
+            .any(|&byte| self.settings.action(byte) == Some(Action::Close))
     }
 }
 
@@ -444,7 +454,7 @@ impl Preview {
                 &format!(" {}{name}", image.label()),
                 usize::from(screen.cols),
             );
-            let footer = clip(image.controls(screen.cols), usize::from(screen.cols));
+            let footer = image.controls(screen.cols);
             print!(
                 "\x1b[1;1H\x1b[2m{header}\x1b[0m\x1b[{};1H\x1b[2m{footer}\x1b[0m",
                 screen.rows
@@ -512,10 +522,38 @@ impl Drop for ImageScreen {
     }
 }
 
-fn close_key(bytes: &[u8]) -> bool {
-    bytes
-        .iter()
-        .any(|b| matches!(b, b'q' | b'Q' | 13 | 10 | 27 | 3))
+fn copy_path(path: &str, args: &[String]) -> Result<()> {
+    let mut child = Command::new(&args[0])
+        .args(&args[1..])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .context("Cannot start clipboard tool")?;
+    let written = child
+        .stdin
+        .take()
+        .context("Missing stdin")?
+        .write_all(path.as_bytes());
+    let status = child.wait()?;
+    written?;
+    if !status.success() {
+        bail!("Clipboard tool failed with {status}");
+    }
+    Ok(())
+}
+
+fn open_target(path: &Path, args: &[String]) -> Result<()> {
+    let mut command = args.to_vec();
+    command.push(path.to_str().context("Invalid path")?.into());
+    crate::file_routes::background(&command, path.parent().unwrap_or(path))
+}
+
+fn footer(screen: Screen, message: &str) -> Result<()> {
+    let label = clip(message, usize::from(screen.cols));
+    print!("\x1b[{};1H\x1b[2K\x1b[2m{label}\x1b[0m", screen.rows);
+    io::stdout().flush()?;
+    Ok(())
 }
 
 fn show_error(screen: Screen, message: &str) -> Result<()> {
@@ -530,14 +568,15 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
     let mut last_screen = None;
     let mut model = None;
     let mut image_screen = None;
-    let mut image = Image::default();
+    let mut image = None;
     let mut redraw = false;
+    let mut restore_controls: Option<Instant> = None;
     loop {
         if let Some(slot) = slot {
             let next: Preview = serde_json::from_slice(&fs::read(slot)?)?;
             if preview != next {
                 model = None;
-                image = Image::default();
+                image = None;
                 preview = next;
                 last_screen = None;
             }
@@ -547,6 +586,7 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
             || (preview.renderer != Renderer::Rasterminal
                 && (redraw || last_screen != Some(screen)))
         {
+            restore_controls = None;
             let result = if preview.renderer == Renderer::Rasterminal {
                 image_screen = None;
                 Model::start(&preview).map(|viewer| model = Some(viewer))
@@ -555,11 +595,12 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                     image_screen = Some(ImageScreen::enter()?);
                 }
                 let path = Path::new(&preview.path);
-                if last_screen.is_none() {
-                    image = Image::open(path);
-                }
+                let active = match image {
+                    Some(ref mut active) => active,
+                    None => image.insert(Image::open(path, Settings::load()?)),
+                };
                 redraw = false;
-                preview.render(path, screen, &mut image)
+                preview.render(path, screen, active)
             };
             if let Err(error) = result {
                 if slot.is_none() {
@@ -580,6 +621,12 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
                 model = None;
                 show_error(screen, &format!("rasterminal failed with {status}"))?;
             }
+        }
+        if restore_controls.is_some_and(|deadline| Instant::now() >= deadline) {
+            if let Some(active) = &image {
+                footer(screen, &active.controls(screen.cols))?;
+            }
+            restore_controls = None;
         }
         // Some Zellij versions do not forward SIGWINCH to every pane. Poll
         // geometry as well as input; this redraws after terminal and pane resizes.
@@ -610,10 +657,40 @@ pub fn view(mut preview: Preview, slot: Option<&Path>) -> Result<()> {
             }
             if let Some(viewer) = &mut model {
                 viewer.send(&mut bytes[..count])?;
-            } else if close_key(&bytes[..count]) {
-                break;
-            } else {
+            } else if let Some(image) = &mut image {
+                if image.close_key(&bytes[..count]) {
+                    break;
+                }
                 redraw = image.keys(&bytes[..count]);
+                let desktop = image.settings.desktop();
+                let path = Path::new(&preview.path);
+                for &key in &bytes[..count] {
+                    let action = match image.settings.action(key) {
+                        Some(Action::CopyPath) => {
+                            copy_path(&preview.path, desktop.clipboard()).map(|_| "Path copied")
+                        }
+                        Some(Action::OpenFolder) => path
+                            .parent()
+                            .context("Missing parent folder")
+                            .and_then(|dir| open_target(dir, &desktop.open_folder))
+                            .map(|_| "Folder opened"),
+                        Some(Action::OpenFile) => {
+                            open_target(path, &desktop.open_file).map(|_| "Image opened")
+                        }
+                        _ => continue,
+                    };
+                    match action {
+                        Ok(message) => footer(screen, message)?,
+                        Err(error) => footer(screen, &format!("{error:#}"))?,
+                    }
+                    restore_controls = Some(Instant::now() + Duration::from_secs(2));
+                }
+            } else if bytes[..count]
+                .iter()
+                .any(|b| matches!(b, b'q' | b'Q' | 13 | 10 | 27 | 3))
+            {
+                // A failed model has no active image bindings.
+                break;
             }
         }
     }
@@ -767,13 +844,13 @@ mod tests {
         let path = dir.path().join("preview.png");
         let pixels = image::RgbImage::from_fn(8, 4, |x, y| image::Rgb([x as u8, y as u8, 10]));
         pixels.save(&path).unwrap();
-        let mut image = Image::open(&path);
+        let mut image = Image::open(&path, Settings::default());
         assert_eq!(image.prepare(&path, (4, 4)).0, (4, 2));
         assert!(image.keys(b"1ll"));
         let (_, frame) = image.prepare(&path, (4, 4));
         assert_eq!(frame.unwrap().to_rgb8().get_pixel(0, 0).0, [4, 0, 10]);
         image::RgbImage::new(2, 3).save(&path).unwrap();
-        image = Image::open(&path);
+        image = Image::open(&path, Settings::default());
         let (size, frame) = image.prepare(&path, (4, 4));
         assert_eq!(size, (2, 3));
         assert!(frame.is_none());
@@ -783,8 +860,9 @@ mod tests {
     fn sanitize_and_fit_terminal_text() {
         assert_eq!(clip(" hi\x1b[31m", 3), " hi");
         assert_eq!(clip("盤面", 2), "盤");
-        assert!(close_key(b"q"));
-        assert!(close_key(b"\x1b[27u"));
-        assert!(!close_key(b"x"));
+        let image = Image::default();
+        assert!(image.close_key(b"q"));
+        assert!(image.close_key(b"\x1b[27u"));
+        assert!(!image.close_key(b"x"));
     }
 }
