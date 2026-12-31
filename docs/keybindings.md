@@ -103,4 +103,4 @@ Missing files, invalid routes, unavailable programs, and immediate application f
 
 ## Kitty hint selection
 
-Cmd+Shift+U selects hyperlinks and file references; Ctrl+Shift+E selects visible URLs. Both use `asdfghjkl` labels ordered from top to bottom. Unmatched text dims and labels use the active Kitty palette. Escape cancels and restores the original pane colors.
+Cmd+Shift+U opens hyperlinks and file references; Ctrl+Shift+E opens visible URLs. Cmd+Shift+Y copies a selected link destination or file reference (including line and column) to the local clipboard without opening it. All use `asdfghjkl` labels ordered from top to bottom. Unmatched text dims and labels use the active Kitty palette. Escape cancels and restores the original pane colors.

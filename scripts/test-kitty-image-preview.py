@@ -178,8 +178,8 @@ signal.pause()
         return json.loads(command("zellij", "--session", session, "action", "list-panes", "--json"))
     def key(name):
         command("xdotool", "key", "--clearmodifiers", name)
-    def hint(fragment, label, url_mode=False, check_receiver_hidden=False):
-        title = "Choose URL" if url_mode else "Choose text"
+    def hint(fragment, label, url_mode=False, check_receiver_hidden=False, copy_mode=False):
+        title = "Copy hint" if copy_mode else ("Choose URL" if url_mode else "Choose text")
         badge_rgb = bytes.fromhex(palette["selection_background"].lstrip("#"))
         badge = re.compile(r"\x1b\[[\d:;]*48:2:" + ":".join(map(str, badge_rgb)) + r"[;m]")
         def find():
@@ -192,7 +192,7 @@ signal.pause()
                             if fragment in plain and badge.search(output):
                                 return window["id"]
             return None
-        key("ctrl+shift+e" if url_mode else "super+shift+u")
+        key("super+shift+y" if copy_mode else ("ctrl+shift+e" if url_mode else "super+shift+u"))
         if check_receiver_hidden:
             until("the Zellij receiver pane", lambda: any(p["title"] == "Kitty hints" for p in panes()))
             visible = remote("get-text")
@@ -211,7 +211,7 @@ signal.pause()
         if not re.search(r"^background\s+" + palette["background"] + r"$", colors, re.I | re.M):
             raise AssertionError("The overlay changed the source theme")
         artifacts = os.environ.get("KITTY_HINT_ARTIFACTS")
-        if artifacts and (url_mode or fragment in ("screenshots/plan-viewer", "reference.rs")):
+        if artifacts and not copy_mode and (url_mode or fragment in ("screenshots/plan-viewer", "reference.rs")):
             image = ImageGrab.grab().convert("RGB")
             colors = dict((color, count) for count, color in image.getcolors(image.width * image.height))
             keys = ["selection_background", "color0"]
@@ -448,6 +448,27 @@ signal.pause()
                       for tab in os_window["tabs"] for window in tab["windows"]))
             if remote("get-colors") != source_colors:
                 raise AssertionError("Cancelling hints changed the source pane colors")
+            # Copy modes must update the local X11 clipboard without opening a URL,
+            # spawning a preview/editor, or leaving the receiver active.
+            def clipboard():
+                return command("xclip", "-selection", "clipboard", "-out")
+
+            until("the prior receiver closed", lambda: all(p["title"] != "Kitty hints" for p in panes()))
+            before_copy = {p["id"] for p in panes()}
+            hint("lease notes", "s", copy_mode=True)
+            until("exact URL copied to clipboard", lambda: clipboard() == URL)
+            until("copy receiver released", lambda: {p["id"] for p in panes()} == before_copy)
+            if (home / "opened-url").exists():
+                raise AssertionError("Copying a URL launched the desktop opener")
+            hint("screenshots/plan-viewer", "a", copy_mode=True)
+            until("wrapped image path copied to clipboard", lambda: clipboard() == str(IMAGE))
+            until("no preview created by copying", lambda: {p["id"] for p in panes()} == before_copy)
+            hint("lease notes", "Escape", copy_mode=True)
+            until("copy cancellation restores source", lambda: {p["id"] for p in panes()} == before_copy
+                  and all(w["title"] != "Copy hint" for ow in json.loads(remote("ls"))
+                          for tab in ow["tabs"] for w in tab["windows"]))
+            if clipboard() != str(IMAGE):
+                raise AssertionError("Cancelling copy mode changed the clipboard")
             hint("lease notes", "s")
             until("the exact hyperlink at the desktop opener", lambda: (home / "opened-url").read_text() == URL)
             editor_socket = work / "editor.sock"
@@ -461,6 +482,13 @@ signal.pause()
             editor("luaeval(\"vim.api.nvim_buf_set_lines(0, 0, -1, false, {'unsaved work'}) or true\")")
             agent_id = next(p["id"] for p in panes() if str(fixture) in (p.get("terminal_command") or ""))
             command("zellij", "--session", session, "action", "focus-pane-id", str(agent_id))
+            before_copy = {p["id"] for p in panes()}
+            hint("reference.rs", "f", copy_mode=True)
+            until("source reference copied with position", lambda: clipboard() == "src/reference.rs:42:7")
+            until("copy restored the source pane", lambda: {p["id"] for p in panes()} == before_copy
+                  and any(p["id"] == agent_id and p["is_focused"] for p in panes()))
+            if editor('expand("%:p")') != str(scratch):
+                raise AssertionError("Copying a file reference changed the Neovim buffer")
             hint("reference.rs", "f")
             until("the existing editor receives focus", lambda: any(
                 f'terminal_{p["id"]}' == editor_id and p["is_focused"] for p in panes()))
