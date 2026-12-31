@@ -325,7 +325,7 @@ fn arguments(template: &[String], target: &Target) -> Vec<String> {
 }
 
 /// Background launch success means the program started, not that a GUI displayed the file.
-fn background(args: &[String], cwd: &Path) -> Result<()> {
+pub(crate) fn background(args: &[String], cwd: &Path) -> Result<()> {
     let mut error = tempfile::tempfile()?;
     let mut child = Command::new(&args[0])
         .args(&args[1..])
@@ -355,7 +355,7 @@ fn background(args: &[String], cwd: &Path) -> Result<()> {
     }
 }
 
-pub(crate) fn system_open(path: &str, cwd: &Path) -> Result<()> {
+fn system_open(path: &str, cwd: &Path) -> Result<()> {
     let program = if cfg!(target_os = "macos") {
         "open"
     } else {
