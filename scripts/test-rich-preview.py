@@ -5,10 +5,16 @@ import os
 from pathlib import Path
 import shlex
 import shutil
+import socket
+import select
+import time
+from unittest.mock import patch
 import subprocess
 import sys
 import tempfile
 import unittest
+
+import preview_worker
 
 ROOT = Path(__file__).resolve().parents[1]
 PREVIEW = ROOT / "bin/dotfiles-preview"
@@ -19,7 +25,7 @@ class RichPreview(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        self.work = Path(self.temporary.name)
+        self.work = Path(self.temporary.name).resolve()
         self.tools = self.work / "bin"
         self.tools.mkdir()
         self.env = dict(os.environ, HOME=str(self.work), XDG_CACHE_HOME=str(self.work / "cache"),
@@ -36,7 +42,15 @@ with open(os.environ['CALLS'], 'a') as f:
 print('visual transport')
 """)
         self.markdown = self.work / "notes two words.md"
-        self.markdown.write_text("# Preview heading\n\nA **bold** paragraph.\n\n<em>Raw HTML</em>\n")
+        self.markdown.write_text("# Preview heading\n\nA **bold** paragraph.\n\n<em>Raw HTML</em>\n\n"
+                                 "Inline `code`.\n\n```sh\ngit status\n```\n")
+        self.addCleanup(self.stop_worker)
+
+    def stop_worker(self):
+        with patch.dict(os.environ, self.env):
+            resources = preview_worker.worker_resources()
+            if resources:
+                preview_worker.stop(resources)
 
     def stub(self, name, source):
         path = self.tools / name
@@ -66,6 +80,7 @@ print('visual transport')
         plain = self.run_preview("path", "--", pdf, DOTFILES_PREVIEW_GRAPHICS="off")
         self.assertIn(b"Pages:", plain.stdout)
         self.assertIn(b"Preview heading", plain.stdout)
+        self.assertIn(b"git status", plain.stdout)
         visual = self.run_preview("path", "--", pdf)
         self.assertEqual(visual.stdout, b"visual transport\n", visual.stderr)
         self.assertIn("--unicode-placeholder", self.calls()[-1])
@@ -156,9 +171,127 @@ sys.stdout.buffer.write(sys.stdin.buffer.read())
 
     def test_takumi_failure_preserves_source(self):
         self.stub("takumi", "raise SystemExit(2)\n")
-        result = self.run_preview("path", "--", self.markdown)
+        result = self.run_preview("path", "--", self.markdown, DOTFILES_PREVIEW_WORKER="off")
         self.assertIn(b"Preview heading", result.stdout)
         self.assertFalse((self.work / "calls").exists())
+
+    def test_persistent_worker_lifecycle(self):
+        if os.environ.get("DOTFILES_PREVIEW_TEST_SOCKETPAIR") == "1":
+            self.skipTest("named Unix sockets unavailable; socketpair tests cover the worker protocol")
+        with patch.dict(os.environ, {**self.env, "DOTFILES_PREVIEW_WORKER": "auto"}):
+            resources = preview_worker.worker_resources()
+            self.assertIsNotNone(resources, "CI must install the native renderer and font")
+            path = preview_worker.socket_path(resources)
+            # A dead worker leaves a socket node; the next request recovers.
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as stale:
+                stale.bind(str(path))
+            for index in range(2):
+                self.markdown.write_text(f"# Live worker {index}\n\n```sh\ngit status\n```\n")
+                result = self.run_preview("path", "--", self.markdown, DOTFILES_PREVIEW_WORKER="auto")
+                self.assertEqual(result.stdout, b"visual transport\n", result.stderr)
+                inode = path.stat().st_ino
+                if index == 0:
+                    original = inode
+                else:
+                    self.assertEqual(inode, original, "worker restarted for the second uncached document")
+            preview_worker.stop(resources)
+            deadline = time.monotonic() + 2
+            while path.exists() and time.monotonic() < deadline:
+                time.sleep(.01)
+            self.assertFalse(path.exists(), "worker socket not removed on orderly stop")
+            self.markdown.write_text("# New worker after stop\n")
+            self.assertEqual(self.run_preview("path", "--", self.markdown,
+                                             DOTFILES_PREVIEW_WORKER="auto").stdout,
+                             b"visual transport\n")
+            preview_worker.stop(resources)
+
+
+class WorkerProtocol(unittest.TestCase):
+    """Exercise the real connection handler over inherited Unix socketpairs.
+
+    This also runs on hosts that restrict binding named Unix sockets; the
+    separate lifecycle test covers production bind/connect, locking and restart.
+    """
+
+    def start(self, count, program):
+        with patch.dict(os.environ, {"DOTFILES_PREVIEW_WORKER": "auto"}):
+            resources = preview_worker.worker_resources()
+        self.assertIsNotNone(resources, "install the native renderer and font")
+        node, modules, font = resources
+        pairs = [socket.socketpair() for _ in range(count)]
+        clients, children = zip(*pairs)
+        for client in clients:
+            client.settimeout(10)
+        script = f"""
+import net from 'node:net';
+import {{createWorker, createDocumentRenderer}} from {json.dumps((ROOT / 'scripts/preview-worker.mjs').as_uri())};
+const [modules, font, ...fds] = process.argv.slice(1);
+{program}
+for (const fd of fds) server.emit('connection', new net.Socket({{fd: Number(fd), readable: true, writable: true}}));
+console.log('ready');
+"""
+        process = subprocess.Popen([node, "--input-type=module", "-e", script, str(modules), str(font),
+                                    *(str(child.fileno()) for child in children)],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   pass_fds=tuple(child.fileno() for child in children))
+        for child in children:
+            child.close()
+
+        def cleanup():
+            for client in clients:
+                client.close()
+            process.terminate()
+            process.communicate(timeout=5)
+        self.addCleanup(cleanup)
+        self.assertTrue(select.select([process.stdout], [], [], 10)[0], "worker did not start")
+        self.assertEqual(process.stdout.readline(), b"ready\n")
+        return clients, process
+
+    def send(self, client, data, **options):
+        request = {"kind": "html", "data": data, "width": 320, "height": 200, **options}
+        client.sendall(json.dumps(request).encode() + b"\n")
+
+    def receive(self, client):
+        result = bytearray()
+        while chunk := client.recv(65536):
+            result.extend(chunk)
+        return bytes(result)
+
+    def test_native_worker_renders_and_rejects_resources(self):
+        clients, _ = self.start(4, "const server = createWorker(await createDocumentRenderer(modules, font));")
+        self.send(clients[0], "# Code\n\n```sh\ngit status\n```", kind="markdown",
+                  template='<style>code{font-family:"Geist Mono"}</style><!-- DOTFILES_MARKDOWN -->')
+        self.assertTrue(self.receive(clients[0]).startswith(PNG))
+        self.send(clients[1], '<img src="file:///etc/passwd">')
+        self.assertTrue(self.receive(clients[1]).startswith(b"ERR "))
+        self.send(clients[2], '<img src="https://example.invalid/remote.png">')
+        self.assertTrue(self.receive(clients[2]).startswith(b"ERR "))
+        self.send(clients[3], '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">'
+                  '<rect width="20" height="20" fill="#123456"/></svg>', kind="svg")
+        self.assertTrue(self.receive(clients[3]).startswith(PNG))
+
+    def test_disconnected_selection_cancels_and_advances_queue(self):
+        clients, process = self.start(3, """
+const server = createWorker(async ({data}, signal) => {
+  if (data === 'slow') {
+    console.log('started');
+    await new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => { console.log('canceled'); reject(new Error('aborted')); }, {once: true});
+    });
+  }
+  return Buffer.from(data);
+});
+""")
+        self.send(clients[0], "slow")
+        self.assertTrue(select.select([process.stdout], [], [], 5)[0])
+        self.assertEqual(process.stdout.readline(), b"started\n")
+        self.send(clients[1], "next")
+        clients[0].close()
+        self.assertEqual(self.receive(clients[1]), b"next")
+        self.assertTrue(select.select([process.stdout], [], [], 5)[0])
+        self.assertEqual(process.stdout.readline(), b"canceled\n")
+        self.send(clients[2], "after")
+        self.assertEqual(self.receive(clients[2]), b"after")
 
 
 if __name__ == "__main__":

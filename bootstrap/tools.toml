@@ -150,11 +150,27 @@ requires = ["node"]
 version = "15.3.0"
 pin_reasons = { version = "Tested CLI with explicit raw HTML disable and stable conversion output." }
 
+[tools.takumi-core]
+description = "Persistent native Takumi image renderer for interactive previews."
+installer = "npm"
+package = "@takumi-rs/core"
+requires = ["node"]
+version = "2.27.0"
+pin_reasons = { version = "Tested offline native renderer, resource needs and cancellation API." }
+
+[tools.preview-mono-font]
+description = "Geist Mono font for static code and Markdown previews."
+installer = "npm"
+package = "@fontsource/geist-mono"
+requires = ["node"]
+version = "6.0.2"
+pin_reasons = { version = "Known local Latin font asset path and family name." }
+
 [tools.poppler]
 description = "Preview existing PDF pages and extract metadata and text."
 installer = "system"
 package = "pdftoppm"
-native_packages = { brew = ["poppler"], apt-get = ["poppler-utils"], dnf = ["poppler-utils"], pacman = ["poppler"] }
+native_packages = { brew = ["poppler"], apt-get = ["poppler-utils"], dnf = ["poppler-utils"], pacman = ["poppler"], yay = ["poppler"] }
 
 [tools.directory-picker]
 description = "Build the Charmed directory and worktree picker for zz and zw."

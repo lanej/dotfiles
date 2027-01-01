@@ -17,6 +17,7 @@ import sys
 import tempfile
 
 from preview_style import read_colors, safe
+import preview_worker
 
 MAX_DOCUMENT = 1024 * 1024
 MAX_MEDIA = 24 * 1024 * 1024
@@ -86,9 +87,9 @@ def invoke(argv, data=None, timeout=TIMEOUT):
         return output.read(MAX_OUTPUT)
 
 
-def markdown_html(data):
-    body = invoke([program("markdown-it"), "--no-html"], data).decode("utf-8")
+def markdown_template(mono):
     colors = read_colors()
+    code_font = '"Geist Mono", monospace' if mono else "sans-serif"
 
     def color(role):
         value = colors.get(role)
@@ -103,17 +104,22 @@ body {{ margin: 0; padding: 24px; font-size: 18px; line-height: 1.45; overflow-w
 h1,h2,h3,h4 {{ color: {color("text")}; line-height: 1.2; margin: 0.8em 0 0.4em; }}
 h1 {{ font-size: 30px; }} h2 {{ font-size: 24px; }}
 a {{ color: {color("syntax.function")}; }}
-pre,code {{ background: {color("surface.raised")}; font-family: monospace; }}
+pre,code {{ background: {color("surface.raised")}; font-family: {code_font}; }}
 pre {{ padding: 12px; white-space: pre-wrap; }}
 blockquote {{ border-left: 3px solid {color("border")}; margin: 12px 0; padding-left: 12px; }}
 table {{ border-collapse: collapse; }} th,td {{ border: 1px solid {color("border")}; padding: 5px; }}
 img {{ max-width: 100%; }}
-</style><body>{body}</body></html>""".encode()
+</style><body><!-- DOTFILES_MARKDOWN --></body></html>"""
 
 
-def html_content(path, data):
+def markdown_html(data, mono):
+    body = invoke([program("markdown-it"), "--no-html"], data).decode("utf-8")
+    return markdown_template(mono).replace("<!-- DOTFILES_MARKDOWN -->", body, 1).encode()
+
+
+def html_content(path, data, mono=None):
     if kind(path) is Kind.MARKDOWN:
-        return markdown_html(data)
+        return markdown_html(data, mono)
     if kind(path) is Kind.HTML:
         return data
     raise ValueError("render accepts HTML and Markdown")
@@ -219,9 +225,7 @@ def cached_png(data, identity, produce):
 
 
 def binary_identity(name):
-    path = Path(program(name)).resolve()
-    info = path.stat()
-    return str(path), info.st_size, info.st_mtime_ns, info.st_ino
+    return preview_worker.file_identity(program(name))
 
 
 def text_preview(path, source=False, language=None):
@@ -302,12 +306,24 @@ def preview(path):
         data = read_bounded(path, MAX_DOCUMENT)
         # Assets are blocked. Cache the source and theme before invoking the
         # Markdown parser so a warm preview does not start another Node process.
-        identity = (1, file_kind.value, binary_identity("takumi"), width, height)
-        if file_kind is Kind.MARKDOWN:
-            identity += (binary_identity("markdown-it"), read_colors())
-        image = cached_png(data, identity,
-                           lambda: render(data if file_kind is Kind.SVG else html_content(path, data),
-                                          "png", width, height))
+        worker = preview_worker.worker_resources()
+        mono = (worker[2] if worker else preview_worker.markdown_font()) if file_kind is Kind.MARKDOWN else None
+        template = markdown_template(mono) if file_kind is Kind.MARKDOWN else ""
+        identity = (2, file_kind.value, width, height, template)
+        if mono:
+            identity += (preview_worker.file_identity(mono),)
+        if worker:
+            identity += ("worker", preview_worker.worker_identity(worker))
+            image = cached_png(data, identity,
+                               lambda: preview_worker.request(worker, data, file_kind.value,
+                                                              width, height, template))
+        else:
+            identity += ("cli", binary_identity("takumi"))
+            if file_kind is Kind.MARKDOWN:
+                identity += (binary_identity("markdown-it"),)
+            image = cached_png(data, identity,
+                               lambda: render(data if file_kind is Kind.SVG else html_content(path, data, mono),
+                                              "png", width, height, (mono,) if mono else ()))
     else:
         raise ValueError("not a visual file")
     kitty_preview(command, viewport, image)
@@ -352,8 +368,10 @@ def main():
             fmt = args.output.suffix.lower().removeprefix(".")
             if fmt not in {"html", "png", "svg", "pdf"}:
                 raise ValueError("output extension must be .html, .png, .svg or .pdf")
-            html = html_content(args.path, read_bounded(args.path, MAX_DOCUMENT))
-            result = render(html, fmt, args.width, args.height, args.font)
+            mono = preview_worker.markdown_font() if kind(args.path) is Kind.MARKDOWN else None
+            html = html_content(args.path, read_bounded(args.path, MAX_DOCUMENT), mono)
+            result = render(html, fmt, args.width, args.height,
+                            ([mono] if mono else []) + args.font)
             with args.output.open("xb") as stream:
                 stream.write(result)
     except (OSError, ValueError, subprocess.SubprocessError) as error:

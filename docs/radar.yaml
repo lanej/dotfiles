@@ -5,7 +5,7 @@ entries:
     name: Takumi
     ring: trial
     rationale: |-
-      Static HTML and Markdown image, SVG and PDF exports without Chromium. Use specialized native renderers for existing files; keep real browser screenshots for visual evidence.
+      Static HTML and Markdown image, SVG and PDF exports without Chromium; reuse the offline native renderer for interactive previews. Use specialized native renderers for existing files; keep real browser screenshots for visual evidence.
   - id: markdown-it
     name: markdown-it
     ring: trial

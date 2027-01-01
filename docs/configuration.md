@@ -36,7 +36,7 @@ source = "release"
 | `publisher` | Opt-in Publisher service with Codex tracking and receipt hooks |
 | `worktrees` | Standalone worktree manager with task protection, tracking, optional limits, and explicit safe pruning |
 | `studio` | Installs Indie, Producer, Publisher, Copydesk with Neovim, Stagehand, and OneSheet from one checkout |
-| `rich-preview` | Takumi and markdown-it for static HTML/Markdown rendering; Poppler for existing PDFs |
+| `rich-preview` | Takumi CLI and native worker, markdown-it and Geist Mono for static document rendering; Poppler for existing PDFs |
 | `workstation` | Includes the editor, development, AI, Studio, and rich-preview sets, plus source-code project setup, mail, and Quarto configuration |
 | `macos` | Yabai/skhd installation and their configuration |
 | `linux` | X11, Polybar, and bspwm configuration for separately installed desktop tools |

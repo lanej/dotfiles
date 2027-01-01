@@ -257,6 +257,14 @@
           "type": "boolean",
           "description": "Parse Markdown to HTML for static document rendering."
         },
+        "takumi-core": {
+          "type": "boolean",
+          "description": "Persistent native Takumi image renderer for interactive previews."
+        },
+        "preview-mono-font": {
+          "type": "boolean",
+          "description": "Geist Mono font for static code and Markdown previews."
+        },
         "poppler": {
           "type": "boolean",
           "description": "Preview existing PDF pages and extract metadata and text."

@@ -319,7 +319,7 @@ runpy.run_path(script, run_name="__main__")
             config.write_text('sets = ["rich-preview"]\n')
             preview_plan = json.loads(run(*command, "--platform", host, "--format", "plan").stdout)
             preview_tools = [tool["name"] for tool in preview_plan["tools"]]
-            assert {"takumi", "markdown-it", "poppler"} <= set(preview_tools)
+            assert {"takumi", "takumi-core", "preview-mono-font", "markdown-it", "poppler"} <= set(preview_tools)
             assert preview_tools.index("node") < preview_tools.index("takumi")
             config.write_text('sets = ["rich-preview"]\n[tools]\ntakumi = false\n')
             reduced_preview = json.loads(run(*command, "--platform", host, "--format", "plan").stdout)

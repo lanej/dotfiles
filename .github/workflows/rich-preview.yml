@@ -6,6 +6,8 @@ on:
       - 'bin/dotfiles-preview'
       - 'bin/dotfiles-view'
       - 'scripts/rich-preview.py'
+      - 'scripts/preview_worker.py'
+      - 'scripts/preview-worker.mjs'
       - 'scripts/preview_style.py'
       - 'scripts/file-history.py'
       - 'scripts/test-rich-preview.py'
@@ -43,7 +45,7 @@ jobs:
           import tomllib
           with open("bootstrap/tools.toml", "rb") as f:
               tools = tomllib.load(f)["tools"]
-          for name in ("takumi", "markdown-it"):
+          for name in ("takumi", "markdown-it", "takumi-core", "preview-mono-font"):
               entry = tools[name]
               print(f"{entry.get('package', name)}@{entry['version']}")
           PY
