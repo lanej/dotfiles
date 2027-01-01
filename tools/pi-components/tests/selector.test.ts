@@ -11,9 +11,7 @@ test("a larger visible menu reserves a prefix without shadowing any hint", () =>
   const hints = selectorHints(12);
   assert.equal(new Set(hints).size, 12);
   assert.ok(
-    hints.every((hint) =>
-      hints.every((other) => other === hint || !other.startsWith(hint)),
-    ),
+    hints.every((hint) => hints.every((other) => other === hint || !other.startsWith(hint))),
   );
   assert.ok(hints.filter((hint) => hint.startsWith("l")).length > 1);
 });

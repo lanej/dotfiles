@@ -26,8 +26,7 @@ const theme: StatusTheme = {
   warning: color("#edc17c"),
   error: color("#ee9293"),
   bold: (text) => styleText(text, { bold: true }, "truecolor"),
-  selected: (text) =>
-    styleText(text, { bg: parseColor("#284139") }, "truecolor"),
+  selected: (text) => styleText(text, { bg: parseColor("#284139") }, "truecolor"),
 };
 const columns: StatusColumn[] = [
   {
@@ -51,8 +50,7 @@ const columns: StatusColumn[] = [
             id: "owner",
             label: "Recovery owner",
             status: conditionMark({ state: ConditionState.Open }),
-            details:
-              "The on-call team can investigate, but no recovery owner is assigned.",
+            details: "The on-call team can investigate, but no recovery owner is assigned.",
           },
           {
             id: "budget",
@@ -153,16 +151,17 @@ const makeBoard = () =>
 const dock = {
   invalidate() {},
   render(width: number) {
-    if (overlay !== undefined) return [];
+    if (overlay !== undefined) {
+      return [];
+    }
+
     return renderStatusDock({ columns, theme, width, expanded });
   },
 };
 if (process.argv.includes("--render")) {
   const width = process.argv.includes("--narrow") ? 60 : 110;
   expanded = process.argv.includes("--expanded");
-  const lines = process.argv.includes("--inspect")
-    ? makeBoard().render(width)
-    : dock.render(width);
+  const lines = process.argv.includes("--inspect") ? makeBoard().render(width) : dock.render(width);
   process.stdout.write(`${lines.join("\n")}\n`);
 } else {
   tui.addChild(dock);
@@ -170,11 +169,7 @@ if (process.argv.includes("--render")) {
     invalidate() {},
     render: () =>
       overlay === undefined
-        ? [
-            theme.muted(
-              "Alt+s expand/collapse  ·  Ctrl+o inspect  ·  Ctrl+c quit",
-            ),
-          ]
+        ? [theme.muted("Alt+s expand/collapse  ·  Ctrl+o inspect  ·  Ctrl+c quit")]
         : [],
   });
   tui.addChild(editor);
@@ -184,12 +179,17 @@ if (process.argv.includes("--render")) {
       tui.stop();
       return { consume: true };
     }
-    if (overlay !== undefined) return;
+
+    if (overlay !== undefined) {
+      return;
+    }
+
     if (matchesKey(key, "alt+s")) {
       expanded = !expanded;
       tui.requestRender();
       return { consume: true };
     }
+
     if (matchesKey(key, "ctrl+o")) {
       // A panel completes once. New inspection starts with fresh navigation.
       const inspector = makeBoard();
@@ -212,6 +212,7 @@ if (process.argv.includes("--render")) {
       );
       return { consume: true };
     }
+
     return;
   });
   tui.start();

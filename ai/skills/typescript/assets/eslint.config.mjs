@@ -1,6 +1,43 @@
 import js from '@eslint/js';
 import comments from '@eslint-community/eslint-plugin-eslint-comments';
+import stylistic from '@stylistic/eslint-plugin';
 import tseslint from 'typescript-eslint';
+
+const declarationKinds = [
+  'FunctionDeclaration', 'ClassDeclaration', 'TSTypeAliasDeclaration',
+  'TSInterfaceDeclaration', 'TSEnumDeclaration',
+];
+const declaration = {
+  selector: `:matches(${declarationKinds.flatMap((kind) => [
+    kind,
+    `ExportNamedDeclaration[declaration.type="${kind}"]`,
+    `ExportDefaultDeclaration[declaration.type="${kind}"]`,
+  ]).join(', ')})`,
+};
+const overload = { selector: ':matches(TSDeclareFunction, ExportNamedDeclaration[declaration.type="TSDeclareFunction"])' };
+
+// Keep the write-only formatter and typed lint gate on the same structural rules.
+export const readabilityRules = {
+  curly: ['error', 'all'],
+  '@stylistic/padding-line-between-statements': [
+    'error',
+    { blankLine: 'always', prev: 'if', next: '*' },
+    { blankLine: 'always', prev: '*', next: 'multiline-return' },
+    { blankLine: 'always', prev: '*', next: declaration },
+    { blankLine: 'always', prev: declaration, next: '*' },
+    { blankLine: 'any', prev: overload, next: [overload, declaration] },
+  ],
+};
+
+export function readabilityConfig() {
+  return {
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    languageOptions: { parser: tseslint.parser },
+    plugins: { '@stylistic': stylistic },
+    linterOptions: { reportUnusedDisableDirectives: 'off' },
+    rules: readabilityRules,
+  };
+}
 
 // The runner supplies the SAME strict Programs used by the compiler. A project
 // service reading the original permissive tsconfig would undermine the overlay.
@@ -11,7 +48,7 @@ export default function config(root, programs) {
     languageOptions: {
       parserOptions: { programs, tsconfigRootDir: root },
     },
-    plugins: { 'eslint-comments': comments },
+    plugins: { 'eslint-comments': comments, '@stylistic': stylistic },
     linterOptions: { reportUnusedDisableDirectives: 'error' },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
@@ -62,6 +99,8 @@ export default function config(root, programs) {
       eqeqeq: ['error', 'always', { null: 'ignore' }],
       'no-constant-condition': ['error', { checkLoops: false }],
       'no-debugger': 'error',
+      ...readabilityRules,
+      'no-nested-ternary': 'error',
     },
   });
 }

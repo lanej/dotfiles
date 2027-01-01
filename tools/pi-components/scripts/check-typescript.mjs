@@ -185,13 +185,31 @@ async function lint(files, built) {
 
 async function formatting(files, write = false) {
   const prettier = require('prettier');
+  const { Linter } = require('eslint');
+  const { readabilityConfig } = await import(pathToFileURL(path.join(tools, 'eslint.config.mjs')));
+  const linter = write ? new Linter({ cwd: root }) : undefined;
   const findings = [];
   for (const file of files) {
     const absolute = safePath(file);
     const text = readFileSync(absolute, 'utf8');
     const options = { ...(await prettier.resolveConfig(absolute, { editorconfig: true })), filepath: absolute };
     if (write) {
-      writeFileSync(absolute, await prettier.format(text, options));
+      const formatted = await prettier.format(text, options);
+      if (declarationPattern.test(file)) {
+        writeFileSync(absolute, formatted);
+        continue;
+      }
+      // Run only mechanical rules, never semantic or type-aware ESLint fixes.
+      const config = readabilityConfig();
+      const fixed = linter.verifyAndFix(formatted, [config], {
+        filename: absolute,
+        fix: (item) => Object.hasOwn(config.rules, item.ruleId),
+      });
+      const output = await prettier.format(fixed.output, options);
+      const remaining = linter.verify(output, [config], { filename: absolute });
+      const errors = remaining.filter((item) => item.fatal || Object.hasOwn(config.rules, item.ruleId));
+      if (errors.length) fail(`${file}: ${errors.map((item) => item.message).join('; ')}`);
+      writeFileSync(absolute, output);
     } else if (!await prettier.check(text, options)) {
       findings.push({ file, tool: 'format', rule: 'prettier', message: 'Formatting differs', source: '', line: 1 });
     }

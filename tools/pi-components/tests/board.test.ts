@@ -111,9 +111,7 @@ test("passive dock keeps both phases visible at compact heights; expansion reser
     assert.match(screen(expanded), /◐ Restore time/u);
     assert.match(screen(expanded), /▸ Satisfied 4/u);
     assert.doesNotMatch(screen(expanded), /Restored archive 0/u);
-    assert.ok(
-      [...compact, ...expanded].every((line) => visibleWidth(line) <= width),
-    );
+    assert.ok([...compact, ...expanded].every((line) => visibleWidth(line) <= width));
   }
   const branded: StatusTheme = {
     ...theme,
@@ -151,10 +149,7 @@ test("folds and the two independent selections survive reordering and resize; En
   assert.match(list, /Recovery work.*Proposed/u);
   assert.doesNotMatch(list, /Restored archive/u);
   board.handleInput("\r");
-  assert.match(
-    screen(board.render(60)),
-    /Read the package and restore safely/u,
-  );
+  assert.match(screen(board.render(60)), /Read the package and restore safely/u);
   board.handleInput("h");
   board.handleInput("h");
   assert.equal(board.selection()?.itemId, "restore-0");
@@ -200,7 +195,7 @@ test("empty and narrow views preserve native bounds with wide text and large row
     requestRender() {},
   });
   board.handleInput("\t");
-  for (const width of [0, 1, 12, 60, 110])
+  for (const width of [0, 1, 12, 60, 110]) {
     for (const count of [0, 1, 6, 18]) {
       height = count;
       const dock = renderStatusDock({
@@ -219,4 +214,5 @@ test("empty and narrow views preserve native bounds with wide text and large row
         }
       }
     }
+  }
 });

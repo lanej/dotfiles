@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "bun:test";
-import {
-  stripTerminalSequences,
-  visibleWidth,
-  type MarkdownTheme,
-} from "@earendil-works/pi-tui";
+import { stripTerminalSequences, visibleWidth, type MarkdownTheme } from "@earendil-works/pi-tui";
 import { createSelector, type SelectorTheme } from "../index.ts";
 
 const plain = (text: string) => text;
@@ -50,8 +46,7 @@ test("a non-Socrates caller gets focus movement, hint jumps and explicit complet
       selections.push(index);
     },
   });
-  const screen = () =>
-    selector.render(80).map(stripTerminalSequences).join("\n");
+  const screen = () => selector.render(80).map(stripTerminalSequences).join("\n");
   assert.match(screen(), /→ Region 0/);
   selector.handleInput("j");
   assert.match(screen(), /→ Region 1/);
@@ -84,10 +79,7 @@ test("detail recovery, resize and cancellation preserve the focused choice", () 
       {
         label: "Monthly",
         description: "Long report",
-        details: Array.from(
-          { length: 20 },
-          (_, i) => `Detail ${String(i)}`,
-        ).join("\n\n"),
+        details: Array.from({ length: 20 }, (_, i) => `Detail ${String(i)}`).join("\n\n"),
       },
     ],
     theme,
