@@ -1,9 +1,4 @@
-import {
-  ProcessTerminal,
-  TuiAltScreen,
-  parseColor,
-  styleText,
-} from "@earendil-works/pi-tui";
+import { ProcessTerminal, TuiAltScreen, parseColor, styleText } from "@earendil-works/pi-tui";
 import {
   ActivityState,
   ConditionState,
@@ -21,18 +16,15 @@ const theme: StatusTheme = {
   warning: color("#eac486"),
   error: color("#ef9a9a"),
   bold: (text) => styleText(text, { bold: true }, "truecolor"),
-  selected: (text) =>
-    styleText(text, { bg: parseColor("#253c32") }, "truecolor"),
+  selected: (text) => styleText(text, { bg: parseColor("#253c32") }, "truecolor"),
 };
 const conditions: Condition[] = [
   {
     id: "backup",
     label: "Recoverable backup",
     state: ConditionState.Satisfied,
-    summary:
-      "The latest archive restored in the isolated recovery environment.",
-    details:
-      "Evidence: archive-42 restore log; 218 records read back with matching checksums.",
+    summary: "The latest archive restored in the isolated recovery environment.",
+    details: "Evidence: archive-42 restore log; 218 records read back with matching checksums.",
   },
   {
     id: "owner",

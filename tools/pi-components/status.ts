@@ -141,13 +141,9 @@ export function conditionStatus(
   return renderStatusMark(conditionMark(condition), theme, presentation);
 }
 
-export function conditionMark(
-  condition: Pick<Condition, "state" | "stale">,
-): StatusMark {
+export function conditionMark(condition: Pick<Condition, "state" | "stale">): StatusMark {
   return {
-    ...(condition.stale === true
-      ? staleAppearance
-      : conditionAppearance[condition.state]),
+    ...(condition.stale === true ? staleAppearance : conditionAppearance[condition.state]),
   };
 }
 
@@ -165,11 +161,12 @@ export function activityIndicator(
     Number.isFinite(presentation.frame)
   ) {
     const frames = presentation.ascii === true ? asciiFrames : activityFrames;
-    glyph =
-      frames[Math.abs(Math.trunc(presentation.frame)) % frames.length] ?? glyph;
+    glyph = frames[Math.abs(Math.trunc(presentation.frame)) % frames.length] ?? glyph;
   }
+
   const label = statusText(activity.label);
   const separator = presentation.ascii === true ? " - " : " · ";
+
   return theme[appearance.tone](
     presentation.compact === true && label.length > 0
       ? `${glyph} ${label}`
@@ -197,9 +194,7 @@ export function renderStatusMark(
   theme: StatusTheme,
   presentation: StatusPresentation = {},
 ): string {
-  const glyph = statusText(
-    presentation.ascii === true ? (mark.ascii ?? "*") : mark.glyph,
-  );
+  const glyph = statusText(presentation.ascii === true ? (mark.ascii ?? "*") : mark.glyph);
   return theme[mark.tone](`${glyph} ${statusText(mark.label)}`.trim());
 }
 
@@ -219,11 +214,11 @@ export function renderStatusCounts(
 ): string {
   return counts
     .map((count) => {
-      if (!Number.isSafeInteger(count.value) || count.value < 0)
+      if (!Number.isSafeInteger(count.value) || count.value < 0) {
         throw new RangeError("Status counts must be nonnegative safe integers");
-      return theme[count.tone](
-        `${theme.bold(String(count.value))} ${statusText(count.label)}`,
-      );
+      }
+
+      return theme[count.tone](`${theme.bold(String(count.value))} ${statusText(count.label)}`);
     })
     .join(theme.muted(presentation.ascii === true ? " - " : " · "));
 }
@@ -238,9 +233,7 @@ export interface ConditionCounts {
   stale: number;
 }
 
-export function conditionCounts(
-  conditions: readonly Condition[],
-): ConditionCounts {
+export function conditionCounts(conditions: readonly Condition[]): ConditionCounts {
   const counts: ConditionCounts = {
     total: conditions.length,
     satisfied: 0,
@@ -255,6 +248,7 @@ export function conditionCounts(
       counts.stale++;
       continue;
     }
+
     switch (condition.state) {
       case ConditionState.Satisfied:
         counts.satisfied++;
@@ -281,16 +275,17 @@ export function conditionSummary(
   presentation: StatusPresentation = {},
 ): string {
   const counts = conditionCounts(conditions);
-  if (counts.total === 0) return "No conditions supplied";
+  if (counts.total === 0) {
+    return "No conditions supplied";
+  }
+
   return [
     `${String(counts.satisfied)} satisfied`,
     counts.partial === 0 ? "" : `${String(counts.partial)} partial`,
     counts.open === 0 ? "" : `${String(counts.open)} open`,
     counts.unknown === 0 ? "" : `${String(counts.unknown)} not assessed`,
     counts.stale === 0 ? "" : `${String(counts.stale)} to recheck`,
-    counts.notApplicable === 0
-      ? ""
-      : `${String(counts.notApplicable)} not applicable`,
+    counts.notApplicable === 0 ? "" : `${String(counts.notApplicable)} not applicable`,
   ]
     .filter((part) => part.length > 0)
     .join(presentation.ascii === true ? " - " : " · ");

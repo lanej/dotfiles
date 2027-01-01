@@ -108,10 +108,7 @@ test("property observations and activity remain independent, including stale and
       frame: 1,
     }),
   );
-  assert.match(
-    activityIndicator(activity, theme, { reducedMotion: true }),
-    /Working/u,
-  );
+  assert.match(activityIndicator(activity, theme, { reducedMotion: true }), /Working/u);
   assert.match(conditionStatus(open, theme), /Open/u);
   assert.equal(conditionCounts(checks).satisfied, 1);
 });
@@ -228,8 +225,9 @@ test("status text is safe and rendering respects terminal cells across small, wi
         const rendered = panel.render(columns);
         assert.ok(rendered.length <= rows);
         assert.ok(rendered.every((line) => visibleWidth(line) <= columns));
-        for (const sequence of ["\x1b[2J", "\x1b[2K", "\x1b]8"])
+        for (const sequence of ["\x1b[2J", "\x1b[2K", "\x1b]8"]) {
           assert.ok(!rendered.join("\n").includes(sequence));
+        }
       }
     }
   }
@@ -250,11 +248,7 @@ test("ASCII and static presentations preserve semantic labels without requiring 
     requestRender() {},
   });
   const rendered = panel.render(100).map(stripTerminalSequences).join("\n");
-  assert.ok(
-    Array.from(rendered).every(
-      (character) => (character.codePointAt(0) ?? 0) <= 127,
-    ),
-  );
+  assert.ok(Array.from(rendered).every((character) => (character.codePointAt(0) ?? 0) <= 127));
   assert.match(rendered, /Paused/u);
   assert.match(rendered, /Not assessed/u);
   assert.match(rendered, /Recheck/u);
