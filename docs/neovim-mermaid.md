@@ -1,6 +1,6 @@
 # Mermaid in Neovim
 
-**Snacks renders Sage Midnight diagrams inside the Markdown buffer in Kitty, including inside the patched Zellij runtime.** In Zellij, `:MermaidPreview` also opens the diagram under the cursor in a separate pane.
+**Snacks renders Headland diagrams inside the Markdown buffer in Kitty, including inside the patched Zellij runtime.** In Zellij, `:MermaidPreview` also opens the diagram under the cursor in a separate pane.
 
 Flowchart node and edge labels use the theme's string color, while identifiers, arrows, and structural keywords retain their existing semantic colors.
 
@@ -8,7 +8,7 @@ The installed Tree-sitter grammar has incomplete Mermaid coverage: an edge label
 
 ## Diagram theme
 
-Snacks passes the generated [Sage Midnight Mermaid configuration](../design-system/generated/sage-midnight.mermaid.json) to `mmdc`. The design system owns diagram surfaces, labels, boundaries, arrows and notes; the renderer retains a transparent canvas. This named export stays Sage when the terminal preset changes. `DOTFILES_THEME_DIR` can select an alternate generated directory, as with the other Neovim theme consumers.
+Snacks passes the generated [Headland Mermaid configuration](../design-system/generated/sage-midnight.mermaid.json) to `mmdc`. The design system owns diagram surfaces, labels, boundaries, arrows and notes; the renderer retains a transparent canvas. This named export stays Sage when the terminal preset changes. `DOTFILES_THEME_DIR` can select an alternate generated directory, as with the other Neovim theme consumers.
 
 Run `make theme-generate` and restart Neovim after changing the theme. Snacks caches conversions by source without including renderer options, so this integration namespaces its image cache by the theme contents and Mermaid render scale. A changed theme or scale creates fresh conversions for Snacks images; existing source and image caches remain intact. Browser installation, security settings and rendering limits remain renderer concerns.
 
@@ -59,7 +59,7 @@ Mermaid uses `mmdc` and its Chromium runtime; Snacks also uses ImageMagick to in
 
 ## Command-line defaults
 
-With `tools.mermaid = true`, `make install` ensures `~/.local/share/mermaid-cli/bin/mmdc` meets the catalog minimum even if another `mmdc` is on `PATH`. The launcher prefers this managed CLI and defaults to Sage Midnight.
+With `tools.mermaid = true`, `make install` ensures `~/.local/share/mermaid-cli/bin/mmdc` meets the catalog minimum even if another `mmdc` is on `PATH`. The launcher prefers this managed CLI and defaults to the bundled Headland configuration.
 
 If Mermaid CLI is already installed, `make mermaid-config` applies just the launcher and theme. It links the generated theme to `${XDG_CONFIG_HOME:-$HOME/.config}/mermaid/config.json` and preserves an existing config there.
 

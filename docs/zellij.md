@@ -2,7 +2,7 @@
 
 My Zellij setup uses **Ctrl-f** as the prefix, Vim-style navigation, and one top tab bar. Start with the [keybinding map](zellij-keybinds.mdx), or choose a feature below.
 
-[Sage Midnight](design-system/sage.mdx) documents the palette and current native theme examples.
+[Headland](design-system/sage.mdx) documents the palette and current native theme examples.
 
 ## Start a session
 

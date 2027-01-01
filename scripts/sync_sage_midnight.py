@@ -8,7 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = "https://github.com/lanej/sage-midnight.git"
+REPOSITORY = "https://github.com/lanej/headland.git"
 RELEASE = "v0.3.0"
 # Verify the entire release tree before copying executable source.
 TREE = "8baff2c47e26c2b2d6fb436b407331fccbf1415f"
