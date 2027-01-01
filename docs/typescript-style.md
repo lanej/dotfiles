@@ -30,12 +30,13 @@ The supplied CI workflow assumes npm for application installation. For pnpm or m
 | Unsafe boundaries | Explicit `any`, unsafe use of `any`, non-null assertions, and narrowing type assertions fail. Validate `unknown` at the boundary. |
 | Async failures | Floating promises fail, including `void promise`; promise callbacks and error-sensitive `return await` are checked. |
 | Error values | Throw Error objects, narrow catch values, and handle rejection deliberately. |
-| Control flow | Strict Boolean expressions, missing returns, switch fallthrough, unreachable code, unused locals and parameters. |
+| Control flow | Strict Boolean expressions, missing returns, switch fallthrough, unreachable code, unused locals and parameters; all control-flow bodies use braces and nested ternaries fail. |
+| Readability | Blank lines between independent function, class, type, interface and enum declarations, after conditionals, and before multiline returns. |
 | Suppressions | Named ESLint rules and explanations; unused suppressions fail. `@ts-ignore` and `@ts-nocheck` fail; `@ts-expect-error` needs a description. Suppression-policy findings cannot be baselined. |
-| Formatting | Prettier checks separately with the profile defaults and project overrides. Only explicit `fmt FILE...` rewrites source. |
+| Formatting | Prettier checks separately with the profile defaults and project overrides. Only explicit `fmt FILE...` rewrites source; it applies the mechanical brace and statement-separation fixes before final Prettier formatting. |
 | Existing protections | Original lint/typecheck scripts, the original compiler configuration, tests, and dependency audit remain blocking. |
 
-The installed `.typescript-quality/package.json` declares Prettier defaults of two spaces, a 120-column print width, double quotes, semicolons, trailing commas where supported, and LF line endings. The runner applies each file’s existing `.editorconfig` and Prettier configuration over those defaults, using Prettier’s normal precedence. Add project-wide choices to a root Prettier config or use a nested config for a subtree. Format explicit paths with `node scripts/check-typescript.mjs fmt src/example.ts`.
+The installed `.typescript-quality/package.json` declares Prettier defaults of two spaces, a 100-column print width, double quotes, semicolons, trailing commas where supported, and LF line endings. The runner applies each file’s existing `.editorconfig` and Prettier configuration over those defaults, using Prettier’s normal precedence. Add project-wide choices to a root Prettier config or use a nested config for a subtree. Format explicit paths with `node scripts/check-typescript.mjs fmt src/example.ts`.
 
 Use required values directly once their type and presence are established. The `no-unnecessary-condition` rule flags redundant presence checks. Validate untrusted inputs at the boundary so downstream code can use the validated types directly.
 
