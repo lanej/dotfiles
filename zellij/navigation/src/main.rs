@@ -68,10 +68,9 @@ impl ZellijPlugin for Navigation {
         if self.permitted
             && message.source == PipeSource::Keybind
             && message.payload.as_deref() == Some(own_client.as_str())
+            && let Err(error) = navigate(&message.name)
         {
-            if let Err(error) = navigate(&message.name) {
-                eprintln!("pane-navigation: {error}");
-            }
+            eprintln!("pane-navigation: {error}");
         }
         false
     }
@@ -122,7 +121,7 @@ fn navigate(name: &str) -> Result<(), String> {
             | "gvimdiff"
             | "tmux"
             | "zellij"
-    );
+    ) || (executable == "bun" && indie_navigation(&command));
     let pane = get_pane_info(source.1).ok_or("The source pane disappeared")?;
     // WHY: Queries can yield to other input; never act on a different pane or tab.
     if get_focused_pane_info()? != source {
@@ -134,4 +133,17 @@ fn navigate(name: &str) -> Result<(), String> {
         move_focus(direction);
     }
     Ok(())
+}
+
+// The opt-in flag is positional so prompt text and unrelated Bun programs cannot claim navigation.
+fn indie_navigation(command: &[String]) -> bool {
+    let mut args = command
+        .iter()
+        .skip(1)
+        .skip_while(|arg| arg.starts_with('-'));
+    args.next()
+        .is_some_and(|path| Path::new(path).ends_with("indie/cli.ts"))
+        && args.next().map(String::as_str) == Some("lead")
+        && args.next().map(String::as_str) == Some("--")
+        && args.next().map(String::as_str) == Some("--indie-pane-navigation")
 }
