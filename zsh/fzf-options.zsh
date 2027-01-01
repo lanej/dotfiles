@@ -39,7 +39,8 @@ if command -v fzf >/dev/null; then
 		export FZF_ALT_C_OPTS="$FZF_ALT_C_OPTS
 	  --reverse
 	  --preview '\"\$HOME/.files/bin/dotfiles-preview\" path -- {}'
-	  --preview-window '$_dotfiles_preview_window'"
+	  --preview-window '$_dotfiles_preview_window'
+	  --bind resize:refresh-preview"
 	fi
 
 	if command -v fd >/dev/null; then
@@ -53,7 +54,8 @@ if command -v fzf >/dev/null; then
 	if [[ -x "$HOME/.files/bin/dotfiles-preview" ]]; then
 		export FZF_CTRL_T_OPTS="$FZF_CTRL_T_OPTS
 		--preview='\"\$HOME/.files/bin/dotfiles-preview\" path -- {}'
-		--preview-window '$_dotfiles_preview_window'"
+		--preview-window '$_dotfiles_preview_window'
+		--bind resize:refresh-preview"
 	fi
 	# Candidates already encode file visits and directory depth; keep that order on ties.
 	export FZF_CTRL_T_OPTS="${FZF_CTRL_T_OPTS-} --smart-case --tiebreak=index"

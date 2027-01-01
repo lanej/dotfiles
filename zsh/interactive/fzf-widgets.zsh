@@ -36,7 +36,7 @@ fzf-cd-widget() {
 
 fzf-directory-widget() {
 	local selected_dir
-	selected_dir=$(fd --type d 2>/dev/null | fzf --prompt='Insert directory > ' --bind='ctrl-b:replace-query' \
+	selected_dir=$(fd --type d 2>/dev/null | fzf --prompt='Insert directory > ' --bind='ctrl-b:replace-query,resize:refresh-preview' \
 		--preview '"$HOME/.files/bin/dotfiles-preview" path -- {}' \
 		--preview-window="$(fzf_preview_window)") && LBUFFER+="${(q)selected_dir}"
 	let ret=$?

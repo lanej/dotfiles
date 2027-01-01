@@ -134,7 +134,8 @@ def pick(args):
     command = ["fzf", "--read0", "--print0", "--scheme=path", "--tiebreak=index", "--smart-case", "--multi", "--prompt=Frecent files > "]
     preview = Path(__file__).resolve().parents[1] / "bin/dotfiles-preview"
     command.extend(["--preview", f"{shlex.quote(str(preview))} path -- {{}}",
-                    "--preview-window", "right,55%,border-left,wrap,<58(down,45%,border-top,wrap)"])
+                    "--preview-window", "right,55%,border-left,wrap,<58(down,45%,border-top,wrap)",
+                    "--bind", "resize:refresh-preview"])
     # Ctrl-T's recording binding is separate; this picker records after acceptance.
     result = subprocess.run(command, input=b"\0".join(map(os.fsencode, paths)) + b"\0", stdout=subprocess.PIPE)
     if result.returncode:
