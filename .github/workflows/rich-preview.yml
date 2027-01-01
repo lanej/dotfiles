@@ -81,6 +81,9 @@ jobs:
       - name: Exercise the real Ctrl-T picker and graphics transitions (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a -s "-screen 0 1280x900x24" env LIBGL_ALWAYS_SOFTWARE=1 RICH_PREVIEW_CAPTURE="$RUNNER_TEMP/rich-preview-frames" python3 scripts/test-rich-preview-terminal.py
+      - name: Exercise the actual Zellij fallback (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1280x900x24" env LIBGL_ALWAYS_SOFTWARE=1 RICH_PREVIEW_CAPTURE="$RUNNER_TEMP/rich-preview-frames" python3 scripts/test-rich-preview-terminal.py --zellij
       - name: Retain terminal frames for visual review (Linux)
         if: always() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4

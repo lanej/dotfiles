@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Drive the real Zsh Ctrl-T picker in Kitty and verify rendered pixels."""
+import argparse
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -72,14 +74,18 @@ def exercise(work, candidates, multiplexed=False):
                  "NO_COLOR", "DOTFILES_PREVIEW_GRAPHICS", "DOTFILES_PREVIEW_WORKER"):
         env.pop(name, None)
     socket = "unix:" + str(work / "kitty.sock")
-    session = "rich-preview-terminal"
+    session = "rich-preview"
     launch = ["zsh", "-d", "-i"]
     if multiplexed:
         config = work / "zellij.kdl"
         config.write_text('default_mode "locked"\nshow_startup_tips false\nshow_release_notes false\n')
         layout = work / "layout.kdl"
-        layout.write_text('layout { pane command="zsh" cwd=' + json.dumps(str(candidates))
-                          + ' { args "-d" "-i"; } }\n')
+        layout.write_text('layout {\n    pane name="Preview" command="zsh" cwd=' + json.dumps(str(candidates))
+                          + ' {\n        args "-d" "-i";\n    }\n}\n')
+        checked = subprocess.run(["zellij", "--config", str(config), "setup", "--check"],
+                                 env=env, capture_output=True, text=True)
+        if checked.returncode:
+            raise AssertionError("Zellij configuration rejected:\n" + checked.stdout + checked.stderr)
         launch = ["zellij", "--config", str(config), "--session", session,
                   "--new-session-with-layout", str(layout)]
 
@@ -121,14 +127,14 @@ def exercise(work, candidates, multiplexed=False):
 
     log = work / "kitty.log"
     with log.open("w") as output:
-        app = subprocess.Popen(["kitty", "--config", str(THEME / "kitty.conf"), "--listen-on", socket,
+        app = subprocess.Popen(["kitty", "--hold", "--config", str(THEME / "kitty.conf"), "--listen-on", socket,
                                 "-o", "allow_remote_control=socket-only", "-o", "linux_display_server=x11",
                                 "-o", "shell_integration=disabled", "-o", "remember_window_size=no",
                                 "-o", "initial_window_width=110c", "-o", "initial_window_height=32c",
                                 "--directory", str(candidates), *launch], env=env, stdout=output, stderr=output)
         try:
+            xid = until("Kitty window", lambda: command("xdotool", "search", "--onlyvisible", "--class", "kitty").splitlines()[-1])
             until("Zellij shell prompt" if multiplexed else "Kitty shell prompt", lambda: "PREVIEW_READY>" in visible())
-            xid = command("xdotool", "search", "--onlyvisible", "--class", "kitty").splitlines()[-1]
             command("xdotool", "windowfocus", "--sync", xid)
             key("ctrl+t")
             until("actual Ctrl-T picker", lambda: "Insert files >" in visible())
@@ -180,9 +186,11 @@ def exercise(work, candidates, multiplexed=False):
             until("exit restores shell and removes image", lambda: "PREVIEW_READY>" in visible() and "Insert files >" not in visible() and clean())
         except Exception:
             print(log.read_text(), flush=True)
-            if 'xid' in locals():
-                save(frame(), "failure-zellij" if multiplexed else "failure-kitty")
+            with contextlib.suppress(OSError, subprocess.SubprocessError, ValueError):
                 print(visible(), flush=True)
+            if 'xid' in locals():
+                with contextlib.suppress(OSError, subprocess.SubprocessError, ValueError):
+                    save(frame(), "failure-zellij" if multiplexed else "failure-kitty")
             raise
         finally:
             if multiplexed:
@@ -192,12 +200,14 @@ def exercise(work, candidates, multiplexed=False):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--zellij", action="store_true", help="exercise conservative multiplexer fallback")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="rich-preview-live-") as temp:
         work = Path(temp)
         candidates = work / "files"
         fixtures(candidates)
-        exercise(work / "direct", candidates)
-        exercise(work / "zellij", candidates, multiplexed=True)
+        exercise(work / ("zellij" if args.zellij else "direct"), candidates, multiplexed=args.zellij)
 
 
 if __name__ == "__main__":
