@@ -270,6 +270,17 @@ console.log('ready');
                   '<rect width="20" height="20" fill="#123456"/></svg>', kind="svg")
         self.assertTrue(self.receive(clients[3]).startswith(PNG))
 
+    def test_native_worker_preserves_sans_and_monospace(self):
+        clients, _ = self.start(3, "const server = createWorker(await createDocumentRenderer(modules, font));")
+        images = []
+        for client, family in zip(clients, ("sans-serif", "Geist", "Geist Mono")):
+            self.send(client, f'<p style="color:white;font:18px {family}">Preview body text</p>')
+            image = self.receive(client)
+            self.assertTrue(image.startswith(PNG))
+            images.append(image)
+        self.assertEqual(images[0], images[1], "generic sans-serif must use Geist, not the registered mono face")
+        self.assertNotEqual(images[0], images[2], "Geist Mono must remain a distinct code font")
+
     def test_disconnected_selection_cancels_and_advances_queue(self):
         clients, process = self.start(3, """
 const server = createWorker(async ({data}, signal) => {

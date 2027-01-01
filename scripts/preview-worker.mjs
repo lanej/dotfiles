@@ -37,7 +37,10 @@ export async function createDocumentRenderer(modules, fontPath) {
     const html = kind === "markdown"
       ? template.replace("<!-- DOTFILES_MARKDOWN -->", () => markdown.render(data))
       : data;
-    const options = { width, height, format: "png", colorScheme: "dark" };
+    // Registering an additional face changes the native fallback order.
+    // Preserve Geist for generic sans-serif text; Mono is for code only.
+    const options = { width, height, format: "png", colorScheme: "dark",
+      fontFamilies: ["Geist", "Geist Mono"] };
     // Unlike the high-level Takumi JS API, this native interface takes
     // only explicit resource bytes; no filesystem or HTTP resolver is used.
     const needs = await renderer.needs(html, options, [], signal);
