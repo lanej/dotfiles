@@ -97,8 +97,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Verify the pinned Sage Midnight release
-        run: python3 scripts/sync_sage_midnight.py --check
+      - name: Verify the pinned Headland release
+        run: |
+          python3 scripts/test-theme-headland-sync.py
+          python3 scripts/sync_sage_midnight.py --check
       - name: Compile gallery exporter and semantic contract
         run: |
           python3 -m py_compile scripts/export-native-theme-gallery.py scripts/theme-semantic-contract.py scripts/theme-number-color-experiment.py scripts/theme_color_swatch.py scripts/test-theme-semantic-contract.py scripts/test-theme-color-swatch.py
