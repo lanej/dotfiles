@@ -11,6 +11,9 @@ on:
       - 'scripts/preview_style.py'
       - 'scripts/file-history.py'
       - 'scripts/test-rich-preview.py'
+      - 'scripts/test-rich-preview-terminal.py'
+      - '.github/scripts/install-file-selection-tools.sh'
+      - 'design-system/generated/kitty.conf'
       - 'scripts/benchmark-rich-preview.py'
       - 'zsh/fzf-options.zsh'
       - 'sh/functions'
@@ -31,7 +34,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -61,3 +64,25 @@ jobs:
         run: python3 scripts/test-rich-preview.py
       - name: Measure preview latency (no timing gate)
         run: python3 scripts/benchmark-rich-preview.py --iterations 12
+      - name: Install actual Kitty, fzf and Zellij (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          bash .github/scripts/install-file-selection-tools.sh history
+          mkdir -p "$RUNNER_TEMP/kitty" "$RUNNER_TEMP/zellij"
+          curl --fail --location --retry 3 https://github.com/kovidgoyal/kitty/releases/download/v0.51.1/kitty-0.51.1-x86_64.txz | tar -xJ -C "$RUNNER_TEMP/kitty"
+          curl --fail --location --retry 3 https://github.com/zellij-org/zellij/releases/download/v0.46.0/zellij-x86_64-unknown-linux-musl.tar.gz | tar -xz -C "$RUNNER_TEMP/zellij"
+          echo "$RUNNER_TEMP/kitty/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/zellij" >> "$GITHUB_PATH"
+          sudo apt-get install -y xvfb xauth xdotool libgl1-mesa-dri libxcb-xkb1 libxkbcommon-x11-0 libxcursor1
+          python -m pip install Pillow
+      - name: Exercise the real Ctrl-T picker and graphics transitions (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1280x900x24" env LIBGL_ALWAYS_SOFTWARE=1 RICH_PREVIEW_CAPTURE="$RUNNER_TEMP/rich-preview-frames" python3 scripts/test-rich-preview-terminal.py
+      - name: Retain terminal frames for visual review (Linux)
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rich-preview-frames
+          path: ${{ runner.temp }}/rich-preview-frames
+          if-no-files-found: ignore
+          retention-days: 7
