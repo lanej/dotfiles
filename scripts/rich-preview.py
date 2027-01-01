@@ -7,6 +7,7 @@ from enum import Enum
 import hashlib
 import os
 from pathlib import Path
+import platform
 import re
 import resource
 import shutil
@@ -66,6 +67,27 @@ def program(name):
     if executable is None:
         raise ValueError(f"{name} is not installed")
     return executable
+
+
+def takumi_program():
+    executable = Path(program("takumi")).resolve(strict=True)
+    # The pinned npm CLI uses spawnSync with inherited stdio. Killing that
+    # launcher on a Python timeout does not kill the native renderer. Resolve
+    # its platform binary directly, keeping it in fzf's cancellation group.
+    if (executable.name != "takumi.js" or executable.parent.parent.name != "cli"
+            or executable.parent.parent.parent.name != "@takumi-rs"):
+        return str(executable)
+    arch = {"x86_64": "x64", "aarch64": "arm64", "arm64": "arm64"}.get(platform.machine())
+    if not arch or sys.platform not in {"darwin", "linux"}:
+        raise ValueError("unsupported Takumi npm platform")
+    relative = Path("@takumi-rs") / f"cli-{sys.platform}-{arch}" / "takumi"
+    # npm can install platform dependencies locally or hoist them into an
+    # ancestor node_modules directory, just as the launcher resolves them.
+    for parent in executable.parents:
+        candidate = parent / "node_modules" / relative
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate.resolve(strict=True))
+    raise ValueError("Takumi native CLI is not installed")
 
 
 def child_limits():
@@ -130,7 +152,7 @@ def render(data, fmt, width, height=None, fonts=()):
         return data
     # stdin has no resource root: local and remote assets are unavailable.
     # Do not grant document-selected directories or run document scripts.
-    takumi = program("takumi")
+    takumi = takumi_program()
     font_args = [arg for font in fonts for arg in ("--font", str(font.resolve(strict=True)))]
     if fmt == "pdf":
         return invoke([takumi, "pdf", "-", "-o", "-", "--deny-warnings", *font_args], data, timeout=15)
@@ -318,7 +340,7 @@ def preview(path):
                                lambda: preview_worker.request(worker, data, file_kind.value,
                                                               width, height, template))
         else:
-            identity += ("cli", binary_identity("takumi"))
+            identity += ("cli", preview_worker.file_identity(takumi_program()))
             if file_kind is Kind.MARKDOWN:
                 identity += (binary_identity("markdown-it"),)
             image = cached_png(data, identity,
@@ -382,8 +404,8 @@ def main():
 
 
 if __name__ == "__main__":
-    # SIGTERM is fzf's cancellation path; kill a running subprocess by
-    # raising through subprocess.run's cleanup rather than abandoning it.
+    # fzf kills the preview process group. For a direct SIGTERM, raise
+    # through subprocess.run's cleanup rather than abandoning its child.
     def cancelled(_signum, _frame):
         raise SystemExit(130)
 

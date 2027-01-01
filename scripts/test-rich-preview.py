@@ -2,6 +2,7 @@
 """Verify preview routing and actual static document renders; simulate Kitty transport."""
 import json
 import os
+import platform
 from pathlib import Path
 import shlex
 import shutil
@@ -168,6 +169,37 @@ sys.stdout.buffer.write(sys.stdin.buffer.read())
         preview = command.replace("{}", shlex.quote(str(self.markdown)))
         rendered = subprocess.run(["sh", "-c", preview], env=self.env, capture_output=True)
         self.assertEqual(rendered.stdout, b"visual transport\n")
+
+    def test_npm_cli_invokes_native_binary_without_wrapper(self):
+        # Simulate a hoisted npm platform package. The launcher must never
+        # start; a timeout can then kill the actual renderer, not its parent.
+        scope = self.work / "node_modules/@takumi-rs"
+        launcher = scope / "cli/bin/takumi.js"
+        launcher.parent.mkdir(parents=True)
+        launcher.write_text(f"#!{sys.executable}\nraise SystemExit('launcher invoked')\n")
+        launcher.chmod(0o755)
+        (self.tools / "takumi").symlink_to(launcher)
+        arch = {"x86_64": "x64", "aarch64": "arm64", "arm64": "arm64"}[platform.machine()]
+        native = scope / f"cli-{sys.platform}-{arch}/takumi"
+        native.parent.mkdir()
+        native.write_text(f"#!{sys.executable}\nimport sys\nsys.stdout.buffer.write({PNG!r})\n")
+        native.chmod(0o755)
+        result = self.run_preview("path", "--", self.markdown, DOTFILES_PREVIEW_WORKER="off")
+        self.assertEqual(result.stdout, b"visual transport\n", result.stderr)
+        self.assertTrue(Path(self.calls()[-1][-1]).read_bytes().startswith(PNG))
+        pidfile = self.work / "renderer-pid"
+        native.write_text(f"#!{sys.executable}\nimport os, time\nfrom pathlib import Path\n"
+                          f"Path({str(pidfile)!r}).write_text(str(os.getpid()))\ntime.sleep(30)\n")
+        self.markdown.write_text("# Slow document\n")
+        result = self.run_preview("path", "--", self.markdown, DOTFILES_PREVIEW_WORKER="off")
+        self.assertEqual(result.stdout, self.markdown.read_bytes())
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(pidfile.read_text()), 0)
+        native.unlink()
+        self.markdown.write_text("# Uncached document\n")
+        result = self.run_preview("path", "--", self.markdown, DOTFILES_PREVIEW_WORKER="off")
+        self.assertEqual(result.stdout, self.markdown.read_bytes())
+        self.assertEqual(len(self.calls()), 1)
 
     def test_takumi_failure_preserves_source(self):
         self.stub("takumi", "raise SystemExit(2)\n")
