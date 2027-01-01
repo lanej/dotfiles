@@ -17,7 +17,7 @@ local function invoke(command, visual)
 end
 
 -- Continue the document-local <localleader>s namespace without overriding
--- its existing mappings. The conversation shortcuts are global and lazy.
+-- its existing mappings. The conversation shortcuts are global.
 local bindings = {
 	{ "t", "CopydeskSession", "Copydesk destination" },
 	{ "i", "CopydeskSend", "Copydesk send", true },
@@ -31,7 +31,7 @@ local bindings = {
 	{ "w", "CopydeskDiscard", "Copydesk discard" },
 }
 local spec = {
-	lazy = true,
+	lazy = false,
 	opts = {},
 	cmd = { "CopydeskConnect", "CopydeskDraft" },
 	keys = {},
