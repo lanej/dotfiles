@@ -1114,6 +1114,10 @@ elif name == "sudo":
         for executable in ("gs", "pdflatex"):
             (home / ".local/bin" / executable).symlink_to(fixture / "driver")
         record("LaTeX preview packages")
+    elif args == ["dnf", "install", "-y", "poppler-utils"]:
+        for executable in ("pdftoppm", "pdftotext", "pdfinfo"):
+            (home / ".local/bin" / executable).symlink_to(fixture / "driver")
+        record("poppler packages")
     elif args == ["dnf", "install", "-y", "imagemagick"]:
         sys.exit("No match for argument: imagemagick")
     elif args[:3] == ["dnf", "install", "-y"] and {"zsh", "tmux"}.intersection(args[3:]):
@@ -1238,22 +1242,43 @@ elif name == "python3":
         # a missing installer script as a successful version query.
         os.execv(sys.executable, [sys.executable, *args])
 elif name == "node":
-    print("v24.0.0" if ".nvm/versions/" in sys.argv[0] else
-          "v22.23.3" if managed else "v16.19.1")
+    if args[:1] == ["-e"] and "JSON.parse(s).dependencies" in args[1]:
+        print(json.load(sys.stdin).get("dependencies", {}).get(args[2], {}).get("version", ""))
+    else:
+        print("v24.0.0" if ".nvm/versions/" in sys.argv[0] else
+              "v22.23.3" if managed else "v16.19.1")
 elif name == "bun":
     assert args == ["--version"], args
     print("1.10.0")
 elif name == "npm" and args[:1] == ["list"]:
-    print('{"dependencies": {"yaml-language-server": {"version": "99.0.0"}}}')
+    package = args[-1]
+    metadata = home / ".local/lib/node_modules" / package / "package.json"
+    dependencies = {"yaml-language-server": {"version": "99.0.0"}}
+    if metadata.is_file():
+        dependencies[package] = json.loads(metadata.read_text())
+    print(json.dumps({"dependencies": dependencies}))
 elif name == "npm" and args[:2] == ["install", "--global"]:
     package, version = args[-1].rsplit("@", 1)
-    tool = {"@openai/codex": "codex"}[package]
-    node_bin = Path(shutil.which("node")).parent
-    assert ".nvm/versions/" in str(node_bin), node_bin
-    assert args[2:4] == ["--prefix", str(node_bin.parent)], args
-    assert (node_bin / tool).is_symlink(), "Expected a stale NVM launcher to upgrade"
-    (home / (tool + "-version")).write_text(version)
-    record(tool)
+    if package in ("@takumi-rs/cli", "@takumi-rs/core", "@fontsource/geist-mono", "markdown-it"):
+        assert args[2:4] == ["--prefix", str(home / ".local")], args
+        package_dir = home / ".local/lib/node_modules" / package
+        package_dir.mkdir(parents=True, exist_ok=True)
+        (package_dir / "package.json").write_text(json.dumps({"name": package, "version": version}))
+        executable = {"@takumi-rs/cli": "takumi", "markdown-it": "markdown-it"}.get(package)
+        if executable:
+            target = home / ".local/bin" / executable
+            if target.is_symlink():
+                target.unlink()
+            target.symlink_to(fixture / "driver")
+        record("preview npm " + package)
+    else:
+        tool = {"@openai/codex": "codex"}[package]
+        node_bin = Path(shutil.which("node")).parent
+        assert ".nvm/versions/" in str(node_bin), node_bin
+        assert args[2:4] == ["--prefix", str(node_bin.parent)], args
+        assert (node_bin / tool).is_symlink(), "Expected a stale NVM launcher to upgrade"
+        (home / (tool + "-version")).write_text(version)
+        record(tool)
 elif name in ("codex", "claude", "pi"):
     assert args == ["--version"], args
     print(("" if name == "pi" else name + " ") + (home / (name + "-version")).read_text().strip())
@@ -1481,7 +1506,7 @@ else:
         # Keep this fresh-box workflow independent of tools preinstalled on CI.
         system_bin = home / "system-bin"
         system_bin.mkdir()
-        missing_tools = {"python3", "zsh", "tmux", "eza", "yq", "btop", "pi", "zellij", "rustup", "convert", "magick", "imagemagick", "fd", "gopls", "gs", "pdflatex"}
+        missing_tools = {"python3", "zsh", "tmux", "eza", "yq", "btop", "pi", "zellij", "rustup", "convert", "magick", "imagemagick", "fd", "gopls", "gs", "pdflatex", "pdftoppm", "pdftotext", "pdfinfo"}
         for system_dir in (Path("/usr/bin"), Path("/bin")):
             for tool in system_dir.iterdir():
                 destination = system_bin / tool.name
@@ -1582,6 +1607,16 @@ else:
         assert "neovim build" in events
         assert events.index("eza direct install left no executable") < events.index("eza package"), events
         assert "directory-picker build" in events
+        assert "poppler packages" in events and (home / ".local/bin/pdftoppm").is_file()
+        preview_packages = {"takumi", "takumi-core", "preview-mono-font", "markdown-it"}
+        with (root / "bootstrap/tools.toml").open("rb") as catalog:
+            tools = tomllib.load(catalog)["tools"]
+        for name in preview_packages:
+            recipe = tools[name]
+            package = recipe.get("package", name)
+            metadata = home / ".local/lib/node_modules" / package / "package.json"
+            assert json.loads(metadata.read_text())["version"] == recipe["version"]
+            assert "preview npm " + package in events
         hint_helper = home / ".local/bin/hint-native"
         assert os.access(hint_helper, os.X_OK), "Full installation did not install hint-native"
         assert events.count("kitty hints build") == 1, events

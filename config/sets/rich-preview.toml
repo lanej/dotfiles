@@ -1,0 +1,6 @@
+[tools]
+takumi = true
+takumi-core = true
+preview-mono-font = true
+markdown-it = true
+poppler = true

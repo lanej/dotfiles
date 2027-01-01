@@ -1,6 +1,21 @@
 # Source of truth for the tech radar. Run: npm --prefix website run radar
 version: 1
 entries:
+  - id: takumi
+    name: Takumi
+    ring: trial
+    rationale: |-
+      Static HTML and Markdown image, SVG and PDF exports without Chromium; reuse the offline native renderer for interactive previews. Use specialized native renderers for existing files; keep real browser screenshots for visual evidence.
+  - id: markdown-it
+    name: markdown-it
+    ring: trial
+    rationale: |-
+      Parse Markdown into HTML for static document previews with embedded raw HTML disabled.
+  - id: poppler
+    name: Poppler
+    ring: trial
+    rationale: |-
+      Render the first page of existing PDFs and extract text when terminal graphics are unavailable.
   - id: pulldown-cmark
     name: pulldown-cmark
     ring: adopt

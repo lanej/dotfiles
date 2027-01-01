@@ -129,3 +129,37 @@ Missing files, invalid routes, unavailable programs, and immediate application f
 ## Kitty hint selection
 
 Cmd+Shift+U opens hyperlinks and file references; Ctrl+Shift+E opens visible URLs. Cmd+Shift+Y copies a selected link destination or file reference (including line and column) to the local clipboard without opening it. All use `asdfghjkl` labels ordered from top to bottom. Unmatched text dims and labels use the active Kitty palette. Escape cancels and restores the original pane colors.
+
+
+## File previews in fzf
+
+File-oriented shell pickers use `dotfiles-preview path -- PATH`: Ctrl-T and Ctrl-O (files), Alt-C, Ctrl-U and Ctrl-Y (directories), Ctrl-G and fzf-tab (path completion), and the standalone frecent-file picker. The generic `f` selection uses the same file renderer for actual paths. Explicit `source` previews, command history, Git, process, repository and item previews remain textual and typed. Raw fzf still accepts arbitrary piped rows; Neovim fzf-lua retains its native, scrollable buffer previewer.
+
+Select `rich-preview` (included with `workstation`) and run `make install` to install the optional document renderers. Plain shell and terminal sets are unaffected. The renderer prefers (configurable renderer priorities are tracked separately in [#669](https://github.com/lanej/dotfiles/issues/669)):
+
+| File | Renderer | Fallback |
+| --- | --- | --- |
+| Source | Lumis | Plain text |
+| Directory | eza | ls |
+| Raster image | Kitty icat | File metadata |
+| SVG | Takumi worker, or CLI if unavailable | Source |
+| Markdown | Resident markdown-it → themed HTML → Takumi worker | Source |
+| HTML | Takumi worker, or CLI if unavailable | Source |
+| PDF | Poppler, first page | PDF text and metadata, then file type |
+
+Graphics auto-detection currently enables inline previews in direct Kitty. For a verified capable patched Zellij session, set `DOTFILES_PREVIEW_GRAPHICS=kitty` before starting fzf. This override is also useful for testing other compatible terminals. Set `DOTFILES_PREVIEW_GRAPHICS=off` to disable graphics, or use `NO_COLOR=1`. Multiplexed and remote sessions otherwise fall back rather than assuming graphics capability. Preview output uses the fzf viewport with a one-cell margin and private, bounded cached document images. HTML and Markdown preview files are read via stdin: external resources (including relative local assets) are not granted to Takumi, scripts are not executed, and documents with unsupported styling or inaccessible resources fall back to source. The preview is a static excerpt, not a browser screenshot.
+
+For Markdown, HTML and SVG cache misses, a lazy native Takumi worker keeps the parser, fonts and renderer resident on a private per-user Unix socket. It aborts work when a superseded fzf process disconnects, permits at most one active and one waiting request, and retires after 60 seconds idle or 256 attempts. New renders have a bounded response deadline; render failures fall back to source rather than retrying expensive work. On installations without the native worker prerequisites, the existing Takumi CLI remains the compatibility path. Set `DOTFILES_PREVIEW_WORKER=off` to explicitly use the CLI, for example when diagnosing the worker.
+
+To measure preview performance without a terminal, run `python3 scripts/benchmark-rich-preview.py`. It measures the native parser/renderer and the actual preview entrypoint with a substituted graphics transport, separating new document renders, cache hits and startup. It does not measure Kitty/Zellij paint latency.
+
+The same renderer can export a document without fzf:
+
+```sh
+dotfiles-preview render -o note.html -- note.md
+dotfiles-preview render --width 1000 --height 700 -o note.png -- note.md
+dotfiles-preview render -o card.svg -- card.html
+dotfiles-preview render -o report.pdf -- report.md
+```
+
+Exports refuse to overwrite an existing output. Takumi creates PDFs; Poppler reads existing PDFs. Generated Markdown uses the active design-system colors, Takumi's bundled Latin font and the installed Geist Mono for code blocks; if Geist Mono is not installed, the compatibility path uses the bundled sans-serif face for code rather than failing. Supply additional explicit font files with repeated `--font FILE` options. Use an explicit browser for dynamic HTML or Quarto for complex computational documents. For images or models in a larger shared view, use `zellij-pane preview FILE`.

@@ -4,7 +4,7 @@ f() {
 	local prompt='Print selection > '
 	[ ! -t 0 ] || prompt='Print path > '
 	# shellcheck disable=SC2016
-	dotfiles-fzf --fit-preview=detail --reverse --prompt="$prompt" --bind alt-j:preview-down,alt-k:preview-up \
+	dotfiles-fzf --fit-preview=detail --reverse --prompt="$prompt" --bind alt-j:preview-down,alt-k:preview-up,resize:refresh-preview \
 		--preview-window="$(fzf_preview_window)" \
 		--preview '"$HOME/.files/bin/dotfiles-preview" selection -- {}' "$@"
 }

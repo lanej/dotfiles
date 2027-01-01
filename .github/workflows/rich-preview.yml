@@ -1,0 +1,94 @@
+name: Rich file previews
+
+on:
+  pull_request:
+    paths: &preview-paths
+      - 'bin/dotfiles-preview'
+      - 'bin/dotfiles-view'
+      - 'scripts/rich-preview.py'
+      - 'scripts/preview_worker.py'
+      - 'scripts/preview-worker.mjs'
+      - 'scripts/preview_style.py'
+      - 'scripts/file-history.py'
+      - 'scripts/test-rich-preview.py'
+      - 'scripts/test-rich-preview-terminal.py'
+      - '.github/scripts/install-file-selection-tools.sh'
+      - 'design-system/generated/kitty.conf'
+      - 'scripts/benchmark-rich-preview.py'
+      - 'zsh/fzf-options.zsh'
+      - 'zsh/interactive/fzf-completion.zsh'
+      - 'zsh/interactive/fzf-widgets.zsh'
+      - 'sh/interactive/pickers.sh'
+      - 'sh/functions'
+      - 'bootstrap/tools.toml'
+      - 'design-system/generated/colors.json'
+      - '.github/workflows/rich-preview.yml'
+  push:
+    branches: [master]
+    paths: *preview-paths
+
+permissions:
+  contents: read
+
+jobs:
+  renderer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned renderers
+        run: |
+          python3 - <<'PY' > "$RUNNER_TEMP/preview-packages"
+          import tomllib
+          with open("bootstrap/tools.toml", "rb") as f:
+              tools = tomllib.load(f)["tools"]
+          for name in ("takumi", "markdown-it", "takumi-core", "preview-mono-font"):
+              entry = tools[name]
+              print(f"{entry.get('package', name)}@{entry['version']}")
+          PY
+          xargs npm install --global < "$RUNNER_TEMP/preview-packages"
+      - name: Install PDF tools and Zsh (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils zsh
+      - name: Install PDF tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install poppler
+      - name: Verify static rendering and picker routing
+        run: python3 scripts/test-rich-preview.py
+      - name: Measure preview latency (no timing gate)
+        run: python3 scripts/benchmark-rich-preview.py --iterations 12
+      - name: Install actual Kitty, fzf and Zellij (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          bash .github/scripts/install-file-selection-tools.sh history
+          mkdir -p "$RUNNER_TEMP/kitty" "$RUNNER_TEMP/zellij"
+          curl --fail --location --retry 3 https://github.com/kovidgoyal/kitty/releases/download/v0.51.1/kitty-0.51.1-x86_64.txz | tar -xJ -C "$RUNNER_TEMP/kitty"
+          curl --fail --location --retry 3 https://github.com/zellij-org/zellij/releases/download/v0.46.0/zellij-x86_64-unknown-linux-musl.tar.gz | tar -xz -C "$RUNNER_TEMP/zellij"
+          echo "$RUNNER_TEMP/kitty/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/zellij" >> "$GITHUB_PATH"
+          sudo apt-get install -y xvfb xauth xdotool libgl1-mesa-dri libxcb-xkb1 libxkbcommon-x11-0 libxcursor1
+          python -m pip install Pillow
+      - name: Exercise the real Ctrl-T picker and graphics transitions (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1280x900x24" env LIBGL_ALWAYS_SOFTWARE=1 RICH_PREVIEW_CAPTURE="$RUNNER_TEMP/rich-preview-frames" python3 scripts/test-rich-preview-terminal.py
+      - name: Exercise the actual Zellij fallback (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1280x900x24" env LIBGL_ALWAYS_SOFTWARE=1 RICH_PREVIEW_CAPTURE="$RUNNER_TEMP/rich-preview-frames" python3 scripts/test-rich-preview-terminal.py --zellij
+      - name: Retain terminal frames for visual review (Linux)
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rich-preview-frames
+          path: ${{ runner.temp }}/rich-preview-frames
+          if-no-files-found: ignore
+          retention-days: 7
