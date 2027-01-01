@@ -35,7 +35,7 @@ if command -v fzf >/dev/null; then
 		export FZF_CTRL_R_OPTS=$FZF_CTRL_R_OPTS"--preview='printf \"%s\\n\" {2..} | \"\$HOME/.files/bin/dotfiles-preview\" source --language zsh'"
 	fi
 
-	if command -v eza >/dev/null; then
+	if [[ -x "$HOME/.files/bin/dotfiles-preview" ]]; then
 		export FZF_ALT_C_OPTS="$FZF_ALT_C_OPTS
 	  --reverse
 	  --preview '\"\$HOME/.files/bin/dotfiles-preview\" path -- {}'

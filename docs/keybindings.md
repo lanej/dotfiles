@@ -133,7 +133,7 @@ Cmd+Shift+U opens hyperlinks and file references; Ctrl+Shift+E opens visible URL
 
 ## File previews in fzf
 
-File-oriented shell pickers use `dotfiles-preview path -- PATH`: Ctrl-T and Ctrl-O (files), Ctrl-U and Ctrl-Y (directories), Ctrl-G and fzf-tab (path completion), and the standalone frecent-file picker. The generic `f` selection uses the same file renderer for actual paths. Explicit `source` previews, command history, Git, process, repository and item previews remain textual and typed. Raw fzf still accepts arbitrary piped rows; Neovim fzf-lua retains its native, scrollable buffer previewer.
+File-oriented shell pickers use `dotfiles-preview path -- PATH`: Ctrl-T and Ctrl-O (files), Alt-C, Ctrl-U and Ctrl-Y (directories), Ctrl-G and fzf-tab (path completion), and the standalone frecent-file picker. The generic `f` selection uses the same file renderer for actual paths. Explicit `source` previews, command history, Git, process, repository and item previews remain textual and typed. Raw fzf still accepts arbitrary piped rows; Neovim fzf-lua retains its native, scrollable buffer previewer.
 
 Select `rich-preview` (included with `workstation`) and run `make install` to install the optional document renderers. Plain shell and terminal sets are unaffected. The renderer prefers (configurable renderer priorities are tracked separately in [#669](https://github.com/lanej/dotfiles/issues/669)):
 

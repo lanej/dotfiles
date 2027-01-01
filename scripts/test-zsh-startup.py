@@ -57,10 +57,10 @@ capture_picker '^O' file-stale
     active_color = (ROOT / "design-system/generated/fzf.txt").read_text().strip().removeprefix("--color=")
     inherited = {variable: "--color=dark,fg:#D8DEE9,bg:#2E3440"
                  for variable in ("FZF_DEFAULT_OPTS", "FZF_ALT_C_OPTS", "FZF_CTRL_T_OPTS", "FZF_CTRL_R_OPTS")}
-    for login, previews in ((True, True), (False, True), (False, False)):
+    for login, optional_renderers in ((True, True), (False, True), (False, False)):
         for name in ("eza", "lumis"):
             executable = executables / name
-            if previews:
+            if optional_renderers:
                 executable.write_text("#!/bin/sh\nexit 0\n")
                 executable.chmod(0o755)
             else:
@@ -75,11 +75,17 @@ capture_picker '^O' file-stale
         finally:
             os.close(master)
             os.close(slave)
-        assert result.returncode == 0 and result.stderr == "", (login, previews, result)
+        assert result.returncode == 0 and result.stderr == "", (login, optional_renderers, result)
         defaults = (Path(env["TMPDIR"]) / "widget-defaults").read_bytes().decode().split("\0")[:-1]
-        for options in defaults:
-            assert all(color == active_color for color in values(shlex.split(options), "--color")), options
-            assert bool(values(shlex.split(options), "--preview")) == previews, options
+        # File and directory widgets use the shared dispatcher even when
+        # optional syntax and directory renderers are not installed.
+        for options, expected in zip(defaults, (True, True, optional_renderers)):
+            parsed = shlex.split(options)
+            assert all(color == active_color for color in values(parsed, "--color")), options
+            assert bool(values(parsed, "--preview")) == expected, options
+        for options in defaults[:2]:
+            assert "dotfiles-preview" in values(shlex.split(options), "--preview")[-1]
+            assert " path -- {}" in values(shlex.split(options), "--preview")[-1]
         for name in ("directory-fresh", "file-fresh", "directory-stale", "file-stale"):
             recorded = (Path(env["TMPDIR"]) / name).read_bytes().decode().split("\0")[:-1]
             options = shlex.split(recorded[0]) + recorded[1:]
@@ -89,7 +95,8 @@ capture_picker '^O' file-stale
             bindings = ",".join(values(options, "--bind"))
             for binding in ("ctrl-j:preview-down", "ctrl-k:preview-up", "ctrl-/:toggle-preview"):
                 assert binding in bindings, (name, bindings)
-            assert bool(values(options, "--preview")) == (previews or name.startswith("directory-")), (name, options)
+            assert "dotfiles-preview" in values(options, "--preview")[-1], (name, options)
+            assert " path -- " in values(options, "--preview")[-1], (name, options)
             if name.startswith("file-"):
                 assert values(options, "--tiebreak")[-1] == "index", (name, options)
                 assert "ctrl-o:transform:" in bindings, (name, bindings)
