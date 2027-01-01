@@ -24,6 +24,7 @@
               "macos",
               "personal",
               "publisher",
+              "rich-preview",
               "shell",
               "studio",
               "terminal",
@@ -247,6 +248,18 @@
         "fzf": {
           "type": "boolean",
           "description": "Enable the fzf bootstrap recipe."
+        },
+        "takumi": {
+          "type": "boolean",
+          "description": "Render static HTML to images, SVG and PDF without a browser."
+        },
+        "markdown-it": {
+          "type": "boolean",
+          "description": "Parse Markdown to HTML for static document rendering."
+        },
+        "poppler": {
+          "type": "boolean",
+          "description": "Preview existing PDF pages and extract metadata and text."
         },
         "directory-picker": {
           "type": "boolean",

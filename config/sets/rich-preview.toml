@@ -1,0 +1,4 @@
+[tools]
+takumi = true
+markdown-it = true
+poppler = true

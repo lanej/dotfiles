@@ -135,6 +135,27 @@ compatible = [">=1.4.7"]
 [tools.fzf]
 compatible = [">=0.59.0"]
 
+[tools.takumi]
+description = "Render static HTML to images, SVG and PDF without a browser."
+installer = "npm"
+package = "@takumi-rs/cli"
+requires = ["node"]
+version = "0.4.11"
+pin_reasons = { version = "Tested static rendering CLI and resource-isolation options." }
+
+[tools.markdown-it]
+description = "Parse Markdown to HTML for static document rendering."
+installer = "npm"
+requires = ["node"]
+version = "15.3.0"
+pin_reasons = { version = "Tested CLI with explicit raw HTML disable and stable conversion output." }
+
+[tools.poppler]
+description = "Preview existing PDF pages and extract metadata and text."
+installer = "system"
+package = "pdftoppm"
+native_packages = { brew = ["poppler"], apt-get = ["poppler-utils"], dnf = ["poppler-utils"], pacman = ["poppler"] }
+
 [tools.directory-picker]
 description = "Build the Charmed directory and worktree picker for zz and zw."
 installer = "config"

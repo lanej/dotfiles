@@ -50,9 +50,9 @@ if command -v fzf >/dev/null; then
 		fi
 	fi
 
-	if command -v lumis >/dev/null; then
+	if [[ -x "$HOME/.files/bin/dotfiles-preview" ]]; then
 		export FZF_CTRL_T_OPTS="$FZF_CTRL_T_OPTS
-		--preview='\"\$HOME/.files/bin/dotfiles-preview\" source -- {}'
+		--preview='\"\$HOME/.files/bin/dotfiles-preview\" path -- {}'
 		--preview-window '$_dotfiles_preview_window'"
 	fi
 	# Candidates already encode file visits and directory depth; keep that order on ties.

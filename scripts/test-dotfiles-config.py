@@ -303,7 +303,7 @@ runpy.run_path(script, run_name="__main__")
         config.write_text('sets = ["workstation"]\n')
         workstation = json.loads(run(*command, "--format", "json").stdout)
         names = [tool["name"] for tool in workstation["tools"]]
-        assert {"intent", "keylease", "studio"} <= set(names)
+        assert {"intent", "keylease", "studio", "takumi", "markdown-it", "poppler"} <= set(names)
         assert names.index("git") < names.index("studio")
         assert names.index("go") < names.index("intent") and names.index("go") < names.index("keylease")
         assert "studio" in workstation["sets"]
@@ -315,6 +315,15 @@ runpy.run_path(script, run_name="__main__")
             assert {"studio", "neovim", "rust", "git-worktree-hooks", "lsof"} <= set(names)
             assert not {"publisher", "stagehand", "codex", "intent"} & set(names)
             assert set(standalone["projects"]) == {"studio"}
+        for host in ("macos", "linux"):
+            config.write_text('sets = ["rich-preview"]\n')
+            preview_plan = json.loads(run(*command, "--platform", host, "--format", "plan").stdout)
+            preview_tools = [tool["name"] for tool in preview_plan["tools"]]
+            assert {"takumi", "markdown-it", "poppler"} <= set(preview_tools)
+            assert preview_tools.index("node") < preview_tools.index("takumi")
+            config.write_text('sets = ["rich-preview"]\n[tools]\ntakumi = false\n')
+            reduced_preview = json.loads(run(*command, "--platform", host, "--format", "plan").stdout)
+            assert "takumi" not in {tool["name"] for tool in reduced_preview["tools"]}
         config.write_text('sets = ["ai"]\n')
         ai = json.loads(run(*command, "--format", "json").stdout)
         assert "studio" not in {tool["name"] for tool in ai["tools"]}
@@ -386,7 +395,7 @@ runpy.run_path(script, run_name="__main__")
         source_code = selected["projects"]["source-code"]
         assert source_code["repository"] == "https://github.com/lanej/source-code.git"
         assert source_code["path"] == "~/src/source-code" and source_code["lifecycle"] == "stateless"
-        assert selected["sets"] == ["base", platform_set, "shell", "terminal", "editor", "development", "ai", "studio", "workstation", "easypost", "my-workstation"]
+        assert selected["sets"] == ["base", platform_set, "shell", "terminal", "editor", "development", "ai", "studio", "rich-preview", "workstation", "easypost", "my-workstation"]
         assert {tool["name"] for tool in selected["baseline"]["tools"]} == native_tools - {disabled_native}
         assert selected["settings"]["tools.mermaid"] is False
         assert selected["settings"]["codex.easypost"] is True

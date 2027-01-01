@@ -7,6 +7,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shlex
 import sqlite3
 import subprocess
 import sys
@@ -131,6 +132,9 @@ def pick(args):
     if not paths:
         return 1
     command = ["fzf", "--read0", "--print0", "--scheme=path", "--tiebreak=index", "--smart-case", "--multi", "--prompt=Frecent files > "]
+    preview = Path(__file__).resolve().parents[1] / "bin/dotfiles-preview"
+    command.extend(["--preview", f"{shlex.quote(str(preview))} path -- {{}}",
+                    "--preview-window", "right,55%,border-left,wrap,<58(down,45%,border-top,wrap)"])
     # Ctrl-T's recording binding is separate; this picker records after acceptance.
     result = subprocess.run(command, input=b"\0".join(map(os.fsencode, paths)) + b"\0", stdout=subprocess.PIPE)
     if result.returncode:

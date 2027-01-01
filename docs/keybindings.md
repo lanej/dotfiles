@@ -129,3 +129,33 @@ Missing files, invalid routes, unavailable programs, and immediate application f
 ## Kitty hint selection
 
 Cmd+Shift+U opens hyperlinks and file references; Ctrl+Shift+E opens visible URLs. Cmd+Shift+Y copies a selected link destination or file reference (including line and column) to the local clipboard without opening it. All use `asdfghjkl` labels ordered from top to bottom. Unmatched text dims and labels use the active Kitty palette. Escape cancels and restores the original pane colors.
+
+
+## File previews in fzf
+
+File-oriented shell pickers use `dotfiles-preview path -- PATH`: Ctrl-T and Ctrl-O (files), Ctrl-U and Ctrl-Y (directories), Ctrl-G and fzf-tab (path completion), and the standalone frecent-file picker. The generic `f` selection uses the same file renderer for actual paths. Explicit `source` previews, command history, Git, process, repository and item previews remain textual and typed. Raw fzf still accepts arbitrary piped rows; Neovim fzf-lua retains its native, scrollable buffer previewer.
+
+Select `rich-preview` (included with `workstation`) and run `make install` to install the optional document renderers. Plain shell and terminal sets are unaffected. The renderer prefers:
+
+| File | Renderer | Fallback |
+| --- | --- | --- |
+| Source | Lumis | Plain text |
+| Directory | eza | ls |
+| Raster image | Kitty icat | File metadata |
+| SVG | Takumi static rasterization | Source |
+| Markdown | markdown-it → themed HTML → Takumi | Source |
+| HTML | Takumi | Source |
+| PDF | Poppler, first page | PDF text and metadata, then file type |
+
+Graphics auto-detection currently enables inline previews in direct Kitty. For a verified capable patched Zellij session, set `DOTFILES_PREVIEW_GRAPHICS=kitty` before starting fzf. This override is also useful for testing other compatible terminals. Set `DOTFILES_PREVIEW_GRAPHICS=off` to disable graphics, or use `NO_COLOR=1`. Multiplexed and remote sessions otherwise fall back rather than assuming graphics capability. Preview output uses the fzf viewport with a one-cell margin and private, bounded cached document images. HTML and Markdown preview files are read via stdin: external resources (including relative local assets) are not granted to Takumi, scripts are not executed, and documents with unsupported styling or inaccessible resources fall back to source. The preview is a static excerpt, not a browser screenshot.
+
+The same renderer can export a document without fzf:
+
+```sh
+dotfiles-preview render -o note.html -- note.md
+dotfiles-preview render --width 1000 --height 700 -o note.png -- note.md
+dotfiles-preview render -o card.svg -- card.html
+dotfiles-preview render -o report.pdf -- report.md
+```
+
+Exports refuse to overwrite an existing output. Takumi creates PDFs; Poppler reads existing PDFs. Generated Markdown uses the active design-system colors and Takumi's bundled Latin font by default; supply explicit font files with repeated `--font FILE` options. Use an explicit browser for dynamic HTML or Quarto for complex computational documents. For images or models in a larger shared view, use `zellij-pane preview FILE`.

@@ -1,4 +1,4 @@
-sets = ["editor", "development", "ai", "studio"]
+sets = ["editor", "development", "ai", "studio", "rich-preview"]
 
 [tools]
 source-code = true

@@ -24,6 +24,7 @@ usage: dotfiles-preview path -- PATH
        dotfiles-preview item -- METADATA_JSON
        dotfiles-preview process --view {command,tree,files,summary} PID
        dotfiles-preview source [--language LANGUAGE] [-- PATH]
+       dotfiles-preview render -o OUTPUT [--width PX] [--height PX] [--font FILE] -- HTML_OR_MARKDOWN
 USAGE
     exit 2
 }
@@ -61,42 +62,9 @@ directory_preview() {
     exec ls -1Ap -- "$target"
 }
 
-file_preview() (
-    # Probe a bounded prefix under its original basename so the renderer can infer the syntax.
-    sample_dir=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-preview.XXXXXXXX") || exit 1
-    trap 'rm -rf -- "$sample_dir"' EXIT
-    trap 'exit 1' HUP INT TERM
-    sample=$sample_dir/${target##*/}
-    format=$(python3 - "$target" "$sample" <<'PY'
-import codecs
-import sys
-
-with open(sys.argv[1], "rb") as source:
-    data = source.read(65536)
-if len(data) == 65536:
-    # Keep complete UTF-8 characters at the input boundary without transcoding other data.
-    decoder = codecs.getincrementaldecoder("utf-8")("surrogateescape")
-    decoder.decode(data)
-    pending, _ = decoder.getstate()
-    data = data[:len(data) - len(pending)]
-with open(sys.argv[2], "wb") as sample:
-    sample.write(data)
-controls = bytes(range(9)) + b"\x0b" + bytes(range(14, 32)) + b"\x7f"
-print("binary" if data.translate(None, controls) != data else "text")
-PY
-    ) || exit 1
-    if [ "$format" = binary ]; then
-        mime=$(file -b --mime-type -- "$sample" 2>/dev/null) || mime=
-        printf 'Binary file%s\n' "${mime:+  $mime}"
-    elif [ "$kind" = source ]; then
-        "$bin/dotfiles-view" "$@"
-    elif [ "$color" = always ] && command -v lumis >/dev/null 2>&1; then
-        "$bin/dotfiles-view" --preview \
-            --line-numbers --line-range=:200 -- "$sample"
-    else
-        head -n 200 -- "$sample"
-    fi
-)
+file_preview() {
+    exec python3 "$bin/../scripts/rich-preview.py" preview -- "$target"
+}
 
 source_preview() {
     language=
@@ -118,7 +86,10 @@ source_preview() {
     fi
     set -- --preview "$@"
     if [ -f "$target" ]; then
-        file_preview "$@"
+        if [ -n "$language" ]; then
+            exec python3 "$bin/../scripts/rich-preview.py" preview --source --language "$language" -- "$target"
+        fi
+        exec python3 "$bin/../scripts/rich-preview.py" preview --source -- "$target"
     else
         exec "$bin/dotfiles-view" "$@"
     fi
@@ -165,6 +136,9 @@ case "$kind" in
         ;;
     source)
         source_preview "$@"
+        ;;
+    render)
+        exec python3 "$bin/../scripts/rich-preview.py" render "$@"
         ;;
     *) usage ;;
 esac

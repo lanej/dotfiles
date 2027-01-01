@@ -1,0 +1,58 @@
+name: Rich file previews
+
+on:
+  pull_request:
+    paths: &preview-paths
+      - 'bin/dotfiles-preview'
+      - 'bin/dotfiles-view'
+      - 'scripts/rich-preview.py'
+      - 'scripts/preview_style.py'
+      - 'scripts/file-history.py'
+      - 'scripts/test-rich-preview.py'
+      - 'zsh/fzf-options.zsh'
+      - 'sh/functions'
+      - 'bootstrap/tools.toml'
+      - 'design-system/generated/colors.json'
+      - '.github/workflows/rich-preview.yml'
+  push:
+    branches: [master]
+    paths: *preview-paths
+
+permissions:
+  contents: read
+
+jobs:
+  renderer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned renderers
+        run: |
+          python3 - <<'PY' > "$RUNNER_TEMP/preview-packages"
+          import tomllib
+          with open("bootstrap/tools.toml", "rb") as f:
+              tools = tomllib.load(f)["tools"]
+          for name in ("takumi", "markdown-it"):
+              entry = tools[name]
+              print(f"{entry.get('package', name)}@{entry['version']}")
+          PY
+          xargs npm install --global < "$RUNNER_TEMP/preview-packages"
+      - name: Install PDF tools and Zsh (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils zsh
+      - name: Install PDF tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install poppler
+      - name: Verify static rendering and picker routing
+        run: python3 scripts/test-rich-preview.py
