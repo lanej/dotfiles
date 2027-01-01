@@ -11,6 +11,7 @@ on:
       - 'scripts/preview_style.py'
       - 'scripts/file-history.py'
       - 'scripts/test-rich-preview.py'
+      - 'scripts/benchmark-rich-preview.py'
       - 'zsh/fzf-options.zsh'
       - 'sh/functions'
       - 'bootstrap/tools.toml'
@@ -58,3 +59,5 @@ jobs:
         run: brew install poppler
       - name: Verify static rendering and picker routing
         run: python3 scripts/test-rich-preview.py
+      - name: Measure preview latency (no timing gate)
+        run: python3 scripts/benchmark-rich-preview.py --iterations 12
