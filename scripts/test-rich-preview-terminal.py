@@ -4,6 +4,8 @@ import argparse
 import contextlib
 import json
 import os
+import re
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -19,7 +21,7 @@ SVG = (89, 107, 229)
 PDF = (225, 140, 57)
 COLORS = (IMAGE, HTML, SVG, PDF)
 SOURCE = "PLAIN_SOURCE_MARKER"
-MARKDOWN = "MARKDOWN_DOCUMENT_MARKER"
+MARKDOWN = "Markdown Preview"
 
 
 def until(label, predicate, seconds=15):
@@ -77,17 +79,20 @@ def exercise(work, candidates, multiplexed=False):
     session = "rich-preview"
     launch = ["zsh", "-d", "-i"]
     if multiplexed:
-        config = work / "zellij.kdl"
-        config.write_text('default_mode "locked"\nshow_startup_tips false\nshow_release_notes false\n')
-        layout = work / "layout.kdl"
-        layout.write_text('layout {\n    pane name="Preview" command="zsh" cwd=' + json.dumps(str(candidates))
-                          + ' {\n        args "-d" "-i";\n    }\n}\n')
+        config = home / ".config/zellij/config.kdl"
+        config.parent.mkdir(parents=True)
+        shell = shutil.which("zsh")
+        env["SHELL"] = shell
+        config.write_text('default_mode "locked"\nshow_setup_screen false\n'
+                          'show_startup_tips false\nshow_release_notes false\n'
+                          'default_shell ' + json.dumps(shell) + '\n')
         checked = subprocess.run(["zellij", "--config", str(config), "setup", "--check"],
                                  env=env, capture_output=True, text=True)
         if checked.returncode:
             raise AssertionError("Zellij configuration rejected:\n" + checked.stdout + checked.stderr)
-        launch = ["zellij", "--config", str(config), "--session", session,
-                  "--new-session-with-layout", str(layout)]
+        # The explicit command also avoids native desktop onboarding on fresh HOME.
+        launch = ["zellij", "--config", str(config), "attach", "--create", session,
+                  "--", shell, "-d", "-i"]
 
     def command(*args):
         return subprocess.check_output(args, env=env, text=True, stderr=subprocess.DEVNULL, timeout=5)
@@ -155,7 +160,13 @@ def exercise(work, candidates, multiplexed=False):
             before = cache_entries()
             original = frame().size
             command("xdotool", "windowsize", xid, "520", "520")
-            save(until("resized HTML rerenders", lambda: visual(HTML) if cache_entries() - before else None), "resized")
+            def resized_frame():
+                # Wait for the new image, not the old placeholders that fzf first
+                # reflows into the smaller pane. They still show a scroll offset.
+                if cache_entries() - before and not re.search(r"\b1/\d+\b", visible()):
+                    return visual(HTML)
+                return None
+            save(until("resized HTML rerenders without stale scroll offset", resized_frame), "resized")
             command("xdotool", "windowsize", xid, *map(str, original))
             until("restored terminal size", lambda: frame().size == original)
             # Subsequent selections may cancel renders; the final selected file must win.
